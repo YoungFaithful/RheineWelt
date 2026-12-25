@@ -1,7 +1,7 @@
 // The symbols of both maps, drawn here: a plain shape in a strong colour with a dark rim.
 // Every symbol is drawn once per size into a small picture and copied from there.
 
-export type SymbolKind = 'way' | 'goal' | 'car' | 'race' | 'circuit' | 'checkpoint' | 'speedtrap' | 'duel' | 'drift' | 'garage' | 'dealer' | 'tuner' | 'delivery' | 'taxi' | 'ambulance' | 'line' | 'flucht' | 'air' | 'camp' | 'shop' | 'stop' | 'food' | 'store' | 'health' | 'public' | 'sight';
+export type SymbolKind = 'way' | 'goal' | 'car' | 'race' | 'circuit' | 'checkpoint' | 'speedtrap' | 'duel' | 'drift' | 'garage' | 'dealer' | 'tuner' | 'delivery' | 'taxi' | 'ambulance' | 'line' | 'flucht' | 'air' | 'camp' | 'jump' | 'shop' | 'stop' | 'food' | 'store' | 'health' | 'public' | 'sight';
 
 export const COLORS = {
   /** As the arrows on the road (src/game/route.ts). */
@@ -41,6 +41,7 @@ export const SYMBOLS: Record<SymbolKind, Look> = {
   line: { title: 'Buslinie fahren', color: '#8fd17a', shape: 'square', ink: INK, glyph: 'M8 6.8 H16 A1.6 1.6 0 0 1 17.6 8.4 V15.6 H16.4 V17.4 H14.4 V15.6 H9.6 V17.4 H7.6 V15.6 H6.4 V8.4 A1.6 1.6 0 0 1 8 6.8 Z M8 8.6 V12 H16 V8.6 Z' },
   flucht: { title: 'Fahrer gesucht', color: '#8f7bd8', shape: 'square', ink: '#fff', glyph: 'M5 8 A1.2 1.2 0 0 1 6.2 6.8 H14.6 L18.6 11.2 V16 H17.4 A2 2 0 0 1 13.4 16 H10.2 A2 2 0 0 1 6.2 16 H5 Z M13.2 8.4 V11.4 H16.8 L14 8.4 Z' },
   air: { title: 'Hubschrauber und Flugzeuge', color: '#ffe9d0', shape: 'square', ink: '#a8321f', glyph: 'M5 6.6 H19 V8 H12.8 V9.4 H14 A4 4 0 0 1 17.6 13.4 A1.8 1.8 0 0 1 15.8 15.2 H10.4 A3.4 3.4 0 0 1 7.6 13 L5 12.4 V10 L8 10.6 L11.2 9.4 V8 H5 Z M8 16.6 H17 V17.8 H8 Z' },
+  jump: { title: 'Sprungstelle', color: '#5ce1ff', shape: 'diamond', ink: INK, glyph: 'M5.6 16.8 L13 13.4 V16.8 Z M8 11.4 Q12.4 5.4 16.6 10 L18 8.8 V14 H12.8 L14.6 12 Q12.2 8.8 9.4 12.4 Z' },
   camp: { title: 'Zeltplatz', color: '#c8e06a', shape: 'square', ink: INK, glyph: 'M11.2 5.4 H12.8 L20 18.2 H4 Z M12 11 L9 16.6 H15 Z' },
   way: { title: 'Wegpunkt', color: COLORS.way, shape: 'diamond', ink: '#fff', glyph: 'M12 7.5 L16.5 12 L12 16.5 L7.5 12 Z' },
   goal: { title: 'Ziel', color: COLORS.goal, shape: 'disc', ink: INK, glyph: 'M8 6 H9.8 V18.5 H8 Z M10.6 6.4 L17.5 9.4 L10.6 12.6 Z' },

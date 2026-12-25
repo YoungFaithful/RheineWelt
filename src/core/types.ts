@@ -581,6 +581,8 @@ export interface WorldApi extends RoadApi {
   readonly streetEdges: StreetEdges;
   /** Map lists of all loaded tiles, for the drawn map. Empty until `area.ready`. */
   readonly mapTiles: readonly TileData[];
+  /** The detailed houses that are loaded, piece by piece (src/world/houses.ts); null in a world without them. */
+  readonly houses?: { readonly chunks: readonly unknown[] } | null;
 }
 
 /** What the speed dial shows. Every kind of vehicle reports itself this way. */
@@ -665,6 +667,8 @@ export interface PlayerApi {
   vehicleGauge(): VehicleGauge | null;
   /** True while the figure flies (a cheat) or sits in an aircraft off the ground: nothing on the ground is in reach. */
   readonly flying: boolean;
+  /** The helicopter's winch (src/vehicles/air/hoist.ts), with the switch `winch`. */
+  hoist?: { readonly winch: { action(key: string): { hint: string; run: () => void } | null } } | null;
   /** In a helicopter or plane, on the ground too: the rules of the road are not for it. */
   readonly inAircraft?: boolean;
   /** True when on foot and close enough to a vehicle to get in. */

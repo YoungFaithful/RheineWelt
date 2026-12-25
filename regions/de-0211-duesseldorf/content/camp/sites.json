@@ -1,0 +1,10 @@
+[
+  {"id": "nordstrand", "name": "Unterbacher See, Nordstrand", "x": 1546, "z": -4906, "water": 156},
+  {"id": "suedstrand", "name": "Unterbacher See, Südstrand", "x": 860, "z": -4610, "water": 10},
+  {"id": "himmelgeist", "name": "Himmelgeister Rheinbogen", "x": -4715, "z": -2145, "water": 259},
+  {"id": "itterdamm", "name": "Itterdamm, Himmelgeist", "x": -3000, "z": -495, "water": 122},
+  {"id": "kaempe", "name": "Rheinufer in Benrath", "x": -760, "z": 140, "water": 293},
+  {"id": "faehre", "name": "An der Fähre, Urdenbach", "x": -1085, "z": 2495, "water": 283},
+  {"id": "volmerswerth", "name": "Rheinwiese Volmerswerth", "x": -7865, "z": -3625, "water": 142},
+  {"id": "loerick", "name": "Rheinwiese Lörick", "x": -9520, "z": -11520, "water": 53}
+]

@@ -1,0 +1,76 @@
+{
+  "who": [
+    "Hallo? … Hallo?!",
+    "Wer is da?",
+    "Ja bitte? … Nix. Natürlich nix.",
+    "Schon wieder diese Blagen!",
+    "Ich seh euch genau! … Nee. Doch nich.",
+    "Ha ha. Selten so gelacht.",
+    "Is dat die Pizza? … Schade.",
+    "Sehr witzig! Ich hatte den Braten im Ofen!",
+    "Wenn ich euch kriege, spül ihr hier ne Woche!",
+    "Manfred? Hast du wieder den Schlüssel vergessen?",
+    "Früher hat man wenigstens noch gewartet!",
+    "Ich kauf nix! … Ach, keiner da."
+  ],
+  "night": [
+    "Habt ihr kein Zuhause?!",
+    "Wisst ihr, wie spät dat is?!",
+    "Ich muss um fünf raus, ihr Pappnasen!",
+    "Jetzt is die ganze Straße wach!",
+    "RUHE! … Ach, dat bin ja ich.",
+    "Ich steh hier in Unterhose! Wegen EUCH!"
+  ],
+  "again": [
+    "Dat is jetz dat zweite Mal!",
+    "Ich schraub die Klingel ab, ich schwör!",
+    "Noch EINMAL, Freundchen!",
+    "Ich zieh die Schuhe schon gar nich mehr aus!"
+  ],
+  "seen": [
+    "DU da! Stehen geblieben!",
+    "Hab ich dich, du Lümmel!",
+    "Ich kenn deine Mutter!",
+    "Dich hab ich beim Bäcker gesehen!",
+    "Die Jacke merk ich mir!",
+    "Hast du nix zu tun?! Ferien, oder wat?",
+    "Renn nur! Ich weiß, wo du Bus fährst!"
+  ],
+  "stood": [
+    "Und? Wat willste? … Nix. Dacht ich mir.",
+    "Klingeln UND stehen bleiben? Du musst noch üben.",
+    "Falsche Tür? Klar. Und ich bin der Oberbürgermeister."
+  ],
+  "waiting": [
+    "HA! Drauf gewartet!",
+    "Überraschung, Sportsfreund!",
+    "Dachtest wohl, ich sitz auf dem Sofa!"
+  ],
+  "chase": [
+    "Na warte!",
+    "Bleib stehen, ich hab Pantoffeln an!",
+    "Ich krieg dich, ich war im Turnverein!"
+  ],
+  "grabbed": [
+    "So. Jetzt hörste mal zu: EINMAL noch, und ich klingel bei DIR.",
+    "Hab dich! … Puh. Moment. … Mach dat nie wieder.",
+    "Mitkommen? Nee. Schäm dich einfach."
+  ],
+  "puffed": [
+    "Uff … meine Hüfte …",
+    "Ja, lauf! … Puh …",
+    "Dat war’s … ich brauch’n Stuhl …"
+  ],
+  "police": [
+    "Ich ruf jetz die Polizei. Kein Witz!",
+    "Elfriede, dat Telefon! Die 110!"
+  ],
+  "chorus": [
+    "WER WAR DAT?!",
+    "Ey, wer klingelt da überall?!",
+    "Bei mir auch!",
+    "Dat waren die von gegenüber!",
+    "Ich hab gar nix bestellt!",
+    "Ruhe da unten!"
+  ]
+}

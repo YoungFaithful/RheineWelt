@@ -1,0 +1,12 @@
+[
+  {"id": "nuernberger", "name": "Nürnberger Straße", "x": -305.9, "z": -2021.9, "heading": 0.7854, "run": 102},
+  {"id": "rheinbogen", "name": "Uedesheimer Rheinbogen", "x": -5324.0, "z": -2580.0, "heading": 4.9742, "run": 136},
+  {"id": "unterfeldhaus", "name": "Unterfeldhaus", "x": 2874.9, "z": -4993.1, "heading": 0.7854, "run": 132},
+  {"id": "rauort", "name": "Rheindeich Im Rauort", "x": -5566.0, "z": -495.5, "heading": 3.6652, "run": 132},
+  {"id": "silikat", "name": "Silikatstraße", "x": -1977.6, "z": -3002.2, "heading": 2.8798, "run": 127},
+  {"id": "grashof", "name": "Grashofstraße", "x": -4672.5, "z": -11048.9, "heading": 3.6652, "run": 88},
+  {"id": "glasmacher", "name": "Glasmacherviertel", "x": -612.5, "z": -7838.0, "heading": 2.0944, "run": 104},
+  {"id": "hochofen", "name": "Neusser Hafen, Am Hochofen", "x": -10350.8, "z": -8358.2, "heading": 2.618, "run": 100},
+  {"id": "schwarzerweg", "name": "Schwarzer Weg", "x": 1174.0, "z": -556.0, "heading": 1.5708, "run": 120},
+  {"id": "leuschstrasse", "name": "Leuschstraße", "x": -12044.0, "z": -8372.0, "heading": 0.2618, "run": 136}
+]

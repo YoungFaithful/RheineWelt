@@ -8,7 +8,7 @@ export type PadAction =
   | 'sprint' | 'jump' | 'interact' | 'decline' | 'accelerate' | 'brake' | 'handbrake' | 'lookBehind' | 'aim' | 'fire' | 'holdBreath'
   | 'toolNext' | 'toolPrev' | 'radioNext' | 'radioPrev' | 'map' | 'bag' | 'pause'
   | 'menuUp' | 'menuDown' | 'menuLeft' | 'menuRight' | 'menuConfirm' | 'menuBack' | 'recover' | 'camera'
-  | 'horn' | 'mapSize' | 'mapJump' | 'radioTape' | 'radioPower' | 'volumeUp' | 'volumeDown' | 'lift' | 'sink' | 'phone' | 'tabPrev' | 'tabNext';
+  | 'horn' | 'mapSize' | 'mapJump' | 'radioTape' | 'radioPower' | 'volumeUp' | 'volumeDown' | 'lift' | 'sink' | 'phone' | 'again' | 'tabPrev' | 'tabNext';
 
 export type InputDevice = 'keyboard' | 'pad';
 
@@ -43,7 +43,8 @@ const SHARED: PadBinding[] = [
 ];
 
 const DRIVE: PadBinding[] = [
-  { action: 'interact', buttons: ['triangle'] },
+  { action: 'interact', buttons: ['triangle'], how: 'tap' },
+  { action: 'again', buttons: ['triangle'], how: 'hold', after: 0.45 },
   { action: 'accelerate', buttons: ['R2'] },
   { action: 'brake', buttons: ['L2'] },
   { action: 'handbrake', buttons: ['square', 'R1'] },

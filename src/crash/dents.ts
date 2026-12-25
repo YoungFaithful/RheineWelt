@@ -3,7 +3,8 @@
 // same picture, and none gives the original back.
 import * as THREE from 'three';
 import { lampSide } from '../world/night/lamp-spots';
-import { type Damage, ZONES, type Zone, deadLamp, stageOf } from './rules';
+import { isOn } from '../core/switches';
+import { DENT, type Damage, type Mark, ZONES, type Zone, deadLamp, stageOf } from './rules';
 
 /** Metres: how deep the worst dent goes in from the end and from the side, for a car of ordinary length. */
 const DEEP = { end: 0.32, side: 0.14 };
@@ -36,9 +37,10 @@ export function pushOf(x: number, y: number, z: number, box: Size, d: Damage, ou
   const size = Math.min(1.3, length / LENGTH);
   const up = (y - min.y) / height;
   for (const zone of ZONES) {
-    const k = d[zone] / 100;
-    if (!k) continue;
     const end = zone === 'front' || zone === 'rear';
+    const bent = d.bent?.[zone];
+    const k = bent === undefined ? d[zone] / 100 : bent / (end ? DENT.limit : DENT.side);
+    if (!k) continue;
     const sign = zone === 'front' || zone === 'left' ? 1 : -1;
     const inward = zone === 'front' ? z - min.z : zone === 'rear' ? max.z - z : zone === 'left' ? x - min.x : max.x - x;
     const reach = end ? 0.24 * length : 0.24 * width;
@@ -46,16 +48,17 @@ export function pushOf(x: number, y: number, z: number, box: Size, d: Damage, ou
     const w = (1 - ramp(inward, 0, reach)) * (1 - ramp(up, 0.6, 0.95));
     if (w <= 0) continue;
     const n = end ? swell(x, y) : swell(z * 0.7, y);
-    const deep = (end ? DEEP.end : DEEP.side) * size * k * w * (0.65 + 0.35 * n);
+    const deep = (bent ?? (end ? DEEP.end : DEEP.side) * k) * size * w * (0.65 + 0.35 * n);
     if (end) out.dz += sign * deep;
     else out.dx += sign * deep;
     out.dy += 0.09 * size * k * w * swell(x * 1.7 + z, z * 1.3);
+    const more = bent === undefined ? 0 : 0.3 * k; // the deeper, the more of the paint is gone
     // streaks run along the way it was dragged
     const streak = end ? swell(x * 6, y * 1.5 + z) : swell(y * 9, z * 0.6);
-    out.scratch = Math.max(out.scratch, w * Math.min(1, 0.35 + k * 1.6) * ramp(streak, 0.05, 0.4));
+    out.scratch = Math.max(out.scratch, w * Math.min(1, 0.35 + k * 1.6) * ramp(streak, 0.05 - more, 0.4 - more));
   }
-  // the bumper comes off its hook on one side
-  if (stageOf(d) >= 2) {
+  // the bumper comes off its hook on one side; with the places known, on the side that was hit (`hangOf`)
+  if (stageOf(d) >= 2 && !(d.marks && isOn('looseBumper'))) {
     const front = d.front >= d.rear;
     const inward = front ? z - min.z : max.z - z;
     const w = (1 - ramp(inward, 0.05 * length, 0.11 * length)) * (1 - ramp(up, 0.3, 0.4));
@@ -64,11 +67,138 @@ export function pushOf(x: number, y: number, z: number, box: Size, d: Damage, ou
   return out;
 }
 
+/** How far a blow reaches into the body, metres: about a quarter of its length from an end, of its width from a side. */
+const reachOf = (m: Mark, box: Size): number => 0.24 * (Math.abs(m.nz) * (box.max.z - box.min.z) + Math.abs(m.nx) * (box.max.x - box.min.x));
+/** Metres beside the middle of a blow. */
+const beside = (m: Mark, x: number, z: number): number => (z - m.z) * m.nx - (x - m.x) * m.nz;
+
+/** 1 where a blow reaches, 0 above: the roof keeps its place, and a wall or a car does not press in a bus at the height of its display. */
+const below = (y: number, box: Size): number => {
+  const height = box.max.y - box.min.y || 1;
+  return 1 - ramp((y - box.min.y) / height, Math.min(0.6, 0.95 / height), Math.min(0.95, 1.6 / height));
+};
+
+/** Where the skin begins for whatever comes the way of this blow: the outermost of these points (x, y, z …) that it meets. */
+export function skinOf(m: Mark, box: Size, points: Iterable<Float32Array>): number {
+  const top = box.min.y + Math.min(0.95, 0.6 * (box.max.y - box.min.y));
+  let least = Infinity;
+  for (const at of points)
+    for (let i = 0; i < at.length; i += 3) {
+      if (at[i + 1]! > top || (m.wide && Math.abs(beside(m, at[i]!, at[i + 2]!)) > m.wide * 0.8)) continue;
+      const t = at[i]! * m.nx + at[i + 2]! * m.nz;
+      if (t < least) least = t;
+    }
+  return Number.isFinite(least) ? least : m.x * m.nx + m.z * m.nz;
+}
+
+/** Adds what one blow at a place does to a point; `skin` from `skinOf`. */
+export function pressAt(x: number, y: number, z: number, box: Size, m: Mark, skin: number, out: Push): void {
+  const inward = x * m.nx + z * m.nz - skin;
+  const reach = reachOf(m, box);
+  if (inward >= reach) return;
+  const off = beside(m, x, z);
+  const across = m.wide ? Math.exp(-((off / m.wide) ** 2)) : 1;
+  const w = (1 - ramp(inward, 0, reach)) * below(y, box) * across;
+  if (w < 0.004) return;
+  const size = Math.min(1.3, (box.max.z - box.min.z) / LENGTH);
+  // uneven like crushed metal: the more, the deeper
+  const wave = swell(off * 0.8 + m.x, y * 0.6 + m.z);
+  // sheet metal folds along lines, it does not roll like cloth; nothing here hangs on how deep a point lies, or a plate would sink into the grille behind it
+  const n = 0.45 * wave + 0.55 * (1 - 2 * Math.min(1, Math.abs(swell(off * 0.6 + m.z, y * 0.4 + m.x)) * 2.2));
+  const deep = m.deep * size * w * (0.74 + 0.26 * n);
+  out.dx += m.nx * deep;
+  out.dz += m.nz * deep;
+  out.dy += 0.16 * m.deep * size * w * swell(off * 0.9 + inward, inward * 1.3 + m.x);
+  const k = Math.min(1, m.deep / DENT.limit);
+  out.scratch = Math.max(out.scratch, w * Math.min(1, 0.35 + k * 1.6) * ramp(swell(y * 9, off * 0.9 + inward), 0.05 - 0.3 * k, 0.4 - 0.3 * k));
+}
+
+/** No point goes further than this, however many blows there were. */
+function hold(p: Push, box: Size): void {
+  const most = DENT.limit * 1.1 * Math.min(1.3, (box.max.z - box.min.z) / LENGTH);
+  const far = Math.hypot(p.dx, p.dz);
+  if (far <= most) return;
+  p.dx *= most / far;
+  p.dz *= most / far;
+}
+
+/** Metres a blow has to press in before a window beside it breaks, the windscreen cracks, a bumper comes off its hook. */
+const BREAKS = { side: 0.075, rear: 0.13, screen: 0.14, bumper: 0.12 };
+
+/** The side a blow came to that costs a window, or null. The windscreen is two sheets with a film between: it only cracks. */
+export function paneOf(m: Mark): Zone | null {
+  if (Math.abs(m.nx) > 0.7) return m.deep >= BREAKS.side ? (m.nx > 0 ? 'left' : 'right') : null;
+  return m.nz < -0.7 && m.deep >= BREAKS.rear ? 'rear' : null;
+}
+
+/** How far a bumper hangs down here because of blows to its end, metres: on the side that was hit, both hooks never. */
+export function hangOf(x: number, y: number, z: number, box: Size, marks: readonly Mark[]): number {
+  const [length, width] = [box.max.z - box.min.z, box.max.x - box.min.x || 1];
+  let most = 0;
+  for (const m of marks) {
+    if (Math.abs(m.nz) < 0.6 || m.deep < BREAKS.bumper) continue;
+    const inward = m.nz > 0 ? z - box.min.z : box.max.z - z;
+    const w = (1 - ramp(inward, 0.05 * length, 0.11 * length)) * (1 - ramp((y - box.min.y) / (box.max.y - box.min.y || 1), 0.3, 0.4));
+    if (w <= 0) continue;
+    const middle = (box.min.x + box.max.x) / 2;
+    const out = Math.max(0, 0.5 + ((x - middle) / width) * (m.x < middle ? -1 : 1));
+    // never down to the road
+    most = Math.max(most, w * out * Math.min(0.14, 0.05 + 0.5 * (m.deep - BREAKS.bumper) + 0.04, Math.max(0, box.min.y - 0.04)));
+  }
+  return most;
+}
+
+/** Which triangles (numbers) of these are the window nearest to a blow: joined triangles that look its way. `at` = points of the body, `index` = three per triangle. */
+export function windowAt(at: Float32Array, index: ArrayLike<number>, m: Mark, box: Size): number[] {
+  const middle = { x: (box.min.x + box.max.x) / 2, z: (box.min.z + box.max.z) / 2 };
+  const [a, b, c, n, e] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const root = new Map<string, string>();
+  const find = (k: string): string => {
+    let r = k;
+    while (root.get(r) !== r) r = root.get(r)!;
+    root.set(k, r);
+    return r;
+  };
+  const key = (v: THREE.Vector3): string => `${Math.round(v.x * 500)} ${Math.round(v.y * 500)} ${Math.round(v.z * 500)}`;
+  const found: { t: number; key: string; area: number; near: number }[] = [];
+  for (let t = 0; t * 3 + 2 < index.length; t++) {
+    a.fromArray(at, index[t * 3]! * 3);
+    b.fromArray(at, index[t * 3 + 1]! * 3);
+    c.fromArray(at, index[t * 3 + 2]! * 3);
+    n.subVectors(b, a).cross(e.subVectors(c, a));
+    const area = n.length() / 2;
+    if (area < 1e-6) continue;
+    const side = ((a.x + b.x + c.x) / 3 - middle.x) * -m.nx + ((a.z + b.z + c.z) / 3 - middle.z) * -m.nz;
+    if (side <= 0 || Math.abs(n.x * m.nx + n.z * m.nz) / (2 * area) < 0.5) continue;
+    const keys = [a, b, c].map(key);
+    for (const k of keys) if (!root.has(k)) root.set(k, k);
+    root.set(find(keys[1]!), find(keys[0]!));
+    root.set(find(keys[2]!), find(keys[0]!));
+    const off = [a, b, c].map((v) => beside(m, v.x, v.z));
+    const [low, high] = [Math.min(...off), Math.max(...off)];
+    found.push({ t, key: keys[0]!, area, near: low > 0 ? low : high < 0 ? -high : 0 });
+  }
+  const panes = new Map<string, { list: number[]; area: number; near: number }>();
+  for (const f of found) {
+    const r = find(f.key);
+    const p = panes.get(r) ?? { list: [], area: 0, near: Infinity };
+    p.list.push(f.t);
+    p.area += f.area;
+    p.near = Math.min(p.near, f.near);
+    panes.set(r, p);
+  }
+  let best: { list: number[]; area: number; near: number } | null = null;
+  for (const p of panes.values()) if (p.area > 0.04 && p.near < 1 && (!best || p.near < best.near - 0.01 || (p.near < best.near + 0.01 && p.area > best.area))) best = p;
+  return best?.list ?? [];
+}
+
 interface Part {
   mesh: THREE.Mesh;
   original: THREE.BufferGeometry;
   /** From the mesh into the frame of the body. */
   into: THREE.Matrix4;
+  /** Its points in the frame of the body, worked out with the first blow. */
+  points: Float32Array | null;
   name: string;
 }
 interface Entry {
@@ -76,6 +206,8 @@ interface Entry {
   box: THREE.Box3;
   extra: THREE.Group;
   signature: string;
+  /** What is shown; every blow makes a new one. */
+  damage: Damage | null;
   first: THREE.Object3D | undefined;
 }
 
@@ -86,16 +218,19 @@ export class Dents {
   show(body: THREE.Object3D, damage: Damage | null): void {
     let e = this.known.get(body);
     if (!damage && !e) return;
-    const signature = damage ? ZONES.map((z) => damage[z]).join() : '';
+    if (e && e.damage === damage && e.first === body.children[0]) return;
+    const signature = damage ? ZONES.map((z) => `${damage[z]} ${damage.bent?.[z] ?? ''}`).join() + (damage.lamp ?? '') + (damage.marks?.map((m) => `${m.x} ${m.z} ${m.deep}`).join() ?? '') : '';
     // the model file came after the damage: its shapes are new
     if (e && e.first !== body.children[0]) {
       e.extra.removeFromParent();
       this.known.delete(body);
       e = undefined;
     }
+    if (e) e.damage = damage;
     if (e?.signature === signature) return;
     if (!e) this.known.set(body, (e = this.read(body)));
     e.signature = signature;
+    e.damage = damage;
     this.reset(e);
     if (damage) this.apply(e, damage);
   }
@@ -110,7 +245,7 @@ export class Dents {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh && !(o as THREE.InstancedMesh).isInstancedMesh && !Array.isArray(mesh.material) && mesh.material.name !== 'contact_shadow') {
         const into = home.clone().multiply(mesh.matrixWorld);
-        parts.push({ mesh, original: mesh.geometry, into, name: `${mesh.material.name} ${lampSide(mesh.material) === 'front' ? 'head' : ''}` });
+        parts.push({ mesh, original: mesh.geometry, into, points: null, name: `${mesh.material.name} ${lampSide(mesh.material) === 'front' ? 'head' : ''}` });
         mesh.geometry.computeBoundingBox();
         box.union(mesh.geometry.boundingBox!.clone().applyMatrix4(into));
       }
@@ -121,7 +256,7 @@ export class Dents {
     extra.name = 'cracks';
     const first = body.children[0];
     body.add(extra);
-    return { parts, box, extra, signature: '', first };
+    return { parts, box, extra, signature: '', damage: null, first };
   }
 
   private reset(e: Entry): void {
@@ -138,9 +273,15 @@ export class Dents {
   private apply(e: Entry, d: Damage): void {
     const out = deadLamp(d);
     const middle = (e.box.min.x + e.box.max.x) / 2;
+    const length = (e.box.min.z + e.box.max.z) / 2;
     const push: Push = { dx: 0, dy: 0, dz: 0, scratch: 0 };
     const [v, back] = [new THREE.Vector3(), new THREE.Matrix4()];
+    for (const p of d.marks ? e.parts : []) p.points ??= pointsOf(p);
+    const marks = d.marks?.map((m) => ({ m, skin: skinOf(m, e.box, e.parts.filter((p) => !/^glass|contact/.test(p.name)).map((p) => p.points!)) })) ?? [];
+    const hangs = isOn('looseBumper');
+    const broken = isOn('crashGlass') ? (d.marks ?? []).filter(paneOf) : [];
     for (const p of e.parts) {
+      const gone = broken.length && /^glass/.test(p.name) ? this.broken(p, broken, e.box) : null;
       const from = p.original.getAttribute('position');
       const colour = p.original.getAttribute('color');
       const lamp = / head$/.test(p.name) && e.box.max.x - e.box.min.x > 1.2; // a motorbike has only one
@@ -148,11 +289,19 @@ export class Dents {
       const position = new Float32Array(from.count * 3);
       const colours = colour && /paint|plastic/.test(p.name) ? new Float32Array(from.count * colour.itemSize) : null;
       const moved = new Uint8Array(from.count);
+      const stiff = marks.length && /^plate/.test(p.name) ? endsOf(p.points!, length) : null;
       let any = false;
       for (let i = 0; i < from.count; i++) {
         v.fromBufferAttribute(from, i).applyMatrix4(p.into);
-        pushOf(v.x, v.y, v.z, e.box, d, push);
+        const [x, y, z] = stiff ? stiff[v.z < length ? 0 : 1] : [v.x, v.y, v.z];
+        pushOf(x, y, z, e.box, d, push);
+        if (marks.length) {
+          for (const { m, skin } of marks) pressAt(x, y, z, e.box, m, skin, push);
+          hold(push, e.box);
+          if (hangs) push.dy -= hangOf(x, y, z, e.box, d.marks!);
+        }
         if (Math.abs(push.dx) + Math.abs(push.dy) + Math.abs(push.dz) > 0.001) moved[i] = 1;
+        if (stiff && Math.abs(push.dz) > 0.02) push.dz -= Math.sign(push.dz) * Math.min(0.03, 0.25 * Math.abs(push.dz)); // over the folds, not in them
         v.set(v.x + push.dx, v.y + push.dy, v.z + push.dz);
         if (lamp && out && v.x < middle === (out === 'left')) {
           // the glass is gone: the lamp shrinks into its hole and gives no light
@@ -163,10 +312,10 @@ export class Dents {
         v.applyMatrix4(back).toArray(position, i * 3);
         if (colours) for (let c = 0; c < colour!.itemSize; c++) colours[i * colour!.itemSize + c] = colour!.getComponent(i, c) * (c < 3 ? 1 - 0.7 * push.scratch : 1);
       }
-      if (!any) continue;
+      if (!any && !gone) continue;
       const g = new THREE.BufferGeometry();
       for (const [name, a] of Object.entries(p.original.attributes)) g.setAttribute(name, a);
-      g.setIndex(p.original.index);
+      g.setIndex(gone ?? p.original.index);
       g.setAttribute('position', new THREE.BufferAttribute(position, 3));
       if (colours) g.setAttribute('color', new THREE.BufferAttribute(colours, colour!.itemSize));
       const normal = p.original.getAttribute('normal');
@@ -180,12 +329,21 @@ export class Dents {
       g.computeBoundingBox();
       p.mesh.geometry = g;
     }
-    if (stageOf(d) >= 3) this.crack(e, d);
+    const screen = isOn('crashGlass') && !!d.marks?.some((m) => m.nz > 0.6 && m.deep >= BREAKS.screen);
+    if (screen) this.crack(e, 'front');
+    else if (stageOf(d) >= 3) this.crack(e, ZONES.reduce((a, b) => (d[b] > d[a] ? b : a)));
   }
 
-  /** A star of cracks in the pane that looks to the worst side. */
-  private crack(e: Entry, d: Damage): void {
-    const worst = ZONES.reduce((a, b) => (d[b] > d[a] ? b : a));
+  /** The glass without the windows that broke; null when all are whole. */
+  private broken(p: Part, marks: readonly Mark[], box: Size): THREE.BufferAttribute | null {
+    const { index } = p.original;
+    const all = index ? Array.from(index.array) : Array.from({ length: p.points!.length / 3 }, (_, i) => i);
+    const gone = new Set(marks.flatMap((m) => windowAt(p.points!, all, m, box)));
+    return gone.size ? new THREE.Uint32BufferAttribute(all.filter((_, i) => !gone.has(Math.floor(i / 3))), 1) : null;
+  }
+
+  /** A star of cracks in the pane that looks to this side. */
+  private crack(e: Entry, worst: Zone): void {
     const look: Record<Zone, THREE.Vector3> = { front: new THREE.Vector3(0, 0.6, -0.8), rear: new THREE.Vector3(0, 0.6, 0.8), left: new THREE.Vector3(-1, 0.2, 0), right: new THREE.Vector3(1, 0.2, 0) };
     const triangles: THREE.Triangle[] = [];
     for (const p of e.parts) {
@@ -205,6 +363,25 @@ export class Dents {
     mesh.userData.shadow = 'none';
     e.extra.add(mesh);
   }
+}
+
+/** A number plate moves as one piece: the middle of the points before and behind `half` (z). */
+function endsOf(at: Float32Array, half: number): [V, V] {
+  const sum = [[0, 0, 0, 0], [0, 0, 0, 0]];
+  for (let i = 0; i < at.length; i += 3) {
+    const s = sum[at[i + 2]! < half ? 0 : 1]!;
+    for (let k = 0; k < 3; k++) s[k]! += at[i + k]!;
+    s[3]!++;
+  }
+  return sum.map(([x, y, z, n]) => [x! / (n || 1), y! / (n || 1), z! / (n || 1)]) as [V, V];
+}
+type V = [number, number, number];
+
+function pointsOf(p: Part): Float32Array {
+  const from = p.original.getAttribute('position');
+  const [out, v] = [new Float32Array(from.count * 3), new THREE.Vector3()];
+  for (let i = 0; i < from.count; i++) v.fromBufferAttribute(from, i).applyMatrix4(p.into).toArray(out, i * 3);
+  return out;
 }
 
 const CRACK = new THREE.LineBasicMaterial({ color: 0xdfe6ea, transparent: true, opacity: 0.75, depthWrite: false });

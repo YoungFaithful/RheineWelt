@@ -54,7 +54,7 @@ const SNAP = 15;
 const BUSINESS_ZOOM = 1.25;
 /** … and the many places of jobs from here on. */
 const JOBS_ZOOM = 0.35;
-const ALWAYS: SymbolKind[] = ['way', 'goal', 'car', 'race', 'circuit', 'checkpoint', 'speedtrap', 'duel', 'drift', 'garage', 'dealer', 'tuner', 'delivery', 'taxi', 'ambulance', 'line', 'flucht', 'air', 'camp', 'shop', 'stop'];
+const ALWAYS: SymbolKind[] = ['way', 'goal', 'car', 'race', 'circuit', 'checkpoint', 'speedtrap', 'duel', 'drift', 'garage', 'dealer', 'tuner', 'delivery', 'taxi', 'ambulance', 'line', 'flucht', 'air', 'camp', 'jump', 'shop', 'stop'];
 /** Beyond the world. With the cover "not explored" would promise that one can go there. */
 const BEYOND = isOn('mapFog') ? { edge: 'hier endet die Karte', click: 'Hier endet die Karte.' } : { edge: 'noch nicht erkundet', click: 'Dieses Gebiet ist noch nicht erkundet.' };
 

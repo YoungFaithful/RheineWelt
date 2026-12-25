@@ -12,6 +12,7 @@ import { createCrash } from './crash';
 import { createCheats } from './cheats';
 import { createDistrictPlate } from './ui/district/plate';
 import { createPhone } from './ui/phone';
+import { createStreichPlate } from './game/street/streich/plate';
 import { createFade } from './ui/fade';
 import { loadContent } from './core/content';
 import { compassToHeading } from './core/coords';
@@ -23,6 +24,7 @@ import { readSettings, writeSettings } from './core/settings';
 import { Steady } from './core/steady';
 import { createGame } from './game';
 import { doorFor } from './game/street/door';
+import { createStunts } from './game/street/stunts';
 import { bareOn } from './world/season';
 import { createWalkers } from './people/street';
 import type { Walkers } from './people/walkers';
@@ -36,6 +38,7 @@ import { Knocks } from './player/knock';
 import { setPaintQuality } from './vehicles/paint';
 import { RiverMap } from './water/river-map';
 import { TyreEffects } from './vehicles/tyre-effects';
+import { Hoist } from './vehicles/air/hoist';
 import { RotorWind } from './vehicles/air/rotor-wind';
 import { ParkedCars } from './player/parked';
 import { DRESSING } from './world/dressing/switches';
@@ -95,6 +98,7 @@ async function boot(): Promise<void> {
     if (fresh) save.clear();
     player.spawn(fresh);
     parked.restore();
+    hoist?.restore();
     started = true;
     acc = 0;
     last = performance.now();
@@ -165,10 +169,15 @@ async function boot(): Promise<void> {
   const markets = isOn('xmas') ? new Markets(scene, world, player.physics) : null;
   let knocks: Knocks | null = null;
   const parked = new ParkedCars({ physics: player.physics, dressing: () => world.dressing, knocks: () => knocks, save });
+  const hoist = isOn('winch') ? new Hoist({ scene, events, player, parked, save, world, ground: (x, z) => SURFACE_CLASSES[world.surfaceAt(x, z)] ?? 'unknown', people: (x, z, r) => traffic?.people(x, z, r).length ?? 0 }) : null;
+  player.hoist = hoist;
   const game = createGame({ scene, events, world, player, save, content, models, audio: () => ({ desk: radio.desk }) });
   const ui = createUi({ root: uiRoot, events, save, world, street: () => game.street?.overview() ?? null, career: () => game.street?.career ?? null, cheats: () => cheats });
+  const stunts = createStunts({ scene, events, root: uiRoot, world, player, save, street: game.street, prompts: ui.prompts, tellMarks: game.tellMarks });
+  if (stunts) game.moreMarks.push(() => stunts.marks());
   createFade(events, uiRoot);
   if (isOn('districtPlate')) createDistrictPlate(events, uiRoot).catch((e: unknown) => console.warn('districts: no names,', e));
+  if (isOn('klingelstreich')) createStreichPlate(events, uiRoot);
   const radio = createRadio(events, uiRoot); // after the interface: it adds a section to the pause menu
   const career = game.street?.career;
   if (career) {
@@ -299,17 +308,22 @@ async function boot(): Promise<void> {
   /** Everything of one picture. */
   const picture = (dt: number): void => {
     player.updateInput(dt);
+    // in the middle of a jump everything runs slower for a moment
+    if (started && !paused && !held) dt *= stunts?.pace(dt) ?? 1;
     if (started && !paused && !held) {
       acc += dt;
       let n = 0;
       while (acc >= FIXED_DT && n < 6) {
         player.fixedUpdate(FIXED_DT);
+        stunts?.step(FIXED_DT);
         acc -= FIXED_DT;
         n++;
       }
       if (n === 6) acc = 0; // too slow to keep up: drop time instead of spiralling
       player.render(acc / FIXED_DT, dt);
+      hoist?.render(acc / FIXED_DT);
       game.update(dt);
+      stunts?.update(dt);
       crash?.update(dt);
       sounds?.update(dt, player.soundState());
       weather.update(dt);
@@ -421,6 +435,8 @@ async function boot(): Promise<void> {
     weather,
     /** Smoke, marks and dust of the player's tyres (switch `tyreEffects`), or null. */
     tyres: () => tyres?.state() ?? null,
+    /** The winch (switch `winch`): what hangs on it, what is in reach, where the containers stand; or null. */
+    winch: () => hoist?.state() ?? null,
     /** Dust and spray under the player's rotor (switch `rotorWind`), or null. */
     rotorWind: () => rotorWind?.state() ?? null,
     isStarted: () => started,
@@ -485,9 +501,12 @@ async function boot(): Promise<void> {
       for (let i = 0; i < steps; i++) {
         if (i % 2 === 0) player.updateInput(FIXED_DT * 2);
         player.fixedUpdate(FIXED_DT);
+        stunts?.step(FIXED_DT);
         if (i % 2 === 1) {
+          stunts?.pace(FIXED_DT * 2); // the camera's way only: `advance` counts in the game's own time
           player.render(1, FIXED_DT * 2);
           game.update(FIXED_DT * 2);
+          stunts?.update(FIXED_DT * 2);
           crash?.update(FIXED_DT * 2);
           if (freeCam) {
             camera.position.set(...freeCam.pos);
@@ -502,6 +521,7 @@ async function boot(): Promise<void> {
         }
       }
       player.render(1, FIXED_DT);
+      hoist?.render(1);
       game.update(FIXED_DT);
       sounds?.update(FIXED_DT, player.soundState());
       if (freeCam) {
@@ -546,6 +566,8 @@ async function boot(): Promise<void> {
     /** The look: quality in use, resolution, shadows, what was measured at start. */
     look: () => look.stats(),
     crowd,
+    /** Jumps: what is going on, the last one, the best ones. */
+    stunts: () => stunts?.state() ?? null,
     /** Measuring only: the table of world detail per quality level; changes apply with the next picture. */
     detail: DETAIL,
     /** Measuring only: single values of the quality level in use, until the next setQuality. */

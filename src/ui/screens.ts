@@ -1,6 +1,7 @@
 // Start screen and pause menu: which entries they have, and the pages both share (settings, credits).
 // The frame is menu-shell.ts, the pages of the free-roam game and the cheats are menu-pages.ts,
 // the look is screens-style.ts. docs/dev/menu.md
+import { isOn } from '../core/switches';
 import type { Events } from '../core/events';
 import { REGION } from '../core/region';
 import { GAME_TITLE } from '../core/title';
@@ -21,6 +22,7 @@ export const KEYS: KeyRow[] = [
   ['Tab', 'Tasche: Dinge benutzen'],
   ['M', 'Karte'],
   ['X', 'Handy: Nachrichten'],
+  ...(isOn('stuntJumps') ? [['G', `nochmal: zurück vor die Schanze${isOn('againKey') ? ' oder den verpatzten Drift; im Rennen: Neustart' : ''} (Controller: Dreieck halten)`] as [string, string]] : []),
   ['R', 'festgefahren: zurück auf die nächste Straße'],
   ['V', 'Ansicht wechseln: zu Fuß durch die Augen, im Fahrzeug drei Abstände und vom Fahrer aus'],
   ['C', 'nach hinten sehen (halten)'],

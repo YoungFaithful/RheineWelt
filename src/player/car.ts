@@ -30,6 +30,19 @@ export interface CarControls {
   stick?: boolean;
 }
 
+/** `Car.square`: radians per second for each radian it is out, and how fast that may change (radians per second squared). */
+const SQUARE = { rate: 3.5, most: 7 };
+
+/** Where a car was and how it moved, to put it back there. */
+export interface CarMoment {
+  at: { x: number; y: number; z: number };
+  turn: { x: number; y: number; z: number; w: number };
+  vel: { x: number; y: number; z: number };
+  spin: { x: number; y: number; z: number };
+  /** How fast the wheels turned (m/s at the tyre). */
+  rolls: number;
+}
+
 /** What all cars share. Everything that differs from car to car is in profiles.ts. */
 export const CAR = {
   /** Centre of mass below the middle of the body: the main guard against rolling over. */
@@ -159,6 +172,8 @@ export class Car {
   readonly frame: Frame;
   /** Highest place above the terrain where the vehicle can sensibly be; above it the numbers blew up. */
   protected ceiling = 60;
+  /** It hangs on a rope (src/vehicles/air/winch.ts): no spot to hold on to, no righting, no height too great. */
+  hangs = false;
   private brakes: { hand: number; rolling: number; engine: number };
   /** The lower body; it carries the weight. */
   readonly collider: RAPIER.Collider;
@@ -433,7 +448,7 @@ export class Car {
   protected hold(braked: boolean): void {
     const v = this.body.linvel();
     const p = this.body.translation();
-    if (!braked || Math.hypot(v.x, v.z) > 0.4 || this.wheelsOnGround() < 3) this.anchor = null;
+    if (!braked || this.hangs || Math.hypot(v.x, v.z) > 0.4 || this.wheelsOnGround() < 3) this.anchor = null;
     else if (!this.anchor || Math.hypot(this.anchor.x - p.x, this.anchor.z - p.z) > 0.1) this.anchor = { x: p.x, z: p.z };
     if (this.anchor) this.body.setLinvel({ x: (this.anchor.x - p.x) * 6, y: v.y, z: (this.anchor.z - p.z) * 6 }, true);
   }
@@ -462,6 +477,13 @@ export class Car {
     }
   }
 
+  /** A blow: the body dips on its springs, against the change of speed it brought (m/s ahead and to the left). */
+  nod(ahead: number, left: number): void {
+    const { roll, pitch } = this.profile.lean;
+    this.leanRate.pitch += clamp(ahead, -15, 15) * pitch * 3;
+    this.leanRate.roll += clamp(left, -15, 15) * roll * 3;
+  }
+
   /**
    * A wall that takes much speed at once must not also throw the car down or over: the ground is thin, and with a nose
    * that tapers it was pushed right through it (Sportwagen, 250 km/h, head-on). It may still be turned about the upright.
@@ -487,6 +509,7 @@ export class Car {
     const up = this.upY();
     const g = this.groundAt(p.x, p.z, p.y - this.rideHeight);
     let righted = false;
+    if (this.hangs && Number.isFinite(p.x + p.y + p.z)) return false;
 
     if (!Number.isFinite(p.x + p.y + p.z) || g === null || p.y < g - 1.5 || p.y > g + this.ceiling) {
       this.recover(); // fell through, left the area or the numbers blew up
@@ -542,6 +565,12 @@ export class Car {
     return this.safe;
   }
 
+  /** The middle of the body where it last stood. */
+  lastRest(): { x: number; y: number; z: number } {
+    const { x, z, y } = this.safe;
+    return { x, z, y: (y ?? this.groundAt(x, z) ?? 0) + this.rideHeight };
+  }
+
   /** R key: upright at the last safe position. */
   recover(): void {
     this.placeUpright(this.safe.x, this.safe.z, this.safe.heading, this.safe.y);
@@ -569,6 +598,41 @@ export class Car {
     this.recoveries++;
     this.curr = this.readPose();
     this.prev = { ...this.curr };
+  }
+
+  /** This moment of the drive, to come back to (`goBack`). */
+  moment(): CarMoment {
+    const copy = ({ x, y, z }: { x: number; y: number; z: number }): { x: number; y: number; z: number } => ({ x, y, z });
+    const q = this.body.rotation();
+    return { at: copy(this.body.translation()), turn: { x: q.x, y: q.y, z: q.z, w: q.w }, vel: copy(this.body.linvel()), spin: copy(this.body.angvel()), rolls: this.wheelSpin };
+  }
+
+  /** Back to an earlier moment of this vehicle, as fast as it was then. */
+  goBack(m: CarMoment): void {
+    this.placeUpright(m.at.x, m.at.z, Math.atan2(2 * (m.turn.x * m.turn.z + m.turn.w * m.turn.y), 1 - 2 * (m.turn.x * m.turn.x + m.turn.y * m.turn.y)), m.at.y - this.rideHeight);
+    this.body.setTranslation(m.at, true);
+    this.body.setRotation(m.turn, true);
+    this.body.setLinvel(m.vel, true);
+    this.body.setAngvel(m.spin, true);
+    this.wheelSpin = m.rolls;
+    this.lastVel = { ...m.vel };
+    this.lastStep = { flat: Math.hypot(m.vel.x, m.vel.z), y: Math.min(0, m.vel.y), pitch: m.spin.x, roll: m.spin.z };
+    this.curr = this.readPose();
+    this.prev = { ...this.curr };
+  }
+
+  /**
+   * In the air: a hand under the car that turns it softly until its roof points along `up` (a unit vector), so that it
+   * comes down on its wheels. Its turning about the upright is left alone.
+   */
+  square(up: { x: number; y: number; z: number }, dt: number): void {
+    const q = this.body.rotation();
+    const mine = { x: 2 * (q.x * q.y - q.w * q.z), y: this.upY(), z: 2 * (q.y * q.z + q.w * q.x) };
+    // the axis to turn about, as long as the sine of the angle
+    const ax = { x: mine.y * up.z - mine.z * up.y, z: mine.x * up.y - mine.y * up.x };
+    const w = this.body.angvel();
+    const most = SQUARE.most * dt;
+    this.body.setAngvel({ x: w.x + clamp(ax.x * SQUARE.rate - w.x, -most, most), y: w.y, z: w.z + clamp(ax.z * SQUARE.rate - w.z, -most, most) }, true);
   }
 
   /** Speed along the car's nose (local −z), m/s. */

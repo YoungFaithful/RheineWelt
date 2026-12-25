@@ -66,6 +66,8 @@ export class Helicopter extends Aircraft {
   rotor = 0;
   private want = { pitch: 0, bank: 0 };
   /** Radians per second at which the lean changes (agile). */
+  /** 0..1: how heavy the load on the hook is (src/vehicles/air/winch.ts). It climbs, pulls and turns less with it. */
+  cargo = 0;
   private leaning = { pitch: 0, bank: 0 };
   /** The height it holds, hands off. */
   private holdY: number | null = null;
@@ -144,7 +146,7 @@ export class Helicopter extends Aircraft {
     const cushion = clamp(1 - this.height / FLIGHT.cushion, 0, 1);
     if (this.hard) up = g * (1 + 0.32 * rise + 0.14 * cushion * (v.y < 0 ? 1 : 0.3)) * Math.cos(pitch) * Math.cos(bank) - 0.18 * v.y - (above > FLIGHT.ceiling ? (above - FLIGHT.ceiling) * 0.4 : 0) - 0.25 * g * lost;
     else {
-      let vy = rise > 0 ? rise * FLIGHT.climb : rise * FLIGHT.sink;
+      let vy = rise > 0 ? rise * FLIGHT.climb * (1 - 0.35 * this.cargo) : rise * FLIGHT.sink * (1 - 0.35 * this.cargo);
       if (rise !== 0 || Math.abs(v.y) > 0.6) this.holdY = null;
       else this.holdY ??= p.y;
       if (this.holdY !== null) vy = clamp((this.holdY - p.y) * 1.2, -1, 1);
@@ -193,7 +195,7 @@ export class Helicopter extends Aircraft {
     this.body.applyImpulse({ x: ax * m * dt, y: up * m * dt, z: az * m * dt }, true);
 
     // turn the body towards the wanted attitude
-    const yaw = steer * FLIGHT.yaw * (this.hard ? 0.8 : 1) * (1 - 0.35 * quick);
+    const yaw = steer * FLIGHT.yaw * (this.hard ? 0.8 : 1) * (1 - 0.35 * quick) * (1 - 0.3 * this.cargo);
     // agile: the body goes at the spring's own speed, and 5 per second of what is still missing
     if (push) this.attitude(pitch + this.leaning.pitch / 5, bank + this.leaning.bank / 5, yaw, 5, dt);
     else this.attitude(pitch, bank, yaw, 3.2, dt);
@@ -201,11 +203,11 @@ export class Helicopter extends Aircraft {
 
   /** m/s² ahead and to the left that the stick asks for: the stick means a speed, and a slide to the side is stopped. */
   private push(ahead: number, left: number, t: number, near: number): { ahead: number; left: number } {
-    const want = t * this.profile.maxSpeed * (t < 0 ? AGILE.back : 1);
+    const want = t * this.profile.maxSpeed * (1 - 0.35 * this.cargo) * (t < 0 ? AGILE.back : 1);
     const miss = want - ahead;
-    const strength = 0.4 + 0.6 * this.vigour();
+    const strength = (0.4 + 0.6 * this.vigour()) * (1 - 0.45 * this.cargo);
     const slower = ahead * miss < 0;
-    const most = slower ? AGILE.brake : AGILE.pull * strength * near;
+    const most = slower ? AGILE.brake * (1 - 0.45 * this.cargo) : AGILE.pull * strength * near;
     return { ahead: clamp(miss * AGILE.eager, -most, most), left: clamp(-left * AGILE.eager, -AGILE.side, AGILE.side) };
   }
 
@@ -225,6 +227,11 @@ export class Helicopter extends Aircraft {
     const slap = settled || this.wheelsOnGround() > 0 ? 0 : Math.max(sinks, leans);
     this.work += (work - this.work) * (1 - Math.exp(-3 * dt));
     this.slap += (slap - this.slap) * (1 - Math.exp(-(slap > this.slap ? 7 : 4) * dt));
+  }
+
+  /** Put somewhere by hand: no old height, no old lean. */
+  placeAgain(): void {
+    this.level();
   }
 
   private level(): void {

@@ -111,6 +111,7 @@ here **before** the asset or library is used.
 | Tracks, stops and speeds of tram 701 and S-Bahn S6 (`regions/de-0211-duesseldorf/content/traffic/rails/lines.json`, by `tools/traffic/rails.py`) | © OpenStreetMap contributors (https://www.openstreetmap.org/copyright); heights from Geobasis NRW | ODbL 1.0; Datenlizenz Deutschland Zero 2.0 |
 | Tracks behind the last stops of the trams: loops and track ends (`regions/de-0211-duesseldorf/content/traffic/rails/ends.json`, by `tools/traffic/rail_ends.mjs`) | © OpenStreetMap contributors (https://www.openstreetmap.org/copyright); heights from Geobasis NRW | ODbL 1.0; Datenlizenz Deutschland Zero 2.0 |
 | Trams, S-Bahn and buses that drive (`src/traffic/stock/`) | made by code for this game after free reference photographs that are not part of it | own work |
+| Doorbells, buzzer and door of the Klingelstreich (`src/game/street/streich/sound.ts`), its lit hallway and windows (`view.ts`) | generated for this game | own work |
 
 The game is not affiliated with any vehicle maker; a make appears only where a model's
 original title, which its licence asks to be named, contains one.

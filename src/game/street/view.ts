@@ -128,6 +128,11 @@ export class RivalCars {
     this.lamps.end();
   }
 
+  /** What can be dented of a rival's picture. */
+  bodyOf(id: string): THREE.Object3D | null {
+    return this.shown.get(id)?.view.body ?? null;
+  }
+
   clear(): void {
     this.update([], { x: 0, z: 0 });
   }

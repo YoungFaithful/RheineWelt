@@ -59,7 +59,7 @@ export class Fleet {
   before(dt: number, each?: { before(car: Car): void; after(car: Car, dt: number): void }): void {
     for (const { car } of this.list) {
       const at = car.position();
-      const there = this.isSolid(at.x, at.z);
+      const there = car.hangs || this.isSolid(at.x, at.z);
       if (car.body.isEnabled() !== there) {
         car.body.setEnabled(there);
         if (there) this.arrive?.(car);

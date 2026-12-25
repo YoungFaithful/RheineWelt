@@ -81,6 +81,12 @@ export class ParkedCars {
     return out.sort((a, b) => a.d - b.d).map(({ d: _, ...n }) => n);
   }
 
+  /** What the player would drive after taking it, or null. */
+  kindOf(id: string): string | null {
+    const model = this.o.dressing()?.car(id)?.model;
+    return model ? kindOfModel(model) : null;
+  }
+
   /** Takes the car out of the world; null when there is none of this id, or it lies on its side. */
   take(id: string): TakenCar | null {
     const dressing = this.o.dressing();

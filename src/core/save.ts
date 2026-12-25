@@ -18,8 +18,12 @@ export interface SaveSections {
   parked: { gone: string[] };
   /** Garage, wear and race results (src/game/street). */
   street: unknown;
+  /** Best jumps by place (src/game/street/stunts/). */
+  stunts: unknown;
   /** What the player has uncovered of the map (src/core/explored.ts). */
   explored: unknown;
+  /** Where the containers stand and whether the hint was shown (src/vehicles/air/hoist.ts). */
+  winch: unknown;
 }
 
 const KEY = REGION.saveKey ?? `rheinewelt.save.v1.${REGION.id}`;

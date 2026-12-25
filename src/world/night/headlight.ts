@@ -28,11 +28,13 @@ const beam = {
   hlLight: { value: new THREE.Color(0, 0, 0) },
   /** Half the distance between the two lamps. */
   hlApart: { value: 0.62 },
+  /** Share of the two long cones: right, left. */
+  hlLamps: { value: new THREE.Vector2(0.5, 0.5) },
   /** Half the vehicle's width and length, for the faint light round it. */
   hlBody: { value: new THREE.Vector2(0.85, 2.05) },
 };
 
-const PARS = 'uniform vec3 hlAt; uniform vec3 hlAhead; uniform vec3 hlUp; uniform vec3 hlLight; uniform float hlApart; uniform vec2 hlBody;\n';
+const PARS = 'uniform vec3 hlAt; uniform vec3 hlAhead; uniform vec3 hlUp; uniform vec3 hlLight; uniform float hlApart; uniform vec2 hlLamps; uniform vec2 hlBody;\n';
 const BEAM = /* glsl */ `
 #ifdef RE_Direct
 if ( hlLight.r > 0.0 ) {
@@ -44,7 +46,7 @@ if ( hlLight.r > 0.0 ) {
     // two long narrow cones, one from each lamp, and one wide short one that finds the kerbs
     vec2 hlA = ( vec2( hlSide ) + vec2( - hlApart, hlApart ) ) / hlFore;
     float hlW = hlSide / ( hlFore + 1.5 );
-    float hlFar = dot( exp( - hlA * hlA * 26.0 ), vec2( 0.5 ) ) / ( 1.0 + hlLong * hlLong / 1900.0 );
+    float hlFar = dot( exp( - hlA * hlA * 26.0 ), hlLamps ) / ( 1.0 + hlLong * hlLong / 1900.0 );
     float hlNear = 0.6 * exp( - hlW * hlW * 1.7 ) / ( 1.0 + hlLong * hlLong / 260.0 );
     // level ground gets the whole beam, also uphill; what stands upright less, and above the lamps only a glimmer
     float hlLevel = smoothstep( 0.45, 0.9, dot( geometryNormal, hlUp ) );
@@ -143,6 +145,7 @@ export class Headlight {
     };
     const [white, red] = [this.level, Math.max(braking ? 0.35 + 0.9 * this.level : 0, 0.4 * this.level)];
     const dead = deadLamp(damage ?? null);
+    beam.hlLamps.value.set(...((apart === 0 || !dead ? [0.5, 0.5] : dead === 'left' ? [0.62, 0] : [0, 0.62]) as [number, number])); // the one that is left shines on its own side; he still sees the road
     if (white > 0) for (const p of lamps?.front ?? []) if (apart === 0 || dead !== (p.x < 0 ? 'left' : 'right')) this.points.add(spot(p), 1.6 * white, 1.5 * white, 1.27 * white);
     if (red > 0) for (const p of lamps?.rear ?? []) this.points.add(spot(p), red, red * 0.05, red * 0.03);
     this.at.set(0, LAMP_HEIGHT, lamps?.front[0]?.z ?? -front).applyQuaternion(root.quaternion).add(root.position);

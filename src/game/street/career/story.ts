@@ -2,6 +2,7 @@
 // (content/phone.json), in the order they are asked; here is only what the conditions mean and what is kept. Pure.
 import phone from '@region/content/phone.json';
 import { contactName } from '../../../core/names';
+import type { StreichNews } from '../streich';
 import type { CampNews } from '../camp';
 import type { StevieNews } from './stevie';
 
@@ -37,6 +38,8 @@ export interface When {
   raced?: number;
   /** About the bus of Stevie (stevie.ts). */
   stevie?: StevieNews;
+  /** Doorbells can be rung (`on`); the bet about them is won. */
+  streich?: 'on' | StreichNews;
   /** About his tent (../camp): it stands; he has slept in it. */
   camp?: CampNews;
   /** One of these is enough. */
@@ -78,6 +81,7 @@ export interface Facts {
   ready: boolean;
   champion: boolean;
   stevie(what: StevieNews): boolean;
+  streich?(what: 'on' | StreichNews): boolean;
   camp?(what: CampNews): boolean;
 }
 
@@ -116,7 +120,7 @@ export class Story {
     const price = w.affords === undefined ? 0 : f.price(w.affords);
     const won = f.wins.reduce((a, b) => a + b, 0);
     return (
-      least(w.raced, won + f.lost) && (w.stevie === undefined || f.stevie(w.stevie)) && (w.camp === undefined || !!f.camp?.(w.camp)) && (!w.any || w.any.some((o) => this.holds(o, f))) &&
+      least(w.raced, won + f.lost) && (w.stevie === undefined || f.stevie(w.stevie)) && (w.streich === undefined || !!f.streich?.(w.streich)) && (w.camp === undefined || !!f.camp?.(w.camp)) && (!w.any || w.any.some((o) => this.holds(o, f))) &&
       least(w.level, f.level) && least(w.wins, won) && (!w.on || (f.wins[w.on[0]! - 1] ?? 0) >= w.on[1]!) &&
       least(w.lost, f.lost) && least(w.minutes, f.minutes) && least(w.chased, f.chased) && least(w.tuned, f.tuned) && least(w.euros, f.euros) &&
       (w.affords === undefined || (price !== null && f.euros >= price && !f.owns(w.affords))) &&

@@ -16,6 +16,11 @@ export interface Blow {
   zone: Zone;
   x: number;
   z: number;
+  /** Where it was hit (world, m), and which way it was pushed (level, length 1). */
+  at: { x: number; y: number; z: number };
+  way: { x: number; z: number };
+  /** Metres between the outermost places of the contact; null = not known. */
+  spread: number | null;
   /** Collider of what was hit, to find out whose it is; null when it gave way. */
   other: number | null;
   /** A body that the game moves was in it (a rival, a patrol car, a bus), even if a wall came next. */
@@ -30,6 +35,18 @@ interface Contact {
   weight: number;
   /** Which way it pushes, level and of length 1; missing where it pushes from below or gave way. */
   way?: { x: number; z: number };
+  at?: { x: number; y: number; z: number };
+  /** The same way as the mean of all it touches (a house is many triangles), and how far apart those places are, metres. For the look only: `way` counts the strength. */
+  push?: { x: number; z: number };
+  spread?: number;
+}
+/** The vehicle slides along something. */
+export interface Rub {
+  what: What;
+  at: { x: number; y: number; z: number };
+  way: { x: number; z: number };
+  /** m/s along it. */
+  speed: number;
 }
 interface Open {
   left: number;
@@ -47,6 +64,22 @@ interface Open {
 /** The part of a level speed that goes straight against what pushes that way; all of it where no way is known. */
 const against = (x: number, z: number, way: Contact['way']): number => (way ? Math.abs(x * way.x + z * way.z) : Math.hypot(x, z));
 
+/** The place of a contact and the way it pushes the vehicle. Where none is known: the middle of the side it was pushed away from (`pushed`, any length). */
+function placeOf(car: Car, hit: Pick<Contact, 'at' | 'way' | 'push'>, pushed: { x: number; z: number }): { at: { x: number; y: number; z: number }; way: { x: number; z: number } } {
+  const p = car.body.translation();
+  const length = Math.hypot(pushed.x, pushed.z) || 1;
+  let way = hit.push ?? hit.way ?? { x: pushed.x / length, z: pushed.z / length };
+  if (way.x * pushed.x + way.z * pushed.z < 0) way = { x: -way.x, z: -way.z };
+  const { half } = car.frame;
+  const h = car.heading();
+  const [s, c] = [Math.sin(h), Math.cos(h)];
+  // in the car's own axes, held to its box
+  const inside = (x: number, z: number): [number, number] => [Math.max(-half.x, Math.min(half.x, x * c - z * s)), Math.max(-half.z, Math.min(half.z, x * s + z * c))];
+  const [right, back] = hit.at ? inside(hit.at.x - p.x, hit.at.z - p.z) : inside(-way.x * 9, -way.z * 9).map((v, i) => (Math.abs(v) < [half.x, half.z][i]! ? v * 0.3 : v)) as [number, number];
+  const y = Math.max(p.y - half.y * 0.8, Math.min(p.y + half.y * 0.6, hit.at?.y ?? p.y - half.y * 0.2));
+  return { at: { x: p.x + right * c + back * s, y, z: p.z - right * s + back * c }, way };
+}
+
 export class Sense {
   private from = { x: 0, y: 0, z: 0, px: 0, pz: 0, recoveries: 0, landings: 0 };
   private open: Open | null = null;
@@ -54,6 +87,8 @@ export class Sense {
   /** Strength of the last blow: during the pause after it only a harder one counts. */
   private last = 0;
   private driving = false;
+  /** What the vehicle slides along since the last step, or null. */
+  rub: Rub | null = null;
   /** In this step a body that the game moves presses on the vehicle. */
   private pressed = false;
 
@@ -66,9 +101,9 @@ export class Sense {
   }
 
   /** Something the vehicle is about to run into gives way: `kg` as it weighs in the blow. */
-  note(what: What, kg: number, speed: number, own: number): void {
+  note(what: What, kg: number, speed: number, own: number, at?: { x: number; y: number; z: number }): void {
     if (!this.driving || (this.pause > 0 && !this.open)) return;
-    const hit: Contact = { what, mass: kg, collider: null, weight: Infinity };
+    const hit: Contact = { what, mass: kg, collider: null, weight: Infinity, ...(at && { at }) };
     const atLeast = Math.max(CRASH.bands.bump, strengthOf(0, speed, own, kg));
     if (!this.open) this.start(hit, atLeast);
     else if (atLeast > this.open.atLeast) Object.assign(this.open, { hit, atLeast });
@@ -85,6 +120,7 @@ export class Sense {
     }
     if (car instanceof Aircraft && car.hardLandings > from.landings && this.driving && !this.open) this.start({ what: 'ground', mass: null, collider: null, weight: 1 }, Math.abs(from.y));
     const flat = Math.hypot(v.x - from.x, v.z - from.z);
+    this.rub = this.driving ? this.rubbing(car, v) : null;
     if (this.driving && !this.open && (this.pause <= 0 || flat > Math.max(this.last, CRASH.bands.crash)) && (flat > CRASH.sense.touch || v.y - from.y > CRASH.sense.down)) {
       const hit = this.touching(car);
       if (hit) this.start(hit, 0, against(v.x - from.x, v.z - from.z, hit.way));
@@ -93,6 +129,7 @@ export class Sense {
       this.open.driven ||= this.pressed;
       if (hit) this.open.lost += against(v.x - from.x, v.z - from.z, hit.way);
       if (hit && hit.weight > this.open.hit.weight) this.open.hit = hit;
+      else if (hit?.at && !this.open.hit.at) Object.assign(this.open.hit, { at: hit.at, way: hit.way, push: hit.push, spread: hit.spread });
     }
     if (this.open && --this.open.left <= 0) this.finish(car, this.open);
   }
@@ -119,7 +156,18 @@ export class Sense {
     // what gave way hardly changed the speed: then the way it went tells the side
     const [ax, az] = Math.hypot(dx, dz) > 0.3 ? [dx, dz] : [-o.x, -o.z];
     const p = car.body.translation();
-    this.felt({ car, strength, speed: o.speed, band, what: o.hit.what, zone: zoneOf(ax * c - az * s, ax * s + az * c), x: p.x, z: p.z, other: o.hit.collider, driven: o.driven });
+    const { at, way } = placeOf(car, o.hit, Math.hypot(dx, dz) > 0.3 ? { x: dx, z: dz } : { x: -o.x, z: -o.z });
+    this.felt({ car, at, way, spread: o.hit.spread ?? null, strength, speed: o.speed, band, what: o.hit.what, zone: zoneOf(ax * c - az * s, ax * s + az * c), x: p.x, z: p.z, other: o.hit.collider, driven: o.driven });
+  }
+
+  /** Faster than walking and pressed against something it does not only touch: it scrapes. */
+  private rubbing(car: Car, v: { x: number; z: number }): Rub | null {
+    if (Math.hypot(v.x, v.z) < CRASH.sense.rub) return null;
+    const hit = this.touching(car);
+    if (!hit?.at) return null;
+    const { at, way } = placeOf(car, hit, { x: -v.x, z: -v.z });
+    const speed = hit.push ? Math.abs(v.x * way.z - v.z * way.x) : Math.hypot(v.x, v.z);
+    return speed < CRASH.sense.rub ? null : { what: hit.what, at, way, speed };
   }
 
   /** What presses hardest on the vehicle's body in this step. */
@@ -133,18 +181,43 @@ export class Sense {
       world.contactPairsWith(own, (other) => {
         let weight = 0;
         let way: Contact['way'];
+        let sum = 0;
+        const at = { x: 0, y: 0, z: 0 };
+        const push = { x: 0, z: 0 };
+        const [low, high] = [{ x: Infinity, z: Infinity }, { x: -Infinity, z: -Infinity }];
         world.contactPair(own, other, (m) => {
           const n = m.normal();
           const level = Math.hypot(n.x, n.z);
           if (level > 0.5) way = { x: n.x / level, z: n.z / level };
-          for (let k = 0; k < m.numContacts(); k++) weight += Math.max(m.contactImpulse(k), m.contactDist(k) < 0.02 ? 1e-3 : 0);
+          let press = 0;
+          for (let k = 0; k < m.numContacts(); k++) press += Math.max(m.contactImpulse(k), m.contactDist(k) < 0.02 ? 1e-3 : 0);
+          weight += press;
+          if (level > 0.5) {
+            push.x += n.x * press;
+            push.z += n.z * press;
+          }
+          const n2 = m.numSolverContacts();
+          for (let k = 0; k < n2 && press > 0; k++) {
+            const p = m.solverContactPoint(k);
+            if (!p) continue;
+            const w = press / n2;
+            at.x += p.x * w;
+            at.y += p.y * w;
+            at.z += p.z * w;
+            sum += w;
+            low.x = Math.min(low.x, p.x);
+            low.z = Math.min(low.z, p.z);
+            high.x = Math.max(high.x, p.x);
+            high.z = Math.max(high.z, p.z);
+          }
         });
         if (weight <= 0) return;
         const what = this.classify(other);
         if (what && other.parent()?.isKinematic()) this.pressed = true;
         if ((other.collisionGroups() >>> 16) & G_BARRIER && weight > (edge?.weight ?? 0)) edge = { weight, way };
         if (weight <= (best?.weight ?? 0)) return;
-        if (what) best = { ...what, collider: other.handle, weight, way };
+        const far = Math.hypot(push.x, push.z);
+        if (what) best = { ...what, collider: other.handle, weight, way, ...(far > 0 && { push: { x: push.x / far, z: push.z / far } }), ...(sum > 0 && { at: { x: at.x / sum, y: at.y / sum, z: at.z / sum }, spread: Math.hypot(high.x - low.x, high.z - low.z) }) };
       });
     }
     const { weight, way } = (edge ?? { weight: 0 }) as Pick<Contact, 'weight' | 'way'>;

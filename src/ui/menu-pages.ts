@@ -4,10 +4,10 @@ import courses from '@region/content/races/candidates.json';
 import type { Cheats } from '../cheats';
 import { uncovered } from '../core/explored';
 import { formatEuro } from '../core/money';
+import { isOn } from '../core/switches';
 import type { WorldApi } from '../core/types';
 import type { StreetOverview } from '../game/street';
 import type { Career } from '../game/street/career';
-import { isOn } from '../core/switches';
 import { h, show } from './dom';
 import { tabbed, type Page } from './menu-shell';
 
@@ -95,7 +95,7 @@ export function phonePage(c: PageContext): Page {
 
 export function garagePage(c: PageContext): Page {
   const list = h('div', { class: 'pm-list' });
-  const el = h('div', {}, list, h('p', { class: 'pm-hint' }, 'Aus der Garage kommt jeder Wagen wie neu. Wähl einen aus, dann zeigt dir die Karte den Weg dorthin.'));
+  const el = h('div', {}, list, h('p', { class: 'pm-hint' }, `${isOn('garageAsItIs') ? 'In der Garage springt jeder Wagen wieder an, repariert wird beim Händler.' : 'Aus der Garage kommt jeder Wagen wie neu.'} Wähl einen aus, dann zeigt dir die Karte den Weg dorthin.`));
   const draw = (): void => {
     redraw(
       list,

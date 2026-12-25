@@ -413,6 +413,7 @@ The controller raises the same actions from its own table (see "Controller").
 | `holdBreath` | Shift | arcade | `hold` in `input.aim` |
 | `map` | **M** | world | raises `map.toggle`. While the map is open it reads all keys itself (W A S D or arrows move, + / − zoom, Space or Enter sets / clears the way-point at the crosshair, Backspace clears it, Tab goes through the legend, Q / E jump to the previous / next symbol, M or Esc closes) |
 | `phone` | X | world, menu | career: takes the phone out or puts it away |
+| `again` | G | world, menu | switch `stuntJumps`: back before the last jump, at the speed the car had there; with the switch `againKey` also before a missed drift, and from a race's plate or in its first 20 s to its start, later in a race when pressed twice (`src/game/street/stunts/`, `Street.again`) |
 | `recover` | R | world | see "Physics" |
 | `camera` | V | world | on foot: from behind / through the eyes; in the car: three distances, then over the bonnet |
 | `lookBehind` | C (hold) | world | the picture shows what is behind |
@@ -466,7 +467,7 @@ rumble rules). Reading the browser's gamepads: `src/player/gamepad.ts`. `main.ts
 | Right stick | camera | camera; swings back behind the car after 1.5 s | scroll the page; map: move |
 | Cross | `sprint` (hold) | `sprint` (hold): nitro, on two wheels the sprint | `menuConfirm` / dialogue: `interact` |
 | Square | `jump` | `handbrake` | — |
-| **Triangle** | **`interact`: everything — talk, pick up, get in** | `interact` = get out | dialogue: `interact` |
+| **Triangle** | **`interact`: everything — talk, pick up, get in** | tap `interact` = get out, held 0.45 s `again` | dialogue: `interact` |
 | Circle | `decline` | `bag` | `menuBack` / dialogue: `decline` |
 | L2 / R2 | `aim` / `fire` | `brake` and reverse / `accelerate`, analogue | map: zoom out / in |
 | L1 / R1 | `toolNext` (on letting go) / `toolPrev` | `horn` / `handbrake` (second button) | `tabPrev` / `tabNext`: next tab, or next entry of the list |

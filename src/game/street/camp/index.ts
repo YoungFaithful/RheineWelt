@@ -11,7 +11,9 @@ import { setTrodden } from '../../../world/vegetation/trodden';
 import type { ListMenu } from '../../menu';
 import type { Clock } from '../clock';
 import type { Door } from '../door';
+import { isOn } from '../../../core/switches';
 import { Mark } from '../view';
+import { createWaterside, type Bank, type WatersideSave } from '../waterside';
 import { CampFire } from './fire';
 import { chair, CLOTHS, crate, disposeAll, fireRing, grill as grillModel, log, tent, TENT } from './models';
 import { facing, GOLD, Grill, hoursUntil, LAYOUT, LEVEL, nextWake, place, refusal, SIDES, SITES, tilt, wakeHour, type CampSite } from './rules';
@@ -40,6 +42,7 @@ export interface CampSave {
   golden?: number;
   /** Day of the calendar on which the neighbour last paid for a sausage. */
   sold?: number;
+  water?: WatersideSave;
 }
 
 /** What a message can wait for. */
@@ -106,6 +109,13 @@ export function createCamping(c: CampContext): Camping {
   /** Seconds the off-roader has stood, and whether its tent could open there. */
   let stood = 0;
   let level = false;
+
+  /** The bank he stands at, looked for twice a second near a camp. */
+  let shore: Bank | null = null;
+  const water = isOn('fishing') || isOn('titschen') ? createWaterside({
+    ...c, water: () => c.door()?.water?.() ?? null, hour: () => (((c.clock?.hours() ?? 12) % 24) + 24) % 24,
+    why: () => (Object.values(c.state()).some(Boolean) ? 'Gerade hast du andere Sorgen.' : null),
+  }) : null;
 
   const toast = (text: string, seconds = 5): void => events.emit('toast', { text, seconds });
   const floor = (x: number, z: number): number | null => world.standAt(x, z);
@@ -292,6 +302,14 @@ export function createCamping(c: CampContext): Camping {
     player.setCamera({ x: p.x, y, z: p.z, heading: ahead + (seat.yaw + 0.004 * Math.sin(seat.t * 0.41)) * (1 - k), pitch: seat.pitch * (1 - k) - 0.42 * k + 0.003 * breath, fov: 58 - 8 * k });
   }
 
+  /** Back from the bank. */
+  function toFire(sits: boolean): void {
+    if (!camp) return;
+    const p = place(camp.at, { x: 0.6, z: 2.4 });
+    if (near(p) > 3) (events.emit('screen.dip', {}), player.teleport(p.x, p.z, camp.at.heading));
+    if (sits) sit();
+  }
+
   function campMenu(): void {
     if (!camp) return;
     const { clock } = c;
@@ -299,6 +317,8 @@ export function createCamping(c: CampContext): Camping {
     if (no) return toast(no);
     if (clock) wake ??= wakeHour((((clock.hours() % 24) + 24) % 24), (h) => clock.sun(clock.hours() + hoursUntil(clock.hours(), h)).elevation > 0);
     const from = seat;
+    // from a pitch towards its water, from a roof tent wherever some is near
+    const down = water?.bank(camp.at.x, camp.at.z, camp.site?.id ?? 'dachzelt', camp.site ? camp.at.heading : null, 75) ?? null;
     menu.show({
       id: 'camp',
       title: camp.site?.name ?? 'Unterm Dachzelt',
@@ -310,6 +330,7 @@ export function createCamping(c: CampContext): Camping {
         { id: 'camp-sleep', label: clock ? `Schlafen bis ${wake} Uhr` : 'Schlafen', detail: 'speichert · danach Nitro voll', enabled: true, run: () => (menu.close(), sleep()) },
         ...(clock ? [{ id: 'camp-wake', label: 'Wecker stellen', detail: `steht auf ${wake} Uhr`, enabled: true, run: () => void (wake = nextWake(wake!)) }] : []),
         { id: 'camp-grill', label: 'Würstchen grillen', detail: golden ? `Bestwert: ${golden} von ${SIDES} Seiten goldbraun` : 'drei Stück, zwei Seiten, eine Taste', enabled: true, run: () => (menu.close(), startGrill()) },
+        ...(water && down ? [{ id: 'camp-water', label: 'Ans Wasser', detail: water.hint, enabled: true, run: () => (menu.close(), stand(), water.open(down, () => camp && !seat && !player.flying && toFire(from !== null))) }] : []),
         { id: 'camp-strike', label: camp?.roof ? 'Dachzelt zuklappen' : 'Zelt abbauen', detail: 'Feuer aus, alles einpacken', enabled: true, run: () => (menu.close(), strike()) },
       ],
     });
@@ -458,13 +479,17 @@ export function createCamping(c: CampContext): Camping {
 
   return {
     get seated() {
-      return seat !== null;
+      return seat !== null || !!water?.active;
     },
     update(dt, quiet) {
+      water?.update(dt, quiet);
       if ((look -= dt) <= 0) {
         look = 0.5;
         around();
         level = couldOpen();
+        const p = player.getPosition();
+        const by = water && player.mode === 'foot' ? SITES.find((s) => near(s) < 90) : undefined;
+        shore = by ? water!.bank(p.x, p.z, by.id, null, 5) : null;
       }
       const s = c.state();
       const p = player.getPosition();
@@ -489,10 +514,14 @@ export function createCamping(c: CampContext): Camping {
       pressed = false;
     },
     action(e) {
-      if (seat) return { hint: '', run: () => undefined };
+      if (seat || water?.active) return { hint: '', run: () => undefined };
       if (player.mode === 'foot' && player.vehicleInReach()) return null;
       if (camp && player.mode === 'foot' && near(camp.at) < REACH.fire) return { hint: `${e} – Lager: Feuer, Schlafen, Würstchen`, run: campMenu };
       const site = siteHere();
+      if (shore && water && (!site || camp?.site === site)) {
+        const b = shore;
+        return { hint: `${e} – ${water.hint}`, run: () => water.open(b) };
+      }
       if (!site || camp?.site === site || player.getSpeed() > 6 || (player.mode === 'car' && player.getSpeed() > 1.5)) return null;
       return { hint: `${e} – Zelt aufschlagen: ${site.name}`, run: () => pitchAt(site) };
     },
@@ -508,10 +537,11 @@ export function createCamping(c: CampContext): Camping {
     bagRows: () => (player.mode === 'car' && c.door()?.current()?.kind === SUV ? [{ id: 'camp-roof', label: 'Dachzelt aufklappen', detail: 'Feuer daneben, Aussicht inklusive', enabled: true, run: () => (menu.close(), openRoof()) }] : []),
     marks: () => SITES.map((s) => ({ id: `camp-${s.id}`, kind: 'camp' as const, name: `Zeltplatz: ${s.name}`, x: s.x, z: s.z })),
     is: (what) => (what === 'pitched' ? camp !== null : slept),
-    save: () => ({ ...(camp?.site && { site: camp.site.id }), nights, cloth, golden, sold }),
+    save: () => ({ ...(camp?.site && { site: camp.site.id }), nights, cloth, golden, sold, ...(water && { water: water.save() }) }),
     restore(raw) {
       const s = (raw && typeof raw === 'object' ? raw : {}) as CampSave;
       const num = (v: unknown, or: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : or);
+      water?.restore(s.water);
       stand();
       clearCamp();
       nights = num(s.nights, 0);
@@ -523,7 +553,7 @@ export function createCamping(c: CampContext): Camping {
       camp = site ? { site, at: frameOf(site), roof: null } : null; // built when he is near
     },
     debugState: () => ({
-      camp: camp && { site: camp.site?.id ?? null, roof: camp.roof, ...camp.at, built: !!built }, pitch: pitch?.site.id ?? null, seated: seat !== null, sleeping: night !== null, nights, wake, golden, level, stood,
+      camp: camp && { site: camp.site?.id ?? null, roof: camp.roof, ...camp.at, built: !!built }, pitch: pitch?.site.id ?? null, seated: seat !== null, sleeping: night !== null, nights, wake, golden, level, stood, shore, water: water?.debugState() ?? null,
       grill: grill && { heat: grill.rules.heat, sides: grill.rules.sides, over: grill.over },
     }),
   };

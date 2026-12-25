@@ -1,4 +1,5 @@
 // Camping, the rules without a picture: where one may pitch, when one wakes up, how a sausage is grilled.
+import sites from '@region/content/camp/sites.json';
 
 export interface CampSite {
   id: string;
@@ -11,16 +12,7 @@ export interface CampSite {
 }
 
 /** Flat, dry meadow near a track and near the water, each looked for in the world's own data. */
-export const SITES: readonly CampSite[] = [
-  { id: 'nordstrand', name: 'Unterbacher See, Nordstrand', x: 1546, z: -4906, water: 156 },
-  { id: 'suedstrand', name: 'Unterbacher See, Südstrand', x: 860, z: -4610, water: 10 },
-  { id: 'himmelgeist', name: 'Himmelgeister Rheinbogen', x: -4715, z: -2145, water: 259 },
-  { id: 'itterdamm', name: 'Itterdamm, Himmelgeist', x: -3000, z: -495, water: 122 },
-  { id: 'kaempe', name: 'Rheinufer in Benrath', x: -760, z: 140, water: 293 },
-  { id: 'faehre', name: 'An der Fähre, Urdenbach', x: -1085, z: 2495, water: 283 },
-  { id: 'volmerswerth', name: 'Rheinwiese Volmerswerth', x: -7865, z: -3625, water: 142 },
-  { id: 'loerick', name: 'Rheinwiese Lörick', x: -9520, z: -11520, water: 53 },
-];
+export const SITES: readonly CampSite[] = sites;
 
 /** Heading of the camp's own frame: its −z looks at the water. */
 export const facing = (s: CampSite): number => (-s.water * Math.PI) / 180;

@@ -61,6 +61,26 @@ const DEFAULTS = {
   mapFog: PLAYER,
   /** Crashes: damage by stages, repair, fences and lamps that give way, pushed cars (src/crash/). */
   crash: PLAYER,
+  /** Dents one can see from 20 km/h on, worked out from the blow and not from the health lost (src/crash/look.ts); needs `crash`, like the ones below. */
+  clearDents: PLAYER,
+  /** Touching a rival in a race is heard, seen and felt, and he knocks the player's car away less (src/game/street/races/contact.ts). */
+  rivalContact: PLAYER,
+  /** Sparks, chips of paint, crumbs of glass and dust where a car hits something (src/crash/burst.ts): at most 220 pieces and 24 clouds. */
+  crashSparks: PLAYER,
+  /** A crash sounds in layers by its strength, and the car scrapes along walls (src/crash/noise.ts). */
+  crashSound: PLAYER,
+  /** Crashes: the picture tilts for a moment and the nose dips, the headlight on the side that was hit goes out, thin smoke comes earlier (src/crash/index.ts). */
+  crashFeel: PLAYER,
+  /** The garage gives a car back as it is, only running again: dents and damage are the dealer's business, for money (src/game/street/index.ts). */
+  garageAsItIs: false, // not seen in the game yet
+  /** Dents where the blow landed: a hollow from a post, a corner pressed flat by a wall, instead of a whole side pushed in evenly (`marks` in src/crash/look.ts); needs `clearDents`. */
+  dentPlace: PLAYER,
+  /** Lamps and signs that were hit too slowly to fall stand askew (src/crash/lean.ts). */
+  leaningPosts: false, // not seen in the game yet
+  /** Windows next to a hard blow break out; the windscreen cracks. */
+  crashGlass: PLAYER,
+  /** The bumper hangs down on the side that was hit. */
+  looseBumper: PLAYER,
   /** Recorded sounds of the world: steps, engine, tyres, horn. */
   worldSounds: true,
   /** Christmas markets: Benrath, later the old town (content/market/places.json of the region). */
@@ -93,6 +113,10 @@ const DEFAULTS = {
   motorwayRaces: false,
   /** Camping by the Rhine and at Unterbacher See, and in the roof tent of the big off-roader (src/game/street/camp/); needs `street`. */
   camping: PLAYER,
+  /** Fishing at the water beside the camps, with an album (src/game/street/waterside/); needs `camping`. */
+  fishing: PLAYER,
+  /** Skipping stones at the same banks (src/game/street/waterside/); needs `camping`. */
+  titschen: PLAYER,
   /** Four levels of races, the first one open at the start (src/game/street/career/); needs `street`. */
   career: PLAYER,
   /** On foot one wades into shallow water and swims in deep water; cars go under slowly and are pulled out (src/water/). Off: water is a slippery floor. */
@@ -109,8 +133,12 @@ const DEFAULTS = {
   heliRotor: PLAYER,
   /** Dust, powder snow and spray under a rotor near the ground (src/vehicles/air/rotor-wind.ts). */
   rotorWind: PLAYER,
+  /** The helicopter's winch: hooks parked cars and containers, carries them and sets them down (src/vehicles/air/winch.ts); needs `fliegen`. */
+  winch: false,
   /** The current of the Rhine and the brooks: carries swimmers, boats and cars in the water (src/water/stream.ts). */
   current: PLAYER,
+  /** On foot: ring a doorbell and be gone before somebody looks (src/game/street/streich/); needs `street` and the detailed houses. */
+  klingelstreich: PLAYER,
   /** The paint shop "Zweiter Anstrich"; needs `blaulicht` too. */
   paintShop: PLAYER,
   /** The plate with the name of the district and quarter one comes into (src/ui/district/). */
@@ -128,6 +156,12 @@ const DEFAULTS = {
   kerbs: PLAYER,
   /** The water near the eye shows its current, shallow edges, a line of foam and the banks mirrored in it (src/water/river-map.ts, src/world/surfaces.ts). */
   riverLook: PLAYER,
+  /** Real jumps: a moment of slow motion, a side view, a plate with distance, air time and height, the best one per place, ten marked
+   *  places, and the key "again" (G) that puts the car back before the ramp (src/game/street/stunts/); needs `street`.
+   *  Slow motion and side view are off by themselves where the computer asks for reduced motion. */
+  stuntJumps: PLAYER,
+  /** The key "again" also before a missed drift and to the start of a race. Off: nobody has seen it in the game yet. Needs `stuntJumps`. */
+  againKey: false,
   /** Shows and measures what each picture costs, by system (docs/dev/perf.md). */
   perf: false,
 };
@@ -139,7 +173,7 @@ function fromAddress(key: 'on' | 'off' | 'only'): string[] {
 }
 
 /** A part that cannot work without another: turning the other off turns it off too, unless the address asks for it by name. */
-const NEEDS: Partial<Record<SwitchName, SwitchName>> = { signs: 'streetKit', signals: 'streetKit', parkedCars: 'streetKit', graves: 'streetKit', unkraut: 'streetKit', graffiti: 'streetKit', paintShop: 'blaulicht', skyline: 'overview' };
+const NEEDS: Partial<Record<SwitchName, SwitchName>> = { signs: 'streetKit', signals: 'streetKit', parkedCars: 'streetKit', graves: 'streetKit', unkraut: 'streetKit', graffiti: 'streetKit', paintShop: 'blaulicht', skyline: 'overview', dentPlace: 'clearDents', crashGlass: 'dentPlace', looseBumper: 'dentPlace', stuntJumps: 'street', againKey: 'stuntJumps', winch: 'fliegen' };
 
 const state: Record<string, boolean> = { ...DEFAULTS };
 if (search?.has('only')) for (const name of Object.keys(state)) state[name] = fromAddress('only').includes(name);

@@ -1,5 +1,5 @@
 {
-  "sense": { "touch": 0.6, "down": 2.5, "window": 4, "pause": 0.35, "behind": 1.5 },
+  "sense": { "touch": 0.6, "down": 2.5, "window": 4, "pause": 0.35, "behind": 1.5, "rub": 2.5 },
   "bands": { "bump": 0.9, "crash": 3, "heavy": 8 },
   "damage": { "perStrength": 0.287, "power": 1.5, "mostPerHit": 58, "bumpMost": 5, "scratch": 1, "normalMass": 1200 },
   "driven": { "most": 0.3, "spare": 0.6 },

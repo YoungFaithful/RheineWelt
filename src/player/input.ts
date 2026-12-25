@@ -66,6 +66,7 @@ export const ACTIONS: Record<ActionName, Binding> = {
   lift: { keys: ['Space'], in: ['world'] },
   sink: { keys: ['ShiftLeft', 'ShiftRight'], in: ['world'] },
   phone: { keys: ['KeyX'], in: ['world', 'menu'] }, // in a list: puts it away again
+  again: { keys: ['KeyG'], in: ['world', 'menu'] }, // stunt jumps, races; in a list: the plate of a race that is over
   tabPrev: { keys: [] }, // L1 / R1 in a menu
   tabNext: { keys: [] },
 };

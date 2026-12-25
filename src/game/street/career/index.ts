@@ -7,6 +7,7 @@ import { kindOf } from '../../../vehicles/kinds';
 import { priceOf } from '../catalogue';
 import { TYPE_NAMES, type RaceDef } from '../races/rules';
 import { districtOf, finaleOf, JOB_PAY, levelsOf, prizeOn, reached, shaped, TOP_LEVEL, WINS, winsOn, type CareerLevel, type Results } from './rules';
+import type { StreichNews } from '../streich';
 import type { CampNews } from '../camp';
 import type { StevieNews } from './stevie';
 import { Story, type Facts, type Sms } from './story';
@@ -28,6 +29,8 @@ export interface CareerContext {
   known?(x: number, z: number): boolean;
   /** Stevie's bus (stevie.ts). */
   stevie?(): { readonly riding: boolean; is(what: StevieNews): boolean; asked(): void } | null;
+  /** The bet about the doorbells (streich/); null: there are none to ring. */
+  streich?(): { is(what: StreichNews): boolean } | null;
   /** The tent (../camp). */
   camp?(what: CampNews): boolean;
 }
@@ -124,6 +127,7 @@ export function createCareer(c: CareerContext): Career | null {
     level, wins: wins(), lost, chased, minutes: seconds / 60, tuned: c.tuned(), euros: c.money() / 100,
     owns: (kind) => c.owned().includes(kind), price: (kind) => priceOf(kindOf(kind)), job: c.job,
     ready, champion: champion(), stevie: (what) => c.stevie?.()?.is(what) ?? false, camp: (what) => c.camp?.(what) ?? false,
+    streich: (what) => { const s = c.streich?.(); return !!s && (what === 'on' || s.is(what)); },
   });
 
   /**

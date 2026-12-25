@@ -295,6 +295,18 @@ export class Race {
     } else if (this.series > 0 && (this.straight += dt) > DRIFT.hold) this.bank();
   }
 
+  /** For going back a few seconds (a missed drift): what was banked since then is taken back, the clock and the rivals run on. */
+  keep(): () => void {
+    const { points, s } = this;
+    return () => {
+      this.s = s;
+      if (this.def.type !== 'drift') return;
+      this.points = points;
+      this.series = this.seriesFor = this.straight = 0;
+      this.factor = 1;
+    };
+  }
+
   private bank(): void {
     if (this.series < 1) return;
     this.points += Math.round(this.series);

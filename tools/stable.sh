@@ -28,8 +28,10 @@ fi
 # far view and sounds are no longer links in git: they come from this checkout's own links, as files. A tag from
 # before that still brings its links and keeps them (copying over a link would write into the folder behind it)
 [ -e "$S/src.new/public/overview" ] || [ ! -d "$ROOT/public/overview" ] || rsync -aL "$ROOT/public/overview/" "$S/src.new/public/overview/"
+[ -e "$S/src.new/public/overview" ] || echo "WARNING: no public/overview in this checkout - this build has no far view of the city"
 mkdir -p "$S/src.new/public/audio"
 [ -e "$S/src.new/public/audio/world" ] || [ ! -d "$ROOT/public/audio/world" ] || rsync -aL "$ROOT/public/audio/world/" "$S/src.new/public/audio/world/"
+[ -e "$S/src.new/public/audio/world" ] || echo "WARNING: no public/audio/world in this checkout - this build has no sounds of the world"
 (cd "$S/src.new" && VITE_NAMES=real VITE_PRIVATE_RADIO=1 node_modules/.bin/vite build --outDir "$S/dist.new" --emptyOutDir >"$S/build.log" 2>&1) || { tail -20 "$S/build.log"; exit 1; }
 # the larger world behind the switch fullWorld: a frozen folder that never changes, so a link is enough
 # the larger world around the centre: the newest frozen copy; FULL_WORLD=<folder> picks another (the copy before it is the way back)
@@ -52,7 +54,10 @@ FULL=${FULL_WORLD:-$HOME/game-world-full-stable-6}
 # city-3g is 3f with the Dreischeibenhaus and the Schauspielhaus (tile -12_-18: the tunnel boxes are out of the theatre's ground floor; a later bake of that tile's bridges brings them back) (since playable-76); 3f is the way back
 # city-3o is 3n with the headroom addition in tunnels and underpasses (game-world-city-3n-tunnels, 138 files) and, laid after it, the landmark roofs made solid for landing (tools/bake/landmarks/roofs.py --lay, 14 collision files) (since playable-98); 3n is the way back
 # city-3p is 3o with the A46 left lane freed in squares -14_-6 and -14_-7 (game-world-city-3o-a46, 4 files) (since playable-101); 3o is the way back
-CITY=${CITY_WORLD:-$HOME/game-world-city-3p}
+# city-3r is 3p joined with the first motorway squares (tools/mix_world.py --centre <3p> --around <motorway part>; 891 squares
+# with the south) (since playable-109); 3p is the way back. Its traffic lanes are added further down (finish.sh)
+CITY=${CITY_WORLD:-$HOME/game-world-city-3r}
+[ -f "$CITY/manifest.json" ] || [ "$CITY" = none ] || CITY=$HOME/game-world-city-3p
 [ -f "$CITY/manifest.json" ] || [ "$CITY" = none ] || CITY=$HOME/game-world-city-3o
 [ -f "$CITY/manifest.json" ] || [ "$CITY" = none ] || CITY=$HOME/game-world-city-3n
 [ -f "$CITY/manifest.json" ] || [ "$CITY" = none ] || CITY=$HOME/game-world-city-3m
@@ -118,6 +123,17 @@ if [ -f "$FULL/manifest.json" ]; then
       echo "sign facts: $(du -sh "$J/full/signs" | cut -f1)"
     else
       echo "sign facts not written:"; tail -3 "$S/signs.log"; rm -rf "$J/full/signs"
+    fi
+  fi
+  # a city world with motorway squares: the lanes for their traffic and the bake's commit (tools/bake/motorway/finish.sh).
+  # MOTORWAY_PART=<folder> is the motorway part that was joined into it; the default lies in the tools' data folder
+  if grep -q '"motorwayBuild"' "$CITY/manifest.json" 2>/dev/null; then
+    eval "$(cd "$ROOT" && node tools/paths.mjs --sh 2>/dev/null | grep '^GAME_DATA=')"
+    PART=${MOTORWAY_PART:-${GAME_DATA:-$ROOT/data}/motorways/pilot-package}
+    if [ -f "$PART/alignment.json" ] && [ -f "$S/src.new/tools/bake/motorway/finish.sh" ] && sh "$S/src.new/tools/bake/motorway/finish.sh" "$J/full" "$PART" >"$S/motorway.log" 2>&1; then
+      echo "motorway lanes: $(tail -1 "$S/motorway.log")"
+    else
+      echo "WARNING: the city world has motorway squares, but their traffic lanes were not written (MOTORWAY_PART=$PART):"; tail -3 "$S/motorway.log" 2>/dev/null
     fi
   fi
   ln -s "$J/full" "$S/dist.new/world-full"

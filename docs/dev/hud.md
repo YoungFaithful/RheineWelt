@@ -17,6 +17,7 @@ headings. The font face is declared as weight 400 on purpose: that makes the bro
 | near bottom centre | key cap and words (`#hint`), keys of a race (`#arcade-keys`) | `prompts.ts` |
 | bottom left | radar; above it what the police want (`#pursuit-panel`) | `pursuit.ts` |
 | left, at half height | "Neue Nachricht", sender and key, seven seconds (`#phone-plate`, switch `career`), beside `#hud` | `phone/` |
+| left, under the tracker's place | streak, points and record of the Klingelstreich, one line of news (`#streich`); what is shouted behind his back: `#streich-said`, bottom centre above the hint (switch `klingelstreich`), beside `#hud` | `src/game/street/streich/plate.ts` |
 | top centre | name of the district and quarter one enters, green for a park or wood (`#district-plate`, switch `districtPlate`), beside `#hud`, not in it | `district/` |
 | middle | countdown, lists (`#menu`), result of a race (`data-menu="race-result"`) | `arcade.ts`, `menu.ts` |
 

@@ -19,13 +19,15 @@ export function createArcade(events: Events, prompts: Prompts): HTMLElement {
   show(el, false);
 
   // ---- countdown: every number comes down hard; in a race "Los!" flies off after the last one
-  let counting: number | null = null;
+  let counting: number | string | null = null;
   let world = false;
-  const countdown = (n: number | null): void => {
+  let started = false; // it was a start that was counted, not hops
+  const countdown = (n: number | string | null, start = true): void => {
     if (n === counting) return;
-    const go = n === null && counting !== null && world;
+    const go = n === null && counting !== null && world && started;
+    started = start;
     counting = n;
-    el.classList.toggle('counting', n !== null);
+    el.classList.toggle('counting', n !== null && start);
     for (const a of count.getAnimations()) a.cancel();
     count.textContent = n === null ? (go ? 'Los!' : '') : String(n);
     show(count, n !== null || go);
@@ -35,12 +37,12 @@ export function createArcade(events: Events, prompts: Prompts): HTMLElement {
 
   events.on('arcade.start', (a) => {
     world = a.world === true;
-    countdown(null);
+    countdown(null, false);
     show(count, false);
     name.textContent = a.name;
     rule.textContent = a.rule;
     keys.replaceChildren(...a.keys.map(() => h('span')));
-    a.keys.forEach((k, i) => prompts.write(keys.children[i] as HTMLElement, k, world ? 'foot' : 'arcade'));
+    a.keys.forEach((k, i) => prompts.write(keys.children[i] as HTMLElement, k, world ? (isOn('street') ? 'car' : 'foot') : 'arcade'));
     for (const p of [head, bars, keys, cross]) show(p, true);
     show(count, false);
     show(note, false);
@@ -48,7 +50,8 @@ export function createArcade(events: Events, prompts: Prompts): HTMLElement {
   });
 
   events.on('arcade.state', (s) => {
-    countdown(s.countdown);
+    if (s.countdown === null && s.big !== undefined) countdown(s.big, false);
+    else countdown(s.countdown);
     const dark = s.cover.toFixed(3);
     if (cover.style.opacity !== dark) cover.style.opacity = dark;
     show(cross, s.crosshair && s.countdown === null);

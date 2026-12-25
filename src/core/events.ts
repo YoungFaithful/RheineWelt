@@ -26,6 +26,8 @@ export interface MenuRow {
 export interface ArcadeState {
   /** Seconds until it starts, or null while playing. */
   countdown: number | null;
+  /** Large in the middle while it is there: hops of a stone, the moment to strike. */
+  big?: string;
   score: number;
   /** Tries left in this round (pellets), and out of how many. */
   left: number;
@@ -133,8 +135,18 @@ export interface GameEvents {
    * that the game moves was in it (a rival, a patrol car, a bus).
    */
   'vehicle.crash': { vehicle: string; driven: boolean; strength: number; band: 'bump' | 'crash' | 'heavy'; what: string; zone: 'front' | 'rear' | 'left' | 'right'; street: boolean; x: number; z: number };
+  /** A real jump of the player's vehicle is over (src/game/street/stunts/). `best` = the furthest one at this place so far. */
+  'stunt.jump': { place: string; distance: number; time: number; height: number; clean: boolean; best: boolean };
   /** Crash: the damage of the player's vehicle reached another stage (0 = none … 6 = the engine is dead). */
   'vehicle.damage': { stage: number; total: number };
+
+  /** Winch (src/vehicles/air/winch.ts): a load hangs on the helicopter's hook. */
+  'winch.hooked': { load: string; kind: string };
+  /**
+   * Winch: a load that was let go lies still. `kind` = 'container' or a vehicle's kind, `fell` = its fastest m/s on the way
+   * down, `place` = the marked place it lies in (`winch.place(id, …)`, for a job), or null.
+   */
+  'winch.set_down': { load: string; kind: string; x: number; y: number; z: number; fell: number; place: string | null };
 
   // ---- game (Game) -> interface
   /** The action E would do right now, or null for none. */
@@ -153,7 +165,7 @@ export interface GameEvents {
 
   // ---- maps
   /** Game: people and shops the maps show; raised again when that changes. `type` = kind of business (src/core/names.ts). */
-  'map.marks': { marks: { id: string; kind: 'shop' | 'garage' | 'dealer' | 'tuner' | 'race' | 'delivery' | 'taxi' | 'ambulance' | 'line' | 'flucht' | 'air' | 'camp'; name: string; type?: string; x: number; z: number }[] };
+  'map.marks': { marks: { id: string; kind: 'shop' | 'garage' | 'dealer' | 'tuner' | 'race' | 'delivery' | 'taxi' | 'ambulance' | 'line' | 'flucht' | 'air' | 'camp' | 'jump'; name: string; type?: string; x: number; z: number }[] };
   /** Interface: the player set a way-point, or cleared or reached it (null). Without a goal the arrows on the road lead there. */
   'waypoint.changed': { target: { x: number; z: number } | null };
 
@@ -228,6 +240,8 @@ export interface GameEvents {
   /** Career (src/game/street/career/): a message has come to the phone; one was read or the save was loaded. `unread` = how many wait. */
   'phone.message': { from: string; text: string; unread: number };
   'phone.read': { unread: number };
+  /** Klingelstreich (src/game/street/streich/): what its plate shows; `left` = share of the time the streak still lives, `said` = shouted behind his back. null = nothing. */
+  'streich.view': { view: { streak: number; points: number; best: number; left: number; note: string; tone: 'wait' | 'good' | 'bad'; said: string | null } | null };
   /** The course of the race that runs, for both maps: corner points along the roads from start to finish (a circuit: one lap). null = no race. */
   'map.course': { points: { x: number; z: number }[] | null };
 }

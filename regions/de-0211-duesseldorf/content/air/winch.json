@@ -1,0 +1,8 @@
+{
+  "containers": [
+    { "id": "hafen", "x": -8840, "z": -7266, "nose": 90 },
+    { "id": "oberkassel", "x": -7015, "z": -8985, "nose": 30 },
+    { "id": "himmelgeist", "x": -4028, "z": -2140, "nose": 0 }
+  ],
+  "zones": []
+}

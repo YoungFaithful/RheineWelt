@@ -26,7 +26,7 @@ import { soundOf } from '../vehicles/sounds';
 import { TwoWheeler } from '../vehicles/two-wheeler';
 import type { VehicleView } from '../vehicles/view';
 import { Water } from '../vehicles/water';
-import { isLevelGround, yawQuat, type Car, type CarControls, type Pose } from './car';
+import { isLevelGround, yawQuat, type Car, type CarControls, type CarMoment, type Pose } from './car';
 import { Fleet, MOST_CARS, type ParkedCar } from './fleet';
 import { floorNear } from './floor';
 import { beep } from './horn';
@@ -142,6 +142,8 @@ export class Player implements PlayerApi {
   private newAir: () => Flying | null;
   private air: Flying | null = null;
   private isSolid: PlayerOptions['isSolid'];
+  /** The helicopter's winch (src/vehicles/air/hoist.ts): around every physics step. */
+  hoist: { before(dt: number): void; after(): void; readonly winch: { action(key: string): { hint: string; run: () => void } | null } } | null = null;
   private carLift = 0;
   private walkerLift = 0;
   private roads: RoadApi | null = null;
@@ -205,6 +207,8 @@ export class Player implements PlayerApi {
   private worldFov: number;
   /** The free-roam game: how much more the camera shows speed. 0 = as always, 1 = a racing game, 2 = nitro blows. */
   rush = 0;
+  /** Moves the camera after it got its place behind the car (the side view of a jump, src/game/street/stunts/). */
+  shot: ((camera: THREE.PerspectiveCamera, car: THREE.Vector3) => void) | null = null;
   private rushNow = 0;
   private rushTime = 0;
   /** The computer asks for calm pictures. */
@@ -668,7 +672,9 @@ export class Player implements PlayerApi {
     if (!settle) this.wet.boats(this.mode === 'car' ? car.position() : walker.curr, dt);
     if (!settle) this.air?.update(this.mode === 'car' ? car.position() : walker.curr, this.mode === 'car' ? car : null, dt);
     this.watcher?.before(car, this.mode === 'car' && !settle);
+    if (!settle) this.hoist?.before(dt);
     this.physics.step();
+    this.hoist?.after();
     this.watcher?.after(car);
     this.fleet.after(dt);
     this.steps++;
@@ -878,6 +884,7 @@ export class Player implements PlayerApi {
       this.lastCarHeading = heading;
     }
     if (this.pose) this.applyPose(this.pose);
+    else if (this.mode === 'car' && !this.cam.firstPerson()) this.shot?.(this.cam.camera, g.position);
 
     if (this.running) {
       this.events.emit('player.moved', { ...this.pos, floor: this.mode === 'car' ? cy - car.rideHeight : wy, ...(this.mode === 'car' && { movement: MOVES[this.kind.group] }), heading: this.getHeading(), view: this.cam.yaw, speed: this.getSpeed(), mode: this.mode, car: { x: curr.x, z: curr.z, heading: car.heading() } });
@@ -1105,6 +1112,21 @@ export class Player implements PlayerApi {
     }
     if (heading !== undefined) this.cam.yaw = heading;
     this.render(1, 0, true);
+  }
+
+  /** Back to an earlier moment of the drive in this vehicle of his, at the speed it had then; he gets in again if he came off it. */
+  rewind(id: string, m: CarMoment): boolean {
+    if (!this.running || this.frozen || this.arcade || !this.enterCar(id) || !this.car) return false;
+    this.settleSlip();
+    this.landing = null;
+    this.secure?.(m.at.x, m.at.z);
+    this.car.goBack(m);
+    this.lastCarHeading = this.car.heading();
+    this.car.safe = { x: m.at.x, z: m.at.z, heading: this.lastCarHeading, y: m.at.y - this.car.rideHeight };
+    this.carTrail = [];
+    this.cam.yaw = this.lastCarHeading;
+    this.render(1, 0, true);
+    return true;
   }
 
   setRunFactor(factor: number): void {

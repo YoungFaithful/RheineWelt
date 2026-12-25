@@ -15,6 +15,7 @@ import { shapeOf } from '../traffic/shapes';
 import type { Vehicle } from '../traffic/sim';
 import type { World } from '../world/world';
 import type { Dents } from './dents';
+import { looksAfter } from './look';
 import { CRASH, type Damage, type What, hurt, sideTo, strengthOf } from './rules';
 
 /** Of so many cars that were hit the dents are remembered for `wreckOf`. */
@@ -125,12 +126,23 @@ export class PushedCars {
     void this.draw(item);
   }
 
-  private dent(item: Pushed, from: { x: number; z: number }, strength: number): void {
+  /** `place`: where it was hit and which way it was pushed (world), when that is known. */
+  private dent(item: Pushed, from: { x: number; z: number }, strength: number, place?: { at: { x: number; z: number }; way: { x: number; z: number } }): void {
     const { position: p, rotation: r } = item.pose;
     const h = 2 * Math.atan2(r.y, r.w);
     const [dx, dz] = [from.x - p.x, from.z - p.z];
     const [x, z] = [dx * Math.cos(h) - dz * Math.sin(h), dx * Math.sin(h) + dz * Math.cos(h) - item.mid];
-    item.damage = hurt(item.damage, { zone: sideTo(x, z, item.half.x, item.half.z), strength, what: 'car', mass: item.mass, mortal: false });
+    const zone = sideTo(x, z, item.half.x, item.half.z);
+    const { half } = item;
+    const turn = (vx: number, vz: number) => ({ x: vx * Math.cos(h) - vz * Math.sin(h), z: vx * Math.sin(h) + vz * Math.cos(h) });
+    let [at, way] = place ? [turn(place.at.x - p.x, place.at.z - p.z), turn(place.way.x, place.way.z)] : [null, null];
+    if (!at || !way) {
+      // it is only about to be hit: square to that side, where the other one comes nearest
+      at = { x: Math.max(-half.x, Math.min(half.x, x)), z: Math.max(-half.z, Math.min(half.z, z)) + item.mid };
+      way = { front: { x: 0, z: 1 }, rear: { x: 0, z: -1 }, left: { x: 1, z: 0 }, right: { x: -1, z: 0 } }[zone];
+    }
+    const blow = { zone, strength, what: 'car', mass: item.mass, at, way, half } as const;
+    item.damage = looksAfter(item.damage, hurt(item.damage, { ...blow, mortal: false }), blow);
     this.wrecks.delete(item.id);
     this.wrecks.set(item.id, item.damage);
     if (this.wrecks.size > MOST_WRECKS) this.wrecks.delete(this.wrecks.keys().next().value!);
@@ -209,7 +221,7 @@ export class PushedCars {
   }
 
   /** Hit again while it lies about. */
-  again(at: { x: number; z: number }, strength: number): void {
+  again(at: { x: number; z: number }, strength: number, place?: Parameters<PushedCars['dent']>[3]): void {
     let best: Pushed | null = null;
     let near = 4;
     for (const item of this.list.values()) {
@@ -217,7 +229,7 @@ export class PushedCars {
       if (d < near) [best, near] = [item, d];
     }
     if (!best) return;
-    this.dent(best, at, strength);
+    this.dent(best, at, strength, place);
     if (!best.vehicle) best.noise = CRASH.pushed.alarm;
   }
 

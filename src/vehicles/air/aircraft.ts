@@ -170,12 +170,6 @@ export abstract class Aircraft extends Car {
     return -Math.asin(clamp(2 * (q.x * q.y + q.w * q.z), -1, 1));
   }
 
-  /** The middle of the body where it last stood. */
-  rest(): { x: number; y: number; z: number } {
-    const { x, z, y } = this.safe;
-    return { x, z, y: (y ?? this.groundAt(x, z) ?? 0) + this.rideHeight };
-  }
-
   protected override updateLean(): void {
     /* the body itself tilts */
   }
@@ -190,5 +184,5 @@ export abstract class Aircraft extends Car {
   }
 }
 
-/** Where a vehicle is put back after loading: one in the air stands where it last stood on the ground. */
-export const restOf = (car: Car): { x: number; y: number; z: number } => (car instanceof Aircraft && car.airborne() ? car.rest() : car.position());
+/** Where a vehicle is put back after loading: one in the air, or on the hook, stands where it last stood on the ground. */
+export const restOf = (car: Car): { x: number; y: number; z: number } => (car.hangs || (car instanceof Aircraft && car.airborne()) ? car.lastRest() : car.position());

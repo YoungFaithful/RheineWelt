@@ -49,6 +49,9 @@ export interface Game extends Updatable {
   readonly bagRows: (() => MenuItem)[];
   /** The free-roam game (garage, dealers, races); null behind its switch. */
   readonly street: Street | null;
+  /** More marks for the maps; `tellMarks` after one has changed. */
+  readonly moreMarks: (() => GameEvents['map.marks']['marks'])[];
+  tellMarks(): void;
   /** Shows a list in the style of the bag, instead of one that is open. False while something else has the player. */
   openList(spec: MenuSpec): boolean;
   closeList(): void;
@@ -90,6 +93,8 @@ export function createGame(ctx: GameContext): Game {
 
   // ---------------------------------------------------------------- telling the others
   let toldStreet = -1;
+  /** Marks of parts that are made after the game (the jump places). */
+  const moreMarks: (() => GameEvents['map.marks']['marks'])[] = [];
 
   /** For the maps: the shops and the places of the free-roam game. */
   function tellMarks(): void {
@@ -100,6 +105,7 @@ export function createGame(ctx: GameContext): Game {
     }
     if (street) marks.push(...street.marks());
     if (isOn('fliegen')) marks.push(...standMarks());
+    for (const more of moreMarks) marks.push(...more());
     events.emit('map.marks', { marks });
   }
 
@@ -257,7 +263,7 @@ export function createGame(ctx: GameContext): Game {
   // ---------------------------------------------------------------- the E key
   function currentAction(): Action | null {
     const e = prompt('interact');
-    if (player.flying) return street?.inCab() ? street.action(e) : null;
+    if (player.flying) return street?.inCab() ? street.action(e) : (player.hoist?.winch.action(e) ?? null);
     const police = blaulicht?.action(e);
     if (police) return police;
     const streets = street?.action(e);
@@ -407,6 +413,8 @@ export function createGame(ctx: GameContext): Game {
       if (sinceSave > SAVE_EVERY) commit();
     },
     bagRows,
+    moreMarks,
+    tellMarks,
     street,
     openList(spec) {
       menu.close();

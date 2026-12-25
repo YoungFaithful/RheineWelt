@@ -7,6 +7,7 @@ import { phaseAt, SignalPlan, type Arm } from '../../signals/plan';
 import type { Cheats } from '../../cheats';
 import type { Player } from '../../player/player';
 import type { Obstacle } from './races/rival';
+import type { Touch } from '../../crash';
 import { setRoofTent, type RoofTent } from '../../vehicles/roof-tent';
 import { darkGlass, repaint } from './view';
 
@@ -32,7 +33,7 @@ export interface Door {
   /** The car the player drives has no wheel on the ground. */
   air(): boolean;
   /** The crash system (switch `crash`) when it runs: then it counts the damage, shows it and weakens the car; null: the mode's own wear does. */
-  wear: { health(id: string): number; restore(id: string): boolean; setSpared(on: boolean): void; adopt?(worldId: string, newId: string): number } | null;
+  wear: { health(id: string): number; restore(id: string): boolean; setSpared(on: boolean): void; adopt?(worldId: string, newId: string): number; touched?(t: Touch): void; marred?(id: string): boolean; revive?(id: string, least: number): void; snapshot?(id: string): () => void } | null;
   /** Factor on the engine's pull: 0 = dead, 1 = as built, more = tuned or nitro. */
   setPower(id: string, power: number): void;
   /** The blue light of the vehicle he sits in, if it has one; off: of all of his. */
@@ -82,6 +83,8 @@ export interface Door {
   lamp?(x: number, z: number, heading: number): { id: unknown; before: number; red: boolean } | null;
   /** The tent on the roof of the big off-roader; opens only when it stands. False = it has none, or it moves. */
   roofTent?(id: string, state: RoofTent): boolean;
+  /** The water of the map. */
+  water?(): { at(x: number, z: number): boolean; current(x: number, z: number): { x: number; z: number } };
   /** How hard it rains now, 0 … 1. */
   rain?(): number;
   /** The clock has jumped so many hours ahead: the weather catches up at once. */
@@ -274,6 +277,7 @@ export function doorFor(player: Player, cheats: Cheats, traffic: () => TrafficDo
       const car = find(id)?.car;
       return !!car && setRoofTent(car, state);
     },
+    water: () => player.waters(),
     rain: () => sky.getWeather().rain ?? 0,
     passHours: (hours) => sky.skip?.(hours),
     setRivals(list) {

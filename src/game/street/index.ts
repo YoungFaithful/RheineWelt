@@ -2,7 +2,7 @@
 // and mend them, wear and tear, and races that start where one drives up to them. Everything here hangs
 // on Game through a handful of calls; an error inside switches the part off instead of stopping the game.
 import type * as THREE from 'three';
-import { prompt } from '../../core/actions';
+import { KEY_LABELS, prompt } from '../../core/actions';
 import type { Events, GameEvents } from '../../core/events';
 import type { Models } from '../../core/models';
 import { formatEuro, toCents } from '../../core/money';
@@ -24,9 +24,11 @@ import { createJobs, type Jobs, type JobsSave } from './jobs';
 import { payBy } from './jobs/pay';
 import { createCareer, type Career, type CareerSave } from './career';
 import { createStevie } from './career/stevie';
+import { createStreich, type Streich } from './streich';
 import { RACES as ALL_RACES } from './races/defs';
 import { frameOf } from '../../player/car';
 import { CLOCK, KEEN, LEVEL_NAMES, TOP, levelMarks, levelOf, prizeFactor, recordKey, type Level } from './races/levels';
+import { APART, between, shareOf } from './races/contact';
 import { lanesAt, laneSide } from './races/lanes';
 import { Line, bendsOf, overlap, type Bend, type Corner } from './races/line';
 import { Rival, type Obstacle, type Pace } from './races/rival';
@@ -73,6 +75,8 @@ export interface StreetSave {
   career?: CareerSave;
   /** Days of the shifts in Stevie's bus (career/stevie.ts). */
   stevie?: unknown;
+  /** Best streak of the Klingelstreich (streich/). */
+  streich?: unknown;
   /** Where the tent stands (camp/). */
   camp?: CampSave;
 }
@@ -105,6 +109,13 @@ export interface Street {
   goal(): ReturnType<Jobs['goal']>;
   /** A race is running: other beacons and arrows stay out of the way. */
   readonly racing: boolean;
+  /**
+   * The "again" key (switch `againKey`): from the plate of a race that is over, and in the first seconds of a race, back to
+   * its start at once; later in a race only when pressed twice. False = nothing of the kind here.
+   */
+  again(): boolean;
+  /** What a running race has to take back when the car goes back to this moment; null = no race. */
+  keep(): (() => void) | null;
   /** The list of a running race in place of the bag: go on, start again, give up. */
   raceMenu(): void;
   /** Day, month, year, hour and minute of the game's calendar (switch `clock`); null without it. */
@@ -119,7 +130,7 @@ export interface Street {
   readonly jobs: Jobs;
   /** The four levels (switch `career`), or null. */
   readonly career: Career | null;
-  readonly test: { /** The pitches of the camping, on his map or not. */ camps(): { id: string; x: number; z: number }[]; start(id: string): boolean; races(): { id: string; x: number; z: number; length: number }[]; give(kind: string): void; quit(): void; /** Takes a level for a race, as its plate does. */ level(id: string, level: 1 | 2 | 3): void; /** Negative = mend. */ hit(loss: number): void; /** Sets the clock to so many seconds of play since the first afternoon. */ clock(seconds: number): void };
+  readonly test: { /** The pitches of the camping, on his map or not. */ camps(): { id: string; x: number; z: number }[]; /** Homes with a bell about a point. */ homes(x: number, z: number, r: number): { id: string; x: number; y: number; z: number; yaw: number; w: number; kind: string }[]; start(id: string): boolean; races(): { id: string; x: number; z: number; length: number }[]; give(kind: string): void; quit(): void; /** Takes a level for a race, as its plate does. */ level(id: string, level: 1 | 2 | 3): void; /** Negative = mend. */ hit(loss: number): void; /** Sets the clock to so many seconds of play since the first afternoon. */ clock(seconds: number): void };
 }
 
 interface Site {
@@ -146,12 +157,16 @@ interface Running {
   rivalKinds: string[];
   /** The car's condition when the race began (0 … 1), for a restart. */
   health: number;
+  /** Gives the car the state it had at the start; null without the crash system. */
+  asBefore: (() => void) | null;
   /** Where the player was before the start of the duel's second run, to tell a put-back from a crash. */
   moved: boolean;
 }
 
 const REACH = 7;
 const COUNT = 3.2;
+/** Seconds from "go" in which "again" starts the race anew at the first press, and between two presses later on. */
+const AGAIN = { start: 20, twice: 2.5 };
 const TAXI = 1500; // cents
 /** Rivals by tier, slowest first: kinds that exist in src/vehicles/kinds.ts. */
 const FIELD: Record<1 | 2 | 3, string[]> = { 1: ['hatch', 'mini_retro', 'saloon_80s', 'roadster'], 2: ['hatch_turbo', 'muscle_v8', 'rally_awd', 'coupe_biturbo'], 3: ['coupe_six', 'saloon_v8', 'gt_track', 'wedge_v10'] };
@@ -174,6 +189,7 @@ export function createStreet(c: StreetContext): Street | null {
   if (!isOn('street')) return null;
   const { events, world, player, wallet, menu } = c;
   const health = new Health();
+  const asItIs = isOn('garageAsItIs');
   /** The state of a vehicle, 1 = sound, 0 = dead: from the crash system when it runs, else the mode's own count. */
   const healthOf = (id: string): number => (door?.wear ? door.wear.health(id) : health.get(id));
   const mend = (id: string): void => {
@@ -194,7 +210,7 @@ export function createStreet(c: StreetContext): Street | null {
   const owned: string[] = [START.vehicle];
   const results: StreetSave['races'] = {};
   const career = createCareer({
-    events, races: ALL_RACES, results: () => results, owned: () => owned, money: () => wallet.get('money'), position: () => player.getPosition(), known: uncovered, stevie: () => stevie, camp: (what) => camp?.is(what) ?? false,
+    events, races: ALL_RACES, results: () => results, owned: () => owned, money: () => wallet.get('money'), position: () => player.getPosition(), known: uncovered, stevie: () => stevie, streich: () => streich, camp: (what) => camp?.is(what) ?? false,
     tuned: () => [...tunes.values()].reduce((n, t) => n + PART_ORDER.reduce((m, p) => m + t[p], 0), 0), job: (kind) => jobs.marks().some((m) => m.kind === kind),
   });
   const RACES = career?.races ?? ALL_RACES;
@@ -210,6 +226,10 @@ export function createStreet(c: StreetContext): Street | null {
   const stevie = career && isOn('jobLine') ? createStevie({
     ...c, door: () => door, shift: () => jobs.shift(), day: () => Math.floor((clock?.hours() ?? 0) / 24), told: () => career.phone.has('stevie'), pay: (cents, label) => earn(cents, label),
   }) : null;
+  const streich: Streich | null = createStreich({
+    ...c, pay: (cents, label) => earn(cents, label), told: (sms) => career?.phone.has(sms) ?? false,
+    hour: () => { const d = clock?.date(); return d ? d.hour + d.minute / 60 : null; },
+  });
   if (isOn('jobFlucht')) jobs.register(createFlucht({ ...c, door: () => door }));
   let lines = new Map<string, { corners: Corner[]; closed: boolean }>();
   let running: Running | null = null;
@@ -429,7 +449,9 @@ export function createStreet(c: StreetContext): Street | null {
       toast('Hier ist gerade kein Platz dafür.');
       return false;
     }
-    mend(id);
+    // the garage gets an engine going, it does not beat out dents: that is the dealer's work and costs money
+    if (asItIs && door.wear?.revive) door.wear.revive(id, 0.25);
+    else mend(id);
     toldDead = '';
     nitro.id = ''; // a full bottle
     dressed = 0;
@@ -444,19 +466,19 @@ export function createStreet(c: StreetContext): Street | null {
     menu.show({
       id: 'garage',
       title: GARAGE.name,
-      note: 'Was dir gehört, steht hier immer wieder wie neu.',
+      note: asItIs ? 'Was dir gehört, steht hier immer und springt an. Beulen macht der Händler raus.' : 'Was dir gehört, steht hier immer wieder wie neu.',
       verb: 'rausholen',
       rows: () =>
         owned.map((kind) => {
           const id = ownedId(kind);
           const h = healthOf(id);
           const out = door?.has(id) ?? false;
-          const state = !out ? 'steht in der Garage' : h <= 0 ? 'ist hin' : h < 0.995 ? `unterwegs, Zustand ${Math.round(h * 100)} %` : 'unterwegs';
+          const state = !out ? `steht in der Garage${asItIs && h < 0.995 ? `, Zustand ${Math.max(25, Math.round(h * 100))} %` : ''}` : h <= 0 ? 'ist hin' : h < 0.995 ? `unterwegs, Zustand ${Math.round(h * 100)} %` : 'unterwegs';
           return {
             id: `fetch:${kind}`, label: nameOf(kind), detail: `${wordsOf(kindOf(kind))} · ${state}`, enabled: true,
             run: () => {
               menu.close();
-              fetch(kind, site, `${nameOf(kind)}: wie neu. Los.`);
+              fetch(kind, site, !asItIs ? `${nameOf(kind)}: wie neu. Los.` : h < 0.995 ? `${nameOf(kind)}: läuft. Repariert wird beim Händler.` : `${nameOf(kind)}: Los.`);
             },
           };
         }),
@@ -548,7 +570,7 @@ export function createStreet(c: StreetContext): Street | null {
         const rows: MenuItem[] = [];
         const mine = door?.current();
         if (d.repairs && mine && Math.hypot(mine.x - site.x, mine.z - site.z) < 25) {
-          const cents = toCents(repairPrice(kindOf(mine.kind), healthOf(mine.id)));
+          const cents = toCents(repairPrice(kindOf(mine.kind), Math.min(healthOf(mine.id), door?.wear?.marred?.(mine.id) ? 0.99 : 1)));
           if (cents > 0) {
             rows.push({
               id: 'repair', label: `Reparieren: ${nameOf(mine.kind)}`, detail: `Zustand ${Math.round(healthOf(mine.id) * 100)} %`, price: cents, enabled: wallet.canPay(cents), ...(wallet.canPay(cents) ? {} : { reason: 'zu teuer' }),
@@ -746,7 +768,8 @@ export function createStreet(c: StreetContext): Street | null {
       def = { ...def, level, ...(rivals !== undefined && { rivals }), ...(def.clock && { clock: { ...def.clock, pace: def.clock.pace * CLOCK[level] } }) };
     }
     const rivalKinds = Array.from({ length: def.rivals ?? 0 }, (_, i) => (def.type === 'duel' ? field[field.length - 1]! : field[(i + 1) % field.length]!)).filter((k) => KINDS.has(k));
-    running = { def, line, race: null as unknown as Race, phase: 'count', count: COUNT, rivalKinds, moved: false, health: mine ? healthOf(mine.id) : 1 };
+    running = { def, line, race: null as unknown as Race, phase: 'count', count: COUNT, rivalKinds, moved: false, health: mine ? healthOf(mine.id) : 1, asBefore: (asItIs && mine && door.wear?.snapshot?.(mine.id)) || null };
+    askedAgain = -Infinity;
     guided = true;
     bends = bendsOf(line);
     kept?.release();
@@ -770,7 +793,7 @@ export function createStreet(c: StreetContext): Street | null {
     grid(running, 1);
     const upTo = def.motorway ? Math.ceil(running.race.total / 3) : Infinity; // not the road behind the finish
     events.emit('map.course', { points: line.points.slice(0, upTo === Infinity ? undefined : upTo + 1).filter((_, i, all) => i % 4 === 0 || i === all.length - 1).map((p) => ({ x: p.x, z: p.z })) });
-    events.emit('arcade.start', { id: def.id, name: `${TYPE_NAMES[def.type]}: ${def.name}`, rule: TYPE_RULES[def.type], keys: [`${prompt('bag')} – Menü`], world: true });
+    events.emit('arcade.start', { id: def.id, name: `${TYPE_NAMES[def.type]}: ${def.name}`, rule: TYPE_RULES[def.type], keys: [`${prompt('bag')} – Menü`, ...(isOn('againKey') ? [`${prompt('again')} – neu starten`] : [])], world: true });
     return true;
   }
 
@@ -788,13 +811,34 @@ export function createStreet(c: StreetContext): Street | null {
     plate?.();
   });
 
+  /** The race whose plate is up, for "again". */
+  let plated: RaceDef | null = null;
+  let askedAgain = -Infinity;
+  function again(): boolean {
+    if (menu.id === 'race-result' && plated && player.mode === 'car') {
+      const def = plated;
+      menu.close();
+      return begin(def);
+    }
+    const r = running;
+    if (!r?.race || menu.open || talk || player.mode !== 'car') return false;
+    if (r.phase === 'run' && r.race.time > AGAIN.start && r.race.time - askedAgain > AGAIN.twice) {
+      askedAgain = r.race.time;
+      toast(`Noch einmal ${prompt('again')}: das Rennen beginnt von vorn.`, AGAIN.twice);
+      return true;
+    }
+    if (r.phase === 'run') restart();
+    return true;
+  }
+
   /** The running race once more from its start: same level and rivals, the car as it was at the start, no plate, no fee. */
   function restart(): void {
     const r = running;
     if (!r) return;
     finish(r.race ? r.race.abandon() : { of: 1, place: null, won: false, share: 0, score: 0, text: '' }, true);
     const mine = door?.current();
-    if (mine && healthOf(mine.id) < r.health) mend(mine.id);
+    if (r.asBefore) r.asBefore();
+    else if (mine && healthOf(mine.id) < r.health) mend(mine.id);
     void begin(r.def);
   }
 
@@ -838,6 +882,7 @@ export function createStreet(c: StreetContext): Street | null {
       : [];
     const order = field.map((f, i) => `${i + 1}. ${f.name}  ${f.t === null ? 'nicht im Ziel' : clock(f.t)}`).join('\n');
     const title = result.medal ? { gold: 'Gold', silver: 'Silber', bronze: 'Bronze' }[result.medal] : result.place ? `${result.place}. Platz` : 'Nicht gewertet';
+    plated = def;
     const plate = (): void =>
       menu.show({
         id: 'race-result',
@@ -847,7 +892,7 @@ export function createStreet(c: StreetContext): Street | null {
         back: 'weiter',
         rows: () => [
           { id: 'on', label: 'Weiterfahren', detail: '', enabled: true, run: () => menu.close() },
-          { id: 'again', label: 'Nochmal', detail: 'zurück an den Start', enabled: player.mode === 'car', run: () => (menu.close(), void begin(def)) },
+          { id: 'again', label: 'Nochmal', detail: isOn('againKey') ? `zurück an den Start (Taste ${KEY_LABELS.again})` : 'zurück an den Start', enabled: player.mode === 'car', run: () => (menu.close(), void begin(def)) },
         ],
       });
     // somebody is talking to him (the officer who stopped him): the plate comes when he has finished, not on top of the talk
@@ -857,11 +902,10 @@ export function createStreet(c: StreetContext): Street | null {
 
   /**
    * A rival and the player's car touch like two cars of about the same weight. The rival runs on its line and has no
-   * body of its own in the physics, so the touch is settled here: each takes half of the speed they close with, at
-   * most `HIT.most` m/s for the player and never upwards; they are pushed apart gently; the rival is shoved off its
-   * line, loses speed and lifts off the gas.
+   * body of its own in the physics, so the touch is settled here: each takes a share of the speed they close with
+   * (`SHARE`, races/contact.ts), never upwards; they are pushed apart gently; the rival is shoved off its line, loses
+   * speed and lifts off the gas. The crash system makes it heard, seen and felt.
    */
-  const HIT = { most: 6, bounce: 0.1, apart: 3, apartMost: 0.8 };
   /** Per rival: what the player's car has taken from it in this touch (m/s), and seconds since they last overlapped. */
   const hits = new Map<string, { given: number; clear: number }>();
   /** Half the width and length of a kind's drawn body: a small car is touched where it is, not where a big one would be. */
@@ -873,7 +917,8 @@ export function createStreet(c: StreetContext): Street | null {
     const car = door?.body();
     const st = hits.get(v.id) ?? { given: 0, clear: 9 };
     hits.set(v.id, st);
-    const hit = car && Math.abs(car.y - 0.8 - (v.y ?? car.y - 0.8)) <= 2.5 ? overlap({ x: v.x, z: v.z, heading: v.heading, ...size }, car) : null;
+    const box = { x: v.x, z: v.z, heading: v.heading, ...size };
+    const hit = car && Math.abs(car.y - 0.8 - (v.y ?? car.y - 0.8)) <= 2.5 ? overlap(box, car) : null;
     if (!car || !hit) {
       if ((st.clear += dt) > 1) st.given = 0; // apart for a second: the next touch is a new one
       return;
@@ -882,11 +927,15 @@ export function createStreet(c: StreetContext): Street | null {
     const [rvx, rvz] = [-Math.sin(v.heading) * v.speed, -Math.cos(v.heading) * v.speed];
     const closing = (rvx - car.vx) * hit.nx + (rvz - car.vz) * hit.nz; // > 0: they come together along the normal (rival → player)
     // the player's share of the blow, bounded over the whole touch (it lasts several steps); the rival takes the rest, so that they close no more
-    const give = closing > 0 ? Math.min(closing * 0.5 * (1 + HIT.bounce), Math.max(0, HIT.most - st.given)) : 0;
+    const give = shareOf(closing, st.given);
     st.given += give;
     // and they come apart, gently: a little speed away from each other while they overlap, no more each step than is missing
-    const apart = Math.max(0, Math.min(HIT.apartMost, hit.depth * HIT.apart) + Math.min(0, closing));
+    const apart = Math.max(0, Math.min(APART.most, hit.depth * APART.perMetre) + Math.min(0, closing));
     car.push(hit.nx * (give + apart), hit.nz * (give + apart));
+    if (isOn('rivalContact')) {
+      const along = Math.abs((rvx - car.vx) * -hit.nz + (rvz - car.vz) * hit.nx);
+      door?.wear?.touched?.({ ...between(box, car), y: car.y, nx: hit.nx, nz: hit.nz, closing, along, other: { body: rivalCars.bodyOf(v.id), ...box } });
+    }
     const ahead = -Math.sin(v.heading) * hit.nx - Math.cos(v.heading) * hit.nz; // 1: the player is right in front of it
     const right = Math.cos(v.heading) * hit.nx - Math.sin(v.heading) * hit.nz; // 1: the player is at its right
     const rest = Math.max(0, closing - give);
@@ -994,7 +1043,7 @@ export function createStreet(c: StreetContext): Street | null {
     const h = healthOf(mine.id);
     if (riding && h <= 0 && toldDead !== mine.id) {
       toldDead = mine.id;
-      toast(owned.some((k) => ownedId(k) === mine.id) ? 'Motor hin. In deiner Garage steht er wieder wie neu (Tasche: zur Garage bringen lassen).' : 'Motor hin. Der fährt nicht mehr.', 8);
+      toast(owned.some((k) => ownedId(k) === mine.id) ? 'Motor hin. In deiner Garage springt er wieder an (Tasche: zur Garage bringen lassen).' : 'Motor hin. Der fährt nicht mehr.', 8);
       c.commit();
     }
     const kind = kindOf(mine.kind);
@@ -1110,7 +1159,7 @@ export function createStreet(c: StreetContext): Street | null {
     if (camp?.seated) return camp.action(e);
     if (cab?.driven()) return (jobs.running ? jobs.action(e) : null) ?? cab.action(e);
     const site = jobs.running ? null : siteNear(player.getPosition());
-    if (!site) return jobs.action(e) ?? camp?.action(e) ?? camp?.roofAction(e) ?? (player.mode === 'foot' && player.vehicleInReach() ? null : cab?.action(e)) ?? lootAction(e);
+    if (!site) return jobs.action(e) ?? camp?.action(e) ?? camp?.roofAction(e) ?? (player.mode === 'foot' && player.vehicleInReach() ? null : cab?.action(e)) ?? (jobs.running || player.vehicleInReach() ? null : streich?.action(e)) ?? lootAction(e);
     // at the door of a vehicle, getting in comes first
     if (player.mode === 'foot' && player.vehicleInReach()) return null;
     const slow = player.getSpeed() < 3;
@@ -1144,6 +1193,17 @@ export function createStreet(c: StreetContext): Street | null {
     },
     get racing() {
       return running !== null || jobs.running;
+    },
+    again: () => guard(again, false),
+    keep() {
+      const r = running;
+      if (!r?.race || r.phase !== 'run') return null;
+      const back = r.race.keep();
+      return () => {
+        if (running !== r) return;
+        back();
+        r.moved = true; // put somewhere, not a crash
+      };
     },
     raceMenu: () =>
       guard(() => {
@@ -1229,6 +1289,7 @@ export function createStreet(c: StreetContext): Street | null {
         for (const s of sites) s.mark.update(dt, p, !running && !jobs.running && shown(s));
         jobs.update(dt, quiet, !running);
         stevie?.update(dt, !running && !jobs.running);
+        streich?.update(dt, quiet, !running && !jobs.running && !camp?.seated);
         if (!quiet) offDuty(dt, riding, speed);
         career?.update(dt, !quiet && !running && !jobs.running, !quiet && (stevie?.riding ?? false));
         if (running && !quiet) runRace(dt, { x: p.x, z: p.z, speed, slip: door.slip(), riding, crashed });
@@ -1267,7 +1328,7 @@ export function createStreet(c: StreetContext): Street | null {
     },
     marks: () => guard(() => (running || jobs.running ? [] : [...jobs.marks(), ...(stevie?.marks() ?? []), ...(camp?.marks() ?? []), ...(sites ?? []).filter(shown).map((s) => ({ id: s.id, kind: s.kind, name: s.kind === 'race' ? `${TYPE_NAMES[s.race!.type]}: ${s.name} ${levelMarks(taken(s.race!))} · ${formatEuro(prizeOf(s.race!))}` : s.name, x: s.x, z: s.z, ...(s.kind === 'race' && s.race!.type !== 'sprint' && { type: s.race!.type }) }))]), []),
     date: () => clock?.date() ?? null,
-    save: () => ({ owned: [...owned], health: health.toJSON(), races: results, tune: Object.fromEntries(tunes), guided, ...(clock && { calendar: Math.round(clock.seconds) }), jobs: jobs.save(), ...(career && { career: career.save() }), ...(stevie && { stevie: stevie.save() }), ...(camp && { camp: camp.save() }) }),
+    save: () => ({ owned: [...owned], health: health.toJSON(), races: results, tune: Object.fromEntries(tunes), guided, ...(clock && { calendar: Math.round(clock.seconds) }), jobs: jobs.save(), ...(career && { career: career.save() }), ...(stevie && { stevie: stevie.save() }), ...(streich && { streich: streich.save() }), ...(camp && { camp: camp.save() }) }),
     restore(raw, fresh) {
       const s = (!fresh && raw && typeof raw === 'object' ? raw : {}) as Partial<StreetSave>;
       owned.length = 0;
@@ -1280,6 +1341,7 @@ export function createStreet(c: StreetContext): Street | null {
       for (const [id, r] of Object.entries(s.races ?? {})) if (RACES.some((d) => d.id === id.split('@')[0]) && r && typeof r.wins === 'number') results[id] = { wins: r.wins, best: typeof r.best === 'number' ? r.best : null };
       career?.restore(s.career);
       stevie?.restore(s.stevie);
+      streich?.restore(s.streich);
       camp?.restore(s.camp);
       jobs.restore(s.jobs);
       tunes.clear();
@@ -1295,6 +1357,7 @@ export function createStreet(c: StreetContext): Street | null {
       jobs: jobs.debugState(),
       career: career?.debugState() ?? null,
       stevie: stevie?.debugState() ?? null,
+      streich: streich?.debugState() ?? null,
       camp: camp?.debugState() ?? null,
       race: running && {
         id: running.def.id, phase: running.phase, count: running.count, time: running.race.time, s: running.race.s, total: running.race.total, next: running.race.next, gates: running.race.gates.length, place: running.race.place(),
@@ -1308,6 +1371,7 @@ export function createStreet(c: StreetContext): Street | null {
     jobs,
     career,
     test: {
+      homes: (x, z, r) => streich?.homes(x, z, r) ?? [],
       camps: () => (camp?.marks() ?? []).map(({ id, x, z }) => ({ id, x, z })),
       start: (id) => !!RACES.find((d) => d.id === id) && begin(RACES.find((d) => d.id === id)!),
       races: () => RACES.filter((d) => d.via.every(([x, z]) => inside(x, z))).map((d) => ({ id: d.id, x: wayOf(d).corners[0]?.x ?? 0, z: wayOf(d).corners[0]?.z ?? 0, length: lengthOf(d) })),

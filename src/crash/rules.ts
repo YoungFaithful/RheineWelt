@@ -10,8 +10,36 @@ export const CRASH = data;
 export type Band = 'bump' | 'crash' | 'heavy';
 export type Zone = 'front' | 'rear' | 'left' | 'right';
 export type What = keyof typeof data.hardness;
-/** Points per zone, 0 (fine) to 100. */
-export type Damage = Record<Zone, number>;
+/** Points per zone, 0 (fine) to 100, and what one sees of it (look.ts). */
+export type Damage = Record<Zone, number> & Look;
+/** A blow at a place, in the vehicle's own axes: x to the right, z backwards, from its middle. */
+export interface Mark {
+  x: number;
+  z: number;
+  /** Which way the metal goes, level, length 1. */
+  nx: number;
+  nz: number;
+  /** Metres. */
+  deep: number;
+  /** Half its width in metres; 0 = something flat, as wide as the vehicle. */
+  wide: number;
+}
+export const MARKS_MOST = 24;
+/** From a save; null for nonsense. */
+function readMark(raw: unknown): Mark | null {
+  const m = raw as Mark;
+  if (!m || ![m.x, m.z, m.nx, m.nz, m.deep, m.wide].every((v) => typeof v === 'number' && Number.isFinite(v))) return null;
+  const n = Math.hypot(m.nx, m.nz);
+  return n < 0.5 || m.deep <= 0 ? null : { x: m.x, z: m.z, nx: m.nx / n, nz: m.nz / n, deep: Math.min(DENT.limit * 1.3, m.deep), wide: Math.max(0, m.wide) };
+}
+export interface Look {
+  /** Metres each side is pushed in. A side without a number here shows its points instead (older saves). */
+  bent?: Partial<Record<Zone, number>>;
+  /** Blows whose place is known, at most `MARKS_MOST`; what they do is not in `bent`. */
+  marks?: Mark[];
+  /** The headlight a blow has broken; never both, somebody has to see the road. */
+  lamp?: 'left' | 'right';
+}
 export const ZONES: readonly Zone[] = ['front', 'rear', 'left', 'right'];
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
@@ -55,6 +83,9 @@ export const whatSort = (sort: string): What => SORTS[sort] ?? 'fence';
 const PUBLIC: ReadonlySet<What> = new Set<What>(['lamp', 'signal', 'sign', 'fence', 'wood', 'hedge', 'bin', 'bicycle', 'glass', 'thing', 'rail', 'car']);
 export const isPublic = (w: What): boolean => PUBLIC.has(w);
 
+/** Metres a dent goes in: at the worst from an end and from a side; `soft` = m/s, the smaller the sooner it gets there. Of a car 4.3 m long. */
+export const DENT = { limit: 0.27, side: 0.14, from: 1.2, soft: 16 } as const;
+
 // ------------------------------------------------------------------ damage
 export const noDamage = (): Damage => ({ front: 0, rear: 0, left: 0, right: 0 });
 
@@ -72,7 +103,10 @@ export const isDead = (d: Damage | null): boolean => stageOf(d) === LAST_STAGE;
 /** 1 = sound, 0 = the engine is dead: what is left of the hundred points of `totalOf`. */
 export const healthOf = (d: Damage | null): number => (100 - totalOf(d)) / 100;
 
-const scaled = (d: Damage, k: number): Damage => ({ front: Math.floor(d.front * k), rear: Math.floor(d.rear * k), left: Math.floor(d.left * k), right: Math.floor(d.right * k) });
+/** Fewer points; the dents stay as they are. */
+const scaled = (d: Damage, k: number): Damage => ({ ...d, front: Math.floor(d.front * k), rear: Math.floor(d.rear * k), left: Math.floor(d.left * k), right: Math.floor(d.right * k) });
+/** Its points brought down to `share` (0..1) of a wreck's. */
+export const eased = (d: Damage, share: number): Damage => scaled(d, Math.min(1, (100 * share) / Math.max(1, ZONES.reduce((n, z) => n + d[z] * data.zoneShare[z], 0))));
 /** Never worse than the stage before the last. */
 export function patched(d: Damage): Damage {
   const total = ZONES.reduce((n, z) => n + d[z] * data.zoneShare[z], 0);
@@ -126,11 +160,25 @@ export function readDamage(raw: unknown): Damage | null {
     const v = (raw as Record<string, unknown>)[z];
     if (typeof v === 'number' && Number.isFinite(v)) d[z] = clamp(Math.round(v), 0, 100);
   }
-  return ZONES.some((z) => d[z] > 0) ? d : null;
+  const bent = (raw as { bent?: unknown }).bent;
+  if (bent && typeof bent === 'object') {
+    for (const z of ZONES) {
+      const v = (bent as Record<string, unknown>)[z];
+      if (typeof v === 'number' && v > 0) (d.bent ??= {})[z] = Math.min(DENT.limit, v);
+    }
+  }
+  const { marks } = raw as { marks?: unknown };
+  if (Array.isArray(marks)) {
+    const good = marks.map(readMark).filter((m): m is Mark => !!m).slice(-MARKS_MOST);
+    if (good.length) d.marks = good;
+  }
+  const { lamp } = raw as { lamp?: unknown };
+  if (lamp === 'left' || lamp === 'right') d.lamp = lamp;
+  return ZONES.some((z) => d[z] > 0) || d.bent || d.marks || d.lamp ? d : null;
 }
 
-/** Which headlight is out, once one is: the one on the side that took more. */
-export const deadLamp = (d: Damage | null): 'left' | 'right' | null => (stageOf(d) >= 4 && d!.front > 0 ? (d!.left > d!.right ? 'left' : 'right') : null);
+/** Which headlight is out: the one a blow has broken, else, once one goes from wear, the one on the side that took more. */
+export const deadLamp = (d: Damage | null): 'left' | 'right' | null => d?.lamp ?? (stageOf(d) >= 4 && d!.front > 0 ? (d!.left > d!.right ? 'left' : 'right') : null);
 
 // ------------------------------------------------------------------ the drive
 /** What a damaged vehicle makes of the driver's wishes. The same object comes back when nothing is wrong. */
