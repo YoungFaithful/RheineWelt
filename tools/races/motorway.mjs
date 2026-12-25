@@ -58,6 +58,20 @@ function find(p) {
   return best;
 }
 
+/** A lane that is there for less than `least` metres is none: nobody changes into it. One set per 3 m of the way, changed in place. */
+function steady(sets, least) {
+  const mids = sets.map((c) => (c ? Array.from({ length: c.lanes }, (_, k) => ({ m: c.from + (k + 0.5) * c.laneWidth, run: null })) : []));
+  mids.forEach((l, i) => l.forEach((a) => { const b = (mids[i - 1] ?? []).find((b) => Math.abs(b.m - a.m) < 1.2); a.run = b ? b.run : { n: 0 }; a.run.n++; }));
+  sets.forEach((c, i) => {
+    if (!c) return;
+    const keep = mids[i].map((a) => a.run.n * 3 >= least);
+    if (!keep.some(Boolean)) return;
+    let k = 0, best = null; // the longest row of lanes side by side
+    for (let j = 0; j <= keep.length; j++) if (!keep[j]) { if (j > k && (!best || j - k > best[1])) best = [k, j - k]; k = j + 1; }
+    c.from += best[0] * c.laneWidth; c.lanes = best[1];
+  });
+}
+
 const out = [], problems = [], say = (id, w) => { problems.push(`${id}: ${w}`); console.log(`  FAULT ${w}`); };
 for (const run of spec.runs) {
   console.log(run.id);
@@ -107,13 +121,29 @@ for (const run of spec.runs) {
     const w = Math.min(3.75, (half * 2) / lanes);
     return { left: -half - off, right: half - off, lanes, laneWidth: r2(w), from: (-lanes * w) / 2 - off, y: null, alignment: false };
   };
-  const lateral = (p, d) => ({ x: p.x - p.uz * d, z: p.z + p.ux * d, y: p.y });
+  const lateral = (p, d) => ({ x: p.x - p.uz * d, z: p.z + p.ux * d, y: p.y, ux: p.ux, uz: p.uz });
+  /** Height of the road under the race line, nearest to a place. */
+  const levelAt = (q) => { let d = Infinity, y = 0; for (const p of drive) { const e = (p.x - q.x) ** 2 + (p.z - q.z) ** 2; if (e < d) { d = e; y = p.y; } } return y; };
+  /** Is there road under every wheel, at the height of the race line? */
+  const carried = (q) => {
+    const y = levelAt(q);
+    return [-0.8, 0, 0.8].every((d) => { const [x, z] = [q.x - q.uz * d, q.z + q.ux * d]; return [ground.ground(x, z) ?? -99, ...ground.floors(x, z)].some((v) => Math.abs(v - y) < 1); });
+  };
+  /** Where a place lies on the way: metres from the start, metres right of the line (the road bends: not measured straight ahead). */
+  const onWay = (q) => { let d = Infinity, k = 0; pts.forEach((p, i) => { const e = (p.x - q.x) ** 2 + (p.z - q.z) ** 2; if (e < d) { d = e; k = i; } }); const p = pts[k]; return { s: (k / (pts.length - 1)) * L, side: (q.x - p.x) * -p.uz + (q.z - p.z) * p.ux }; };
   const bad = []; // places where a lane cannot be driven: the field stays out of it round there
   for (let lane = 0; lane < 5; lane++) { // stretches where there is such a lane
     let own = [];
-    const flush = () => { if (own.length > 12) for (const q of look(own, `lane ${lane + 1} from the left`)) if (q.hit || q.step > 15) bad.push(q); own = []; };
-    for (const p of pts) { const c = across(p), tight = p.radius < 60; if (c && c.lanes > lane && !tight) own.push(lateral(p, c.from + (lane + 0.5) * c.laneWidth)); else flush(); if (own.length > 1) { const [a, b] = own.slice(-2); if (Math.hypot(a.x - b.x, a.z - b.z) > 4.2) { own.pop(); flush(); } } }
+    let off = null;
+    const flush = () => {
+      if (own.length > 12) for (const q of look(own, `lane ${lane + 1} from the left`)) if (q.hit || q.step > 15) bad.push(onWay(q));
+      own = [];
+    };
+    // what lies beside the edge of a bridge is no lane, however smoothly one would drive on the ground below
+    const add = (q) => { if (carried(q)) own.push(q); else { flush(); bad.push(onWay(q)); off ??= q; } };
+    for (const p of pts) { const c = across(p), tight = p.radius < 60; if (c && c.lanes > lane && !tight) add(lateral(p, c.from + (lane + 0.5) * c.laneWidth)); else flush(); if (own.length > 1) { const [a, b] = own.slice(-2); if (Math.hypot(a.x - b.x, a.z - b.z) > 4.2) { own.pop(); flush(); } } }
     flush();
+    if (off) console.log(`  lane ${lane + 1} from the left ends beside the road at (${Math.round(off.x)}, ${Math.round(off.z)}): the field keeps out of it`);
   }
 
   // ---- gates: far apart, across all lanes and the shoulder, well clear of where carriageways part or meet
@@ -162,11 +192,16 @@ for (const run of spec.runs) {
   if (runout_ < run.runout * 0.8 || runout_ > run.runout * 1.3) say(run.id, `the way behind the finish is ${Math.round(runout_)} m long, ${run.runout} wanted`);
   // the lanes along it: from how many metres on; left edge of the leftmost lane (metres right of the race line); how many; how wide
   const lanes = [];
-  const spoilt = (q, side) => bad.some((b) => { const [dx, dz] = [b.x - q.x, b.z - q.z]; return Math.abs(dx * q.ux + dz * q.uz) < 70 && Math.abs(dx * -q.uz + dz * q.ux - side) < 2; });
-  whole.points.forEach((q, i) => {
-    const c = across(q), was = lanes.at(-1);
-    if (c) while (c.lanes > 1 && spoilt(q, c.from + c.laneWidth / 2)) { c.from += c.laneWidth; c.lanes--; }
-    if (c) while (c.lanes > 1 && spoilt(q, c.from + (c.lanes - 0.5) * c.laneWidth)) c.lanes--;
+  const spoilt = (at, side) => bad.some((b) => Math.abs(b.s - at) < 70 && Math.abs(b.side - side) < 1.5);
+  const sets = whole.points.map((q, i) => {
+    const c = across(q);
+    if (c) while (c.lanes > 1 && spoilt(i * 3, c.from + c.laneWidth / 2)) { c.from += c.laneWidth; c.lanes--; }
+    if (c) while (c.lanes > 1 && spoilt(i * 3, c.from + (c.lanes - 0.5) * c.laneWidth)) c.lanes--;
+    return c;
+  });
+  steady(sets, spec.laneLeast ?? 120);
+  sets.forEach((c, i) => {
+    const was = lanes.at(-1);
     if (c && (!was || was[2] !== c.lanes || Math.abs(was[1] - c.from) > 0.4 || Math.abs(was[3] - c.laneWidth) > 0.15)) lanes.push([i * 3, r1(c.from), c.lanes, r2(c.laneWidth)]);
   });
   if (run.start.lane === 'right') { // the field stands in the right-hand lanes, clear of the shoulder's rail

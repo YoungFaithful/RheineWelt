@@ -5,7 +5,7 @@
 //
 // In clear weather the block is one comparison per pixel.
 import * as THREE from 'three';
-import { SHELTER_GLSL, wx } from './uniforms';
+import { LAST_PICTURE, SHELTER_GLSL, wx } from './uniforms';
 
 type Shader = THREE.WebGLProgramParametersWithUniforms;
 
@@ -51,7 +51,7 @@ ${SHELTER_GLSL}`;
 
 const MIRROR_PARS = /* glsl */ `
 uniform sampler2D wxHollow; uniform vec3 wxHollowAt;
-uniform sampler2D wxPicture; uniform mat4 wxPictureMatrix; uniform float wxMirror;
+${LAST_PICTURE} uniform float wxMirror;
 float wxHash( vec2 p ) { return fract( sin( dot( p, vec2( 41.3, 289.1 ) ) ) * 45758.5 ); }
 // rings of drops on water: one drop per cell and beat; returns the slope
 vec2 wxRings( vec2 p, float t ) {
@@ -179,6 +179,7 @@ export function weatherShader(m: THREE.Material, skinned: boolean, shader: Shade
   Object.assign(shader.uniforms, { wxGround: wx.wxGround, wxAir: wx.wxAir, wxNoise: wx.wxNoise, wxShelter: wx.wxShelter, wxShelterAt: wx.wxShelterAt });
   const mirror = k.mirror && standard;
   if (mirror) Object.assign(shader.uniforms, { wxHollow: wx.wxHollow, wxHollowAt: wx.wxHollowAt, wxPicture: wx.wxPicture, wxPictureMatrix: wx.wxPictureMatrix, wxMirror: wx.wxMirror });
+  if (mirror) s = s.replace(LAST_PICTURE, '');
   s = s
     .replace('#include <common>', `#include <common>\n${PARS}\n${mirror ? MIRROR_PARS : ''}`)
     .replace('#include <emissivemap_fragment>', `${block({ ...k, puddles: k.puddles && standard }, standard, shine, street)}\n#include <emissivemap_fragment>`);

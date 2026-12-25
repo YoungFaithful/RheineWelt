@@ -37,6 +37,7 @@ import { Overview } from '../overview';
 import { makeSkyline } from '../overview/skyline';
 import { insideRing } from '../lines';
 import { drawBarriers, type BarrierLayer } from '../barriers';
+import { planBarriers } from '../barriers/plan';
 import type { PropInstance, PropLayer } from '../props';
 import type { RaisedGround } from '../raised';
 import { RoadNetwork } from '../roads';
@@ -45,7 +46,7 @@ import { Streets, shoreGeometry } from '../streets';
 import { SURFACE_CLASSES, loadGroundKit, makePhotoMaterial, makeWallMaterial, type GroundKit } from '../surfaces';
 import { loadVegetation, Vegetation } from '../vegetation';
 import type { VegetationManifest } from '../vegetation/pick-tree';
-import { plantHedges } from '../vegetation/plant';
+import { plantGardens, plantHedges } from '../vegetation/plant';
 import type { CollisionSink, WorldStats } from '../world';
 import { TileColours } from './colours';
 import { NearStore, readSolids, type NearFiles } from './near';
@@ -992,8 +993,10 @@ export class TileStream {
       host.stats.buildingTriangles += b.triangles;
     }
     await breathe();
-    if (things.fences) {
-      const layer = await drawBarriers([things.fences], 'textures/buildings', this.anisotropy);
+    await planned;
+    const yards = planBarriers({ runs: this.dressing?.gardensIn(t.id)?.runs ?? [], pieces: [] }, host.standAt);
+    if (things.fences || yards.panels.length) {
+      const layer = await drawBarriers([...(things.fences ? [things.fences] : []), yards], 'textures/buildings', this.anisotropy);
       root.add(layer.group);
       this.barrierLayers.set(t.id, layer);
       await breathe();
@@ -1119,6 +1122,20 @@ export class TileStream {
     for (let k = 0; k < things.length; k += OBJECTS) {
       sink.addThings(t.id, things.slice(k, k + OBJECTS));
       await breathe();
+    }
+    const gardens = this.dressing!.gardensIn(t.id);
+    if (gardens) {
+      const { boxes } = planBarriers({ runs: gardens.runs, pieces: [] }, this.host.standAt);
+      const trees = flora && plantGardens(gardens.plants, flora, this.host.field.groundAt);
+      for (let k = 0; k < boxes.length; k += OBJECTS) {
+        sink.addObjects(t.id, [], boxes.slice(k, k + OBJECTS));
+        await breathe();
+      }
+      if (trees) {
+        sink.addObjects(t.id, trees.posts, [], trees.keepOut);
+        this.vegetation?.forest.addGroup(t.id, trees.placements);
+        await breathe();
+      }
     }
     const lines = this.dressing!.hedgesIn(t.id);
     if (!flora || !lines.length) return;

@@ -35,6 +35,10 @@ export const wx = {
   wxLit: { value: new THREE.Color(0.6, 0.65, 0.7) },
 };
 
+/** Declares the last picture. A material that uses it says so with these very words, and the weather does not say it again:
+ * the ground needs all 16 pictures a shader may have. */
+export const LAST_PICTURE = 'uniform sampler2D wxPicture; uniform mat4 wxPictureMatrix;';
+
 /** Declarations of the two maps with the question "how open to the sky is this point", for any shader. */
 export const SHELTER_GLSL = /* glsl */ `
 uniform sampler2D wxShelter; uniform vec4 wxShelterAt;

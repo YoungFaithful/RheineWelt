@@ -1,7 +1,7 @@
 # The parts of the game and the address (src/core/switches.ts)
 
 - **Plain address, a player:** every part is on (larger world, weather, traffic, cyclists, police, crash, street kit, signs, lights …). Not on: tools for us (`perf`), and `tileLoading`.
-- **`?off=traffic,weather`:** takes single parts away, for a player and in tests. A part that needs another goes with it (signs, signals, parkedCars, graves, unkraut and graffiti need streetKit; paintShop needs blaulicht).
+- **`?off=traffic,weather`:** takes single parts away, for a player and in tests. A part that needs another goes with it (signs, signals, parkedCars, graves, unkraut, graffiti and gaerten need streetKit; paintShop needs blaulicht).
 - **Tests and agents (node, and a browser driven by a test):** the lean defaults — only `worldSounds` is on — and a test turns on what it tests: `?on=traffic,streetKit`. That keeps runs fast and each suite on the part it tests.
 - **`?only=traffic,streetKit`:** exactly these parts and nothing else, whoever opens it — the quick look at one feature, the same for a person and a test. `?only=` alone: no part at all.
 - **`?as=player`:** the player's defaults inside a driven browser, for the one look "as a player gets it" (`tests/play/as-player.spec.ts`: start, walk, ride, a jump into the larger world, cost of a picture, no errors).

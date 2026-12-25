@@ -194,6 +194,8 @@ const QUIET = 30;
 const RAIL_ROOM = 2.6;
 /** Metres one stops before that place. */
 const SHORT_OF_TRAM = 2.5;
+/** A tram that is this many seconds behind a bus, or less, goes first where only one has room. */
+const TRAM_NEAR = 4;
 /** How hard one brakes for that, m/s2. */
 const FIRM = 3.5;
 /** The same for a bicycle, which needs less room: beside it, to people, and its pace past them. */
@@ -399,9 +401,10 @@ export class Vehicle {
       const wish = Math.max(-0.6, Math.min(0.6, Math.atan2(Math.sin(way), Math.cos(way))));
       this.steer += (wish - this.steer) * Math.min(1, ds * 1.2);
     }
-    this.path.at(Math.max(this.path.points[0]!.s, this.s - this.base), q);
-    const front = p.y ?? groundAt(p.x, p.z) ?? this.y;
-    const rear = q.y ?? groundAt(this.rx, this.rz) ?? front;
+    const last = Math.max(this.path.points[0]!.s, this.s - this.base);
+    this.path.at(last, q);
+    const front = p.y ?? this.path.onGround(this.s, groundAt(p.x, p.z)) ?? this.y;
+    const rear = q.y ?? this.path.onGround(last, groundAt(this.rx, this.rz)) ?? front;
     this.y = rear + ((front - rear) * this.kind.rear) / this.base;
     this.pitch = Math.atan2(front - rear, this.base);
     this.rolled += ds;
@@ -826,6 +829,7 @@ export class TrafficSim {
     }
     // who goes round something is beside it on purpose
     if (!v.kind.bicycle && !rail && v.round === null) this.zip(v, reach);
+    if (v.service && !rail) this.letTramBy(v, front, reach);
     if (!v.kind.bicycle && !rail && !v.service && v.round === null && (this.giveWay || v.side)) this.pullOver(v);
     v.turning = c && c.in - front < 30 && Math.abs(c.turn) > 0.5 ? Math.sign(c.turn) : 0;
     if (v.round !== null) v.turning = Math.sign(v.wish - v.side);
@@ -987,6 +991,37 @@ export class TrafficSim {
         const hold = Math.max(0, d - v.nose - 3);
         if (hold < v.hold) {
           v.hold = hold;
+          v.waitsFor = o;
+          v.reason ||= 'zip';
+        }
+        break;
+      }
+    }
+  }
+
+  /** Where the lane of a bus closes in on the track there is room for one: with a tram beside it or close behind, the bus waits before that place. Side by side in there both would stand for good. */
+  private letTramBy(v: Vehicle, front: number, reach: number): void {
+    const [fx, fz] = [-Math.sin(v.heading), -Math.cos(v.heading)];
+    v.path.at(front, P);
+    const [nx, nz] = [P.x, P.z];
+    for (const o of this.vehicles) {
+      if (o.kind.rail !== 'tram' || Math.abs(o.y - v.y) > LEVEL || Math.hypot(o.x - v.x, o.z - v.z) > 90) continue;
+      if (-Math.sin(o.heading) * fx - Math.cos(o.heading) * fz < 0.9) continue;
+      const nose = o.s + o.nose;
+      o.path.at(nose, Q);
+      const lead = (Q.x - nx) * fx + (Q.z - nz) * fz; // metres its nose is ahead of mine
+      // it is through, or stands behind the bus, or is still far
+      if (lead > o.kind.length + 1 || (lead < 0 && (o.v < 0.5 || -lead > o.v * TRAM_NEAR))) continue;
+      const touch = (o.kind.width + v.kind.width) / 2 + RAIL_SIDE;
+      for (let d = 0; d <= reach; d += 1) {
+        v.path.at(front + d, P);
+        o.path.at(nose - lead + d, Q);
+        const away = Math.hypot(P.x - Q.x, P.z - Q.z);
+        if (away > touch + 0.1) continue;
+        // in there already, or too fast to stop before it: then the tram stays behind the bus
+        if ((d === 0 && away < touch) || (lead < 0 && Math.max(0, d - 1) < (v.v * v.v) / (2 * FIRM))) break;
+        if (Math.max(0, d - 1) < v.hold) {
+          v.hold = Math.max(0, d - 1);
           v.waitsFor = o;
           v.reason ||= 'zip';
         }

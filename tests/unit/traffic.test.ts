@@ -1,6 +1,7 @@
 // Traffic without a picture: lanes, distance and braking, who goes first, and minutes of driving
 // on the real roads.
 import { describe, expect, it } from 'vitest';
+import closed from '@region/content/traffic/closed-to-cars.json';
 import type { RoadLine } from '../../src/core/types';
 import { RoadNetwork } from '../../src/world/roads';
 import { BUS, Bus, LONG_BUS } from '../../src/traffic/bus';
@@ -46,6 +47,12 @@ describe('lanes', () => {
     expect(lanes.edges.filter((e) => e.road.id !== 'r').map((e) => [e.road.id, e.uz])).toEqual([['dead', -1]]);
     expect(lanes.edges.flatMap((e) => e.next).some((e) => e.road.id !== 'r')).toBe(false);
   });
+  it('no car turns into a road the region closes to them; bus lines may', () => {
+    const id = closed.roads[0]!;
+    const lanes = lanesOf(road('tube', 'trunk', [-500, 0, 0, 0, 500, 0], { oneway: true }), road(id, 'trunk_link', [0, 0, 60, 20, 60, 500], { oneway: true }), road('other', 'trunk_link', [0, 0, 60, -20, 60, -500], { oneway: true }));
+    expect(new Set(lanes.edges.map((e) => e.road.id))).toEqual(new Set(['tube', 'other']));
+    expect(lanes.all.some((e) => e.road.id === id)).toBe(true);
+  });
   it('on a curved ramp everybody keeps to its floor, both ways, also after another way is taken', () => {
     const net = new RoadNetwork([road('west', 'residential', [-500, 0, -100, 0]), road('ramp', 'residential', [-100, 0, 100, 0]), road('on', 'residential', [100, 0, 500, 0]), road('off', 'residential', [100, 0, 100, 500])]);
     const floor = (x: number): number => 0.0005 * x * x; // 5 m at both ends, 0 in the middle: a straight line would run 5 m above it
@@ -73,6 +80,32 @@ describe('lanes', () => {
     other.extend(lanes.edges.find((e) => e.road.id === 'ramp' && e.ux < 0)!);
     other.finish();
     expect(worst(other)).toBeLessThan(0.01);
+  });
+  it('on a bridge the rear part of the long bus stays up with the front', () => {
+    const net = new RoadNetwork([road('bridge', 'residential', [-500, 0, 500, 0])]);
+    net.segments[0]!.deck = Array.from({ length: 41 }, () => 9);
+    const path = new Path(new Lanes(net, BOUNDS).edges.find((e) => e.ux > 0)!, 0, false, 9);
+    path.finish();
+    const bus = new Bus(LONG_BUS, path, { line: '726', stops: [] });
+    for (let i = 0; i < 200; i++) {
+      bus.place(1, () => 0);
+      for (const b of bus.boxes()) expect(b.y).toBeCloseTo(9, 5);
+    }
+  });
+  it('from firm ground onto the lid of a tunnel nobody dips into the ditch beside it', () => {
+    const net = new RoadNetwork([road('firm', 'residential', [-500, 0, 0, 0]), road('lid', 'residential', [0, 0, 40, 0]), road('on', 'residential', [40, 0, 500, 0])]);
+    net.segments.find((q) => q.road.id === 'lid')!.deck = Array.from({ length: 9 }, () => 0);
+    const lanes = new Lanes(net, BOUNDS);
+    const path = new Path(lanes.edges.find((e) => e.road.id === 'firm' && e.ux > 0)!, 400, false, 6.5, lanes.junction);
+    for (const id of ['lid', 'on']) path.extend(lanes.edges.find((e) => e.road.id === id && e.ux > 0)!);
+    path.finish();
+    const ditch = (x: number): number => (x > -2 && x < 42 ? -5 : 0); // the terrain; the lid over it is known to the road alone
+    const car = new Vehicle(CAR, path, 10, null);
+    for (let i = 0; i < 280; i++) {
+      car.place(0.5, ditch);
+      car.s += 0.5;
+      expect(car.y).toBeGreaterThan(-0.6);
+    }
   });
   it('a bend is driven in one smooth line at a fitting speed', () => {
     const lanes = lanesOf(road('r', 'residential', [-500, 0, 0, 0, 0, 500]));

@@ -12,7 +12,7 @@ import type { CarCatalogue, CarModel, Placed, StreetCatalogue } from './catalogu
 import { graveItems, graveModels } from './grave-look';
 import { graffitiItems, graffitiModels, graffitiSheet } from './graffiti-look';
 import { InstanceLayer, type LayerItem, type LayerLevel, type LayerModel } from './layer';
-import { METALLIC, carMaterials, kitMaterials, lampLightMaterial, rectFromInstance, type CarMaterials, type KitMaterials } from './materials';
+import { GLOWS, METALLIC, carMaterials, kitMaterials, lampLightMaterial, rectFromInstance, type CarMaterials, type KitMaterials } from './materials';
 import { isPlain } from '../../vehicles/palette';
 import { collisionOf, fetchOk, planTown, surfaceFiles, type DressingPlan, type DressingStats, type PlanInput } from './plan';
 import { withSignModels } from './place-signs';
@@ -22,6 +22,10 @@ import type { KeepFree, SiteTile, readDecks } from './site';
 import { SurfaceMap } from './surface-map';
 import { dressingParts } from './switches';
 import { WeedLayer } from './weed-layer';
+import type { GardenPart } from './gardens/design';
+import { floraLook } from './gardens/flora';
+import { layPaint, liftPaint, updateGround } from './gardens/ground';
+import { gardenItems, gardenModels } from './gardens/look';
 import { type TilePart } from './tile-plan';
 import { isOn } from '../../core/switches';
 import type { PlanAnswer, PlanRequest } from './worker';
@@ -35,7 +39,7 @@ export { collisionOf, cutOutlines, planDressing, type DressingPlan, type Dressin
 const BLINK = 1000 / 1.5;
 
 type Lift = (x: number, z: number) => number;
-type Part = Pick<TilePart, 'objects' | 'cars' | 'decals' | 'graves' | 'graffiti'>;
+type Part = Pick<TilePart, 'objects' | 'cars' | 'decals' | 'graves' | 'graffiti' | 'gardens'>;
 /** A list of copies and how what is planned becomes copies in it. */
 interface Maker {
   layer: InstanceLayer;
@@ -92,7 +96,7 @@ export class DressingPlanner {
       this.broken = new Error(`street kit: ${e.message}`);
       for (const q of this.asked.values()) q.reject(this.broken);
     };
-    this.send({ base: new URL(base, location.href).href, manifest, first, fences });
+    this.send({ base: new URL(base, location.href).href, manifest, first, fences, gardens: dressingParts().gardens ?? false });
     this.signs = signBook(base);
     Promise.all([this.books, this.signs]).then(([[kit, cars], signs]) => this.send({ books: { keepFree, kit, cars, signs, on: dressingParts() } }), () => undefined);
   }
@@ -167,15 +171,25 @@ export class DressingPlanner {
 
 /** Nothing: what is there when the tiles come one by one. */
 const NONE: DressingPlan = {
-  objects: [], cars: [], decals: [], hedges: [], graves: [], weeds: null, graffiti: [], shelters: [],
+  objects: [], cars: [], decals: [], hedges: [], graves: [], weeds: null, graffiti: [], gardens: null, shelters: [],
   stats: { kit: { placed: {}, mapped: 0, invented: 0, moved: {}, dropped: {}, notDrawn: {} }, cars: null, bicycles: 0, decals: 0, placeMs: 0 },
 };
+
+/** Turns the glowing points of a traffic light's lenses into plain dark ones. The button for people, lower down, stays. */
+export function unlight(g: THREE.BufferGeometry): void {
+  const [at, colour] = [g.getAttribute('position'), g.getAttribute('color')];
+  if (!colour) return;
+  for (let i = 0; i < at.count; i++) if (Math.floor(colour.getW(i) * 4 + 0.5) === GLOWS && at.getY(i) > 2) colour.setXYZW(i, 0.01, 0.01, 0.01, 0);
+  colour.needsUpdate = true;
+}
 
 export class Dressing {
   readonly group = new THREE.Group();
   readonly layers: InstanceLayer[] = [];
   /** Null = switched off. */
   readonly weeds: WeedLayer | null;
+  /** What grows in the beds of gardens; null = switched off. */
+  readonly beds: WeedLayer | null;
   /** Lamp heads and signs glow; 0 = day, 1 = night. */
   private night = { value: 0 };
   /** Lamp light on the ground, by tile (`''` = everything at once); built when it gets dark. */
@@ -191,6 +205,8 @@ export class Dressing {
   /** Parked cars that somebody took: neither drawn nor solid again, whatever its tile does. */
   readonly gone = new Set<string>();
   private make: Maker[] = [];
+  /** The points of the traffic lights. */
+  private signals: THREE.BufferGeometry[] = [];
   /** Street names of single tiles. */
   private boards = new Map<string, Maker & { free(): void }>();
   private font: Promise<unknown> | null = null;
@@ -210,6 +226,8 @@ export class Dressing {
     this.group.name = 'dressing';
     this.weeds = dressingParts().weeds ? new WeedLayer() : null;
     if (this.weeds) this.group.add(this.weeds.group);
+    this.beds = planner && dressingParts().gardens ? new WeedLayer(floraLook()) : null;
+    if (this.beds) this.group.add(this.beds.group);
     // drawn once, dark and far below: the shaders of the evening are there before the evening
     const speck = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, -999, 0, 0, -999, 0, 0, -999, 0], 3)).setAttribute('aFall', new THREE.Float32BufferAttribute([0, 0, 0], 1));
     this.group.add(warmUp(new THREE.Mesh(speck.setAttribute('aSeed', new THREE.Uint8BufferAttribute([0, 0, 0], 1, true)), this.lightMaterial)), warmUp(lampHeads([0, -999, 0], [false])));
@@ -309,6 +327,17 @@ export class Dressing {
     }
   }
 
+  /** What stands in each tile that is in the picture (`''` = everything at once). */
+  *squares(): Generator<readonly [string, readonly Placed[]]> {
+    if (!this.parts) yield ['', this.plan.objects];
+    else for (const id of this.shown) yield [id, this.parts.get(id)!.objects];
+  }
+
+  /** Puts out the lights painted on the traffic lights, for good: somebody else shows the real ones (src/signals/lenses.ts). */
+  lightsOut(): void {
+    for (const g of this.signals) unlight(g);
+  }
+
   /** What is solid in a tile. */
   collisionIn(id: string): ObjectCollision[] {
     const p = this.parts?.get(id);
@@ -318,6 +347,11 @@ export class Dressing {
   /** Garden hedges invented in a tile: the vegetation draws them. */
   hedgesIn(id: string): DressingPlan['hedges'] {
     return this.parts?.get(id)?.hedges ?? [];
+  }
+
+  /** Gardens of a tile: their fences and trees are drawn by the modules for those (tiles/stream.ts). */
+  gardensIn(id: string): GardenPart | null {
+    return this.parts?.get(id)?.gardens ?? null;
   }
 
   /** Makes the copies of a tile, in slices (tiles/pace.ts); nothing of it is seen before `reveal`. */
@@ -344,6 +378,11 @@ export class Dressing {
       await breathe();
     }
     if (p.weeds) this.weeds?.add(id, p.weeds);
+    if (p.gardens) {
+      this.beds?.add(id, p.gardens.beds);
+      liftPaint(id);
+      layPaint(id, p.gardens.paint);
+    }
     for (const o of this.gone) this.show(o, false);
     if (this.night.value > 0) await this.lightTile(id, p.objects);
   }
@@ -353,6 +392,7 @@ export class Dressing {
     this.shown.add(id);
     for (const l of this.layers) l.reveal(id);
     this.weeds?.reveal(id);
+    this.beds?.reveal(id);
     for (const m of this.light.get(id) ?? []) m.visible = this.night.value > 0;
   }
 
@@ -363,6 +403,8 @@ export class Dressing {
     if (this.felled.size) for (const o of this.parts?.get(id)?.objects ?? []) this.felled.delete(o.id);
     for (const l of this.layers) l.remove(id);
     this.weeds?.remove(id);
+    this.beds?.remove(id);
+    liftPaint(id);
     const boards = this.boards.get(id);
     if (boards) {
       this.layers.splice(this.layers.indexOf(boards.layer), 1);
@@ -410,6 +452,7 @@ export class Dressing {
     this.addKit(kitMeshes, kitLook);
     if (on.graffiti) this.layer(new InstanceLayer('graffiti', graffitiModels(graffitiSheet(anisotropy)), { name: 'iPaint', size: 4 }), (p) => graffitiItems(p.graffiti));
     if (on.graves) this.layer(new InstanceLayer('graves', graveModels(this.night), { name: 'iTint', size: 4 }), (p) => graveItems(p.graves, matrixOf));
+    if (this.beds) this.layer(new InstanceLayer('gardens', gardenModels(), { name: 'iTint', size: 4 }), (p) => gardenItems(p.gardens?.things ?? [], matrixOf));
     if (carLook) this.addCars(carMeshes, carLook);
     if (this.planner ? on.wear : this.plan.decals.length) this.addDecals(kitLook.decal);
   }
@@ -431,6 +474,7 @@ export class Dressing {
         const geometry = meshes.get(`${id}.${level}.${k}`);
         return geometry ? [{ geometry, material: look[k] }] : [];
       });
+      if (id.startsWith('traffic-light')) for (const level of ['near', 'far']) this.signals.push(...parts(level).map((p) => p.geometry));
       const near = parts('near');
       const far = m.tris.far ? parts('far') : near;
       const small = m.collision.shape === 'none';
@@ -645,6 +689,10 @@ export class Dressing {
   update(camera: THREE.PerspectiveCamera, detail: number, growth = 1): void {
     this.blink();
     this.weeds?.update(camera, growth);
+    if (this.beds) {
+      this.beds.update(camera, growth);
+      updateGround({ x: camera.matrixWorld.elements[12]!, z: camera.matrixWorld.elements[14]! });
+    }
     for (const l of this.layers) {
       l.reach = 0.6 + 0.4 * detail;
       l.update(camera);

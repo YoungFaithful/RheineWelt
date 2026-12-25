@@ -5,12 +5,13 @@ import type { InventedFurniture, Manifest, StreetEdges, TileData } from '../../c
 import { handOver, type BarrierFile } from '../barriers/plan';
 import { parseShrubs, parseTrees } from '../layers';
 import { fetchOk, surfaceFiles } from './plan';
+import { doorsOf } from './gardens/doors';
 import type { SiteTile } from './site';
 import { TilePlanner, neighbourhood, type Books, type Crossings, type TileFiles, type TilePart } from './tile-plan';
 
 export type PlanRequest =
   /** Which world; reading begins with the ground round the tiles in `first`. */
-  | { base: string; manifest: Manifest; first: string[]; fences: boolean }
+  | { base: string; manifest: Manifest; first: string[]; fences: boolean; gardens?: boolean }
   /** What everything is chosen from. */
   | { books: Books }
   | { plan: string };
@@ -51,12 +52,33 @@ async function layer(base: string, m: Manifest, t: Manifest['tiles'][number], fe
   return barriers ? { ...handOver(made, barriers), runs: barriers.runs } : made;
 }
 
-async function read(base: string, m: Manifest, t: Manifest['tiles'][number], fences: boolean): Promise<TileFiles> {
+/** The ground classes of a tile, a number per metre. */
+async function classes(url: string): Promise<Uint8Array | undefined> {
+  if (typeof OffscreenCanvas === 'undefined') return undefined;
+  const bitmap = await createImageBitmap(await (await fetchOk(url)).blob(), { colorSpaceConversion: 'none' });
+  const N = 500;
+  const g = new OffscreenCanvas(N, N).getContext('2d', { willReadFrequently: true })!;
+  g.imageSmoothingEnabled = false; // the grey value is the class
+  g.drawImage(bitmap, 0, 0, N, N);
+  bitmap.close();
+  const { data } = g.getImageData(0, 0, N, N);
+  return Uint8Array.from({ length: N * N }, (_, i) => data[i * 4]!);
+}
+let parts: Promise<{ parts: { id: number; name: string }[] }> | null = null;
+
+async function read(base: string, m: Manifest, t: Manifest['tiles'][number], fences: boolean, gardens: boolean): Promise<TileFiles> {
   if (reading >= AT_ONCE) await new Promise<void>((r) => queue.push(r));
   else reading++;
   try {
     const bytes = (url: string): Promise<ArrayBuffer> => fetchOk(url).then((r) => r.arrayBuffer());
     const dir = m.roads?.tiles.includes(t.id) ? `${base}/${m.roads.path}/${t.id}` : null;
+    // a tile whose houses or classes are missing has gardens without them
+    const yards = gardens
+      ? Promise.all([
+          m.houses?.tiles.includes(t.id) ? Promise.all([bytes(`${base}/${m.houses.path}/${t.id}/instances.bin`), (parts ??= fetchOk(`${base}/${m.houses.path}/kit/kit.json`).then((r) => r.json()))]).then(([b, k]) => doorsOf(b, k.parts)).catch(() => []) : [],
+          'surface.png' in t.files ? classes(`${base}/tiles/${t.id}/surface.png`).catch(() => undefined) : undefined,
+        ])
+      : null;
     const [map, heights, solid, edges, ...streets] = await Promise.all([
       layer(base, m, t, fences),
       bytes(`${base}/tiles/${t.id}/height.bin`),
@@ -64,6 +86,9 @@ async function read(base: string, m: Manifest, t: Manifest['tiles'][number], fen
       dir ? fetchOk(`${dir}/edges.json`).then((r) => r.json() as Promise<StreetEdges>) : null,
       ...surfaceFiles(base, m, t.id).map(bytes),
     ]);
+    const [doors, ground] = (await yards) ?? [];
+    if (doors) map.doors = doors;
+    if (ground) map.classes = ground;
     return { layer: map, heights, solid, edges, streets };
   } finally {
     const next = queue.shift();
@@ -80,10 +105,10 @@ const answer = (a: PlanAnswer): void => (self as unknown as { postMessage(m: Pla
 self.onmessage = (e: MessageEvent<PlanRequest>) => {
   const q = e.data;
   if ('base' in q) {
-    const { base, manifest: m, fences } = q;
+    const { base, manifest: m, fences, gardens = false } = q;
     const crossings = m.bridges ? fetchOk(`${base}/${m.bridges.path}/crossings.json`).then((r) => r.json() as Promise<Crossings>) : Promise.resolve(null);
     crossings.catch(() => undefined); // told with the first plan
-    planner = new TilePlanner(m, (t) => read(base, m, t, fences), crossings, new Promise((r) => (books = r)));
+    planner = new TilePlanner(m, (t) => read(base, m, t, fences, gardens), crossings, new Promise((r) => (books = r)));
     for (const t of m.tiles) if (q.first.includes(t.id)) for (const o of neighbourhood(m.tiles, t, m.tileSize)) planner.ground(o).catch(() => undefined);
   } else if ('books' in q) books(q.books);
   else {

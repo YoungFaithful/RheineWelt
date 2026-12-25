@@ -1,6 +1,6 @@
-// The lit lenses of the street kit's traffic lights. The kit's posts have one light painted on for
-// good; a small disc before every lens, dark or lit, shows the real phase. All discs are copies of one
-// circle: one draw call, no lights, and only their colours change.
+// The lit lenses of the street kit's traffic lights. The kit's posts have one light painted on, which is
+// put out as soon as there are lenses; a small disc before every lens, dark or lit, shows the real phase.
+// All discs are copies of one circle: one draw call, no lights, and only their colours change.
 import { dark } from '../world/night/dark';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -33,7 +33,7 @@ export function lensesAt(arm: ArmAt, time: number): Lens[] {
 /** Heights of the lenses' middles, and how far they stand out, from tools/assets/street/edges_signs.py (`tl`). */
 const HEIGHTS = [3.04, 2.77, 2.5, 2.67, 2.4];
 const OUT = 0.2445;
-/** The painted lens is 200 mm wide and lit for good: the disc covers it, with a dark rim round the light. */
+/** The painted lens is 200 mm wide: the disc covers it, with a dark rim round the light. */
 const RADIUS = 0.102;
 const RIM = 0.014;
 /** Metres up to which the kit draws its traffic lights (street.json). */
@@ -59,7 +59,10 @@ const DARK: Record<Colour, THREE.Color> = { red: new THREE.Color('#3a0f0c'), amb
 
 /** What is needed of the street kit (src/world/dressing/). */
 export interface Kit {
-  plan: { objects: readonly Placed[] };
+  /** What stands in the squares that are in the picture now, by the name of the square. They come and go. */
+  squares(): Iterable<readonly [string, readonly Placed[]]>;
+  /** Puts out the lights painted on the posts. */
+  lightsOut(): void;
   layers: readonly Pick<InstanceLayer, 'has' | 'matrixOf' | 'reach'>[];
 }
 
@@ -70,23 +73,24 @@ export function lensShape(): THREE.BufferGeometry {
   return mergeGeometries(parts);
 }
 
+interface Head {
+  id: string;
+  arm: ArmAt;
+}
+
 export class Lenses {
   readonly mesh: THREE.InstancedMesh;
-  readonly heads: { id: string; arm: ArmAt }[];
+  /** The posts of each square in the picture, and the list they were read from. */
+  private squares = new Map<string, { objects: readonly Placed[]; heads: Head[] }>();
   private wait = 0;
   private m = new THREE.Matrix4();
   private c = new THREE.Color();
 
   constructor(private kit: Kit, private plan: SignalPlan) {
-    this.heads = kit.plan.objects.flatMap((o) => {
-      if (!o.model.startsWith('traffic-light')) return [];
-      // the post faces the traffic it speaks to
-      const arm = plan.armAt(o.x, o.z, Math.sin(o.rotation), Math.cos(o.rotation));
-      return arm ? [{ id: o.id, arm }] : [];
-    });
+    kit.lightsOut();
     const material = new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
     material.name = 'signal lens';
-    this.mesh = new THREE.InstancedMesh(lensShape(), material, Math.max(1, this.heads.length * HEIGHTS.length));
+    this.mesh = new THREE.InstancedMesh(lensShape(), material, 64 * HEIGHTS.length);
     this.mesh.name = 'signal lenses';
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
@@ -96,12 +100,47 @@ export class Lenses {
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   }
 
+  /** Posts that have lenses now. */
+  get heads(): Head[] {
+    return [...this.squares.values()].flatMap((s) => s.heads);
+  }
+
+  /** Learns the posts of squares that came, and forgets those of squares that went. */
+  private look(): void {
+    const here = new Set<string>();
+    for (const [name, objects] of this.kit.squares()) {
+      here.add(name);
+      if (this.squares.get(name)?.objects === objects) continue;
+      const heads = objects.flatMap((o) => {
+        if (!o.model.startsWith('traffic-light')) return [];
+        // the post faces the traffic it speaks to
+        const arm = this.plan.armAt(o.x, o.z, Math.sin(o.rotation), Math.cos(o.rotation));
+        return arm ? [{ id: o.id, arm }] : [];
+      });
+      this.squares.set(name, { objects, heads });
+    }
+    for (const name of this.squares.keys()) if (!here.has(name)) this.squares.delete(name);
+  }
+
+  /** Room for so many discs; what was there is written again. */
+  private reserve(discs: number): void {
+    const room = this.mesh.instanceMatrix.count;
+    if (discs <= room) return;
+    this.mesh.dispose(); // frees the lists on the graphics chip; circle and material stay
+    const size = Math.max(discs, room * 2);
+    this.mesh.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(size * 16), 16).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
+    this.mesh.instanceColor = null; // made anew, as long as the other, with the first colour
+  }
+
   /** Once per picture. */
   update(eye: { x: number; z: number }, dt: number): void {
     if ((this.wait -= dt) > 0) return;
     this.wait = PAUSE;
+    this.look();
+    const { heads } = this;
+    this.reserve(heads.length * HEIGHTS.length);
     let n = 0;
-    for (const { id, arm } of this.heads) {
+    for (const { id, arm } of heads) {
       // only posts whose tile is there, at the pose they have now
       const layer = this.kit.layers.find((l) => l.has(id));
       const post = layer?.matrixOf(id);

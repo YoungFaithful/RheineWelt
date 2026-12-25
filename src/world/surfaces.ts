@@ -9,8 +9,9 @@
 // the sun, and leaves the darkening to the real-time light.
 import * as THREE from 'three';
 import { isOn } from '../core/switches';
+import { GARDEN_COLOUR, GARDEN_PARS, gardenGround } from './dressing/gardens/ground';
 import { river } from '../water/river-map';
-import { wx } from './weather/uniforms';
+import { LAST_PICTURE, wx } from './weather/uniforms';
 import { WINTER_GREEN, winter } from './season';
 
 let detail: THREE.DataTexture | null = null;
@@ -173,7 +174,7 @@ export const SURFACE_LOOK: Record<SurfaceClass, { layer: string | null; colour: 
 
 // ---- the water near the eye (switch `riverLook`)
 const RIVER_PARS = `
-        uniform sampler2D uRiver; uniform vec4 uRiverAt; uniform float uRiverMirror; uniform sampler2D uLast; uniform mat4 uLastView;
+        uniform sampler2D uRiver; uniform vec4 uRiverAt; uniform float uRiverMirror; ${LAST_PICTURE}
         vec3 riverAt( vec2 xz ) { return textureLod( uRiver, ( xz - uRiverAt.xy ) * uRiverAt.z, 0.0 ).xyz; }
         // What the ray sees that leaves the water: it is followed to the bank by the map of distances, and the point it
         // meets there is looked up in the last picture. a = 0: it meets the sky.
@@ -195,11 +196,11 @@ const RIVER_PARS = `
           if ( hit < 0.5 && near < 8.0 ) hit = smoothstep( 0.5, 0.2, near / max( riverAt( from.xz ).z, 0.1 ) );
           float up = dir.y / flat1 * t;
           if ( hit < 0.01 || up > 30.0 ) return vec4( 0.0 );
-          vec4 c = uLastView * vec4( from.x + way.x * t, from.y + up, from.z + way.y * t, 1.0 );
+          vec4 c = wxPictureMatrix * vec4( from.x + way.x * t, from.y + up, from.z + way.y * t, 1.0 );
           if ( c.w <= 0.0 ) return vec4( 0.0 );
           vec2 uv = c.xy / c.w * 0.5 + 0.5;
           vec2 edge = smoothstep( vec2( 0.0 ), vec2( 0.08 ), uv ) * smoothstep( vec2( 1.0 ), vec2( 0.92 ), uv );
-          return vec4( min( textureLod( uLast, clamp( uv, 0.002, 0.998 ), 0.0 ).rgb, vec3( 4.0 ) ), hit * edge.x * edge.y * ( 1.0 - smoothstep( 22.0, 30.0, up ) ) );
+          return vec4( min( textureLod( wxPicture, clamp( uv, 0.002, 0.998 ), 0.0 ).rgb, vec3( 4.0 ) ), hit * edge.x * edge.y * ( 1.0 - smoothstep( 22.0, 30.0, up ) ) );
         }`;
 /** After `ripple`, `camDist` and `clsHere`: waves that go with the current. Two copies fade into each other, with a start that differs by place. */
 const RIVER_WAVES = `
@@ -294,7 +295,9 @@ export function makePhotoMaterial(
     let kitPars = '';
     let kitCode = '';
     const flows = !!kit && !!surface && isOn('riverLook');
-    if (flows) Object.assign(shader.uniforms, { uRiver: river.map, uRiverAt: river.at, uRiverMirror: river.mirror, uLast: wx.wxPicture, uLastView: wx.wxPictureMatrix });
+    const gardens = !!kit && !!surface && isOn('gaerten');
+    if (gardens) Object.assign(shader.uniforms, { uGarden: gardenGround.map, uGardenAt: gardenGround.at });
+    if (flows) Object.assign(shader.uniforms, { uRiver: river.map, uRiverAt: river.at, uRiverMirror: river.mirror, wxPicture: wx.wxPicture, wxPictureMatrix: wx.wxPictureMatrix });
     if (kit && surface) {
       shader.uniforms.uSurface = { value: surface };
       shader.uniforms.uKitC = { value: kit.colour };
@@ -302,7 +305,7 @@ export function makePhotoMaterial(
       shader.uniforms.uKitMean = { value: kit.means };
       const L = SURFACE_CLASSES.map((c) => SURFACE_LOOK[c]);
       const layerOf = L.map((l) => (l.layer ? kit.layers.indexOf(l.layer) : -1));
-      kitPars = `${flows ? RIVER_PARS : ''}
+      kitPars = `${flows ? RIVER_PARS : ''}${gardens ? GARDEN_PARS : ''}
         uniform sampler2D uSurface;
         uniform highp sampler2DArray uKitC;
         uniform highp sampler2DArray uKitN;
@@ -414,6 +417,7 @@ export function makePhotoMaterial(
           groundRough = mix( 0.84, 0.98, veg ) + ( d1.a - 0.5 ) * 0.12 * fineK;
           c *= 1.0 + ( d1.a - 0.5 ) * mix( 0.14, 0.3, veg ) * fineK;
           ${kitCode}
+          ${gardens ? GARDEN_COLOUR : ''}
           c = winterGreen( c, uWinter );
           diffuseColor.rgb = c * ( 1.0 + patchy );
         }`,

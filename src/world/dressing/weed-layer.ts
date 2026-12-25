@@ -179,6 +179,15 @@ function material(reach: { value: number }): THREE.MeshLambertMaterial {
   return m;
 }
 
+/** What a layer draws: a shape per kind, how many copies of each fit, and one material for all. */
+export interface WeedLook {
+  name: string;
+  shapes: readonly { build(room: number): THREE.InstancedBufferGeometry }[];
+  room: readonly number[];
+  material(reach: { value: number }): THREE.Material;
+}
+const weedLook = (): WeedLook => ({ name: 'weeds', shapes: [tuft(), rosette(), stalks(), leaves(), strip()], room: ROOM, material });
+
 export class WeedLayer {
   readonly group = new THREE.Group();
   readonly stats = { stored: 0, drawn: 0, triangles: 0, bytes: 0, updateMs: 0 };
@@ -188,13 +197,16 @@ export class WeedLayer {
   private eye = new THREE.Vector3(Infinity, 0, 0);
   private detail = -1;
 
-  constructor() {
-    this.group.name = 'weeds';
-    const m = material(this.reach);
-    this.lists = [tuft(), rosette(), stalks(), leaves(), strip()].map((s, i) => {
-      const g = s.build(ROOM[i]!);
+  private room: readonly number[];
+
+  constructor(look = weedLook()) {
+    this.room = look.room;
+    this.group.name = look.name;
+    const m = look.material(this.reach);
+    this.lists = look.shapes.map((s, i) => {
+      const g = s.build(look.room[i]!);
       const mesh = new THREE.Mesh(g, m);
-      mesh.name = `weeds:${i}`;
+      mesh.name = `${look.name}:${i}`;
       mesh.frustumCulled = false;
       mesh.visible = false;
       mesh.matrixAutoUpdate = false;
@@ -250,7 +262,7 @@ export class WeedLayer {
           if ((w.at[o]! - x) ** 2 + (w.at[o + 1]! - y) ** 2 + (w.at[o + 2]! - z) ** 2 > far * far) continue;
           const kind = w.look[o]!;
           const l = this.lists[kind]!;
-          if (l.n >= ROOM[kind]!) continue;
+          if (l.n >= this.room[kind]!) continue;
           l.at.array.set(w.at.subarray(o, o + 4), l.n * 4);
           l.look.array.set(w.look.subarray(o, o + 4), l.n * 4);
           l.n++;

@@ -10,6 +10,7 @@ import type { CarCatalogue, Decal, Placed, StreetCatalogue } from './catalogue';
 import { planTown, type DressingPlan } from './plan';
 import { facesOf, type Faces, type Graffito } from './place-graffiti';
 import type { Weeds } from './place-weeds';
+import type { GardenPart } from './gardens/design';
 import type { SignBook } from './sign-facts';
 import type { KeepFree, SiteTile, readDecks } from './site';
 import { SurfaceMap } from './surface-map';
@@ -47,6 +48,8 @@ export interface TilePart {
   graves: Placed[];
   weeds: Weeds | null;
   graffiti: Graffito[];
+  /** Of the houses that stand in the tile; their ground may reach over its border. */
+  gardens: GardenPart | null;
 }
 
 export interface Books {
@@ -146,7 +149,7 @@ export class TilePlanner {
       own: { x0: own.x0, z0: own.z0, x1: own.x0 + size, z1: own.z0 + size },
     }, crossings, books.on);
     const here = (o: { x: number; z: number }): boolean => o.x >= own.x0 && o.x < own.x0 + size && o.z >= own.z0 && o.z < own.z0 + size;
-    const part = { objects: plan.objects.filter(here), cars: plan.cars.filter(here), decals: plan.decals.filter(here), hedges: plan.hedges.filter((h) => here({ x: h.line[0]!, z: h.line[1]! })), graves: plan.graves.filter(here), weeds: plan.weeds, graffiti: plan.graffiti };
+    const part = { objects: plan.objects.filter(here), cars: plan.cars.filter(here), decals: plan.decals.filter(here), hedges: [...plan.hedges.filter((h) => here({ x: h.line[0]!, z: h.line[1]! })), ...(plan.gardens?.hedges ?? [])], graves: plan.graves.filter(here), weeds: plan.weeds, graffiti: plan.graffiti, gardens: plan.gardens };
     return { part, ms: performance.now() - t0 };
   }
 }

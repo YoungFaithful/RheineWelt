@@ -1,4 +1,5 @@
 // The lanes of the road graph, and the line a vehicle drives along them. No three.js in here.
+import closed from '@region/content/traffic/closed-to-cars.json';
 import type { Bounds, RoadLine } from '../core/types';
 
 /** What the lanes need of the road network (src/world/roads.ts). */
@@ -380,8 +381,12 @@ export class Lanes extends EdgeNet {
 type Segment = Segments[number];
 const isService = (s: Segment): boolean => s.road.class === 'service' || s.road.class === 'busway' || s.road.class === 'pedestrian';
 const isNarrow = (s: Segment): boolean => s.road.width < (s.road.oneway || s.road.onewayReversed ? ONE_WAY : TWO_WAY);
+const CLOSED = new Set(closed.roads);
 /** Do the cars of the traffic drive here? Yards, narrow and closed roads are only for bus lines. */
-const forCars = (s: Segment): boolean => !!KINDS[s.road.class] && s.len >= 0.05 && !isNarrow(s) && !(s.walled || s.gap < 2.3 || s.road.access === 'private' || s.road.access === 'no');
+const forCars = (s: Segment): boolean => !!KINDS[s.road.class] && !CLOSED.has(s.road.id) && s.len >= 0.05 && !isNarrow(s) && !(s.walled || s.gap < 2.3 || s.road.access === 'private' || s.road.access === 'no');
+
+/** So far from a deck, in metres, the ground is not trusted when it lies lower than a ramp this steep. */
+const LID = { reach: 8, slope: 0.1 };
 
 export interface PathPoint {
   x: number;
@@ -592,5 +597,22 @@ export class Path {
     out.x = a.x + (b.x - a.x) * t;
     out.z = a.z + (b.z - a.z) * t;
     out.y = a.y === null || b.y === null ? (t < 0.5 ? a.y : b.y) : a.y + (b.y - a.y) * t;
+  }
+
+  /** Height at s where `at` knows none: the ground there, but beside a deck of this path no lower than a ramp from it (the terrain already falls into the ditch before the lid begins). */
+  onGround(s: number, ground: number | null): number | null {
+    if (ground === null) return null;
+    const { points } = this;
+    let y = ground;
+    const i = this.index(s);
+    for (const step of [-1, 1]) {
+      for (let k = step < 0 ? i : i + 1; k >= 0 && k < points.length; k += step) {
+        const p = points[k]!;
+        const d = Math.abs(p.s - s);
+        if (d >= LID.reach) break;
+        if (p.y !== null) y = Math.max(y, p.y - d * LID.slope);
+      }
+    }
+    return y;
   }
 }

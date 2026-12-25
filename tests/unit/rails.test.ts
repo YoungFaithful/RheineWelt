@@ -557,6 +557,40 @@ describe('timetable and loading', () => {
     expect(kinds.size).toBe(3);
   });
 
+  it('where its lane closes in on the track a bus lets the tram beside it by, and neither stands for good or backs up', () => {
+    const net = new RoadNetwork([{ id: 'r', class: 'residential', width: 7, line: [-400, 0, 400, 0] }]);
+    const lanes = new Lanes(net, { x0: -400, x1: 400, z0: -400, z1: 400 });
+    const way = (): Path => {
+      const path = new Path(lanes.edges.find((e) => e.ux > 0)!, 0, false, 9, lanes.junction);
+      path.finish();
+      return path;
+    };
+    const lane = spot(way(), 200).z;
+    let met = 0;
+    // most of these pass each other without the rule too; the freeze needs both noses at that place at once
+    for (const last of [2.5, 2.55]) for (let behind = 40; behind <= 64; behind += 1) {
+      // 3.4 m beside the lane as far as x = -20, at x = 30 only `last`: room enough to stand there, not to pass
+      const line: RailLine = { ref: '701', kind: 'tram', to: 'x', stops: [], line: [-400, 0, lane - 3.4, -20, 0, lane - 3.4, 30, 0, lane - last, 400, 0, lane - last], speed: [45, 45, 45, 45] };
+      const sim = newSim(lanes);
+      const bus = new Bus(LONG_BUS, way(), { line: '788', to: 'x', stops: [] }, 320);
+      bus.v = 6;
+      const t = train(line, 323 - behind, 11, OLD);
+      for (const v of [bus, t]) sim.enter(v);
+      const which = `${last} m, tram ${behind} m behind`;
+      let stood = 0;
+      for (let i = 0; i < 40 * 20 && (bus.x < 150 || t.x < 150); i++) {
+        const was = bus.s;
+        sim.step(0.05, env());
+        if (bus.reason === 'zip') met++;
+        expect(bus.s, `${which}: backs up`).toBeGreaterThan(was - 1e-6);
+        stood = bus.v < 0.1 && t.v < 0.1 ? stood + 0.05 : 0;
+        expect(stood, `${which}: both stand`).toBeLessThan(3);
+      }
+      expect(Math.min(bus.x, t.x), `${which}: both get on`).toBeGreaterThan(100);
+    }
+    expect(met).toBeGreaterThan(0);
+  });
+
   it('nothing is made, drawn or solid where no tile is loaded', () => {
     const sim = newSim();
     const runs = new RailRuns(sim, LINES, () => false, rng(1));

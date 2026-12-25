@@ -4,6 +4,7 @@ import type { AreaShape, BarrierLine, GroundAt, KerbLine, PointObject, RailLine,
 import { RingIndex, RoadIndex } from '../lines';
 import { KerbIndex, Taken, pointToSegment, rectSamples, type Rect } from './geometry';
 import { Surface, SurfaceMap } from './surface-map';
+import type { Door } from './gardens/plots';
 
 export interface SiteTile {
   id: string;
@@ -23,6 +24,10 @@ export interface SiteTile {
   trees: { x: number; z: number }[];
   /** Low green measured from the air, 1.5 m cells. */
   shrubs: { x: number; z: number }[];
+  /** Doors and garages the houses are drawn with; for the gardens. */
+  doors?: Door[];
+  /** Ground classes of `surface.png`, a square picture; for the gardens. */
+  classes?: Uint8Array;
 }
 
 /** Ground that must stay clear: where people stand, and the way from there to the road. */

@@ -20,6 +20,7 @@ import { parseShrubs, parseTrees } from './layers';
 import { Overview } from './overview';
 import { PropLayer, type PropInstance } from './props';
 import { Dressing, cutOutlines, type DressingStats } from './dressing';
+import { paintedAt } from './dressing/gardens/ground';
 import type { Roadside } from './motorway/roadside';
 import type { KeepFree } from './dressing/site';
 import { busNear } from './line-ways';
@@ -189,7 +190,8 @@ export class World implements WorldApi {
 
   /** Ground class at a point (`surface.png`, docs/contracts/world.md); 0 = unknown. */
   surfaceAt(x: number, z: number): number {
-    return this.ground?.surfaceAt(x, z) ?? 0;
+    const garden = paintedAt(x, z);
+    return garden ? SURFACE_CLASSES.indexOf((['lawn', 'soil', 'paved'] as const)[garden - 1]!) : (this.ground?.surfaceAt(x, z) ?? 0);
   }
 
   async load(base: string, sink: CollisionSink): Promise<void> {

@@ -863,8 +863,11 @@ export class Player implements PlayerApi {
       this.cam.update({ x: wx + slip.x, y: wy + EYE - (this.mover ? 0 : inWater.eyes) + slip.y, z: wz + slip.z }, frameDt, null, snap, wy);
     } else {
       const heading = poseHeading(g.quaternion);
-      const gy = this.groundAt(cx, cz, cy - car.rideHeight);
-      this.pos = { x: cx, y: gy ?? cy - car.rideHeight, z: cz };
+      const wheels = cy - car.rideHeight;
+      const gy = this.groundAt(cx, cz, wheels);
+      // `groundAt` knows neither bridges nor the lid of a tunnel: far above it, a car on wheels stands on one of them
+      const onDeck = gy !== null && group !== 'air' && group !== 'boat' && wheels - gy > 1.5;
+      this.pos = { x: cx, y: gy === null || onDeck ? wheels : gy, z: cz };
       if (this.cam.firstPerson()) {
         // over the bonnet: the view turns with the car; looking back it is over the boot
         this.cam.yaw += angleDiff(heading, this.lastCarHeading);

@@ -2,6 +2,7 @@
 // date with the camera.
 import * as THREE from 'three';
 import type { GroundAt } from '../../core/types';
+import { paintedAt } from '../dressing/gardens/ground';
 import { winter } from '../season';
 import { bareSpecies } from './bare';
 import { loadManifest, loadSpecies, vegetationUniforms, type Species } from './foliage';
@@ -70,7 +71,11 @@ export class Vegetation extends THREE.Group {
     const kinds: Partial<Record<number, Ground>> = { [SURFACE.lawn]: 'lawn', [SURFACE.meadow]: 'meadow', [SURFACE.forest]: 'forest' };
     const world: GrassWorld = {
       heightAt: (x, z) => groundAt(x, z) ?? 0,
-      groundAt: (x, z) => isTrodden(x, z) ? 'none' : kinds[ground.surfaceAt(x, z)] ?? 'none',
+      groundAt: (x, z) => {
+        if (isTrodden(x, z)) return 'none';
+        const garden = paintedAt(x, z); // 0 = no garden here
+        return garden === 1 ? 'lawn' : garden ? 'none' : (kinds[ground.surfaceAt(x, z)] ?? 'none');
+      },
       ...(ground.known && { known: ground.known }),
       color: ground.color,
       colorScale: ground.colorScale,

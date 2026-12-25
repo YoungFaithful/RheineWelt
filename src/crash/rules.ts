@@ -70,7 +70,8 @@ export function zoneOf(right: number, back: number): Zone {
 const MATERIALS: [RegExp, What][] = [
   [/^lamp/, 'lamp'], [/^(traffic-light|clock)/, 'signal'], [/^(sign|stop-sign|guidepost|hydrant|bollard|parking-meter)/, 'sign'],
   [/^(wheelie|bin|grit-bin|post-box)/, 'bin'], [/^bicycle/, 'bicycle'], [/^(car|van)_/, 'car'], [/^(bench-(?!concrete)|fence-picket|picnic|gate|info-board)/, 'wood'],
-  [/^(fence|railing|barrier|cycle-barrier|bike-stand)/, 'fence'], [/^(shelter)/, 'glass'], [/^wall/, 'wall'], [/^(recycling|litfass|fountain|planter|ticket|cabinet)/, 'block'],
+  [/^garden-(shed|set-wood|bench|screen|hutch|wood|compost$|birds|beans)/, 'wood'], [/^garden-(planter)/, 'block'],
+  [/^(fence|railing|barrier|cycle-barrier|bike-stand)/, 'fence'], [/^(shelter|garden-glass)/, 'glass'], [/^wall/, 'wall'], [/^(recycling|litfass|fountain|planter|ticket|cabinet)/, 'block'],
 ];
 /** What a model of the street kit or a parked car counts as. */
 export const whatIs = (model: string): What => MATERIALS.find(([r]) => r.test(model))?.[1] ?? 'thing';

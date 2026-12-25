@@ -7,6 +7,8 @@ import { brightens } from '../night/beams';
 import { reflectStreet } from '../../vehicles/paint';
 
 const PART = 'floor(vColor.a * 4. + .5)';
+/** The part that is a light. */
+export const GLOWS = 3;
 
 async function texture(url: string, colour: boolean, anisotropy: number): Promise<THREE.Texture> {
   const t = await new THREE.TextureLoader().loadAsync(url);

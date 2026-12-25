@@ -1,6 +1,7 @@
 // Decides what stands where: every tree, bush and stretch of hedge from the tile layers becomes a
 // placement for forest.ts, plus what the player bumps into and what the camera stays out of.
 // Pure: no three.js objects, no loading.
+import type { GardenPlant } from '../dressing/gardens/design';
 import type { AreaShape, BarrierLine, BoxCollision, GroundAt, KeepOut, PostCollision, RoadLine } from '../../core/types';
 import { TREE_CONIFER, type ShrubRecord, type TreeRecord } from '../layers';
 import { RingIndex, RoadIndex } from '../lines';
@@ -155,9 +156,35 @@ export interface Hedges {
 }
 
 /** Hedges along lines, with a gap where a way crosses: for those that come with their tile. */
-export function plantHedges(lines: readonly { line: readonly number[]; height: number }[], roads: readonly RoadLine[], manifest: VegetationManifest, groundAt: GroundAt): Hedges {
+export function plantHedges(lines: readonly { line: readonly number[]; height: number; tint?: [number, number, number] }[], roads: readonly RoadLine[], manifest: VegetationManifest, groundAt: GroundAt): Hedges {
   const ways = new RoadIndex(roads);
-  return growHedges(lines.flatMap((b) => alongLine(b.line, b.height, hedgeWidth(b.height), crossing(ways))), manifest, groundAt);
+  return growHedges(lines.flatMap((b) => alongLine(b.line, b.height, hedgeWidth(b.height), crossing(ways)).map((q) => (b.tint ? { ...q, tint: b.tint } : q))), manifest, groundAt);
+}
+
+/** Trees and shrubs that a garden's plan asks for (src/world/dressing/gardens/design.ts). */
+export function plantGardens(plants: readonly GardenPlant[], manifest: VegetationManifest, groundAt: GroundAt): Pick<Hedges, 'placements' | 'keepOut'> & { posts: PostCollision[] } {
+  const out: ReturnType<typeof plantGardens> = { placements: [], keepOut: [], posts: [] };
+  for (const g of plants) {
+    const y = groundAt(g.x, g.z);
+    if (y === null) continue;
+    const id = `${g.x.toFixed(2)},${g.z.toFixed(2)},${g.seed}`;
+    const q = (g.seed % 997) / 997;
+    if (g.species === 'shrub_laurel' || g.species === 'shrub_dogwood') {
+      const v = manifest.species[g.species]!.variants[0]!;
+      const scale = g.h / v.height;
+      const p: TreePlacement = { species: g.species, variant: 0, x: g.x, y, z: g.z, rotation: q * 6.283, scale, spread: Math.min(1.6, Math.max(0.6, g.r / (v.crownRadius * scale))), tint: [0.9 + 0.2 * q, 0.96, 0.88] };
+      out.placements.push(p);
+      out.keepOut.push(crown(p, v.camera));
+      continue;
+    }
+    const p = pickTree(manifest, { id, x: g.x, y, z: g.z, h: g.h, r: g.r, kind: g.species === 'spruce' ? 'conifer' : 'broadleaf' }, 'garden');
+    const { camera } = manifest.species[p.species]!.variants[p.variant]!;
+    const radius = Math.min(0.4, Math.max(0.1, ((camera.trunkRadius ?? 0) - 0.25) * p.scale * (p.spread ?? 1)));
+    out.placements.push(p);
+    out.posts.push({ x: g.x, z: g.z, y0: y - 0.5, y1: y + Math.min(4, g.h), radius });
+    out.keepOut.push(crown(p, camera));
+  }
+  return out;
 }
 
 const crossing = (ways: RoadIndex) => (x: number, z: number): boolean => {
@@ -165,7 +192,7 @@ const crossing = (ways: RoadIndex) => (x: number, z: number): boolean => {
   return w !== null && w.distance < w.road.width / 2 - 0.3;
 };
 
-function growHedges(pieces: readonly HedgePiece[], manifest: VegetationManifest, groundAt: GroundAt): Hedges {
+function growHedges(pieces: readonly (HedgePiece & { tint?: [number, number, number] })[], manifest: VegetationManifest, groundAt: GroundAt): Hedges {
   const out: Hedges = { placements: [], boxes: [], keepOut: [], metres: 0 };
   const depth = 2 * manifest.species['hedge']!.variants[0]!.camera.halfDepth!;
   for (const h of pieces) {
@@ -173,7 +200,7 @@ function growHedges(pieces: readonly HedgePiece[], manifest: VegetationManifest,
     if (y === null) continue;
     const scale = h.height / HEDGE_MODEL.height;
     // 3 % longer than its share, so that neighbours overlap instead of showing a slit
-    out.placements.push({ species: 'hedge', variant: 0, x: h.x, y, z: h.z, rotation: h.rotation, scale, spread: h.width / (depth * scale), along: (h.length / HEDGE_MODEL.length) * 1.03, tint: [1, 1, 1] });
+    out.placements.push({ species: 'hedge', variant: 0, x: h.x, y, z: h.z, rotation: h.rotation, scale, spread: h.width / (depth * scale), along: (h.length / HEDGE_MODEL.length) * 1.03, tint: h.tint ?? [1, 1, 1] });
     out.metres += h.length;
     const hx = h.length / 2;
     const hz = h.width / 2;

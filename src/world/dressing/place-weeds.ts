@@ -237,8 +237,12 @@ export function placeWeeds(site: Site, tiles: readonly SiteTile[], objects: read
     }
   }
 
-  // the budget, then in the order in which they are read: cell by cell
-  let list = lot.flatMap((l, i) => (l < THIN ? [i] : []));
+  return packWeeds(at, look, lot, most, THIN);
+}
+
+/** The budget, then in the order in which they are read: cell by cell. Lots of `thin` and more are left out. */
+export function packWeeds(at: readonly number[], look: readonly number[], lot: readonly number[], most: number, thin = Infinity): Weeds {
+  let list = lot.flatMap((l, i) => (l < thin ? [i] : []));
   if (list.length > most) list = list.sort((a, b) => lot[a]! - lot[b]!).slice(0, most);
   const cell = (i: number): number => Math.floor(at[i * 4]! / WEED_CELL) * 100003 + Math.floor(at[i * 4 + 2]! / WEED_CELL);
   list.sort((a, b) => cell(a) - cell(b) || lot[a]! - lot[b]!);

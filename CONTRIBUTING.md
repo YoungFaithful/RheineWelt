@@ -92,6 +92,8 @@ gh issue comment <number> --body "Handed over in <commit>. Seen in the game: …
 
 Put `Closes #<number>` in the pull request, so that the merge closes the issue.
 
+`main` is protected: a change gets there only through a pull request with one approval. The maintainers also publish snapshots of their own working repository onto `main` (commits named "… snapshot" or after a playable version); a merged pull request is carried over into that repository first, so later snapshots contain it.
+
 If you stop before it is done, push the branch, say in a comment what is left, and park the issue:
 
 ```sh

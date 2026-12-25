@@ -11,6 +11,10 @@ import { KINDS } from '../../../src/traffic/kinds';
 import { Lanes, Path, type RoadGraph } from '../../../src/traffic/lanes';
 import { TrafficSim, Vehicle, type Lights, type Surroundings } from '../../../src/traffic/sim';
 import { RoadNetwork } from '../../../src/world/roads';
+import { Dressing, unlight, type DressingPlanner } from '../../../src/world/dressing';
+import type { CarCatalogue, Placed, StreetCatalogue } from '../../../src/world/dressing/catalogue';
+import { InstanceLayer } from '../../../src/world/dressing/layer';
+import type { DressingPlan } from '../../../src/world/dressing/plan';
 import { rng } from '../helpers';
 
 const road = (id: string, cls: string, line: number[], more: Record<string, unknown> = {}): RoadLine => ({ id, class: cls, width: 7, line, ...more }) as RoadLine;
@@ -101,8 +105,9 @@ describe('the lamps', () => {
     const objects = POSTS.map((p, i) => ({ id: p.id!, model: 'traffic-light-red', x: p.x + 4, y: 1, z: p.z + 4, rotation: [Math.PI / 2, -Math.PI / 2, 0, Math.PI][i]! }));
     const there = new Set(['w', 'n']);
     const poses = new Map(objects.map((o) => [o.id, new THREE.Matrix4().makeRotationY(o.rotation).setPosition(o.x, o.y, o.z)]));
-    const kit: Kit = { plan: { objects }, layers: [{ reach: 1, has: (id) => there.has(id), matrixOf: (id) => poses.get(id) ?? null }] };
+    const kit: Kit = { squares: () => [['', objects] as const], lightsOut: () => undefined, layers: [{ reach: 1, has: (id) => there.has(id), matrixOf: (id) => poses.get(id) ?? null }] };
     const lenses = new Lenses(kit, plan);
+    lenses.update({ x: 0, z: 0 }, 1);
     expect(lenses.heads.length).toBe(4);
     const by = (ux: number, uz: number): ReturnType<SignalPlan['armAt']> => plan.junctions[0]!.arms.find((a) => a.ux * ux + a.uz * uz > 0.9)!;
     const travel = [by(1, 0), by(-1, 0), by(0, 1), by(0, -1)];
@@ -123,6 +128,47 @@ describe('the lamps', () => {
     there.clear();
     lenses.update({ x: 0, z: 0 }, 1);
     expect(lenses.mesh.count).toBe(0);
+  });
+
+  it('come and go with the squares of the town', async () => {
+    const { plan } = town();
+    // the town as it is loaded by distance: nothing is there when the lamps are made
+    const post = (id: string, x: number, z: number): Placed => ({ id, model: 'traffic-light-green', x, y: 0, z, rotation: Math.PI / 2 });
+    const parts = new Map([['a', [post('a1', -12, 4), post('a2', 12, 4)]], ['b', Array.from({ length: 100 }, (_, i) => post(`b${i}`, -8, i / 100))]]);
+    const planner = { ms: {}, get: (id: string) => Promise.resolve({ objects: parts.get(id)! }) } as unknown as DressingPlanner;
+    const dressing = new Dressing({ objects: [], stats: {} } as unknown as DressingPlan, [], { models: {} } as StreetCatalogue, { models: {} } as CarCatalogue, () => 0, planner);
+    const layer = new InstanceLayer('posts', new Map([['traffic-light-green', { levels: [{ parts: [{ geometry: new THREE.BoxGeometry(), material: new THREE.MeshBasicMaterial() }], to: 230, shadow: 'none' as const }], radius: 3 }]]));
+    dressing.layers.push(layer);
+    const lenses = new Lenses(dressing, plan);
+    const drawn = (): number[] => (lenses.update({ x: 0, z: 0 }, 1), [lenses.heads.length, lenses.mesh.count]);
+    const come = async (id: string): Promise<void> => {
+      await dressing.ready(id);
+      layer.add(id, parts.get(id)!.map((o) => ({ id: o.id, model: o.model, matrix: new THREE.Matrix4().makeRotationY(o.rotation).setPosition(o.x, o.y, o.z) })));
+      dressing.reveal(id);
+    };
+    expect(drawn()).toEqual([0, 0]);
+    await come('a');
+    expect(drawn()).toEqual([2, 10]);
+    await come('b');
+    expect(drawn()).toEqual([102, 510]);
+    expect(lenses.mesh.instanceMatrix.count).toBeGreaterThanOrEqual(510);
+    expect(lenses.mesh.instanceColor!.count).toBeGreaterThanOrEqual(510);
+    dressing.drop('a');
+    expect(drawn()).toEqual([100, 500]);
+    dressing.drop('b');
+    expect(drawn()).toEqual([0, 0]);
+    await come('a');
+    expect(drawn()).toEqual([2, 10]);
+  });
+
+  it('put out the painted light and leave the button for people', () => {
+    // a lens that glows (part 3), its dark neighbour, and the button
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 2.5, -0.243, 0, 3, -0.243, 0, 1.05, -0.122], 3)).setAttribute('color', new THREE.Uint8BufferAttribute([5, 255, 82, 191, 10, 0, 0, 0, 135, 5, 5, 191], 4, true));
+    unlight(g);
+    const c = g.getAttribute('color');
+    expect([0, 1, 2].map((i) => Math.floor(c.getW(i) * 4 + 0.5))).toEqual([0, 0, 3]);
+    expect(Math.max(c.getX(0), c.getY(0), c.getZ(0))).toBeLessThan(0.05);
+    expect(c.getX(2)).toBeGreaterThan(0.5);
   });
 
   it('face the traffic and the people of the post', () => {

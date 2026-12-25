@@ -51,7 +51,9 @@ export class Bus extends Vehicle implements Stock {
     [ux, uz] = [(jx - wx) / far, (jz - wz) / far];
     this.tx = jx - ux * REAR;
     this.tz = jz - uz * REAR;
-    const pitch = Math.atan2(jy - (groundAt(this.tx, this.tz) ?? jy), REAR);
+    const [s, on] = [Math.max(this.path.points[0]!.s, this.s - BASE - JOINT - REAR), { x: 0, z: 0, y: null as number | null }];
+    this.path.at(s, on); // on a bridge its own height, not that of the ground below
+    const pitch = Math.atan2(jy - (on.y ?? this.path.onGround(s, groundAt(this.tx, this.tz)) ?? jy), REAR);
     const half = LENGTH.bus_rear / 2;
     Object.assign(second, { x: jx - ux * half, z: jz - uz * half, y: jy - Math.tan(pitch) * half, heading: Math.atan2(-ux, -uz), pitch });
   }
