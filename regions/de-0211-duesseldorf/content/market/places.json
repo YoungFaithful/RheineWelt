@@ -1,0 +1,141 @@
+{
+  "about": "Christmas markets, state of 2005 as far as known. x, z in world metres; `to` = compass degrees the counter looks at; tables = x, z in turn; strings = strings of lights from … to (h0 = first hut, tree).",
+  "sources": "Which squares have a market today: visitduesseldorf.de and schloss-benrath.de (2022 to 2026), koeln.de, bahn.de; for 2005 no source was found. Squares, houses, lamps, trees kept clear of: OpenStreetMap (ODbL). Number, goods and exact place of the huts are invented.",
+  "markets": [
+    {
+      "id": "benrath-markt",
+      "name": "Benrather Marktplatz",
+      "style": "wood",
+      "tree": { "x": 308.5, "z": -1180.5, "h": 13 },
+      "carousel": { "x": 297.5, "z": -1181.5, "r": 3 },
+      "huts": [
+        { "x": 305.3, "z": -1194.2, "to": 214, "w": 3, "kind": "lebkuchen" },
+        { "x": 308.7, "z": -1191.9, "to": 214, "w": 3, "kind": "schmuck" },
+        { "x": 316.3, "z": -1186.8, "to": 212, "w": 3.6, "kind": "gluehwein" },
+        { "x": 320.9, "z": -1184.4, "to": 200, "w": 3, "kind": "mandeln" },
+        { "x": 328.4, "z": -1182.1, "to": 196, "w": 3, "kind": "holz" },
+        { "x": 296.2, "z": -1171.5, "to": 353, "w": 3, "kind": "bratwurst" },
+        { "x": 300.3, "z": -1171.0, "to": 353, "w": 3, "kind": "reibekuchen" },
+        { "x": 318.4, "z": -1170.2, "to": 353, "w": 3, "kind": "kakao" },
+        { "x": 322.5, "z": -1169.7, "to": 353, "w": 3, "kind": "kerzen" },
+        { "x": 288.6, "z": -1175.2, "to": 60, "w": 3, "kind": "crepes" }
+      ],
+      "tables": [314.2, -1182.9, 316.4, -1181.2, 311.6, -1184.4, 298.6, -1174.6, 294.6, -1175.2, 320.4, -1173.8, 303.2, -1175.6],
+      "strings": [["tree", "h0"], ["tree", "h1"], ["tree", "h2"], ["tree", "h3"], ["tree", "h6"], ["tree", "h7"], ["tree", "h8"], ["h0", "h1"], ["h1", "h2"], ["h2", "h3"], ["h3", "h4"], ["h5", "h6"], ["h6", "h7"], ["h7", "h8"], ["h9", "h5"]]
+    },
+    {
+      "id": "benrath-hauptstrasse",
+      "name": "Hauptstraße Benrath",
+      "style": "wood",
+      "huts": [
+        { "x": 363.5, "z": -1209.8, "to": 286, "w": 3, "kind": "maronen" },
+        { "x": 369.7, "z": -1233.8, "to": 284, "w": 3, "kind": "strick" },
+        { "x": 372.2, "z": -1249.6, "to": 283, "w": 3, "kind": "gluehwein" },
+        { "x": 371.0, "z": -1262.6, "to": 90, "w": 3, "kind": "honig" },
+        { "x": 370.8, "z": -1283.2, "to": 88, "w": 3, "kind": "mandeln" }
+      ],
+      "tables": [368.7, -1251.4, 368.3, -1248.2],
+      "strings": [["h0", "h1"], ["h1", "h2"], ["h2", "h3"], ["h3", "h4"]]
+    },
+    {
+      "id": "altstadt-marktplatz",
+      "name": "Marktplatz vor dem Rathaus",
+      "style": "red",
+      "tree": { "x": -6562.5, "z": -8315.5, "h": 14 },
+      "carousel": { "x": -6584, "z": -8294, "r": 3.2 },
+      "huts": [
+        { "x": -6588.5, "z": -8314, "to": 180, "w": 3, "kind": "holz" },
+        { "x": -6584, "z": -8314, "to": 180, "w": 3, "kind": "schmuck" },
+        { "x": -6576.5, "z": -8314, "to": 180, "w": 3.6, "kind": "gluehwein" },
+        { "x": -6571.5, "z": -8314, "to": 180, "w": 3, "kind": "mandeln" },
+        { "x": -6588.5, "z": -8284.5, "to": 0, "w": 3, "kind": "kerzen" },
+        { "x": -6574.5, "z": -8284.5, "to": 0, "w": 3, "kind": "bratwurst" },
+        { "x": -6570.5, "z": -8284.5, "to": 0, "w": 3, "kind": "reibekuchen" },
+        { "x": -6563.5, "z": -8284.5, "to": 0, "w": 3, "kind": "lebkuchen" },
+        { "x": -6592, "z": -8306.5, "to": 90, "w": 3, "kind": "strick" },
+        { "x": -6592, "z": -8302, "to": 90, "w": 3, "kind": "maronen" },
+        { "x": -6558.5, "z": -8306, "to": 270, "w": 3, "kind": "kakao" },
+        { "x": -6558.5, "z": -8301.5, "to": 270, "w": 3, "kind": "honig" }
+      ],
+      "tables": [-6578.5, -8309.5, -6575, -8308.6, -6572, -8289.4, -6569, -8290.2, -6562.8, -8304.4],
+      "strings": [["tree", "h3"], ["tree", "h10"], ["h0", "h1"], ["h1", "h2"], ["h2", "h3"], ["h4", "h5"], ["h5", "h6"], ["h6", "h7"], ["h8", "h0"], ["h9", "h4"], ["h11", "h7"], ["h8", "h9"], ["h10", "h11"]]
+    },
+    {
+      "id": "altstadt-flinger-strasse",
+      "name": "Flinger Straße",
+      "style": "red",
+      "huts": [
+        { "x": -6522, "z": -8213, "to": 0, "w": 3, "kind": "lebkuchen" },
+        { "x": -6518.4, "z": -8213, "to": 0, "w": 3, "kind": "reibekuchen" },
+        { "x": -6510, "z": -8213, "to": 0, "w": 3, "kind": "mandeln" },
+        { "x": -6506, "z": -8213, "to": 0, "w": 3, "kind": "gluehwein" },
+        { "x": -6501.8, "z": -8213, "to": 0, "w": 3, "kind": "bratwurst" },
+        { "x": -6485.4, "z": -8213.6, "to": 356, "w": 3, "kind": "holz" },
+        { "x": -6481.6, "z": -8213.6, "to": 352, "w": 3, "kind": "schmuck" }
+      ],
+      "tables": [-6507.8, -8217.2, -6504, -8216.8, -6500.4, -8217],
+      "strings": [["h0", "h1"], ["h1", "h2"], ["h2", "h3"], ["h3", "h4"], ["h4", "h5"], ["h5", "h6"]]
+    },
+    {
+      "id": "altstadt-heine-platz",
+      "name": "Heinrich-Heine-Platz",
+      "style": "white",
+      "huts": [
+        { "x": -6275.9, "z": -8241, "to": 90, "w": 3, "kind": "schmuck" },
+        { "x": -6276, "z": -8236.8, "to": 90, "w": 3, "kind": "lebkuchen" },
+        { "x": -6276.3, "z": -8228.5, "to": 90, "w": 3.6, "kind": "gluehwein" },
+        { "x": -6276.5, "z": -8223.5, "to": 90, "w": 3, "kind": "mandeln" },
+        { "x": -6268.2, "z": -8243.2, "to": 270, "w": 3, "kind": "kerzen" },
+        { "x": -6268.2, "z": -8239, "to": 270, "w": 3, "kind": "crepes" }
+      ],
+      "tables": [-6272.4, -8234.4, -6270.4, -8234.8],
+      "strings": [["h0", "h4"], ["h1", "h5"], ["h0", "h1"], ["h1", "h2"], ["h2", "h3"], ["h4", "h5"], ["h2", "h5"]]
+    },
+    {
+      "id": "altstadt-stadtbrueckchen",
+      "name": "Stadtbrückchen",
+      "style": "wood",
+      "tree": { "x": -6267.5, "z": -8152.5, "h": 9 },
+      "huts": [
+        { "x": -6278, "z": -8170, "to": 92, "w": 3, "kind": "gluehwein" },
+        { "x": -6278, "z": -8166, "to": 92, "w": 3, "kind": "maronen" },
+        { "x": -6257.3, "z": -8168, "to": 272, "w": 3, "kind": "holz" },
+        { "x": -6257.3, "z": -8164, "to": 272, "w": 3, "kind": "mandeln" }
+      ],
+      "tables": [-6273.6, -8170.6, -6273.2, -8167.4],
+      "strings": [["tree", "h1"], ["tree", "h3"], ["h0", "h2"]]
+    },
+    {
+      "id": "altstadt-schadowplatz",
+      "name": "Schadowplatz",
+      "style": "white",
+      "tree": { "x": -5966, "z": -8329, "h": 10 },
+      "carousel": { "x": -5965, "z": -8342.5, "r": 3.2 },
+      "huts": [
+        { "x": -5968.5, "z": -8354, "to": 180, "w": 3, "kind": "gluehwein" },
+        { "x": -5964, "z": -8354, "to": 180, "w": 3, "kind": "lebkuchen" },
+        { "x": -5953.5, "z": -8348.5, "to": 270, "w": 3, "kind": "schmuck" },
+        { "x": -5953.5, "z": -8344, "to": 270, "w": 3, "kind": "mandeln" },
+        { "x": -5954.5, "z": -8335, "to": 300, "w": 3, "kind": "crepes" },
+        { "x": -5976.5, "z": -8341, "to": 90, "w": 3, "kind": "holz" },
+        { "x": -5975, "z": -8336.2, "to": 70, "w": 3, "kind": "kakao" }
+      ],
+      "tables": [-5969.6, -8349.6, -5966.6, -8349.2, -5971, -8337.6],
+      "strings": [["h5", "h0"], ["h0", "h1"], ["h1", "h2"], ["h2", "h3"], ["h3", "h4"], ["h5", "h6"], ["tree", "h6"], ["tree", "h4"]]
+    },
+    {
+      "id": "koenigsallee",
+      "name": "Königsallee am Kanal",
+      "style": "white",
+      "huts": [
+        { "x": -6074.6, "z": -8213.5, "to": 92, "w": 3, "kind": "gluehwein" },
+        { "x": -6074.6, "z": -8203, "to": 92, "w": 3, "kind": "schmuck" },
+        { "x": -6074.6, "z": -8186.5, "to": 92, "w": 3, "kind": "mandeln" },
+        { "x": -6075, "z": -8169.5, "to": 92, "w": 3, "kind": "holz" },
+        { "x": -6075.4, "z": -8145.5, "to": 92, "w": 3, "kind": "lebkuchen" }
+      ],
+      "tables": [-6073.2, -8216.5, -6073.2, -8210.4],
+      "strings": [["h0", "h1"], ["h1", "h2"], ["h2", "h3"], ["h3", "h4"]]
+    }
+  ]
+}

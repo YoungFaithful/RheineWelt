@@ -1,0 +1,42 @@
+{
+  "id": "backstube-morgenrot",
+  "name": "Backstube Morgenrot",
+  "keeper": "frau-aydin",
+  "greeting": [
+    "Guten Morgen! Bei mir ist immer Morgen.",
+    "Vorsicht, das Blech ist heiß.",
+    "Der Streusel ist heute besonders gut. Sag ich jeden Tag, stimmt jeden Tag."
+  ],
+  "sells": [
+    {
+      "item": "broetchen"
+    },
+    {
+      "item": "streuselkuchen"
+    },
+    {
+      "item": "kaffee"
+    }
+  ],
+  "hours": [
+    {
+      "days": [
+        "mo",
+        "di",
+        "mi",
+        "do",
+        "fr",
+        "sa"
+      ],
+      "from": "06:30",
+      "to": "18:00"
+    },
+    {
+      "days": [
+        "so"
+      ],
+      "from": "08:00",
+      "to": "11:00"
+    }
+  ]
+}

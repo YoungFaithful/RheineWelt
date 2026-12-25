@@ -1,0 +1,22 @@
+People: figures and most movements
+  Microsoft Rocketbox Avatar Library, Copyright (c) 2020 Microsoft, MIT License
+  https://github.com/microsoft/Microsoft-Rocketbox (commit 0943055)
+  Changed: converted to glTF, textures reduced, second detail level, clips adapted.
+  The MIT License asks that its copyright and permission notice travel with the
+  files: ship LICENSE-Microsoft-Rocketbox.txt with the game or show its text.
+
+Movements jump, pickup, use, throw
+  Mesh2Motion, CC0 1.0 (public domain dedication, credit not required)
+  https://github.com/Mesh2Motion/mesh2motion-app (commit 342da14)
+  Changed: carried over to the Rocketbox skeleton.
+
+Teenagers (teen_*) and extra movements (clips_extra.glb)
+  Figures: Microsoft Rocketbox Avatar Library, Copyright (c) 2020 Microsoft, MIT License,
+  commit 0943055. The MIT notice in LICENSE-Microsoft-Rocketbox.txt covers them too.
+  Changed: heads and bodies of several library figures combined, faces and proportions
+  made younger, clothes repainted; hats, glasses, bags and prints made by this project.
+  The faces are library figures and invented mixtures, not portraits.
+  Movements: crouch_idle from Rocketbox (MIT); throw_snowball, crouch_walk, stagger_fall,
+  get_up, sit_ground, and the kneeling legs and folded arms of aim_rifle_kneel and lean_wall
+  from Mesh2Motion (CC0 1.0), commit 342da14; aim_rifle, aim_rifle_kneel, hang_on, shove and
+  lean_wall posed by this project on a Rocketbox idle.

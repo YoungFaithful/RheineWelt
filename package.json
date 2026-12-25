@@ -1,0 +1,37 @@
+{
+  "name": "rheinewelt",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:fixture": "WORLD=fixture vitest run",
+    "test:world": "node --test tools/world/get.test.mjs",
+    "playtest": "playwright test",
+    "playtest:essential": "playwright test tests/play/essential.spec.ts",
+    "check:places": "uv run tools/bake/bake.py --check-only --places regions/de-0211-duesseldorf/content/places",
+    "world:get": "node tools/world/get.mjs",
+    "world:pack": "python3 tools/world/pack.py",
+    "perf": "node tools/perf/run.mjs",
+    "perf:together": "node tools/perf/together.mjs",
+    "perf:ride": "node tools/perf/ride.mjs",
+    "perf:load": "node tools/perf/load.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "n8ao": "2.1.2",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

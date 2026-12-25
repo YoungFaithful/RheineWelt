@@ -1,0 +1,22 @@
+{
+ "about": "Ramps and plates by hand for the finished copy: `ways` in order from `start`, `at` [metre along, height]. Used by ramps.py --hand.",
+ "ramps": [
+  {"ways": ["w616223463"], "start": [-7511, -6736], "at": [[0, 36.62], [57, 37.42]], "why": "Voelklinger exit: bank missing between the street and the deck"},
+  {"ways": ["w6193515"], "start": [-6951, -11025], "at": [[72, 41.8], [134, 37.2]], "why": "B 7 Golzheim, south-east bridge end: no bank in the measured ground"},
+  {"ways": ["w1285213319"], "start": [-516, -8054], "at": [[28, 45.42], [47, 45.42]], "why": "Torfbruchstrasse: pit in the roadway", "sides": false},
+  {"ways": ["w150475396"], "start": [-6353, -8948], "at": [[11, 39.9], [28, 40.33]], "why": "Hofgartenrampe: pit", "sides": false},
+  {"ways": ["w150475683"], "start": [-6476, -8932], "at": [[94, 40.0], [115.5, 39.52]], "why": "Hofgartenrampe: pit", "sides": false},
+  {"ways": ["w157966979"], "start": [-8920, -8885], "at": [[72, 32.82], [115, 37.5]], "why": "Rheinallee ramp: bank missing"},
+  {"ways": ["w290483843"], "start": [-7711, -12885], "at": [[0, 37.05], [9, 37.15]], "why": "trunk link: gap before the deck", "sides": false},
+  {"ways": ["w145171209", "w1274450603"], "start": [-1948, -9633], "at": [[372, 75.85], [396, 76.75]], "why": "Ludenberger Strasse: gap between the lid and the street", "sides": false},
+  {"ways": ["w146863605"], "start": [-5136, -11328], "at": [[74, 43.68], [119, 42.3]], "why": "Heinrich-Ehrhardt-Strasse: dip behind the bridge"},
+  {"ways": ["w38354328"], "start": [-6823, -11125], "at": [[26, 37.2], [88, 41.8]], "why": "B 7 Golzheim, other carriageway: no bank in the measured ground"},
+  {"ways": ["w422488386", "w302301905", "w255612669"], "start": [-4706, -3230], "at": [[9, 41.25], [28, 42.15]], "why": "Himmelgeister Landstrasse: edge at the bridge end", "sides": false},
+  {"ways": ["w268767800", "w268767805"], "start": [-3856, -4570], "at": [[42, 37.6], [48, 38.06], [56.5, 37.4], [64.5, 36.68]], "why": "A 46/B 8 slip road: edge at the tunnel mouth", "sides": false},
+  {"ways": ["w241456759", "w241462890"], "start": [-5482, -11378], "at": [[232, 42.37], [280, 43.72]], "why": "Heinrich-Ehrhardt-Strasse, other carriageway: dip before the bridge"},
+  {"ways": ["w822581444", "w203540963"], "start": [-7451, -6783], "at": [[33, 37.5], [63, 37.35]], "why": "Gladbacher Strasse: 5 m deep pit over the lid of the Voelklinger underpass"},
+  {"ways": ["w145171209"], "start": [-1948, -9633], "at": [[188, 68.08], [195, 68.45], [203, 68.84], [211, 69.23], [219, 69.6], [227, 69.96], [235, 70.3], [243, 70.64], [251, 70.98], [259, 71.31]], "half": 3.2, "why": "Ludenberger Strasse: right edge of the lid missing for 60 m"},
+  {"ways": ["w31442960"], "start": [-6694, -11504], "at": [[19, 39.59], [33, 39.35]], "why": "Danziger Strasse: 9 cm lip at the end of a plate", "sides": false},
+  {"ways": ["w1507511966", "w145472744", "w245377800"], "start": [-7094, -7672], "at": [[45, 46.07], [51, 46.11], [59, 46.02], [67, 45.94], [75, 45.91], [87, 45.82], [99, 45.71], [108, 45.635], [111, 45.6], [117, 45.52], [123, 45.46], [129, 45.43], [135, 45.36], [141, 45.31], [147, 45.25], [155.2, 45.225], [161.2, 45.2], [167.2, 45.14], [173.2, 45.08], [179.2, 45.02], [185.2, 44.995], [191.2, 44.985], [197.2, 44.9], [203.2, 44.82], [209.2, 44.75], [215.2, 44.73], [218.2, 44.69], [221.2, 44.66]], "half": 3.3, "slope": [[1, 88, 152]], "why": "Rheinkniebruecke towards the town: the lane sags up to 1.3 m below the bridge's own deck"}
+ ]
+}

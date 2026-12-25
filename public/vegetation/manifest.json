@@ -1,0 +1,1121 @@
+{
+ "species": {
+  "lime": {
+   "latin": "Tilia cordata / T. x europaea",
+   "kind": "broadleaf",
+   "file": "models/lime.glb",
+   "bytes": 3003544,
+   "scale": [
+    0.6,
+    1.3
+   ],
+   "naturalHeight": 27,
+   "variants": [
+    {
+     "id": "lime_a",
+     "height": 27,
+     "crownRadius": 6.79,
+     "triangles": [
+      22092,
+      3858,
+      698
+     ],
+     "nodes": [
+      "lime_a_LOD0",
+      "lime_a_LOD1",
+      "lime_a_LOD2"
+     ],
+     "impostor": {
+      "row": 0,
+      "size": 27.54
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.77,
+      "crownFrom": 3.79,
+      "crownTo": 27,
+      "crownRadius": 6.54,
+      "leafFrom": 2.5
+     }
+    },
+    {
+     "id": "lime_b",
+     "height": 27,
+     "crownRadius": 6.66,
+     "triangles": [
+      21334,
+      3884,
+      700
+     ],
+     "nodes": [
+      "lime_b_LOD0",
+      "lime_b_LOD1",
+      "lime_b_LOD2"
+     ],
+     "impostor": {
+      "row": 1,
+      "size": 27.54
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.77,
+      "crownFrom": 3.7,
+      "crownTo": 27,
+      "crownRadius": 6.39,
+      "leafFrom": 2.52
+     }
+    },
+    {
+     "id": "lime_c",
+     "height": 27,
+     "crownRadius": 6.5,
+     "triangles": [
+      21058,
+      3838,
+      700
+     ],
+     "nodes": [
+      "lime_c_LOD0",
+      "lime_c_LOD1",
+      "lime_c_LOD2"
+     ],
+     "impostor": {
+      "row": 2,
+      "size": 27.54
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.79,
+      "crownFrom": 3.74,
+      "crownTo": 27,
+      "crownRadius": 6.24,
+      "leafFrom": 2.11
+     }
+    }
+   ]
+  },
+  "beech": {
+   "latin": "Fagus sylvatica",
+   "kind": "broadleaf",
+   "file": "models/beech.glb",
+   "bytes": 2420248,
+   "scale": [
+    0.55,
+    1.2
+   ],
+   "naturalHeight": 29,
+   "variants": [
+    {
+     "id": "beech_a",
+     "height": 29,
+     "crownRadius": 8.88,
+     "triangles": [
+      23460,
+      3994,
+      756
+     ],
+     "nodes": [
+      "beech_a_LOD0",
+      "beech_a_LOD1",
+      "beech_a_LOD2"
+     ],
+     "impostor": {
+      "row": 3,
+      "size": 29.58
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.97,
+      "crownFrom": 3.71,
+      "crownTo": 29,
+      "crownRadius": 8.59,
+      "leafFrom": 2.32
+     }
+    },
+    {
+     "id": "beech_b",
+     "height": 29,
+     "crownRadius": 9.26,
+     "triangles": [
+      23816,
+      3996,
+      762
+     ],
+     "nodes": [
+      "beech_b_LOD0",
+      "beech_b_LOD1",
+      "beech_b_LOD2"
+     ],
+     "impostor": {
+      "row": 4,
+      "size": 29.58
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.97,
+      "crownFrom": 3.85,
+      "crownTo": 29,
+      "crownRadius": 8.9,
+      "leafFrom": 2.44
+     }
+    }
+   ]
+  },
+  "plane": {
+   "latin": "Platanus x hispanica",
+   "kind": "broadleaf",
+   "file": "models/plane.glb",
+   "bytes": 2587092,
+   "scale": [
+    0.5,
+    1.3
+   ],
+   "naturalHeight": 25,
+   "variants": [
+    {
+     "id": "plane_a",
+     "height": 25,
+     "crownRadius": 9.09,
+     "triangles": [
+      21426,
+      4056,
+      734
+     ],
+     "nodes": [
+      "plane_a_LOD0",
+      "plane_a_LOD1",
+      "plane_a_LOD2"
+     ],
+     "impostor": {
+      "row": 5,
+      "size": 25.5
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.97,
+      "crownFrom": 5.05,
+      "crownTo": 25,
+      "crownRadius": 8.78,
+      "leafFrom": 3.45
+     }
+    },
+    {
+     "id": "plane_b",
+     "height": 25,
+     "crownRadius": 9.62,
+     "triangles": [
+      21520,
+      3972,
+      722
+     ],
+     "nodes": [
+      "plane_b_LOD0",
+      "plane_b_LOD1",
+      "plane_b_LOD2"
+     ],
+     "impostor": {
+      "row": 6,
+      "size": 25.5
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.95,
+      "crownFrom": 5.29,
+      "crownTo": 25,
+      "crownRadius": 9.28,
+      "leafFrom": 3.75
+     }
+    }
+   ]
+  },
+  "oak": {
+   "latin": "Quercus robur",
+   "kind": "broadleaf",
+   "file": "models/oak.glb",
+   "bytes": 2454540,
+   "scale": [
+    0.5,
+    1.4
+   ],
+   "naturalHeight": 24,
+   "variants": [
+    {
+     "id": "oak_a",
+     "height": 24,
+     "crownRadius": 10.2,
+     "triangles": [
+      21446,
+      4050,
+      728
+     ],
+     "nodes": [
+      "oak_a_LOD0",
+      "oak_a_LOD1",
+      "oak_a_LOD2"
+     ],
+     "impostor": {
+      "row": 7,
+      "size": 24.48
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 1.07,
+      "crownFrom": 3.85,
+      "crownTo": 24,
+      "crownRadius": 9.81,
+      "leafFrom": 2.35
+     }
+    },
+    {
+     "id": "oak_b",
+     "height": 24,
+     "crownRadius": 9.83,
+     "triangles": [
+      21580,
+      4086,
+      744
+     ],
+     "nodes": [
+      "oak_b_LOD0",
+      "oak_b_LOD1",
+      "oak_b_LOD2"
+     ],
+     "impostor": {
+      "row": 8,
+      "size": 24.48
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 1.07,
+      "crownFrom": 3.7,
+      "crownTo": 24,
+      "crownRadius": 9.51,
+      "leafFrom": 2.29
+     }
+    }
+   ]
+  },
+  "chestnut": {
+   "latin": "Aesculus hippocastanum",
+   "kind": "broadleaf",
+   "file": "models/chestnut.glb",
+   "bytes": 1265836,
+   "scale": [
+    0.55,
+    1.3
+   ],
+   "naturalHeight": 22,
+   "variants": [
+    {
+     "id": "chestnut_a",
+     "height": 22,
+     "crownRadius": 8.04,
+     "triangles": [
+      21094,
+      3824,
+      648
+     ],
+     "nodes": [
+      "chestnut_a_LOD0",
+      "chestnut_a_LOD1",
+      "chestnut_a_LOD2"
+     ],
+     "impostor": {
+      "row": 9,
+      "size": 22.44
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.88,
+      "crownFrom": 2.7,
+      "crownTo": 22,
+      "crownRadius": 7.74,
+      "leafFrom": 1.42
+     }
+    }
+   ]
+  },
+  "birch": {
+   "latin": "Betula pendula",
+   "kind": "broadleaf",
+   "file": "models/birch.glb",
+   "bytes": 1433892,
+   "scale": [
+    0.4,
+    1.25
+   ],
+   "naturalHeight": 20,
+   "variants": [
+    {
+     "id": "birch_a",
+     "height": 20,
+     "crownRadius": 4.34,
+     "triangles": [
+      13042,
+      2544,
+      540
+     ],
+     "nodes": [
+      "birch_a_LOD0",
+      "birch_a_LOD1",
+      "birch_a_LOD2"
+     ],
+     "impostor": {
+      "row": 10,
+      "size": 20.4
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.51,
+      "crownFrom": 3.91,
+      "crownTo": 20,
+      "crownRadius": 4.12,
+      "leafFrom": 3.02
+     }
+    },
+    {
+     "id": "birch_b",
+     "height": 20,
+     "crownRadius": 4.16,
+     "triangles": [
+      13318,
+      2544,
+      540
+     ],
+     "nodes": [
+      "birch_b_LOD0",
+      "birch_b_LOD1",
+      "birch_b_LOD2"
+     ],
+     "impostor": {
+      "row": 11,
+      "size": 20.4
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.51,
+      "crownFrom": 4.15,
+      "crownTo": 20,
+      "crownRadius": 3.92,
+      "leafFrom": 2.88
+     }
+    }
+   ]
+  },
+  "pine": {
+   "latin": "Pinus sylvestris",
+   "kind": "conifer",
+   "file": "models/pine.glb",
+   "bytes": 1298800,
+   "scale": [
+    0.4,
+    1.3
+   ],
+   "naturalHeight": 24,
+   "variants": [
+    {
+     "id": "pine_a",
+     "height": 24,
+     "crownRadius": 4.83,
+     "triangles": [
+      17294,
+      3176,
+      630
+     ],
+     "nodes": [
+      "pine_a_LOD0",
+      "pine_a_LOD1",
+      "pine_a_LOD2"
+     ],
+     "impostor": {
+      "row": 12,
+      "size": 24.48
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.64,
+      "crownFrom": 11.91,
+      "crownTo": 24,
+      "crownRadius": 4.62,
+      "leafFrom": 10.07
+     }
+    }
+   ]
+  },
+  "spruce": {
+   "latin": "Picea abies",
+   "kind": "conifer",
+   "file": "models/spruce.glb",
+   "bytes": 1316080,
+   "scale": [
+    0.3,
+    1.3
+   ],
+   "naturalHeight": 26,
+   "variants": [
+    {
+     "id": "spruce_a",
+     "height": 26,
+     "crownRadius": 4.09,
+     "triangles": [
+      19060,
+      3108,
+      550
+     ],
+     "nodes": [
+      "spruce_a_LOD0",
+      "spruce_a_LOD1",
+      "spruce_a_LOD2"
+     ],
+     "impostor": {
+      "row": 13,
+      "size": 26.52
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.63,
+      "crownFrom": 0.88,
+      "crownTo": 26,
+      "crownRadius": 3.87,
+      "leafFrom": 0.05
+     }
+    }
+   ]
+  },
+  "fruit": {
+   "latin": "Malus / Prunus (garden fruit tree)",
+   "kind": "broadleaf",
+   "file": "models/fruit.glb",
+   "bytes": 1390388,
+   "scale": [
+    0.6,
+    1.4
+   ],
+   "naturalHeight": 6,
+   "variants": [
+    {
+     "id": "fruit_a",
+     "height": 6,
+     "crownRadius": 2.55,
+     "triangles": [
+      13874,
+      2098,
+      358
+     ],
+     "nodes": [
+      "fruit_a_LOD0",
+      "fruit_a_LOD1",
+      "fruit_a_LOD2"
+     ],
+     "impostor": {
+      "row": 14,
+      "size": 6.521
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.39,
+      "crownFrom": 1.24,
+      "crownTo": 6,
+      "crownRadius": 2.44,
+      "leafFrom": 0.79
+     }
+    },
+    {
+     "id": "fruit_b",
+     "height": 6,
+     "crownRadius": 2.6,
+     "triangles": [
+      14230,
+      2262,
+      364
+     ],
+     "nodes": [
+      "fruit_b_LOD0",
+      "fruit_b_LOD1",
+      "fruit_b_LOD2"
+     ],
+     "impostor": {
+      "row": 14,
+      "size": 6.521
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.39,
+      "crownFrom": 1.23,
+      "crownTo": 6,
+      "crownRadius": 2.49,
+      "leafFrom": 0.79
+     }
+    }
+   ]
+  },
+  "shrub_dogwood": {
+   "latin": "Cornus sanguinea type",
+   "kind": "broadleaf",
+   "file": "models/shrub_dogwood.glb",
+   "bytes": 679572,
+   "scale": [
+    0.6,
+    1.5
+   ],
+   "naturalHeight": 2.4,
+   "variants": [
+    {
+     "id": "shrub_dogwood_a",
+     "height": 2.4,
+     "crownRadius": 1.47,
+     "triangles": [
+      10428,
+      1192,
+      232
+     ],
+     "nodes": [
+      "shrub_dogwood_a_LOD0",
+      "shrub_dogwood_a_LOD1",
+      "shrub_dogwood_a_LOD2"
+     ],
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.09,
+      "crownFrom": 0,
+      "crownTo": 2.4,
+      "crownRadius": 1.39
+     }
+    }
+   ]
+  },
+  "shrub_laurel": {
+   "latin": "Prunus laurocerasus / Rhododendron type",
+   "kind": "broadleaf",
+   "file": "models/shrub_laurel.glb",
+   "bytes": 622508,
+   "scale": [
+    0.6,
+    1.6
+   ],
+   "naturalHeight": 1.7,
+   "variants": [
+    {
+     "id": "shrub_laurel_a",
+     "height": 1.7,
+     "crownRadius": 1.25,
+     "triangles": [
+      9944,
+      1136,
+      206
+     ],
+     "nodes": [
+      "shrub_laurel_a_LOD0",
+      "shrub_laurel_a_LOD1",
+      "shrub_laurel_a_LOD2"
+     ],
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0,
+      "crownFrom": 0,
+      "crownTo": 1.7,
+      "crownRadius": 1.19
+     }
+    }
+   ]
+  },
+  "hedge": {
+   "latin": "Carpinus betulus, clipped",
+   "kind": "broadleaf",
+   "file": "models/hedge.glb",
+   "bytes": 962820,
+   "scale": [
+    0.7,
+    1.2
+   ],
+   "naturalHeight": 1.5,
+   "variants": [
+    {
+     "id": "hedge_a",
+     "height": 1.5,
+     "crownRadius": 0.35,
+     "triangles": [
+      1810,
+      528,
+      10
+     ],
+     "nodes": [
+      "hedge_a_LOD0",
+      "hedge_a_LOD1",
+      "hedge_a_LOD2"
+     ],
+     "camera": {
+      "shape": "box",
+      "halfLength": 1,
+      "halfDepth": 0.57,
+      "top": 1.5
+     }
+    }
+   ]
+  },
+  "lime_box": {
+   "latin": "Tilia, crown cut into a box",
+   "kind": "broadleaf",
+   "file": "models/lime_box.glb",
+   "bytes": 1157416,
+   "scale": [
+    0.7,
+    1.2
+   ],
+   "naturalHeight": 11,
+   "variants": [
+    {
+     "id": "lime_box_a",
+     "height": 11,
+     "crownRadius": 2.85,
+     "triangles": [
+      19094,
+      2778,
+      460
+     ],
+     "nodes": [
+      "lime_box_a_LOD0",
+      "lime_box_a_LOD1",
+      "lime_box_a_LOD2"
+     ],
+     "impostor": {
+      "row": 15,
+      "size": 11.22
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.64,
+      "crownFrom": 2.36,
+      "crownTo": 11,
+      "crownRadius": 2.74,
+      "leafFrom": 1.53
+     }
+    }
+   ]
+  }
+ },
+ "impostors": {
+  "color": "textures/impostors.webp",
+  "normal": "textures/impostors_n.webp",
+  "views": 8,
+  "rows": 16,
+  "cell": 256,
+  "layout": "row = variants[].impostor.row counted from the top of the image; column i is seen from azimuth i*45 deg, camera at (sin a, 0, cos a) in tree space. The cell is a square of impostor.size metres, bottom edge on the ground, centred on the trunk. Normals are in tree space, 0.5 = zero."
+ },
+ "groundcover": {
+  "file": "models/groundcover.glb",
+  "bytes": 252296,
+  "triangles": {
+   "litter_a": 18,
+   "litter_b": 26,
+   "ivy_a": 44,
+   "fern_a": 220,
+   "fern_b": 160,
+   "seedhead_a": 12,
+   "seedhead_b": 12,
+   "daisy_a": 18,
+   "buttercup_a": 12
+  }
+ },
+ "treeRules": {
+  "latin": {
+   "Tilia": "lime",
+   "Fagus": "beech",
+   "Carpinus": "beech",
+   "Platanus": "plane",
+   "Acer": "plane",
+   "Quercus": "oak",
+   "Castanea": "chestnut",
+   "Aesculus": "chestnut",
+   "Betula": "birch",
+   "Ginkgo": "birch",
+   "Populus": "birch",
+   "Pinus": "pine",
+   "Cedrus": "pine",
+   "Picea": "spruce",
+   "Abies": "spruce",
+   "Pseudotsuga": "spruce",
+   "Larix": "spruce",
+   "Pseudolarix": "spruce",
+   "Taxus": "spruce",
+   "Chamaecyparis": "spruce",
+   "Thuja": "spruce",
+   "Cryptomeria": "spruce",
+   "Prunus": "fruit",
+   "Malus": "fruit",
+   "Pyrus": "fruit",
+   "Sorbus": "fruit",
+   "Crataegus": "fruit",
+   "Fraxinus": "lime",
+   "Robinia": "lime",
+   "Ulmus": "lime"
+  },
+  "settings": {
+   "clipped": "has `row`, lower than 14 m and no road within 7 m: the box-cut limes of the palace park; turn the model so that its x axis follows the row",
+   "avenue": "any other tree with `row`",
+   "forest": "ground class 6 (forest floor), or inside an OSM area forest",
+   "park": "inside an OSM area park or garden",
+   "street": "within 7 m of the centre line of a residential, tertiary, secondary or unclassified road",
+   "garden": "everything else"
+  },
+  "rules": [
+   {
+    "setting": [
+     "clipped"
+    ],
+    "h": [
+     5,
+     14
+    ],
+    "models": [
+     [
+      "lime_box",
+      1
+     ]
+    ]
+   },
+   {
+    "kind": "conifer",
+    "h": [
+     0,
+     14
+    ],
+    "models": [
+     [
+      "spruce",
+      1
+     ]
+    ]
+   },
+   {
+    "kind": "conifer",
+    "setting": [
+     "forest",
+     "park"
+    ],
+    "h": [
+     14,
+     60
+    ],
+    "models": [
+     [
+      "pine",
+      2
+     ],
+     [
+      "spruce",
+      3
+     ]
+    ]
+   },
+   {
+    "kind": "conifer",
+    "h": [
+     14,
+     60
+    ],
+    "models": [
+     [
+      "spruce",
+      3
+     ],
+     [
+      "pine",
+      1
+     ]
+    ]
+   },
+   {
+    "setting": [
+     "avenue"
+    ],
+    "h": [
+     5,
+     60
+    ],
+    "models": [
+     [
+      "lime",
+      1
+     ]
+    ]
+   },
+   {
+    "h": [
+     0,
+     3.2
+    ],
+    "models": [
+     [
+      "shrub_dogwood",
+      1
+     ]
+    ]
+   },
+   {
+    "setting": [
+     "forest"
+    ],
+    "h": [
+     3.2,
+     8
+    ],
+    "models": [
+     [
+      "fruit",
+      2
+     ],
+     [
+      "beech",
+      1
+     ],
+     [
+      "lime",
+      1
+     ]
+    ]
+   },
+   {
+    "h": [
+     3.2,
+     7.5
+    ],
+    "models": [
+     [
+      "fruit",
+      1
+     ]
+    ]
+   },
+   {
+    "slim": 0.15,
+    "h": [
+     7.5,
+     24
+    ],
+    "models": [
+     [
+      "birch",
+      3
+     ],
+     [
+      "lime",
+      1
+     ]
+    ]
+   },
+   {
+    "setting": [
+     "forest"
+    ],
+    "h": [
+     8,
+     18
+    ],
+    "models": [
+     [
+      "beech",
+      4
+     ],
+     [
+      "lime",
+      3
+     ],
+     [
+      "birch",
+      1
+     ],
+     [
+      "oak",
+      1
+     ]
+    ]
+   },
+   {
+    "setting": [
+     "forest"
+    ],
+    "h": [
+     18,
+     60
+    ],
+    "models": [
+     [
+      "beech",
+      5
+     ],
+     [
+      "oak",
+      2
+     ],
+     [
+      "lime",
+      2
+     ],
+     [
+      "chestnut",
+      1
+     ]
+    ]
+   },
+   {
+    "setting": [
+     "park"
+    ],
+    "h": [
+     7.5,
+     20
+    ],
+    "models": [
+     [
+      "chestnut",
+      2
+     ],
+     [
+      "lime",
+      3
+     ],
+     [
+      "birch",
+      2
+     ],
+     [
+      "oak",
+      1
+     ],
+     [
+      "beech",
+      1
+     ]
+    ]
+   },
+   {
+    "setting": [
+     "park"
+    ],
+    "h": [
+     20,
+     60
+    ],
+    "models": [
+     [
+      "beech",
+      4
+     ],
+     [
+      "oak",
+      3
+     ],
+     [
+      "lime",
+      3
+     ],
+     [
+      "chestnut",
+      2
+     ],
+     [
+      "plane",
+      2
+     ]
+    ]
+   },
+   {
+    "setting": [
+     "street"
+    ],
+    "h": [
+     7.5,
+     14
+    ],
+    "models": [
+     [
+      "lime",
+      3
+     ],
+     [
+      "plane",
+      2
+     ],
+     [
+      "birch",
+      1
+     ]
+    ]
+   },
+   {
+    "setting": [
+     "street"
+    ],
+    "h": [
+     14,
+     60
+    ],
+    "models": [
+     [
+      "plane",
+      3
+     ],
+     [
+      "lime",
+      3
+     ],
+     [
+      "chestnut",
+      1
+     ]
+    ]
+   },
+   {
+    "h": [
+     7.5,
+     14
+    ],
+    "models": [
+     [
+      "birch",
+      3
+     ],
+     [
+      "lime",
+      2
+     ],
+     [
+      "fruit",
+      1
+     ]
+    ]
+   },
+   {
+    "h": [
+     14,
+     60
+    ],
+    "models": [
+     [
+      "birch",
+      2
+     ],
+     [
+      "oak",
+      1
+     ],
+     [
+      "lime",
+      1
+     ],
+     [
+      "chestnut",
+      1
+     ],
+     [
+      "beech",
+      1
+     ]
+    ]
+   }
+  ],
+  "scale": "y = h / variant.height. x and z = y * spread, spread = clamp(r / (variant.crownRadius * y), 0.8, 1.2). Rotation, variant and a tint of +-10 % also from the id."
+ },
+ "cameraKeepOut": "variants[].camera, metres in model space, multiply by the instance scale. cylinder: stay trunkRadius away from the axis below crownFrom, and crownRadius away between crownFrom and crownTo. Under tall crowns the camera is free. box: hedge segment, x along the hedge. If the player stands inside a crown radius anyway, fade that tree instead of pushing the camera."
+}

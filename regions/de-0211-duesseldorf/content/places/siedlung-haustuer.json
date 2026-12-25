@@ -1,0 +1,7 @@
+{
+  "id": "siedlung-haustuer",
+  "name": "Haustür in der Siedlung",
+  "label": [51.156158, 6.878069],
+  "spawn": [51.156158, 6.878069],
+  "facing": 270
+}

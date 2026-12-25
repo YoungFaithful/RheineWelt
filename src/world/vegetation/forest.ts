@@ -1,0 +1,639 @@
+// Draws many plants: three mesh levels and a camera-facing far card, chosen per plant by its size
+// on screen. Neighbouring levels overlap in a dithered band, so nothing pops.
+//
+// The plants lie in square cells. While the camera moves, only cells in the picture are walked
+// through, and only the filled part of each list goes to the graphics card.
+//
+// Plants can also come and go in groups (`addGroup`, `removeGroup`: loading by distance). The lists then grow
+// with what stands there at the same time, not with the world.
+import * as THREE from 'three';
+import { depthMaterial, LEAF_CUT, keepCanvasOpaque, thinOut, vegetationUniforms, type Species } from './foliage';
+
+export interface TreePlacement {
+  species: string;
+  variant: number;
+  x: number;
+  y: number;
+  z: number;
+  rotation: number;
+  scale: number;
+  tint: [number, number, number];
+  /** Crown width relative to the model at this height. */
+  spread?: number;
+  /** Stretch along x, for hedge pieces. */
+  along?: number;
+  /** Metres from the ground to the lowest leaf, for a street tree pruned up; without it the crown is the model's. */
+  stem?: number;
+}
+
+export interface Atlas {
+  color: THREE.Texture;
+  normal: THREE.Texture;
+  views: number;
+  rows: number;
+}
+
+/** Metres. The switch distances hold for a tree of `reference` metres; smaller plants switch earlier. */
+export const LEVELS = {
+  d0: 42,
+  d1: 90,
+  d2: 130,
+  reference: 25,
+  /** Share of a distance over which two levels dissolve into each other. */
+  band: 0.12,
+  /** Trees and undergrowth up to here throw real-time shadows. */
+  shadow: 60,
+  shadowLow: 30,
+  /** Bushes and hedges have no far card; they dissolve over the last quarter of these distances. */
+  shrubs: 150,
+  hedges: 320,
+  /** 1 = the distances above; below 1 every switch and the shadows come nearer (quality setting). */
+  detail: 1,
+};
+
+const CELL = 40;
+/** Least room in a list of copies. The lists grow with what is in the picture, not with what stands there. */
+const ROOM = 128;
+/** Numbers kept of how a plant stands: the columns of its matrix without what is always 0; its place is in the plant. */
+const POSE = 5;
+
+/** One mesh level of one model: its parts share the list of copies. */
+interface Batch {
+  meshes: THREE.InstancedMesh[];
+  matrix: THREE.InstancedBufferAttribute;
+  tree: THREE.InstancedBufferAttribute;
+  stem: THREE.InstancedBufferAttribute;
+  n: number;
+}
+
+/** The same plant in a light level, drawn only into the shadow maps. */
+interface Caster {
+  meshes: THREE.InstancedMesh[];
+  matrix: THREE.InstancedBufferAttribute;
+  stem: THREE.InstancedBufferAttribute;
+  n: number;
+}
+
+interface Kind {
+  levels: Batch[];
+  caster: Caster;
+  triangles: number[];
+  impostor: { row: number; size: number } | null;
+  crown: { from: number; to: number; radius: number; leaf: number };
+}
+
+interface Cell {
+  tile: number;
+  x: number;
+  z: number;
+  /** Centre height and radius of a ball round everything in the cell. */
+  y: number;
+  radius: number;
+  /** Undergrowth is not drawn beyond this. */
+  reach: number;
+  shadow: number;
+  items: number[];
+  distance: number;
+}
+
+export class Forest extends THREE.Group {
+  private kinds: Kind[] = [];
+  private cells: Cell[] = [];
+  private visibleCells: Cell[] = [];
+  /** Number of a kind by `species/variant`. */
+  private index = new Map<string, number>();
+  /** Free numbers, and the plants that came as a group (a tile) with their cells. */
+  private places: number[] = [];
+  private guests = new Map<string, { numbers: number[]; cells: Set<Cell> }>();
+  /** By number; empty where a number is free. */
+  private plants: (TreePlacement | undefined)[];
+  private kindOf: Uint16Array;
+  private height: Float32Array;
+  /** `POSE` numbers per plant. */
+  private poses: Float32Array;
+  private last = new THREE.Vector3(1e9, 0, 0);
+  private lastDir = new THREE.Vector3();
+
+  /** Fill the lists anew with the next picture (a setting changed). */
+  refresh(): void {
+    this.last.set(1e9, 0, 0);
+  }
+
+  /** Takes the hedge pieces within `r` metres of a point out of the picture; with its tile, solids and all, a hedge comes back whole. */
+  clearHedge(x: number, z: number, r: number): void {
+    this.plants.forEach((p, i) => {
+      if (p?.species === 'hedge' && Math.hypot(p.x - x, p.z - z) < r) this.poses.fill(0, i * POSE, (i + 1) * POSE);
+    });
+    this.refresh();
+  }
+  private dir = new THREE.Vector3();
+  private far: THREE.InstancedMesh;
+  /** So many far cards fit into their lists. */
+  private farMost = 0;
+  private farData!: THREE.InstancedBufferAttribute;
+  private farTint!: THREE.InstancedBufferAttribute;
+  /** Tiles whose plants are drawn, by the number `tileAt` gives; null = all (the far view has plants of its own). */
+  shown: ReadonlySet<number> | null = null;
+  private farStem!: THREE.InstancedBufferAttribute;
+  drawn = { near: 0, mid: 0, low: 0, far: 0, casters: 0, updateMs: 0 };
+
+  constructor(
+    plants: readonly TreePlacement[],
+    private species: Map<string, Species>,
+    atlas: Atlas,
+    private tileAt: (x: number, z: number) => number = () => 0,
+  ) {
+    super();
+    this.name = 'forest';
+    this.plants = [...plants];
+    const n = plants.length;
+    this.kindOf = new Uint16Array(n);
+    this.height = new Float32Array(n);
+    this.poses = new Float32Array(n * POSE);
+    this.cells = this.plant(plants, (i) => i);
+
+    const quad = new THREE.PlaneGeometry(1, 1, 1, 2).translate(0, 0.5, 0);
+    this.far = new THREE.InstancedMesh(quad, farMaterial(atlas), 0);
+    this.far.name = 'far cards';
+    this.farRoom(ROOM);
+    this.far.frustumCulled = false;
+    this.far.renderOrder = 4;
+    this.far.userData.shadow = 'none';
+    this.add(this.far);
+  }
+
+  /** The number of a kind; made when it is new. */
+  private kind(key: string): number {
+    const known = this.index.get(key);
+    if (known !== undefined) return known;
+    const [id, vi] = key.split('/') as [string, string];
+    const v = this.species.get(id)!.variants[+vi]!;
+    this.index.set(key, this.kinds.length);
+    return this.kinds.push({
+      levels: v.lods.map((_, level) => this.makeBatch(v.lods[level]!, ROOM, key, level)),
+      // bushes and hedges are many and small: their lightest level is enough for a shadow
+      caster: this.makeCaster(v.lods[v.impostor ? 1 : 2]!, ROOM, key),
+      triangles: v.triangles,
+      impostor: v.impostor ?? null,
+      crown: { from: v.camera.crownFrom ?? 0, to: v.camera.crownTo ?? v.camera.top ?? 0, radius: v.camera.crownRadius ?? v.camera.halfDepth ?? 0, leaf: v.camera.leafFrom ?? 0 },
+    }) - 1;
+  }
+
+  /** Other clothes for the same plants (bare or in leaf): the meshes, their lists and all places stay. */
+  dress(species: Map<string, Species>, atlas: Atlas): void {
+    this.species = species;
+    for (const [key, n] of this.index) {
+      const [id, vi] = key.split('/') as [string, string];
+      const v = species.get(id)!.variants[+vi]!;
+      const k = this.kinds[n]!;
+      const put = (m: THREE.InstancedMesh, p: { geometry: THREE.BufferGeometry; material: THREE.Material }): void => {
+        m.geometry.dispose();
+        m.geometry = p.geometry.clone();
+        m.material = p.material;
+      };
+      k.levels.forEach((b, level) => b.meshes.forEach((m, i) => (put(m, v.lods[level]![i]!), lists(m, b.matrix, b.tree, b.stem))));
+      const c = k.caster;
+      const none = ones(c.matrix.count);
+      c.meshes.forEach((m, i) => {
+        const p = v.lods[v.impostor ? 1 : 2]![i]!;
+        put(m, p);
+        lists(m, c.matrix, none, c.stem);
+        if (p.material.userData.foliage) Object.assign(m.customDepthMaterial!, { map: p.material.map, alphaTest: p.material.userData.shadowCut ?? LEAF_CUT });
+      });
+    }
+    // the same materials with other pictures: new ones would be compiled anew
+    const far = this.far.material as THREE.MeshLambertMaterial;
+    far.map = atlas.color;
+    (far.userData.normals as { value: THREE.Texture }).value = atlas.normal;
+    this.refresh();
+  }
+
+  /** Longer lists for one level. The meshes stay; what they had on the graphics card is given back. */
+  private growBatch(b: Batch): void {
+    free(b.meshes);
+    b.matrix = twice(b.matrix);
+    b.tree = twice(b.tree);
+    b.stem = twice(b.stem);
+    for (const m of b.meshes) lists(m, b.matrix, b.tree, b.stem);
+  }
+
+  private growCaster(c: Caster): void {
+    free(c.meshes);
+    c.matrix = twice(c.matrix);
+    c.stem = twice(c.stem);
+    const none = ones(c.matrix.count);
+    for (const m of c.meshes) lists(m, c.matrix, none, c.stem);
+  }
+
+  /** Lists for so many far cards; what is in them stays. */
+  private farRoom(n: number): void {
+    const g = this.far.geometry;
+    free([this.far]);
+    const more = (from: THREE.InstancedBufferAttribute | undefined, size: number): THREE.InstancedBufferAttribute => {
+      const to = dynamic(n, size);
+      if (from) (to.array as Float32Array).set(from.array as Float32Array);
+      return to;
+    };
+    g.setAttribute('aFar', (this.farData = more(this.farData, 4)));
+    g.setAttribute('aTint', (this.farTint = more(this.farTint, 4)));
+    g.setAttribute('aStem', (this.farStem = more(this.farStem, 2)));
+    this.far.instanceMatrix = more(this.farMost ? this.far.instanceMatrix : undefined, 16);
+    this.farMost = n;
+  }
+
+  /** Books plants under the numbers `at` gives them and sorts them into cells. */
+  private plant(plants: readonly TreePlacement[], at: (i: number) => number): Cell[] {
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const pos = new THREE.Vector3();
+    const size = new THREE.Vector3();
+    const up = new THREE.Vector3(0, 1, 0);
+    const cells = new Map<string, Cell>();
+    plants.forEach((t, k) => {
+      const i = at(k);
+      this.kindOf[i] = this.kind(`${t.species}/${t.variant}`);
+      const spread = t.spread ?? 1;
+      m.compose(pos.set(t.x, t.y, t.z), q.setFromAxisAngle(up, t.rotation), size.set(t.along ?? t.scale * spread, t.scale, t.scale * spread));
+      const e = m.elements;
+      const o = i * POSE;
+      this.poses[o] = e[0]!;
+      this.poses[o + 1] = e[2]!;
+      this.poses[o + 2] = e[5]!;
+      this.poses[o + 3] = e[8]!;
+      this.poses[o + 4] = e[10]!;
+      const v = this.species.get(t.species)!.variants[t.variant]!;
+      this.height[i] = v.height * t.scale;
+      const group = v.impostor ? 'tree' : t.species === 'hedge' ? 'hedge' : 'shrub';
+      const tile = this.tileAt(t.x, t.z);
+      const key = `${group}|${Math.floor(t.x / CELL)}|${Math.floor(t.z / CELL)}|${tile}`;
+      let c = cells.get(key);
+      if (!c) {
+        c = {
+          tile,
+          x: (Math.floor(t.x / CELL) + 0.5) * CELL,
+          z: (Math.floor(t.z / CELL) + 0.5) * CELL,
+          y: 0,
+          radius: 0,
+          reach: group === 'tree' ? Infinity : group === 'hedge' ? LEVELS.hedges : LEVELS.shrubs,
+          shadow: group === 'tree' ? LEVELS.shadow : LEVELS.shadowLow,
+          items: [],
+          distance: 0,
+        };
+        cells.set(key, c);
+      }
+      c.items.push(i);
+    });
+    for (const c of cells.values()) {
+      const lo = Math.min(...c.items.map((i) => this.plants[i]!.y));
+      const hi = Math.max(...c.items.map((i) => this.plants[i]!.y + this.height[i]!));
+      c.y = (lo + hi) / 2;
+      c.radius = Math.hypot(CELL * 0.71 + 8, (hi - lo) / 2);
+    }
+    return [...cells.values()];
+  }
+
+  /** Every kind there is, still without copies: so that none is new to the graphics card in the middle of a drive. */
+  prepare(): void {
+    for (const [id, s] of this.species) for (let v = 0; v < s.variants.length; v++) this.kind(`${id}/${v}`);
+  }
+
+  /** Plants that come with a tile; seen when their tile is in `shown`. More may be added to the same tile. */
+  addGroup(tile: string, plants: readonly TreePlacement[]): void {
+    if (!plants.length) return;
+    while (this.places.length < plants.length) {
+      // numbers for half as many again
+      const from = this.kindOf.length;
+      const to = Math.ceil((from + plants.length) * 1.5);
+      for (let i = to - 1; i >= from; i--) this.places.push(i);
+      this.kindOf = longer(this.kindOf, new Uint16Array(to));
+      this.height = longer(this.height, new Float32Array(to));
+      this.poses = longer(this.poses, new Float32Array(to * POSE));
+    }
+    const numbers = plants.map((p) => {
+      const i = this.places.pop()!;
+      this.plants[i] = p;
+      return i;
+    });
+    const cells = this.plant(plants, (k) => numbers[k]!);
+    for (const c of cells) this.cells.push(c);
+    const g = this.guests.get(tile);
+    if (g) {
+      for (const n of numbers) g.numbers.push(n);
+      for (const c of cells) g.cells.add(c);
+    } else this.guests.set(tile, { numbers, cells: new Set(cells) });
+    this.refresh();
+  }
+
+  /** Takes everything out that came with a tile. */
+  removeGroup(tile: string): void {
+    const g = this.guests.get(tile);
+    if (!g) return;
+    this.guests.delete(tile);
+    for (const i of g.numbers) {
+      this.plants[i] = undefined;
+      this.places.push(i);
+    }
+    this.cells = this.cells.filter((c) => !g.cells.has(c));
+    this.refresh();
+  }
+
+  private makeBatch(parts: { geometry: THREE.BufferGeometry; material: THREE.Material }[], n: number, name: string, level: number): Batch {
+    const matrix = dynamic(n, 16);
+    const tree = dynamic(n, 4);
+    const stem = dynamic(n, 3);
+    const meshes = parts.map((p) => {
+      const mesh = new THREE.InstancedMesh(p.geometry.clone(), p.material, 0);
+      lists(mesh, matrix, tree, stem);
+      mesh.name = `${name}:${level}`;
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      mesh.renderOrder = level + 1;
+      mesh.userData.shadow = 'receive';
+      this.add(mesh);
+      return mesh;
+    });
+    return { meshes, matrix, tree, stem, n: 0 };
+  }
+
+  private makeCaster(parts: { geometry: THREE.BufferGeometry; material: THREE.MeshLambertMaterial }[], n: number, name: string): Caster {
+    const matrix = dynamic(n, 16);
+    const stem = dynamic(n, 3);
+    const caster: Caster = { meshes: [], matrix, stem, n: 0 };
+    const none = ones(n);
+    for (const p of parts) {
+      const mesh = new THREE.InstancedMesh(p.geometry.clone(), p.material, 0);
+      lists(mesh, matrix, none, stem);
+      mesh.name = `${name}:shadow`;
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      mesh.userData.shadow = 'cast';
+      mesh.customDepthMaterial = depthMaterial(p.material.userData.foliage ? p.material.map : null, p.material.userData.shadowCut);
+      // there for the shadow maps, empty for the picture itself
+      mesh.onBeforeShadow = () => {
+        mesh.count = caster.n;
+      };
+      mesh.onAfterShadow = () => {
+        mesh.count = 0;
+      };
+      this.add(mesh);
+      caster.meshes.push(mesh);
+    }
+    return caster;
+  }
+
+  /** Call once per picture; true if it did work. The lists are only filled anew after the camera moved or turned noticeably. */
+  update(camera: THREE.PerspectiveCamera): boolean {
+    const dir = camera.getWorldDirection(this.dir);
+    const cam = this.last;
+    const e = camera.matrixWorld.elements;
+    if (Math.hypot(e[12]! - cam.x, e[13]! - cam.y, e[14]! - cam.z) < 0.5 && dir.dot(this.lastDir) > 0.997) return false;
+    const t0 = performance.now();
+    cam.set(e[12]!, e[13]!, e[14]!);
+    this.lastDir.copy(dir);
+    for (const k of this.kinds) {
+      k.caster.n = 0;
+      for (const b of k.levels) b.n = 0;
+    }
+    const d = { near: 0, mid: 0, low: 0, far: 0, casters: 0, updateMs: 0 };
+    // a cone round the view, a little wider than the picture to cover turns until the next filling
+    const halfV = (camera.fov * Math.PI) / 360;
+    const cone = Math.atan(Math.tan(halfV) * Math.hypot(1, camera.aspect)) + 0.1;
+    const cosCone = Math.cos(cone);
+    const sinCone = Math.sin(cone);
+    // a longer lens shows more detail, so distances follow the field of view
+    const zoom = Math.tan(halfV) / Math.tan(Math.PI / 6) / LEVELS.detail;
+    const shadowShare = Math.min(1, LEVELS.detail * 1.1);
+    const outside = (dx: number, dy: number, dz: number, radius: number): boolean => {
+      const along = dx * dir.x + dy * dir.y + dz * dir.z;
+      const off = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - along * along));
+      return off * cosCone - along * sinCone > radius;
+    };
+
+    // nearest cells first: what stands in front hides the rest before it is shaded
+    const seen = this.visibleCells;
+    seen.length = 0;
+    for (const c of this.cells) {
+      if (this.shown && !this.shown.has(c.tile)) continue;
+      c.distance = Math.hypot(c.x - cam.x, c.z - cam.z);
+      if (c.distance - c.radius > c.reach) continue;
+      if (c.distance - c.radius > c.shadow * shadowShare && outside(c.x - cam.x, c.y - cam.y, c.z - cam.z, c.radius)) continue;
+      seen.push(c);
+    }
+    seen.sort((a, b) => a.distance - b.distance);
+
+    let nf = 0;
+    for (const c of seen) {
+      for (const i of c.items) {
+        const t = this.plants[i]!;
+        const kind = this.kinds[this.kindOf[i]!]!;
+        const top = this.height[i]!;
+        const dx = t.x - cam.x;
+        const dz = t.z - cam.z;
+        const flat = Math.hypot(dx, dz);
+        const wide = kind.crown.radius * t.scale * (t.spread ?? 1);
+        if (flat < c.shadow * shadowShare) {
+          if (kind.caster.n === kind.caster.matrix.count) this.growCaster(kind.caster);
+          this.pose(i, t, kind.caster.matrix, kind.caster.n);
+          setStem(kind.caster.stem, kind.caster.n++, t, kind);
+          d.casters++;
+        }
+        if (outside(dx, t.y + top / 2 - cam.y, dz, Math.max(top / 2, wide * 1.3) + 1)) continue;
+        const k = Math.min((LEVELS.reference / top) * zoom, 2.2);
+        const metres = Math.hypot(dx, t.y + top * 0.4 - cam.y, dz);
+        const dist = metres * k;
+        // the camera sits in this crown: let most of it dissolve instead of filling the picture
+        const h = cam.y - t.y;
+        const solid = flat < wide * 0.95 && h > Math.max(kind.crown.from * t.scale, t.stem ?? 0) && h < top ? 0.22 : 1;
+
+        if (!kind.impostor && dist > LEVELS.d1) {
+          const f = Math.min(1, (c.reach - metres) / (c.reach * 0.25));
+          if (f > 0) {
+            this.put(kind.levels[2]!, i, t, f);
+            d.low++;
+          }
+          continue;
+        }
+        let level = 0;
+        let fade = 1;
+        for (; level < 3; level++) {
+          const end = level === 0 ? LEVELS.d0 : level === 1 ? LEVELS.d1 : LEVELS.d2;
+          const start = end * (1 - LEVELS.band);
+          if (dist < start) break;
+          if (dist < end) {
+            fade = Math.max(1 - (dist - start) / (end - start), 0.002);
+            break;
+          }
+        }
+        // the finer level stays whole until the coarser one is, so no sky shows through the pattern
+        const going = Math.min(1, 2 * fade, solid);
+        const coming = Math.min(1, 2 - 2 * fade, solid);
+        for (let l = level; l <= (fade < 1 ? level + 1 : level); l++) {
+          const f = l === level ? going : -coming;
+          if (l < 3) {
+            this.put(kind.levels[l]!, i, t, f);
+            if (l === 0) d.near++;
+            else if (l === 1) d.mid++;
+            else d.low++;
+          } else if (kind.impostor) {
+            if (nf === this.farMost) this.farRoom(nf * 2);
+            this.farData.setXYZW(nf, kind.impostor.row, kind.impostor.size * t.scale, t.rotation, f);
+            this.farTint.setXYZW(nf, t.tint[0], t.tint[1], t.tint[2], t.spread ?? 1);
+            // the middle row of the card: which height of the picture, drawn at which height
+            const size = kind.impostor.size * t.scale;
+            if (t.stem) this.farStem.setXY(nf, (kind.crown.leaf * t.scale) / size, t.stem / size);
+            else this.farStem.setXY(nf, 0.5, 0.5);
+            const o = nf * 16;
+            const a = this.far.instanceMatrix.array;
+            a[o] = a[o + 5] = a[o + 10] = a[o + 15] = 1;
+            a[o + 12] = t.x;
+            a[o + 13] = t.y;
+            a[o + 14] = t.z;
+            nf++;
+            d.far++;
+          }
+        }
+      }
+    }
+
+    for (const k of this.kinds) {
+      for (const b of k.levels) {
+        for (const m of b.meshes) {
+          m.count = b.n;
+          m.visible = b.n > 0;
+        }
+        upload(b.matrix, b.n);
+        upload(b.tree, b.n);
+        upload(b.stem, b.n);
+      }
+      for (const m of k.caster.meshes) m.visible = k.caster.n > 0;
+      upload(k.caster.matrix, k.caster.n);
+      upload(k.caster.stem, k.caster.n);
+    }
+    this.far.count = nf;
+    this.far.visible = nf > 0;
+    upload(this.far.instanceMatrix, nf);
+    upload(this.farData, nf);
+    upload(this.farTint, nf);
+    upload(this.farStem, nf);
+    d.updateMs = performance.now() - t0;
+    this.drawn = d;
+    return true;
+  }
+
+  private put(b: Batch, i: number, t: TreePlacement, fade: number): void {
+    if (b.n === b.matrix.count) this.growBatch(b);
+    this.pose(i, t, b.matrix, b.n);
+    setStem(b.stem, b.n, t, this.kinds[this.kindOf[i]!]!);
+    b.tree.setXYZW(b.n++, t.tint[0], t.tint[1], t.tint[2], fade);
+  }
+
+  /** Writes how a plant stands into place `n` of a list. */
+  private pose(i: number, t: TreePlacement, to: THREE.InstancedBufferAttribute, n: number): void {
+    const a = to.array;
+    const from = this.poses;
+    const o = n * 16;
+    const k = i * POSE;
+    a[o] = from[k]!;
+    a[o + 2] = from[k + 1]!;
+    a[o + 5] = from[k + 2]!;
+    a[o + 8] = from[k + 3]!;
+    a[o + 10] = from[k + 4]!;
+    a[o + 12] = t.x;
+    a[o + 13] = t.y;
+    a[o + 14] = t.z;
+    a[o + 15] = 1;
+  }
+}
+
+/** What the shader needs to prune a crown up: lowest leaf in the model, where it goes, top of the model (all in model space). */
+function setStem(a: THREE.InstancedBufferAttribute, n: number, t: TreePlacement, k: Kind): void {
+  if (t.stem) a.setXYZ(n, k.crown.leaf, t.stem / t.scale, k.crown.to);
+  else a.setXYZ(n, 0, 0, 0);
+}
+
+const ones = (n: number): THREE.InstancedBufferAttribute => new THREE.InstancedBufferAttribute(new Float32Array(n * 4).fill(1), 4);
+
+function longer<T extends Uint16Array | Float32Array>(from: T, to: T): T {
+  to.set(from);
+  return to;
+}
+
+/** Hangs the lists of copies on a mesh. */
+function lists(m: THREE.InstancedMesh, matrix: THREE.InstancedBufferAttribute, tree: THREE.InstancedBufferAttribute, stem: THREE.InstancedBufferAttribute): void {
+  m.geometry.setAttribute('aTree', tree);
+  m.geometry.setAttribute('aStem', stem);
+  m.instanceMatrix = matrix;
+}
+
+/** Gives back what meshes hold on the graphics card; three.js makes it anew when they are drawn again. */
+function free(meshes: readonly THREE.InstancedMesh[]): void {
+  for (const m of meshes) {
+    m.geometry.dispose();
+    m.dispose();
+  }
+}
+
+function dynamic(n: number, size: number): THREE.InstancedBufferAttribute {
+  return new THREE.InstancedBufferAttribute(new Float32Array(n * size), size).setUsage(THREE.DynamicDrawUsage) as THREE.InstancedBufferAttribute;
+}
+
+/** The same list with room for twice as many. */
+function twice(from: THREE.InstancedBufferAttribute): THREE.InstancedBufferAttribute {
+  const to = dynamic(from.count * 2, from.itemSize);
+  (to.array as Float32Array).set(from.array as Float32Array);
+  return to;
+}
+
+/** Sends only the first `n` entries to the graphics card. */
+function upload(a: THREE.BufferAttribute, n: number): void {
+  if (n === 0) return;
+  a.clearUpdateRanges();
+  a.addUpdateRange(0, n * a.itemSize);
+  a.needsUpdate = true;
+}
+
+/** Card turned to the camera about the upright axis; blends the two nearest of the baked views. */
+function farMaterial(atlas: Atlas): THREE.MeshLambertMaterial {
+  const m = new THREE.MeshLambertMaterial({ map: atlas.color, alphaTest: 0.38, alphaToCoverage: true, side: THREE.DoubleSide })
+  keepCanvasOpaque(m)
+  const normals = (m.userData.normals = { value: atlas.normal })
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, vegetationUniforms, { uNormals: normals, uGrid: { value: new THREE.Vector2(atlas.views, atlas.rows) } })
+    s.vertexShader = s.vertexShader.replace('#include <common>', /* glsl */ `#include <common>
+      attribute vec4 aFar; attribute vec4 aTint; attribute vec2 aStem; uniform vec2 uGrid;
+      varying vec4 vUv2; varying float vBlend; varying float vFade; varying vec3 vTint; varying float vRot;`)
+      .replace('#include <begin_vertex>', /* glsl */ `
+      vec3 origin = instanceMatrix[3].xyz, to = cameraPosition - origin; to.y = 0.0; to = normalize(to);
+      vec3 side = vec3(to.z, 0.0, -to.x);
+      bool middle = abs(position.y - 0.5) < 0.1; // the row at the foot of the crown, higher for a street tree
+      float up = middle ? aStem.y : position.y, seen = middle ? aStem.x : uv.y;
+      vec3 transformed = side * position.x * aFar.y * aTint.w + vec3(0.0, up * aFar.y, 0.0) + to * aFar.y * 0.12;
+      float turn = (atan(to.x, to.z) - aFar.z) / 6.2831853 * uGrid.x;
+      float i0 = floor(turn); vBlend = turn - i0;
+      vec2 cell = vec2(clamp(uv.x, 0.004, 0.996), (1.0 - seen) * 0.992 + 0.004);
+      float v = 1.0 - (aFar.x + cell.y) / uGrid.y;
+      vUv2 = vec4((mod(i0, uGrid.x) + cell.x) / uGrid.x, v, (mod(i0 + 1.0, uGrid.x) + cell.x) / uGrid.x, v);
+      vFade = aFar.w; vTint = aTint.rgb; vRot = aFar.z;`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */ `#include <common>
+      uniform sampler2D uNormals; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uLeafFill; uniform float uWinter; varying vec4 vUv2; varying float vBlend; varying float vFade; varying vec3 vTint; varying float vRot;`)
+      .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>\n${thinOut('vUv2.xy * vec2(textureSize(map, 0)) / 4.0', 'vTint', 'abs(vFade)')}`)
+      .replace('#include <map_fragment>', /* glsl */ `
+      float bl = smoothstep(0.3, 0.7, vBlend);
+      vec4 texA = texture2D(map, vUv2.xy), texB = texture2D(map, vUv2.zw);
+      vec4 tx = mix(texA, texB, bl); tx.rgb = mix(texA.rgb * texA.a, texB.rgb * texB.a, bl) / max(tx.a, 0.01);
+      vec2 tl = vUv2.xy * vec2(textureSize(map, 0)); float lod = max(0.0, 0.5 * log2(max(dot(dFdx(tl), dFdx(tl)), dot(dFdy(tl), dFdy(tl)))));
+      tx.a *= 1.0 + 0.08 * lod;
+      // a bare tree is not green: neither the tint of the leaves nor the light through them is for it
+      float leafy = uWinter < 0.5 ? 1.0 : smoothstep(0.0, 0.02, tx.g - tx.r);
+      diffuseColor *= vec4(tx.rgb * mix(vec3(0.85), vTint, leafy), tx.a);`)
+      .replace('#include <normal_fragment_begin>', /* glsl */ `
+      vec3 nt = mix(texture2D(uNormals, vUv2.xy).xyz, texture2D(uNormals, vUv2.zw).xyz, bl) * 2.0 - 1.0;
+      float cr = cos(vRot), sr = sin(vRot);
+      vec3 normal = normalize((viewMatrix * vec4(cr * nt.x + sr * nt.z, nt.y, -sr * nt.x + cr * nt.z, 0.0)).xyz), nonPerturbedNormal = normal;`)
+      .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
+      { vec3 L = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz);
+        float through = pow(saturate(dot(-L, geometryViewDir) * 0.5 + 0.5), 3.0) * 0.3 + 0.16 * saturate(0.5 - 0.5 * dot(normal, L));
+        reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.25, 1.2, 0.45) * uSunColor * through * 0.35 * leafy; reflectedLight.indirectDiffuse += diffuseColor.rgb * uLeafFill * BRDF_Lambert(vec3(1.0)) * 3.0 * leafy; }`)
+  }
+  return m
+}

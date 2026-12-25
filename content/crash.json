@@ -1,0 +1,32 @@
+{
+  "sense": { "touch": 0.6, "down": 2.5, "window": 4, "pause": 0.35, "behind": 1.5 },
+  "bands": { "bump": 0.9, "crash": 3, "heavy": 8 },
+  "damage": { "perStrength": 0.287, "power": 1.5, "mostPerHit": 58, "bumpMost": 5, "scratch": 1, "normalMass": 1200 },
+  "driven": { "most": 0.3, "spare": 0.6 },
+  "hardness": {
+    "house": 1, "wall": 1, "tree": 1.1, "rail": 1, "block": 0.9, "car": 0.8, "lamp": 0.9, "signal": 0.9, "sign": 0.6,
+    "fence": 0.6, "wood": 0.6, "hedge": 0.35, "bin": 0.3, "bicycle": 0.4, "glass": 0.9, "thing": 0.6, "ground": 0.7
+  },
+  "stages": [1, 20, 40, 55, 75, 100],
+  "zoneShare": { "front": 1, "rear": 0.6, "left": 0.5, "right": 0.5 },
+  "undying": 94,
+  "drive": { "from": 20, "power": 0.25, "brake": 0.3, "pull": 0.1 },
+  "gives": {
+    "jaeger": { "speed": 5, "root": 180, "what": "wood" },
+    "picket": { "speed": 5, "root": 180, "what": "wood" },
+    "rail": { "speed": 9, "root": 450, "what": "fence" },
+    "palace": { "speed": 10, "root": 500, "what": "fence" },
+    "pond": { "speed": 9, "root": 450, "what": "fence" },
+    "low_rail": { "speed": 7, "root": 250, "what": "fence" },
+    "weld": { "speed": 7, "root": 330, "what": "fence" },
+    "chain": { "speed": 6, "root": 240, "what": "fence" },
+    "hedge": { "speed": 6, "root": 350, "what": "hedge" }
+  },
+  "gap": { "beside": 0.35 },
+  "root": 2,
+  "mostLost": 0.6,
+  "looseSpeed": 1.5,
+  "pushed": { "speed": 3, "massPerM2": 165, "alarm": 14, "hoot": 1.1, "reach": 45 },
+  "aerger": { "bump": 1, "crash": 4, "heavy": 8, "pause": 4, "finePause": 20 },
+  "shake": { "metres": 0.012, "most": 0.16, "seconds": 0.35 }
+}

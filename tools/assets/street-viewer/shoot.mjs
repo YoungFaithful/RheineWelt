@@ -1,0 +1,6 @@
+// Headless only. node shoot.mjs <outDir> name=query ...   (starts and stops its own Vite server)
+import { chromium } from '@playwright/test'; import { createServer } from 'vite'; import { mkdirSync } from 'node:fs';
+const [out, ...jobs] = process.argv.slice(2); mkdirSync(out, { recursive: true });
+const server = await createServer({ configFile: import.meta.dirname + '/vite.config.js', logLevel: 'error' }); await server.listen();
+const browser = await chromium.launch({ headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+try { for (const j of jobs) { const i = j.indexOf('='), name = j.slice(0, i), page = await browser.newPage({ viewport: { width: 1600, height: 900 } }); let err = null; page.on('console', (m) => m.type() === 'error' && console.log('  ', m.text())); page.on('pageerror', (e) => { err = e.message; }); await page.goto('http://127.0.0.1:5188/?' + j.slice(i + 1)); const t = Date.now(); while (!err && !(await page.evaluate(() => window.__done)) && Date.now() - t < 90000) await page.waitForTimeout(250); console.log(name, err ?? JSON.stringify(await page.evaluate(() => window.__done))); if (!err) await page.screenshot({ path: `${out}/${name}.jpg`, quality: 86, type: 'jpeg' }); await page.close(); } } finally { await browser.close(); await server.close(); }

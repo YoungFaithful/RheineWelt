@@ -1,0 +1,119 @@
+Ground materials, all CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), from Poly Haven.
+Resized to 512 px and packed by tools/assets/ground_textures.py.
+
+[asphalt]
+Title: Worn Asphalt
+Author: Amal Kumar
+Item page: https://polyhaven.com/a/worn_asphalt
+Licence: CC0 1.0 (https://polyhaven.com/license)
+Real-world size (mm): [2000, 2000]
+Credit line: Worn Asphalt by Amal Kumar, Poly Haven, CC0 (credit optional)
+Date fetched: 2026-12-22
+
+[paved]
+Title: Square Concrete Pavers
+Author: Amal Kumar
+Item page: https://polyhaven.com/a/square_concrete_pavers
+Licence: CC0 1.0 (https://polyhaven.com/license)
+Real-world size (mm): [1799.9999523162842, 1799.9999523162842]
+Credit line: Square Concrete Pavers by Amal Kumar, Poly Haven, CC0 (credit optional)
+Date fetched: 2026-12-22
+
+[gravel]
+Title: Gravel Floor 02
+Author: Jenelle van Heerden, Dimitrios Savva
+Item page: https://polyhaven.com/a/gravel_floor_02
+Licence: CC0 1.0 (https://polyhaven.com/license)
+Real-world size (mm): [2000, 2000]
+Credit line: Gravel Floor 02 by Jenelle van Heerden, Dimitrios Savva, Poly Haven, CC0 (credit optional)
+Date fetched: 2026-12-22
+
+[lawn]
+Title: Sparse Grass
+Author: Amal Kumar
+Item page: https://polyhaven.com/a/sparse_grass
+Licence: CC0 1.0 (https://polyhaven.com/license)
+Real-world size (mm): [2000, 2000]
+Credit line: Sparse Grass by Amal Kumar, Poly Haven, CC0 (credit optional)
+Date fetched: 2026-12-22
+
+[meadow]
+Title: Leafy Grass
+Author: Charlotte Baglioni
+Item page: https://polyhaven.com/a/leafy_grass
+Licence: CC0 1.0 (https://polyhaven.com/license)
+Real-world size (mm): [2000, 2000]
+Credit line: Leafy Grass by Charlotte Baglioni, Poly Haven, CC0 (credit optional)
+Date fetched: 2026-12-22
+
+[forest_floor]
+Title: Forest Leaves 02
+Author: Rob Tuytel
+Item page: https://polyhaven.com/a/forest_leaves_02
+Licence: CC0 1.0 (https://polyhaven.com/license)
+Real-world size (mm): [3000.9725093841553, 3000.9801387786865]
+Credit line: Forest Leaves 02 by Rob Tuytel, Poly Haven, CC0 (credit optional)
+Date fetched: 2026-12-22
+
+[soil]
+Title: Park Sand
+Author: Amal Kumar
+Item page: https://polyhaven.com/a/park_sand
+Licence: CC0 1.0 (https://polyhaven.com/license)
+Real-world size (mm): [2000, 2000]
+Credit line: Park Sand by Amal Kumar, Poly Haven, CC0 (credit optional)
+Date fetched: 2026-12-22
+
+[ballast]
+Title: Gravel Stones
+Author: Amal Kumar
+Item page: https://polyhaven.com/a/gravel_stones
+Licence: CC0 1.0 (https://polyhaven.com/license)
+Real-world size (mm): [2000, 2000]
+Credit line: Gravel Stones by Amal Kumar, Poly Haven, CC0 (credit optional)
+Date fetched: 2026-12-22
+
+[asphalt_patched]
+Title: Road Damaged Clean
+Author: Dimitrios Savva
+Item page: https://polyhaven.com/a/road_damaged_clean
+Licence: CC0 1.0 (https://polyhaven.com/license)
+Real-world size (mm): [2200.000047683716, 2200.000047683716]
+Credit line: Road Damaged Clean by Dimitrios Savva, Poly Haven, CC0 (credit optional)
+Date fetched: 2026-12-22
+
+[asphalt_new]
+Title: Clean Asphalt
+Author: Dimitrios Savva
+Item page: https://polyhaven.com/a/clean_asphalt
+Licence: CC0 1.0 (https://polyhaven.com/license)
+Real-world size (mm): [2099.9999046325684, 2099.9999046325684]
+Credit line: Clean Asphalt by Dimitrios Savva, Poly Haven, CC0 (credit optional)
+Date fetched: 2026-12-22
+
+[sett]
+Title: Cobblestone Floor 08
+Author: Rob Tuytel
+Item page: https://polyhaven.com/a/cobblestone_floor_08
+Licence: CC0 1.0 (https://polyhaven.com/license)
+Real-world size (mm): [2000, 2000]
+Credit line: Cobblestone Floor 08 by Rob Tuytel, Poly Haven, CC0 (credit optional)
+Date fetched: 2026-12-22
+
+[herringbone]
+Title: Herringbone Pavement
+Author: Charlotte Baglioni
+Item page: https://polyhaven.com/a/herringbone_pavement
+Licence: CC0 1.0 (https://polyhaven.com/license)
+Real-world size (mm): [1999.9996423721313, 1999.9996423721313]
+Credit line: Herringbone Pavement by Charlotte Baglioni, Poly Haven, CC0 (credit optional)
+Date fetched: 2026-12-22
+
+[blocks]
+Title: Interlocking Concrete Pavers
+Author: Amal Kumar
+Item page: https://polyhaven.com/a/interlocking_concrete_pavers
+Licence: CC0 1.0 (https://polyhaven.com/license)
+Real-world size (mm): [1800.0000715255737, 1800.0000715255737]
+Credit line: Interlocking Concrete Pavers by Amal Kumar, Poly Haven, CC0 (credit optional)
+Date fetched: 2026-12-22

@@ -1,0 +1,8 @@
+{
+  "id": "pfandflasche",
+  "name": "Pfandflasche",
+  "plural": "Pfandflaschen",
+  "kind": "empties",
+  "info": "0,25 € am Büdchen",
+  "sellPrice": 0.25
+}

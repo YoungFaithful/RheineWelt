@@ -1,0 +1,40 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Klangpaket anhören</title>
+<style>:root{color-scheme:light dark}body{font:16px/1.45 system-ui;max-width:62rem;margin:2rem auto;padding:0 1rem}h2{margin:2rem 0 .5rem}h3{margin:1rem 0 .3rem;font-size:1rem}
+button{font:inherit;padding:.35rem .7rem;margin:.15rem;border:1px solid #8886;border-radius:6px;background:#8882;cursor:pointer}button.on{background:#2a7;color:#fff}button.u{border-style:dashed;border-color:#c60}
+input[type=range]{width:min(30rem,100%)}small{opacity:.75}</style>
+<h1>Klangpaket anhören</h1><p>Klick spielt ab, zweiter Klick stoppt. Gestrichelt umrandet: hier bin ich unsicher, bitte besonders hinhören (Grund erscheint beim Darüberfahren). <button id="stop">Alles stoppen</button></p>
+<h2>So klingt es im Spiel</h2><p>Jeder Knopf mischt eine Situation nach denselben Regeln wie das Spiel; einzelne Rufe kommen zufällig dazu. Bitte lauter stellen: hier ist alles gleichmäßig um <span id="less"></span> dB leiser als im Spiel. Es fehlen Richtung, Motor, Reifen, Schritte und der dumpfe Klang hinter Autotüren.</p><p id="sit"></p><p><small id="now"></small></p>
+<h2>Die wichtigsten, die neuen zuerst</h2><ol id="top"></ol>
+<h2>Gas geben</h2><p>Motor wählen, dann den Regler ziehen: so blendet das Spiel die Motorklänge ineinander.</p><p id="eng"></p><p><input id="rev" type="range" min="0" max="1" step="0.002" value="0" aria-label="Drehzahl"> <span id="rpm"></span></p>
+<div id="all"></div>
+<script>/*DATA*/
+const by=Object.fromEntries(S.map(s=>[s.id,s])),ogg=new Audio().canPlayType('audio/ogg; codecs="opus"'),live=new Map(),$=i=>document.getElementById(i);
+const el=s=>{const a=new Audio(s.files[ogg?'ogg':'m4a']);a.preload='auto';a.preservesPitch=false;return a};
+/* Without a server the page cannot decode audio itself, so loops hand over between two players with a short fade. The game loops sample-exactly. */
+function looper(s){const F=.09,p=[el(s),el(s)];let i=0,v=1,on=true,t;for(const a of p){a.currentTime=s.loopStart;a.volume=0}p[0].play();
+ const step=()=>{if(!on)return;const a=p[i],b=p[1-i],left=s.loopEnd-a.currentTime;if(left<F&&b.paused){b.currentTime=s.loopStart-Math.max(0,left);b.play()}
+  const k=b.paused?0:Math.min(1,Math.max(0,1-left/F));a.volume=v*Math.cos(k*Math.PI/2);b.volume=v*Math.sin(k*Math.PI/2);if(k>=1||a.ended){a.pause();i=1-i}t=setTimeout(step,8)};step();
+ return{vol:x=>v=x,rate:x=>p.forEach(a=>a.playbackRate=x),stop(){on=false;clearTimeout(t);p.forEach(a=>a.pause())}}}
+function play(id,b){if(live.has(b)){live.get(b).stop();return end(b)}const s=by[id];b.classList.add('on');if(s.loop)live.set(b,looper(s));else{const a=el(s);a.onended=()=>end(b);a.play();live.set(b,{stop:()=>a.pause()})}}
+function end(b){b.classList.remove('on');live.delete(b)}
+function btn(id){const s=by[id],b=document.createElement('button');b.textContent=id+(s.loop?' ↻':'');b.title=[s.unsure,s.made,s.length+' s'].filter(Boolean).join(' · ');if(s.unsure)b.className='u';b.onclick=()=>play(id,b);return b}
+for(const id of L){const li=document.createElement('li');li.append(btn(id));$('top').append(li)}
+const G={vehicle:'Fahrzeuge',footsteps:'Schritte',place:'Orte',interface:'Bedienung und Spielhalle'};
+for(const g in G){const h=document.createElement('h2');h.textContent=G[g];$('all').append(h);const f={};for(const s of S)if(s.group==g)(f[s.variantOf]??=[]).push(s);
+ let rest=document.createElement('p');for(const k in f)if(f[k].length>1){const x=document.createElement('h3');x.textContent=k;const p=document.createElement('p');f[k].forEach(s=>p.append(btn(s.id)));$('all').append(x,p)}else rest.append(btn(f[k][0].id));$('all').append(rest)}
+let eng=null;const kinds=[...new Set(S.filter(s=>s.rpm).map(s=>s.variantOf))];
+function halt(){eng?.v.forEach(x=>x.stop());eng?.b.classList.remove('on');eng=null}
+function set(){if(!eng)return;const q=eng.q,r=q[0].rpm*Math.pow(q.at(-1).rpm/q[0].rpm,+$('rev').value);$('rpm').textContent=Math.round(r/10)*10+' U/min';
+ q.forEach((s,i)=>{let w=0;const a=q[i-1],c=q[i+1];if(r>=s.rpm)w=c?1-Math.log(r/s.rpm)/Math.log(c.rpm/s.rpm):1;else w=a?1-Math.log(s.rpm/r)/Math.log(s.rpm/a.rpm):1;w=Math.max(0,w);
+  eng.v[i].vol(.8*Math.sin(w*Math.PI/2));eng.v[i].rate(Math.min(3,Math.max(.4,r/s.rpm)))})}
+for(const k of kinds){const b=document.createElement('button');b.textContent=k.replace('engine_','');b.onclick=()=>{const same=eng?.b==b;halt();if(same)return;b.classList.add('on');const q=S.filter(s=>s.variantOf==k&&s.rpm).sort((x,y)=>x.rpm-y.rpm);eng={b,q,v:q.map(looper)};set()};$('eng').append(b)}
+/* Situations: gains are those of the recording itself, as in src/audio/world/ambient.ts. An audio element cannot play louder than 1, so all go down by the same amount. */
+const top_=Math.max(...T.flatMap(t=>t.beds.map(b=>b.gain))),pick=f=>{const q=S.filter(s=>s.variantOf==f);return q[Math.floor(Math.random()*q.length)]};$('less').textContent=Math.round(20*Math.log10(top_));
+let scene=null;function leave(){if(!scene)return;scene.stop();scene.b.classList.remove('on');scene=null;$('now').textContent=''}
+function enter(t,b){const same=scene?.b==b;leave();if(same)return;b.classList.add('on');const v=[],timers=new Set(),one=new Set(),said=[];
+ for(const x of t.beds){const s=pick(x.id);if(!s)continue;const l=looper(s);l.vol(x.gain/top_);l.rate(x.rate);v.push(l);said.push(s.id)}
+ const call=(x,first)=>{const id=setTimeout(()=>{timers.delete(id);const s=pick(x.id);if(s){const a=el(s);a.volume=Math.min(1,x.gain/top_);one.add(a);a.onended=()=>one.delete(a);a.play();$('now').textContent=said.join(', ')+' · zuletzt: '+s.id}call(x)},1000*(first?Math.random()*Math.min(x.every,40):x.every*(.5+Math.random())));timers.add(id)};
+ t.shots.forEach(x=>call(x,true));$('now').textContent=said.join(', ');scene={b,stop(){v.forEach(l=>l.stop());timers.forEach(clearTimeout);one.forEach(a=>a.pause())}}}
+for(const t of T){const b=document.createElement('button');b.textContent=t.name;b.onclick=()=>enter(t,b);$('sit').append(b)}
+$('rev').oninput=set;$('stop').onclick=()=>{halt();leave();[...live].forEach(([b,x])=>{x.stop();end(b)})};
+</script></html>

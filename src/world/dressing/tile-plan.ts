@@ -1,0 +1,152 @@
+// Decides what stands in ONE tile, from that tile and its eight neighbours alone. The rules are those
+// for the whole world at once (plan.ts); they run over the tile and a strip round it, and what lies
+// outside the tile is thrown away. So the answer never depends on which tiles were planned before, a
+// thing at a border belongs to exactly one tile, and the cost does not grow with the world.
+// Pure: worker.ts gives it the files, the unit tests read them from disk.
+import type { GroundAt, KerbLine, Manifest, ParkingRow, StreetEdges } from '../../core/types';
+import { HeightField, parseBuildingCollision } from '../heightgrid';
+import { RaisedGround } from '../raised';
+import type { CarCatalogue, Decal, Placed, StreetCatalogue } from './catalogue';
+import { planTown, type DressingPlan } from './plan';
+import { facesOf, type Faces, type Graffito } from './place-graffiti';
+import type { Weeds } from './place-weeds';
+import type { SignBook } from './sign-facts';
+import type { KeepFree, SiteTile, readDecks } from './site';
+import { SurfaceMap } from './surface-map';
+import type { DressingParts } from './switches';
+
+/**
+ * Metres round a tile in which things are placed too: each has a say only in what stands next to it.
+ * Longest reach: a parking row that begins 81 m outside the tile (tests/unit/tile-plan.test.ts).
+ */
+export const STRIP = 120;
+/** Tiles kept read: a drive comes past the same ones again. */
+const KEEP = 30;
+
+type Entry = Manifest['tiles'][number];
+export type Crossings = Parameters<typeof readDecks>[0];
+
+/** What one tile's files say about its ground. */
+export interface TileGround {
+  heights: Float32Array;
+  raised: RaisedGround | null;
+  surface: SurfaceMap;
+  kerbs: KerbLine[];
+  parking: ParkingRow[];
+  layer: SiteTile;
+  /** Walls of bridges and underpasses. */
+  faces: Faces[];
+}
+
+/** What stands in one tile. */
+export interface TilePart {
+  objects: Placed[];
+  cars: Placed[];
+  decals: Decal[];
+  hedges: DressingPlan['hedges'];
+  graves: Placed[];
+  weeds: Weeds | null;
+  graffiti: Graffito[];
+}
+
+export interface Books {
+  keepFree: KeepFree[];
+  kit: StreetCatalogue;
+  cars: CarCatalogue;
+  /** Traffic signs; null = the kit's simple ones. */
+  signs: SignBook | null;
+  on: DressingParts;
+}
+
+export interface TileFiles {
+  /** What the map has in the tile, without what others take care of. */
+  layer: SiteTile;
+  heights: ArrayBuffer;
+  solid: ArrayBuffer | null;
+  edges: StreetEdges | null;
+  /** `roads.glb` and `bridges.glb`. */
+  streets: ArrayBuffer[];
+}
+
+/** The eight tiles round one and itself, in the order of the manifest: it decides who comes first where two meet. */
+export function neighbourhood<T extends { x0: number; z0: number }>(tiles: readonly T[], t: { x0: number; z0: number }, size: number): T[] {
+  return tiles.filter((o) => Math.abs(o.x0 - t.x0) < size * 1.5 && Math.abs(o.z0 - t.z0) < size * 1.5);
+}
+
+export class TilePlanner {
+  private grounds = new Map<string, Promise<TileGround>>();
+
+  constructor(
+    private manifest: Manifest,
+    private read: (t: Entry) => Promise<TileFiles>,
+    private crossings: Promise<Crossings | null>,
+    private books: Promise<Books>,
+  ) {}
+
+  /** Reads and paints a tile's ground, once. */
+  ground(t: Entry): Promise<TileGround> {
+    const known = this.grounds.get(t.id);
+    if (known) {
+      this.grounds.delete(t.id); // to the end: used last
+      this.grounds.set(t.id, known);
+      return known;
+    }
+    const made = this.read(t).then((f): TileGround => {
+      const surface = new SurfaceMap(this.manifest.bounds);
+      for (const s of f.streets) surface.add(s);
+      let raised: RaisedGround | null = null;
+      if (f.solid) (raised = new RaisedGround()).add(parseBuildingCollision(f.solid));
+      return { heights: new Float32Array(f.heights), raised, surface, kerbs: f.edges?.kerbs ?? [], parking: f.edges?.parking ?? [], layer: f.layer, faces: f.streets.map(facesOf) };
+    });
+    made.catch(() => this.grounds.delete(t.id)); // may be tried again
+    this.grounds.set(t.id, made);
+    for (const id of this.grounds.keys()) {
+      if (this.grounds.size <= KEEP) break;
+      this.grounds.delete(id);
+    }
+    return made;
+  }
+
+  /** The ground a plan needs: begins to read what is not there. */
+  look(id: string): Promise<{ own: Entry; round: Entry[]; grounds: TileGround[] }> {
+    const { tiles, tileSize } = this.manifest;
+    const own = tiles.find((t) => t.id === id)!;
+    const round = neighbourhood(tiles, own, tileSize);
+    const all = Promise.all(round.map((t) => this.ground(t))).then((grounds) => ({ own, round, grounds }));
+    all.catch(() => undefined); // told by `plan`
+    return all;
+  }
+
+  /** `ms` = for deciding, without the reading. */
+  async plan(id: string): Promise<{ part: TilePart; ms: number }> {
+    const m = this.manifest;
+    const size = m.tileSize;
+    const [{ own, round, grounds }, books, all] = await Promise.all([this.look(id), this.books, this.crossings]);
+    const t0 = performance.now();
+    const field = new HeightField();
+    round.forEach((t, i) => field.add({ x0: t.x0, z0: t.z0, size, samples: m.samples, heights: grounds[i]!.heights }));
+    const raised = grounds.flatMap((g) => g.raised ?? []);
+    const standAt: GroundAt = (x, z) => {
+      let y = field.groundAt(x, z);
+      if (y !== null) for (const r of raised) y = Math.max(y, r.topAt(x, z) ?? y);
+      return y;
+    };
+    const tiles = grounds.map((g) => g.layer);
+    const near = (x: number, z: number): boolean => x > own.x0 - size && x < own.x0 + 2 * size && z > own.z0 - size && z < own.z0 + 2 * size;
+    const crossings = all && { upperLines: (all.upperLines ?? []).filter((u) => u.line.some((p) => near(p[0], p[2]))) };
+    const plan = planTown({
+      tiles, standAt,
+      edges: { kerbs: grounds.flatMap((g) => g.kerbs), parking: grounds.flatMap((g) => g.parking) },
+      surface: SurfaceMap.join(grounds.map((g) => g.surface)),
+      keepFree: books.keepFree.filter((k) => near(k.ax, k.az)),
+      kit: books.kit, cars: books.cars, signs: books.signs,
+      area: { x0: own.x0 - STRIP, z0: own.z0 - STRIP, x1: own.x0 + size + STRIP, z1: own.z0 + size + STRIP },
+      faces: grounds.flatMap((g) => g.faces),
+      quiet: (m.landmarks ?? []).map((l) => ({ x: l.anchor[0], z: l.anchor[2] })),
+      own: { x0: own.x0, z0: own.z0, x1: own.x0 + size, z1: own.z0 + size },
+    }, crossings, books.on);
+    const here = (o: { x: number; z: number }): boolean => o.x >= own.x0 && o.x < own.x0 + size && o.z >= own.z0 && o.z < own.z0 + size;
+    const part = { objects: plan.objects.filter(here), cars: plan.cars.filter(here), decals: plan.decals.filter(here), hedges: plan.hedges.filter((h) => here({ x: h.line[0]!, z: h.line[1]! })), graves: plan.graves.filter(here), weeds: plan.weeds, graffiti: plan.graffiti };
+    return { part, ms: performance.now() - t0 };
+  }
+}

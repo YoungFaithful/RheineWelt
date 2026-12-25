@@ -1,0 +1,23 @@
+STREET KIT - SOURCES AND LICENCES
+
+All geometry, sign artwork, posters and wear pictures are original work, made by the scripts in tools/assets/street.
+No model from another author is included. No real company names or logos.
+
+Textures (CC0 1.0, no credit required, given anyway; licences/CC0-1.0.txt), parts of textures/kit_*.jpg:
+  Poly Haven, https://polyhaven.com/license
+  "Weathered Planks" - Dimitrios Savva, Dario Barresi
+  "Concrete Wall 001" - Dimitrios Savva, Rico Cilliers
+  "Red Brick" and "White Plaster 02" - Rob Tuytel
+
+Typeface (SIL Open Font License 1.1, licences/OFL-Barlow.txt; keep that file with the fonts):
+  Barlow Semi Condensed - Copyright 2017 The Barlow Project Authors
+
+Map data (ODbL 1.0, CREDIT REQUIRED wherever the game shows credits):
+  lamp-models.json - (c) OpenStreetMap contributors, https://www.openstreetmap.org/copyright
+
+Looked at for shapes and sizes only, nothing copied into the kit:
+  Wikimedia Commons photographs of Düsseldorf gas lamps (CC0 and CC BY-SA 4.0), the OpenStreetMap wiki page on
+  Düsseldorf's gas lamps, a 2017 Stadtwerke lecture PDF, and the project's own reference photo folder with its
+  CREDITS.txt.
+
+Traffic signs are redrawn; colours and sizes from general knowledge, not checked against the official rule book.

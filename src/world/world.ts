@@ -1,0 +1,588 @@
+// World: loads the whole area behind a progress bar (no loading while moving),
+// shows ground and buildings, and owns `groundAt`.
+import * as THREE from 'three';
+import type { Events } from '../core/events';
+import type { Models } from '../core/models';
+import type { Bounds, GroundAt, InventedFurniture, Manifest, RoadApi, StreetEdges, TileCollision, TileData, WorldApi } from '../core/types';
+import { isOn } from '../core/switches';
+import { loadBuildings } from './buildings';
+import { Houses, loadHouseMaterials } from './houses';
+import { Landmark } from './landmarks';
+import { runAlone } from './light-clock';
+import { Bridges } from './bridges';
+import { buildApron, buildGroundGeometry, chunkGround } from './ground';
+import { HeightField, parseBuildingCollision, type HeightTile } from './heightgrid';
+import { RoadNetwork, makeBlocked, railBarriers } from './roads';
+import { SURFACE_CLASSES, SURFACE_LOOK, loadGroundKit, makePhotoMaterial, makeWallMaterial, type GroundKit } from './surfaces';
+import { placeFurniture, type FurnitureStats } from './furniture';
+import { Barriers, type BarrierLayer } from './barriers';
+import { parseShrubs, parseTrees } from './layers';
+import { Overview } from './overview';
+import { PropLayer, type PropInstance } from './props';
+import { Dressing, cutOutlines, type DressingStats } from './dressing';
+import type { Roadside } from './motorway/roadside';
+import type { KeepFree } from './dressing/site';
+import { busNear } from './line-ways';
+import { insideRing } from './lines';
+import { RaisedGround } from './raised';
+import { Streets, shoreGeometry } from './streets';
+import { LAND, SUN_BEARING_DEG, SUN_ELEVATION_DEG, VIEW_DISTANCE } from './look';
+import { winter } from './season';
+import { loadVegetation, Vegetation } from './vegetation';
+import type { Kept } from './tiles/course';
+import { TileStream, type TileSink } from './tiles/stream';
+import { GroundInfo, type GroundLook } from './vegetation/ground-info';
+import { plantWorld, type Planted, type PlantStats } from './vegetation/plant';
+
+/** Where collision goes: the Player's physics (PLAN.md section 7, rule 7). */
+export interface CollisionSink {
+  addTile(tile: TileCollision): void;
+  removeTile(id: string): void;
+  /** Roads of the area and the car-only barriers along its railway tracks; called before `setBounds`. */
+  setRoads(roads: RoadApi, railBarriers: [number, number][][]): void;
+  setBounds(bounds: Bounds, minY: number, maxY: number): void;
+}
+
+export interface WorldStats {
+  tiles: number;
+  bytes: number;
+  loadMs: number;
+  groundTriangles: number;
+  buildingTriangles: number;
+  streetTriangles: number;
+  bridgeTriangles: number;
+  /** What the tile layers put into the world; null in a world without layers. */
+  plants: PlantStats | null;
+  furniture: FurnitureStats | null;
+  /** Street kit and parked cars; null when switched off or in a world without real streets. */
+  dressing: DressingStats | null;
+}
+
+/** A street this far above the feet or the wheels is another storey: the one over a tunnel, metres. */
+const STOREY = 2;
+/** Strength of the sun in look.ts; the light shining through leaves is worked out from it. */
+const SUN_LIGHT = new THREE.Color(1.0, 0.955, 0.87).multiplyScalar(3);
+
+/**
+ * Whatever depends on where the camera is. three.js calls `update(camera)` of an object marked
+ * `isLOD` once per picture, before it collects what to draw, so nobody else has to call it.
+ */
+class ViewDriven extends THREE.Object3D {
+  readonly isLOD = true;
+  readonly autoUpdate = true;
+  readonly followers: ((camera: THREE.PerspectiveCamera) => void)[] = [];
+  update(camera: THREE.Camera): void {
+    if ((camera as THREE.PerspectiveCamera).isPerspectiveCamera) for (const f of this.followers) f(camera as THREE.PerspectiveCamera);
+  }
+}
+
+export class World implements WorldApi {
+  readonly group = new THREE.Group();
+  readonly stats: WorldStats = { tiles: 0, bytes: 0, loadMs: 0, groundTriangles: 0, buildingTriangles: 0, streetTriangles: 0, bridgeTriangles: 0, plants: null, furniture: null, dressing: null };
+  manifest: Manifest | null = null;
+  private field = new HeightField();
+  private view = new ViewDriven();
+  /** Lamps, benches, bins …: instanced objects. */
+  props: PropLayer | null = null;
+  /** Fences, walls, guard rails, gates (src/world/barriers/); null when switched off. */
+  barriers: BarrierLayer | null = null;
+  /** Street kit and parked cars (src/world/dressing/); null when switched off. */
+  dressing: Dressing | null = null;
+  /** Posts and signs of the motorways (src/world/motorway/); null = the world has none. */
+  roadside: Roadside | null = null;
+  /** Ground on which `load` puts no furniture and no parked cars: start places and the way from them to the street. */
+  keepFree: KeepFree[] = [];
+  /** Trees, bushes, hedges, grass; null without the layers or without the model files. */
+  vegetation: Vegetation | null = null;
+  /** Ground class and ground colour; null in a world without `surface.png`. */
+  ground: GroundLook | null = null;
+  /** Detailed houses; null when the world has none (then the plain building shapes show). */
+  houses: Houses | null = null;
+  /** Hand-built landmark models (the Schloss). */
+  landmarks: Landmark[] = [];
+  readonly night = { value: 0 };
+  /** Up to this distance houses show every window, door and gutter; the simple level beyond. */
+  detailRange = 200;
+  /**
+   * What the quality setting allows beside the houses: `trees` scales the distances at which
+   * trees change level (1 = full), `grass` is the share of tufts, `grassReach` the metres of 3D
+   * grass round the camera, `landmarks` the share of a landmark's `farDistance` within which
+   * its detailed level shows.
+   */
+  detail = { trees: 1, grass: 1, grassReach: 30, landmarks: 1 };
+  /** Real streets; null in a world without them (then the ground picture alone shows the roads). */
+  streets: Streets | null = null;
+  /** The far view around the detailed tiles (switch `overview`); null when it is off. */
+  overview: Overview | null = null;
+  /** Loads and drops tiles by distance (switch `tileLoading`); null = everything is there. */
+  stream: TileStream | null = null;
+  readonly streetEdges: StreetEdges = { kerbs: [], parking: [] };
+  private raised = new RaisedGround();
+  /** data.json of all tiles, for the map screen. */
+  mapTiles: readonly TileData[] = [];
+  private roads = new RoadNetwork([]);
+  readonly nearestRoad: RoadApi['nearestRoad'] = (x, z, o) => this.roads.nearestRoad(x, z, o);
+  readonly roadSpots: RoadApi['roadSpots'] = (x, z, o) => this.roads.roadSpots(x, z, o);
+  readonly deckPoint = (x: number, z: number): ReturnType<RoadNetwork['deckPoint']> => this.roads.deckPoint(x, z);
+  readonly route: RoadApi['route'] = (from, to, o) => this.roads.route(from, to, o);
+
+  constructor(
+    scene: THREE.Scene,
+    private events: Events,
+    private renderer: THREE.WebGLRenderer | null = null,
+    models: Models | null = null,
+  ) {
+    this.group.name = 'world';
+    scene.add(this.group);
+    this.view.name = 'view driven';
+    this.group.add(this.view);
+    if (models) {
+      const props = new PropLayer(models, this.standAt);
+      this.props = props;
+      this.view.add(props.group);
+      this.view.followers.push((camera) => props.update(camera));
+    }
+  }
+
+  get bounds(): Bounds {
+    return this.field.bounds;
+  }
+
+  readonly groundAt: GroundAt = (x, z) => this.field.groundAt(x, z);
+
+  readonly standAt: GroundAt = (x, z, from = Infinity) => {
+    const g = this.field.groundAt(x, z);
+    return g === null ? null : Math.max(g, this.raised.topAt(x, z, from + STOREY) ?? g);
+  };
+
+  /** As `standAt`, but never waits for a file: rough where the square is not read. For traffic that drives all over the city. */
+  readonly roughStandAt: GroundAt = (x, z, from = Infinity) => {
+    const g = this.stream ? this.stream.roughAt(x, z) : this.field.groundAt(x, z);
+    return g === null ? null : Math.max(g, this.raised.topAt(x, z, from + STOREY) ?? g);
+  };
+
+  readonly gripAt = (x: number, z: number): number => SURFACE_LOOK[SURFACE_CLASSES[this.surfaceAt(x, z)] ?? 'unknown'].grip;
+
+  /**
+   * How far a carriageway is drawn above the terrain that physics uses (1 to 4 cm, thicker in the
+   * middle): figures and cars are drawn this much higher, so that soles and tyres do not sink in.
+   */
+  readonly roadLiftAt = (x: number, z: number): number => (this.streets?.covers(x, z) && this.raised.topAt(x, z) === null ? 0.025 : 0);
+
+  /**
+   * True where the detailed tile is drawn and solid. `groundAt`, `standAt` and `surfaceAt` answer
+   * for the whole world also where this is false (docs/contracts/world.md).
+   */
+  isLoaded(x: number, z: number): boolean {
+    return this.stream ? this.stream.isLoaded(x, z) : this.field.groundAt(x, z) !== null;
+  }
+
+  /** Loads the world along a way and keeps it (see WorldApi). */
+  readonly keep = (points: readonly { x: number; z: number }[], margin = 250): Kept => this.stream?.keep(points, margin) ?? { ready: () => true, release: () => undefined };
+
+  /** Makes sure that walls and floors round a point are in the physics. */
+  readonly secure = (x: number, z: number): void => this.stream?.secure(x, z);
+  /** The same for a place somebody will jump to, over several pictures; call what it answers with once he is there. */
+  readonly prepare = (points: readonly { x: number; z: number }[]): Promise<() => void> => this.stream?.prepare(points) ?? Promise.resolve(() => undefined);
+  /** Are they there now? */
+  readonly isSolid = (x: number, z: number): boolean => this.stream?.isSolid(x, z) ?? true;
+
+  /** Ground class at a point (`surface.png`, docs/contracts/world.md); 0 = unknown. */
+  surfaceAt(x: number, z: number): number {
+    return this.ground?.surfaceAt(x, z) ?? 0;
+  }
+
+  async load(base: string, sink: CollisionSink): Promise<void> {
+    const t0 = performance.now();
+    const manifest = (await fetchOk(`${base}/manifest.json`).then((r) => r.json())) as Manifest;
+    this.manifest = manifest;
+    if (isOn('tileLoading') || isOn('fullWorld')) return this.loadByDistance(base, manifest, sink as TileSink, t0);
+    // with detailed houses the plain building shapes are not loaded at all (collision still is)
+    const detailed = manifest.houses ?? null;
+    const wanted = ['height.bin', 'ground.webp', 'buildings_col.bin', 'data.json', 'trees.bin', 'shrubs.bin', 'surface.png', 'furniture.json', ...(detailed ? [] : ['buildings.glb'])];
+    const total = manifest.tiles.reduce((sum, t) => sum + wanted.reduce((s, f) => s + (t.files[f] ?? 0), 0), 0) + (detailed?.bytes ?? 0) + (manifest.roads?.bytes ?? 0) + (manifest.bridges?.bytes ?? 0);
+    let loaded = 0;
+    const progress = (bytes: number, label: string): void => {
+      loaded += bytes;
+      this.events.emit('load.progress', { loaded, total, label });
+    };
+    this.events.emit('load.progress', { loaded: 0, total, label: 'Karte' });
+
+    const texLoader = new THREE.TextureLoader();
+    const maxAniso = this.renderer?.capabilities.getMaxAnisotropy() ?? 1;
+    const wallMaterial = makeWallMaterial();
+    const bridges = manifest.bridges ? await Bridges.create(`${base}/${manifest.bridges.path}`, manifest.bridges, 'textures/buildings', Math.min(8, maxAniso)) : null;
+    bridges?.passages.add(wallMaterial); // passages through houses
+    const vegetationModels = manifest.tiles.some((t) => 'trees.bin' in t.files) ? loadVegetation() : Promise.resolve(null);
+    // tiling ground materials for the ground near the camera; without them the photo alone shows
+    const hasSurface = manifest.tiles.some((t) => 'surface.png' in t.files);
+    const kit: GroundKit | null = hasSurface
+      ? await loadGroundKit('textures/ground').catch((e) => {
+          console.warn('world: ground materials not loaded, the aerial photo alone is used', e);
+          return null;
+        })
+      : null;
+
+    // 1. fetch everything, tiles in parallel
+    const fetched = await Promise.all(
+      manifest.tiles.map(async (t) => {
+        const dir = `${base}/tiles/${t.id}`;
+        const bin = async (name: string): Promise<ArrayBuffer | null> => {
+          if (!(name in t.files)) return null;
+          const buf = await fetchOk(`${dir}/${name}`).then((r) => r.arrayBuffer());
+          progress(t.files[name] ?? buf.byteLength, name);
+          return buf;
+        };
+        const json = async <T>(name: string): Promise<T | null> => {
+          const buf = await bin(name);
+          return buf && (JSON.parse(new TextDecoder().decode(buf)) as T);
+        };
+        const roadDir = manifest.roads?.tiles.includes(t.id) ? `${base}/${manifest.roads.path}/${t.id}` : null;
+        const road = roadDir
+          ? Promise.all([
+              fetchOk(`${roadDir}/collision.bin`).then((r) => r.arrayBuffer()),
+              fetchOk(`${roadDir}/terrain_hide.bin`).then((r) => r.arrayBuffer()),
+              fetchOk(`${roadDir}/edges.json`).then((r) => r.json() as Promise<StreetEdges>),
+            ]).then(([solid, hide, edges]) => ({ solid: parseBuildingCollision(solid), hide: new Uint8Array(hide), edges }))
+          : null;
+        const [height, glb, col, data, trees, shrubs, furniture, photo, surface] = await Promise.all([
+          bin('height.bin'),
+          detailed?.tiles.includes(t.id) ? Promise.resolve(null) : bin('buildings.glb'),
+          bin('buildings_col.bin'),
+          json<TileData>('data.json'),
+          bin('trees.bin'),
+          bin('shrubs.bin'),
+          json<InventedFurniture>('furniture.json'),
+          texLoader.loadAsync(`${dir}/ground.webp`).then((tex) => {
+            progress(t.files['ground.webp'] ?? 0, 'ground.webp');
+            return tex;
+          }),
+          'surface.png' in t.files
+            ? texLoader.loadAsync(`${dir}/surface.png`).then((tex) => {
+                progress(t.files['surface.png'] ?? 0, 'surface.png');
+                return tex;
+              })
+            : Promise.resolve(null),
+        ]);
+        if (!height) throw new Error(`tile ${t.id}: height.bin is missing`);
+        const heights = new Float32Array(height);
+        if (heights.length !== manifest.samples * manifest.samples) throw new Error(`tile ${t.id}: height.bin has the wrong size`);
+        return {
+          t,
+          heights,
+          glb,
+          col,
+          photo,
+          surface,
+          data,
+          road: await road,
+          layer: {
+            id: t.id,
+            buildings: data?.buildings ?? [],
+            roads: data?.roads ?? [],
+            barriers: [...(data?.barriers ?? [])],
+            areas: data?.areas ?? [],
+            water: data?.water ?? [],
+            mapped: { points: data?.points ?? [], barriers: data?.barriers ?? [] },
+            points: (data?.points ?? []).filter((p) => !p.modelled),
+            invented: furniture?.points ?? [],
+            trees: trees ? parseTrees(trees, t.x0, t.z0) : [],
+            shrubs: shrubs ? parseShrubs(shrubs, t.x0, t.z0) : [],
+            species: t.treeSpecies ?? [],
+          },
+        };
+      }),
+    );
+
+    // 2. all heights first: slopes at tile borders need the neighbours
+    const heightTiles = new Map<string, HeightTile>();
+    for (const f of fetched) {
+      const ht: HeightTile = { x0: f.t.x0, z0: f.t.z0, size: manifest.tileSize, samples: manifest.samples, heights: f.heights };
+      heightTiles.set(f.t.id, ht);
+      this.field.add(ht);
+      if (f.road) {
+        this.raised.add(f.road.solid);
+        this.streetEdges.kerbs.push(...f.road.edges.kerbs);
+        this.streetEdges.parking.push(...f.road.edges.parking);
+      }
+    }
+
+    // 3. plants and street furniture: they look across tile borders, so all tiles at once
+    if (fetched.some((f) => f.surface)) {
+      this.ground = new GroundInfo(fetched.map((f) => ({ x0: f.t.x0, z0: f.t.z0, photo: f.photo.image as CanvasImageSource, surface: (f.surface?.image as CanvasImageSource | undefined) ?? null })), this.field.bounds, manifest.tileSize);
+    }
+    const barriers = isOn('barriers')
+      ? await Barriers.load(base, manifest).catch((e) => {
+          console.warn('world: barriers not loaded', e);
+          return null;
+        })
+      : null;
+    const layers = fetched.map((f) => barriers?.take(f.layer) ?? f.layer);
+    // the street kit needs the real streets; without them, or switched off, the simple shapes stand in
+    const dressing = isOn('streetKit') && manifest.roads
+      ? await Dressing.plan(base, manifest, layers, this.streetEdges, this.standAt, this.keepFree).catch((e) => {
+          console.warn('world: street kit not loaded, simple shapes are used', e);
+          return null;
+        })
+      : null;
+    this.dressing = dressing;
+    this.stats.dressing = dressing?.stats ?? null;
+    for (const h of dressing?.plan.hedges ?? []) layers.find((l) => l.id === h.tile)?.barriers.push({ id: `plot ${h.line.join()}`, kind: 'hedge', line: h.line, height: h.height });
+    const furniture = placeFurniture(dressing ? layers.map((l) => ({ ...l, points: l.points.filter((p) => p.kind === 'boulder'), invented: [], barriers: [] })) : layers, this.standAt, dressing ? [] : this.streetEdges.kerbs);
+    this.stats.furniture = furniture.stats;
+    const models = await vegetationModels;
+    let planted: Planted | null = null;
+    if (models) {
+      planted = plantWorld(layers, models.manifest, this.groundAt, (x, z) => this.surfaceAt(x, z));
+      this.stats.plants = planted.stats;
+    }
+
+    const streets = manifest.roads && kit ? await Streets.create(`${base}/${manifest.roads.path}`, kit) : null;
+    if (streets) this.group.add(streets.group);
+    const solids: { vertices: Float32Array; indices: Uint32Array }[] = [];
+
+    // 4. meshes and collision per tile
+    for (const f of fetched) {
+      const ht = heightTiles.get(f.t.id)!;
+      f.photo.colorSpace = THREE.SRGBColorSpace;
+      f.photo.anisotropy = Math.min(8, maxAniso);
+      f.photo.wrapS = f.photo.wrapT = THREE.ClampToEdgeWrapping;
+      this.renderer?.initTexture(f.photo);
+      if (f.surface) {
+        // the grey value IS the class: nearest pixel, no mipmaps, no colour conversion
+        f.surface.colorSpace = THREE.NoColorSpace;
+        f.surface.magFilter = f.surface.minFilter = THREE.NearestFilter;
+        f.surface.generateMipmaps = false;
+        f.surface.wrapS = f.surface.wrapT = THREE.ClampToEdgeWrapping;
+      }
+
+      const tileGroup = new THREE.Group();
+      tileGroup.name = `tile ${f.t.id}`;
+      const ground = new THREE.Mesh(buildGroundGeometry(ht, this.groundAt), makePhotoMaterial(f.photo, { detail: true, surface: f.surface, kit }));
+      ground.name = 'ground';
+      ground.userData.shadow = 'receive'; // flat land throws no shadows worth their cost
+      ground.matrixAutoUpdate = false;
+      tileGroup.add(ground);
+      this.stats.groundTriangles += (manifest.samples - 1) ** 2 * 2;
+      if (streets && f.road) {
+        const shore = shoreGeometry((f.data?.water ?? []).filter((w) => !w.modelled), this.groundAt, { x0: f.t.x0, z0: f.t.z0, size: manifest.tileSize });
+        await streets.loadTile({ id: f.t.id, x0: f.t.x0, z0: f.t.z0, size: manifest.tileSize, photo: f.photo, ground, hide: f.road.hide }, shore ? [{ geometry: shore, kind: 'path_gravel_edge' }] : [], bridges?.edit(f.t.id) ?? null);
+        progress(manifest.roads!.bytes / manifest.roads!.tiles.length, 'Straßen');
+      }
+      // in pieces, so that ground outside the picture is not drawn (after the streets cut their part out)
+      tileGroup.remove(ground);
+      tileGroup.add(chunkGround(ground, f.t.x0, f.t.z0, manifest.tileSize));
+      if (bridges) {
+        await bridges.loadTile({ id: f.t.id, x0: f.t.x0, z0: f.t.z0, size: manifest.tileSize, photo: f.photo }, streets);
+        progress(manifest.bridges!.bytes / manifest.tiles.length, 'Brücken');
+      }
+
+      if (f.glb) {
+        const b = await loadBuildings(f.glb, f.photo, wallMaterial, bridges?.passages);
+        tileGroup.add(b.group);
+        this.stats.buildingTriangles += b.triangles;
+      }
+      this.group.add(tileGroup);
+
+      const col = f.col ? parseBuildingCollision(f.col) : null;
+      if (col && dressing) col.indices = cutOutlines(col.vertices, col.indices, dressing.plan.shelters);
+      if (col) solids.push(col);
+      const plants = planted?.tiles.find((p) => p.id === f.t.id);
+      const street = furniture.tiles.find((p) => p.id === f.t.id);
+      const fences = barriers?.plan(f.t.id, this.standAt);
+      sink.addTile({
+        id: f.t.id,
+        x0: f.t.x0,
+        z0: f.t.z0,
+        size: manifest.tileSize,
+        samples: manifest.samples,
+        heights: f.heights,
+        buildingVertices: col?.vertices ?? null,
+        buildingIndices: col?.indices ?? null,
+        ...(f.road && { streetVertices: f.road.solid.vertices, streetIndices: f.road.solid.indices }),
+        posts: [...(plants?.posts ?? []), ...(street?.posts ?? []), ...(fences?.posts ?? [])],
+        boxes: [...(plants?.boxes ?? []), ...(street?.boxes ?? []), ...(fences?.boxes ?? [])],
+        keepOut: plants?.keepOut ?? [],
+        objects: dressing?.collision.filter((o) => o.x >= f.t.x0 && o.x < f.t.x0 + manifest.tileSize && o.z >= f.t.z0 && o.z < f.t.z0 + manifest.tileSize) ?? [],
+      });
+      // let the progress bar repaint between tiles
+      await new Promise((r) => setTimeout(r, 0));
+    }
+
+    this.streets = streets;
+    if (bridges) this.group.add(bridges.group);
+    this.stats.bridgeTriangles = bridges?.triangles ?? 0;
+    this.stats.streetTriangles = streets?.triangles ?? 0;
+
+    const marks = manifest.landmarks ?? [];
+    const houseMats = detailed || marks.length ? await loadHouseMaterials('textures/buildings', Math.min(8, maxAniso)) : null;
+    if (bridges && houseMats) for (const m of Object.values(houseMats)) bridges.passages.add(m);
+    for (const entry of marks) {
+      const mark = new Landmark(base, entry, houseMats!, this.night, bridges?.passages);
+      await mark.loadFar();
+      this.group.add(mark.group);
+      this.landmarks.push(mark);
+    }
+    if (detailed) {
+      const houses = new Houses(`${base}/${detailed.path}`, houseMats!, bridges?.passages);
+      houses.night = this.night;
+      await houses.loadKit();
+      for (const id of detailed.tiles) {
+        await houses.loadTile(id);
+        progress(detailed.bytes / detailed.tiles.length, 'Häuser');
+      }
+      if (dressing) {
+        const rings = dressing.plan.shelters;
+        await houses.cut(rings, (v, i) => cutOutlines(v, i, rings), (x, z) => rings.some((r) => insideRing(x, z, r)));
+      }
+      houses.group.name = 'houses';
+      this.group.add(houses.group);
+      this.houses = houses;
+      this.stats.buildingTriangles += houses.triangles;
+    }
+
+    this.mapTiles = fetched.flatMap((f) => f.data ?? []);
+    const lines = this.mapTiles.flatMap((t) => t.roads);
+    this.roads = new RoadNetwork(lines, makeBlocked(this.mapTiles));
+    this.roads.readStructures(solids, this.groundAt);
+    sink.setRoads(this.roads, railBarriers(this.mapTiles.flatMap((t) => t.rails ?? []), lines, busNear));
+
+    const minY = Math.min(...manifest.tiles.map((t) => t.minY));
+    const maxY = Math.max(...manifest.tiles.map((t) => t.maxY));
+    sink.setBounds(this.field.bounds, minY, maxY);
+    if (isOn('overview')) await this.addOverview(new Set(heightTiles.keys()));
+    else this.group.add(buildApron([...heightTiles.values()], this.groundAt, VIEW_DISTANCE * 3, LAND));
+
+    if (models && planted && this.ground) {
+      const vegetation = new Vegetation(models, planted.placements, this.ground, this.standAt, sunlight());
+      this.vegetation = vegetation;
+      this.view.add(vegetation);
+      this.view.followers.push((camera) => vegetation.update(camera));
+    }
+
+    if (barriers) {
+      const drawn = await barriers.draw('textures/buildings', Math.min(8, maxAniso));
+      this.barriers = drawn;
+      this.view.add(drawn.group);
+      this.view.followers.push((camera) => drawn.update(camera));
+    }
+    if (dressing) {
+      await dressing.build(Math.min(8, maxAniso), this.roadLiftAt);
+      dressing.setNight(this.night.value);
+      this.view.add(dressing.group);
+      this.view.followers.push((camera) => dressing.update(camera, this.detail.trees, this.detail.grass));
+    }
+
+    if (this.props) {
+      // the tile layers, plus an optional list for the whole area that the manifest names
+      const extra = manifest.props
+        ? await fetch(`${base}/${manifest.props}`)
+            .then((r) => (r.ok ? (r.json() as Promise<PropInstance[]>) : []))
+            .catch(() => [] as PropInstance[])
+        : [];
+      await this.props.set([...furniture.instances, ...(Array.isArray(extra) ? extra : [])]);
+    }
+
+    this.stats.tiles = manifest.tiles.length;
+    this.stats.bytes = total;
+    this.stats.loadMs = performance.now() - t0;
+    this.events.emit('area.ready', { bounds: this.field.bounds });
+    // the landmarks' detailed level is large: fetched while the game already runs
+    setTimeout(() => {
+      void (async () => {
+        for (const mark of this.landmarks) {
+          await mark.loadNear().catch((e) => console.warn(`world: detailed ${mark.entry.name} not loaded, the simple one stays`, e));
+          this.stats.buildingTriangles += mark.triangles;
+        }
+      })();
+    }, 800);
+  }
+
+  private async loadByDistance(base: string, manifest: Manifest, sink: TileSink, t0: number): Promise<void> {
+    const { group, view, field, raised, props, stats, night, renderer, events, standAt } = this;
+    const stream = new TileStream(base, manifest, { group, view, followers: view.followers, field, raised, props, stats, night, renderer, events, standAt, sun: sunlight(), keepFree: this.keepFree }, sink);
+    this.stream = stream;
+    const total = stream.startBytes();
+    let loaded = 0;
+    events.emit('load.progress', { loaded, total, label: 'Karte' });
+    await stream.start((bytes, label) => events.emit('load.progress', { loaded: (loaded += bytes), total, label }));
+    this.ground = stream.colours;
+    this.streets = stream.streets;
+    this.houses = stream.houses;
+    this.landmarks = stream.landmarks;
+    this.vegetation = stream.vegetation;
+    this.overview = stream.overview;
+    this.mapTiles = stream.mapTiles;
+    this.roads = stream.roads;
+    const roadside = (this.roadside = stream.roadside);
+    if (roadside) view.followers.push((camera) => roadside.update(camera, this.detail.trees));
+    const { weeds, graffiti } = stream;
+    view.followers.push((camera) => {
+      weeds?.update(camera, this.detail);
+      graffiti?.update(camera, this.detail);
+    });
+    const dressing = (this.dressing = stream.dressing);
+    if (dressing) {
+      stats.dressing = dressing.stats;
+      dressing.setNight(night.value);
+      view.followers.push((camera) => dressing.update(camera, this.detail.trees, this.detail.grass));
+    }
+    stats.bytes = total;
+    stats.loadMs = performance.now() - t0;
+    events.emit('area.ready', { bounds: field.bounds });
+  }
+
+  private async addOverview(detailed: ReadonlySet<string>): Promise<void> {
+    const far = await Overview.create('/overview', this.renderer, this.groundAt);
+    far.setDetailed(detailed);
+    this.events.on('quality.changed', (q) => far.setQuality(q.level));
+    const b = this.field.bounds;
+    await far.prepare((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 1400);
+    this.group.add(far);
+    this.overview = far;
+  }
+
+  /** Once per picture: chooses what is drawn in detail around the eye. */
+  update(eye: THREE.Vector3): void {
+    if (this.landmarks.length) runAlone(performance.now());
+    this.stream?.update(eye);
+    this.houses?.update(eye, this.detailRange);
+    this.streets?.update(eye, this.detailRange);
+    for (const mark of this.landmarks) mark.update(eye, this.detail.landmarks);
+    this.vegetation?.setDetail(this.detail);
+  }
+
+  /** A vehicle went through a fence or a hedge between a and b, in the direction dx, dz (src/crash/). */
+  breakThrough(hedge: boolean, ...gap: Parameters<BarrierLayer['lay']>): void {
+    const [ax, az, bx, bz] = gap;
+    if (hedge) return void this.vegetation?.forest.clearHedge((ax + bx) / 2, (az + bz) / 2, Math.hypot(bx - ax, bz - az) / 2);
+    this.barriers?.lay(...gap);
+    this.stream?.layBarrier(...gap);
+  }
+
+  /** Bare trees, dull lawns, the open-air pool closed. Before `load` it decides what is loaded; later it changes over what stands there. */
+  setWinter(on: boolean): void {
+    if (winter.value === (on ? 1 : 0)) return;
+    winter.value = on ? 1 : 0;
+    for (const mark of this.landmarks) mark.season = on ? 'winter' : 'summer';
+    this.vegetation?.setBare(on).catch((e: unknown) => console.warn('vegetation: stays as it is,', e));
+  }
+
+  /** 0 = day, 1 = night (lit windows). */
+  setNight(night: number): void {
+    this.night.value = night;
+    this.vegetation?.setNight(night);
+    this.dressing?.setNight(night);
+  }
+}
+
+function sunlight(): { direction: THREE.Vector3; color: THREE.Color } {
+  const [bearing, height] = [SUN_BEARING_DEG, SUN_ELEVATION_DEG].map((d) => (d * Math.PI) / 180) as [number, number];
+  return { direction: new THREE.Vector3(Math.sin(bearing) * Math.cos(height), Math.sin(height), -Math.cos(bearing) * Math.cos(height)), color: SUN_LIGHT };
+}
+
+async function fetchOk(url: string): Promise<Response> {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url}: ${r.status} ${r.statusText}`);
+  return r;
+}

@@ -1,0 +1,13 @@
+{
+  "id": "polizei-einfahrt-urdenbacher",
+  "name": "Urdenbacher Allee, von Norden",
+  "label": [
+    51.162032,
+    6.874173
+  ],
+  "spawn": [
+    51.162032,
+    6.874173
+  ],
+  "facing": 180
+}

@@ -1,0 +1,6 @@
+{
+  "w364654641": {"height": 2.5, "note": "14 m2 shed under trees: the measured 7.9 m is the crown above it. 2.5 m is an estimate"},
+  "w1230078459": {"skip": true, "note": "Bath house of the open-air pool, known to the map only: the landmark model freibad stands there (the bake reads `replaces` for the state's buildings only)"},
+  "w1487723132": {"skip": true, "note": "Building site: the April 2025 photo shows bare ground, the measured 13.4 m dates from 2023"},
+  "w762722952": {"stateTile": "351_5670", "note": "Not missing: it is DENW20AL00015ja9 in the state file of 351_5670. Raised only while that tile is not baked"}
+}

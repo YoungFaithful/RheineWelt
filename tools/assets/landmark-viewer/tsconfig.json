@@ -1,0 +1,1 @@
+{ "compilerOptions": { "module": "esnext", "moduleResolution": "bundler", "target": "es2023", "lib": ["es2023", "dom", "dom.iterable"], "strict": true, "skipLibCheck": true, "noEmit": true, "types": [] }, "include": ["src"] }

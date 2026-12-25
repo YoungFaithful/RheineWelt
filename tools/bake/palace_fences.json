@@ -1,0 +1,235 @@
+{
+ "about": "What really stands on the grounds of Schloss Benrath, looked up by hand from open-licensed photos (reference only, $GAME_DATA/reference-photos/palace-fences/CREDITS.txt). Read by tools/bake/barriers.py: `ways` and `gates` by OpenStreetMap id, `rules` = invented pieces that do not count on these grounds (null) or look different there, `unmapped` = seen on photos, missing in the map (`en` = EPSG:25832). `seen` says on what a line rests.",
+ "grounds": {
+  "kind": "park",
+  "name": "Schlosspark Benrath",
+  "reach": 8
+ },
+ "ways": {
+  "w1191482642": {
+   "t": "rail",
+   "h": 1.2,
+   "c": "dark",
+   "seen": "not seen; the map says only 'fence'; a plain iron railing instead of wire mesh"
+  },
+  "w922382497": {
+   "skip": "the palace model brings this wall itself"
+  },
+  "w922382498": {
+   "skip": "the palace model brings this wall itself"
+  },
+  "w929174920": {
+   "t": "palace",
+   "h": 2.0,
+   "seen": "CastleofBenrathGardenSide (2007), Benrather_Parkeingang_mit_L_we (2017), D_sseldorf_Benrath_Schlosspark_Corps_de_Logis_02_ies (2012)"
+  },
+  "w929176217": {
+   "t": "palace",
+   "h": 2.0,
+   "seen": "CastleofBenrathGardenSide (2007), Benrather_Parkeingang_mit_L_we (2017), D_sseldorf_Benrath_Schlosspark_Corps_de_Logis_02_ies (2012)"
+  },
+  "w929176218": {
+   "t": "palace",
+   "h": 2.0,
+   "seen": "CastleofBenrathGardenSide (2007), Benrather_Parkeingang_mit_L_we (2017), D_sseldorf_Benrath_Schlosspark_Corps_de_Logis_02_ies (2012)"
+  },
+  "w929178792": {
+   "t": "palace",
+   "h": 2.0,
+   "seen": "CastleofBenrathGardenSide (2007), Benrather_Parkeingang_mit_L_we (2017), D_sseldorf_Benrath_Schlosspark_Corps_de_Logis_02_ies (2012)"
+  },
+  "w929178793": {
+   "skip": "the palace model brings this wall itself"
+  },
+  "w929178795": {
+   "t": "palace",
+   "h": 2.0,
+   "seen": "CastleofBenrathGardenSide (2007), Benrather_Parkeingang_mit_L_we (2017), D_sseldorf_Benrath_Schlosspark_Corps_de_Logis_02_ies (2012)"
+  },
+  "w929180436": {
+   "skip": "the palace model brings this wall itself"
+  },
+  "w929180437": {
+   "t": "palace",
+   "h": 2.0,
+   "seen": "CastleofBenrathGardenSide (2007), Benrather_Parkeingang_mit_L_we (2017), D_sseldorf_Benrath_Schlosspark_Corps_de_Logis_02_ies (2012)"
+  },
+  "w929183643": {
+   "skip": "the palace model brings this wall itself"
+  },
+  "w929183644": {
+   "skip": "the palace model brings this wall itself"
+  },
+  "w929183645": {
+   "t": "rail",
+   "h": 1.0,
+   "c": "patina",
+   "seen": "low railing of the cellar stairs. Benrather_Parkeingang_mit_L_we, D_sseldorf_Benrath_Schlosspark_Corps_de_Logis_11_ies (2012)"
+  },
+  "w929183646": {
+   "t": "rail",
+   "h": 1.0,
+   "c": "patina",
+   "seen": "not seen; the map says a wall of plastic (today); taken like the other cellar stairs"
+  },
+  "w929183647": {
+   "t": "palace",
+   "h": 2.0,
+   "seen": "the last metres of the same fence up to the terrace; the map calls two of them a stone wall. CastleofBenrathGardenSide (2007), Benrather_Parkeingang_mit_L_we (2017), D_sseldorf_Benrath_Schlosspark_Corps_de_Logis_02_ies (2012)"
+  },
+  "w929183648": {
+   "t": "rail",
+   "h": 1.0,
+   "c": "patina",
+   "seen": "low railing of the cellar stairs. Benrather_Parkeingang_mit_L_we, D_sseldorf_Benrath_Schlosspark_Corps_de_Logis_11_ies (2012)"
+  },
+  "w929183649": {
+   "t": "palace",
+   "h": 2.0,
+   "seen": "the last metres of the same fence up to the terrace; the map calls two of them a stone wall. CastleofBenrathGardenSide (2007), Benrather_Parkeingang_mit_L_we (2017), D_sseldorf_Benrath_Schlosspark_Corps_de_Logis_02_ies (2012)"
+  },
+  "w929183650": {
+   "t": "palace",
+   "h": 2.0,
+   "seen": "the last metres of the same fence up to the terrace; the map calls two of them a stone wall. CastleofBenrathGardenSide (2007), Benrather_Parkeingang_mit_L_we (2017), D_sseldorf_Benrath_Schlosspark_Corps_de_Logis_02_ies (2012)"
+  },
+  "w929183652": {
+   "t": "palace",
+   "h": 2.0,
+   "seen": "CastleofBenrathGardenSide (2007), Benrather_Parkeingang_mit_L_we (2017), D_sseldorf_Benrath_Schlosspark_Corps_de_Logis_02_ies (2012)"
+  },
+  "w929183653": {
+   "t": "palace",
+   "h": 2.0,
+   "seen": "CastleofBenrathGardenSide (2007), Benrather_Parkeingang_mit_L_we (2017), D_sseldorf_Benrath_Schlosspark_Corps_de_Logis_02_ies (2012)"
+  },
+  "w929202416": {
+   "skip": "the palace model brings this wall itself"
+  },
+  "w929202417": {
+   "skip": "the palace model brings this wall itself"
+  },
+  "w929210793": {
+   "skip": "the building data already have this wall",
+   "seen": "yellow wall with a slate top between the two towers (D_sseldorf_Benrath_Schlosspark_Torbau_03_ies, 2012); in the game it is a building block and grey"
+  },
+  "w929210794": {
+   "skip": "the building data already have this wall",
+   "seen": "yellow wall with a slate top between the two towers (D_sseldorf_Benrath_Schlosspark_Torbau_03_ies, 2012); in the game it is a building block and grey"
+  },
+  "w930188549": {
+   "t": "palace",
+   "h": 2.0,
+   "seen": "CastleofBenrathGardenSide (2007), Benrather_Parkeingang_mit_L_we (2017), D_sseldorf_Benrath_Schlosspark_Corps_de_Logis_02_ies (2012)"
+  },
+  "w930227526": {
+   "t": "stone",
+   "h": 0.4,
+   "seen": "low stone kerb beside the statue. CastleofBenrathGardenSide (2007)"
+  },
+  "w930227527": {
+   "t": "stone",
+   "h": 0.4,
+   "seen": "low stone kerb beside the statue. CastleofBenrathGardenSide (2007)"
+  },
+  "w932492013": {
+   "t": "pond",
+   "h": 1.0,
+   "seen": "only from the air (palace-aerial-east.jpg, 2023): posts with thin rails, light green or grey"
+  },
+  "w932763510": {
+   "t": "pond",
+   "h": 1.0,
+   "seen": "posts with a ball on top and a scroll at the foot, two thin rails. CastleofBenrathEastWing (2007), tfl_gel_Europ_Gartenbaumuseum_rechts_Tor_zum_Quincunx (2018)"
+  },
+  "w934643705": {
+   "t": "rail",
+   "h": 1.0,
+   "c": "patina",
+   "seen": "only from the air (palace-aerial-east.jpg, 2023): a light green railing along the road at the Trompetenweiher; the rest not seen"
+  },
+  "w934643706": {
+   "t": "rail",
+   "h": 1.0,
+   "c": "patina",
+   "seen": "only from the air (palace-aerial-east.jpg, 2023): a light green railing along the road at the Trompetenweiher; the rest not seen"
+  },
+  "w934643707": {
+   "t": "rail",
+   "h": 1.0,
+   "c": "patina",
+   "seen": "only from the air (palace-aerial-east.jpg, 2023): a light green railing along the road at the Trompetenweiher; the rest not seen"
+  },
+  "w944517105": {
+   "t": "pond",
+   "h": 1.0,
+   "seen": "not seen here; taken like the mirrored corner in D_sseldorf_Benrath_Schlosspark_Westliches_Torhaus_02_ies (2012)"
+  },
+  "w967064448": {
+   "skip": "stands on the palace roof, 14 m up"
+  }
+ },
+ "gates": {
+  "n8617522476": {
+   "t": "gate_palace",
+   "h": 2.0,
+   "seen": "a leaf standing open is seen, with a crown of scrolls: palace-front.jpg (2022)"
+  },
+  "n8617522477": {
+   "t": "gate_palace",
+   "h": 2.0,
+   "seen": "a leaf standing open is seen, with a crown of scrolls: palace-side-2026.jpg"
+  },
+  "n8617522475": {
+   "t": "gate_palace",
+   "h": 2.0,
+   "seen": "a leaf standing open is seen, with a crown of scrolls: tfl_gel_Europ_Gartenbaumuseum_rechts_Tor_zum_Quincunx (2018)"
+  },
+  "n8625704036": {
+   "t": "gate_palace",
+   "h": 2.0,
+   "seen": "not seen; mirrored from n8617522475"
+  },
+  "n1290282085": {
+   "t": "gate_palace",
+   "h": 2.0,
+   "seen": "CastleofBenrathGardenSide (2007) shows an open leaf; its crown is not seen"
+  },
+  "n8625589549": {
+   "t": "gate_palace",
+   "h": 2.0,
+   "seen": "not seen; mirrored from D_sseldorf_Benrath_Schlosspark_Westliches_Torhaus_02_ies (2012)"
+  },
+  "n8617522479": {
+   "skip": "an opening without leaves",
+   "seen": "_sseldorf_Schloss_Benrath_Eingang_zum_Engl_Garten_Mammutbaum (2016)"
+  }
+ },
+ "rules": {
+  "steps": null,
+  "drop or water beside a path": null,
+  "playground": {
+   "t": "rail",
+   "h": 1.0,
+   "c": "dark"
+  }
+ },
+ "unmapped": [
+  {
+   "t": "palace",
+   "h": 2.0,
+   "why": "seen on photos",
+   "en": [
+    [
+     351208.6,
+     5669983.3
+    ],
+    [
+     351215.3,
+     5669983.2
+    ]
+   ],
+   "seen": "between east wing and east gatehouse, mirrored from the western one: D_sseldorf_Benrath_Schlosspark_Westliches_Torhaus_02_ies (2012)"
+  }
+ ]
+}

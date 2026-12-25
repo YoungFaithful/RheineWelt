@@ -1,0 +1,13 @@
+{
+  "id": "polizei-einfahrt-paulistrasse",
+  "name": "Paulistraße, von Norden",
+  "label": [
+    51.162059,
+    6.875645
+  ],
+  "spawn": [
+    51.162059,
+    6.875645
+  ],
+  "facing": 180
+}

@@ -1,0 +1,11 @@
+{
+  "_help": "Hand-edited. building id -> any of: colour [r,g,b] sRGB 0..1, material (render, brick, clinker, concrete), kind (house, block, townhouse, public, work, hall, garage, shed, plain), landmark true/false, roof [r,g,b]. Wins over everything the generator decides.",
+  "DENW20AL00000kBh": {"colour": [0.89, 0.71, 0.66], "material": "render", "landmark": true, "roof": [0.29, 0.29, 0.32]},
+  "DENW20AL00000kAY": {"colour": [0.89, 0.71, 0.66], "material": "render", "landmark": true, "roof": [0.29, 0.29, 0.32]},
+  "DENW20AL00000kBc": {"colour": [0.89, 0.71, 0.66], "material": "render", "landmark": true, "roof": [0.29, 0.29, 0.32]},
+  "DENW20AL00000kBk": {"colour": [0.89, 0.71, 0.66], "material": "render", "landmark": true, "roof": [0.29, 0.29, 0.32]},
+  "DENW20AL00000kB0": {"colour": [0.88, 0.64, 0.29], "material": "render", "landmark": true, "roof": [0.4, 0.29, 0.24]},
+  "DENW20AL00000kBa": {"colour": [0.88, 0.64, 0.29], "material": "render", "landmark": true, "roof": [0.4, 0.29, 0.24]},
+  "DENW20AL00000kBb": {"colour": [0.88, 0.64, 0.29], "material": "render", "landmark": true, "roof": [0.4, 0.29, 0.24]},
+  "DENW20AL00000iLY": {"colour": [0.42, 0.32, 0.28], "material": "clinker", "landmark": true}
+}

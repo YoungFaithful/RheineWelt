@@ -1,0 +1,8 @@
+{
+  "name": "roads-viewer",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "vite --port 5207 --strictPort", "shots": "node shots.mjs" },
+  "dependencies": { "three": "0.188.0" },
+  "devDependencies": { "@playwright/test": "^1.66.1", "@types/three": "^0.188.0", "typescript": "^7.1.2", "vite": "^8.4.5" }
+}

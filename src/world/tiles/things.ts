@@ -1,0 +1,101 @@
+// What stands in ONE tile, from its files and those of its neighbours: plants, simple furniture,
+// fences. The rules are those for the whole world at once (vegetation/plant.ts, furniture.ts); they
+// look at most `RIM` metres across the border, so nothing else has to be known. Pure.
+import type { BoxCollision, GroundAt, KeepOut, KerbLine, PostCollision, TileData } from '../../core/types';
+import { handOver, planBarriers, type BarrierPlan } from '../barriers/plan';
+import { placeFurniture } from '../furniture';
+import { busNear } from '../line-ways';
+import { railBarriers } from '../roads';
+import type { PropInstance } from '../props';
+import type { TreePlacement } from '../vegetation/forest';
+import type { VegetationManifest } from '../vegetation/pick-tree';
+import { plantWorld } from '../vegetation/plant';
+import type { NearFiles } from './near';
+
+/** Farthest look of any rule: a boulder or bench turns to a way 40 m off, a post looks for kerbs within 25 m. */
+export const RIM = 60;
+
+export interface Things {
+  posts: PostCollision[];
+  boxes: BoxCollision[];
+  keepOut: KeepOut[];
+  props: PropInstance[];
+  plants: TreePlacement[];
+  fences: BarrierPlan | null;
+  /** Barriers for vehicles along open railway tracks. */
+  rails: [number, number][][];
+  /** Everything was known when it was made. */
+  whole: boolean;
+}
+
+export interface ThingsFrom {
+  id: string;
+  x0: number;
+  z0: number;
+  /** Names of `species` in trees.bin. */
+  species: { name: string }[];
+  data: TileData | null;
+  /** Null only for a neighbour that is not read yet. */
+  near: NearFiles | null;
+}
+
+export interface ThingsRules {
+  size: number;
+  /** Null = no plants. */
+  vegetation: VegetationManifest | null;
+  /** The street kit is there: of the simple furniture only the boulders are left. */
+  kit: boolean;
+  groundAt: GroundAt;
+  standAt: GroundAt;
+  classAt(x: number, z: number): number;
+}
+
+/** `round`: the tile and its neighbours, in the order of the manifest. */
+export function makeThings(id: string, round: readonly ThingsFrom[], o: ThingsRules): Things {
+  const own = round.find((t) => t.id === id)!;
+  const [x0, z0, x1, z1] = [own.x0 - RIM, own.z0 - RIM, own.x0 + o.size + RIM, own.z0 + o.size + RIM];
+  const inside = (p: { x: number; z: number }): boolean => p.x >= x0 && p.x <= x1 && p.z >= z0 && p.z <= z1;
+  /** Does the box round a line [x, z, …] touch the tile with its rim? */
+  const near = (l: readonly number[]): boolean => {
+    let [ax, az, bx, bz] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = 0; i + 1 < l.length; i += 2) {
+      ax = Math.min(ax, l[i]!);
+      bx = Math.max(bx, l[i]!);
+      az = Math.min(az, l[i + 1]!);
+      bz = Math.max(bz, l[i + 1]!);
+    }
+    return bx >= x0 && ax <= x1 && bz >= z0 && az <= z1;
+  };
+  const layers = round.map((t) => {
+    const mine = t.id === id;
+    const d = t.data;
+    const layer = {
+      id: t.id,
+      species: t.species,
+      roads: (d?.roads ?? []).filter((r) => mine || near(r.line)),
+      buildings: (d?.buildings ?? []).filter((b) => mine || near(b.ring)),
+      areas: (d?.areas ?? []).filter((a) => mine || (a.rings[0] && near(a.rings[0]))),
+      trees: mine ? (t.near?.trees ?? []) : (t.near?.trees ?? []).filter(inside),
+      barriers: mine ? (d?.barriers ?? []) : [],
+      points: mine ? (d?.points ?? []).filter((p) => !p.modelled) : [],
+      shrubs: mine ? (t.near?.shrubs ?? []) : [],
+      invented: mine ? (t.near?.invented ?? []) : [],
+    };
+    return mine && t.near?.fences ? handOver(layer, t.near.fences) : layer;
+  });
+  const kerbs: KerbLine[] = o.kit ? [] : round.flatMap((t) => t.near?.kerbs.filter((k) => near(k.line)) ?? []);
+  const furniture = placeFurniture(o.kit ? layers.map((l) => ({ ...l, points: l.points.filter((p) => p.kind === 'boulder'), invented: [], barriers: [] })) : layers, o.standAt, kerbs);
+  const planted = o.vegetation && plantWorld(layers, o.vegetation, o.groundAt, o.classAt, id);
+  const fences = own.near?.fences ? planBarriers(own.near.fences, o.standAt) : null;
+  const [plants, street] = [planted?.tiles[0], furniture.tiles.find((t) => t.id === id)!];
+  return {
+    posts: [...(plants?.posts ?? []), ...street.posts, ...(fences?.posts ?? [])],
+    boxes: [...(plants?.boxes ?? []), ...street.boxes, ...(fences?.boxes ?? [])],
+    keepOut: plants?.keepOut ?? [],
+    props: furniture.instances,
+    plants: planted?.placements ?? [],
+    fences,
+    rails: own.data?.rails?.length ? railBarriers(own.data.rails, layers.flatMap((l) => l.roads), busNear) : [],
+    whole: round.every((t) => t.near?.whole),
+  };
+}

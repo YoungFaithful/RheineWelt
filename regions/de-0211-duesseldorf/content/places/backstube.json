@@ -1,0 +1,8 @@
+{
+  "id": "backstube",
+  "name": "Backstube Morgenrot",
+  "label": [51.161293, 6.875792],
+  "spawn": [51.161293, 6.875792],
+  "facing": 272,
+  "prop": "bakery"
+}

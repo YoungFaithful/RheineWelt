@@ -1,0 +1,4 @@
+{
+  "startPlace": "schloss-ehrenhof",
+  "vehicles": [{ "id": "auto-1", "name": "Auto", "model": "car_player", "place": "schloss-ostplatz" }]
+}

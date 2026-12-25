@@ -1,0 +1,39 @@
+VEGETATION - SOURCES AND LICENCES (checked on the licence pages on 2026-12-22)
+
+All models, foliage atlases and impostors were generated for this game by
+tools/assets/vegetation-viewer. The pictures they are made from are CC0: use, change and
+redistribution in a published or sold game are allowed, credit is not required. Suggested credit:
+
+  Leaves, grass seed heads, daisies, barks: ambientCG.com, CC0 1.0
+  Barks: Poly Haven, CC0 1.0
+
+ambientCG, https://docs.ambientcg.com/license/ :
+  "All ambientCG assets are provided under the Creative Commons CC0 1.0 Universal License."
+  "You can include the raw files in your project, for example a video game."
+Poly Haven, https://polyhaven.com/license :
+  "Our assets are all licensed as CC0"
+  "You can redistribute them, share them around, include them when sharing your own work, or even
+  in a product you sell."
+Full CC0 text: licences/CC0-1.0.txt
+
+Used in                        Source
+lime, lime_box (leaf)          ambientCG LeafSet004
+beech                          ambientCG LeafSet024, Bark011
+plane                          ambientCG LeafSet010 (a maple leaf, near twin of the plane leaf), Bark009
+oak                            ambientCG LeafSet016, Bark001
+chestnut                       ambientCG LeafSet014 as leaflets; Poly Haven bark_willow_02
+birch                          ambientCG LeafSet005; bark painted by our own script
+pine                           needles made by our own script; Poly Haven pine_bark
+spruce                         needles made by our own script; ambientCG Bark014
+fruit                          ambientCG LeafSet022; Poly Haven sakura_bark
+shrub_dogwood, shrub_laurel    ambientCG LeafSet018, LeafSet003; Poly Haven sakura_bark
+hedge                          ambientCG LeafSet001
+lime bark                      ambientCG Bark002
+ground cover                   ambientCG LeafSet011, 012 (litter), 029 (ivy), 005 (fern leaflets),
+                               Foliage002 (seed heads), FlowerSet001 (daisy); buttercup drawn by script
+
+Only in the test viewer, not part of the delivery (folder source/):
+  ambientCG Grass004, Gravel022, Ground020; Poly Haven sky "kloofendal_48d_partly_cloudy_puresky" - CC0
+
+Not used: ez-tree (MIT, its README and LICENSE do not say where the bundled bark and leaf pictures come
+from) and the CC BY 4.0 Sketchfab trees; both only appear in the comparison pictures.

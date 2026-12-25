@@ -1,0 +1,48 @@
+{
+  "id": "buedchen-am-park",
+  "name": "Büdchen am Park",
+  "keeper": "herr-kappes",
+  "greeting": [
+    "Na, wat darf et sein?",
+    "Kaffee is frisch. Also, von heute.",
+    "Nur gucken kostet nix. Lohnt sich aber auch nich."
+  ],
+  "sells": [
+    {
+      "item": "kaffee"
+    },
+    {
+      "item": "limo"
+    },
+    {
+      "item": "chips"
+    },
+    {
+      "item": "diabolos"
+    },
+    {
+      "item": "umhaengetasche"
+    },
+    {
+      "item": "turnschuhe"
+    }
+  ],
+  "buys": [
+    "pfandflasche"
+  ],
+  "hours": [
+    {
+      "days": [
+        "mo",
+        "di",
+        "mi",
+        "do",
+        "fr",
+        "sa",
+        "so"
+      ],
+      "from": "07:00",
+      "to": "22:00"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(pnpm typecheck)",
+      "Bash(node tools/paths.mjs)",
+      "Bash(node tools/world/get.mjs --help)",
+      "Bash(git status:*)",
+      "Bash(git ls-files:*)",
+      "Bash(git merge-base:*)",
+      "Bash(git check-ignore:*)"
+    ]
+  }
+}

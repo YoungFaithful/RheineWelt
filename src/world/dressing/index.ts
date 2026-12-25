@@ -1,0 +1,786 @@
+// Street furniture and parked cars, from the map to the picture: decides what stands where
+// (place-kit.ts, place-cars.ts), hands out one solid body per object, loads the models and draws
+// them (layer.ts). Everything is switched in switches.ts.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { lampHeads, lampPoints } from '../night/glow';
+import { seedAt, warmUp } from '../night/dark';
+import { measureBounds } from '../../core/bounds';
+import type { GroundAt, Manifest, ObjectCollision } from '../../core/types';
+import { breathe } from '../tiles/pace';
+import type { CarCatalogue, CarModel, Placed, StreetCatalogue } from './catalogue';
+import { graveItems, graveModels } from './grave-look';
+import { graffitiItems, graffitiModels, graffitiSheet } from './graffiti-look';
+import { InstanceLayer, type LayerItem, type LayerLevel, type LayerModel } from './layer';
+import { METALLIC, carMaterials, kitMaterials, lampLightMaterial, rectFromInstance, type CarMaterials, type KitMaterials } from './materials';
+import { isPlain } from '../../vehicles/palette';
+import { collisionOf, fetchOk, planTown, surfaceFiles, type DressingPlan, type DressingStats, type PlanInput } from './plan';
+import { withSignModels } from './place-signs';
+import { loadSigns, SIGNS, type SignBook } from './sign-facts';
+import { plateItems, postItems, signIds, signLook } from './sign-layer';
+import type { KeepFree, SiteTile, readDecks } from './site';
+import { SurfaceMap } from './surface-map';
+import { dressingParts } from './switches';
+import { WeedLayer } from './weed-layer';
+import { type TilePart } from './tile-plan';
+import { isOn } from '../../core/switches';
+import type { PlanAnswer, PlanRequest } from './worker';
+
+const STREET = 'models/street';
+const CARS = 'models/vehicles';
+
+export { collisionOf, cutOutlines, planDressing, type DressingPlan, type DressingStats, type PlanInput } from './plan';
+
+/** Milliseconds from one flash of an alarm to the next. */
+const BLINK = 1000 / 1.5;
+
+type Lift = (x: number, z: number) => number;
+type Part = Pick<TilePart, 'objects' | 'cars' | 'decals' | 'graves' | 'graffiti'>;
+/** A list of copies and how what is planned becomes copies in it. */
+interface Maker {
+  layer: InstanceLayer;
+  items(p: Part, lift: Lift, name: string): Iterable<LayerItem>;
+}
+const catalogues = (): Promise<[StreetCatalogue, CarCatalogue]> =>
+  Promise.all([fetchOk(`${STREET}/street.json`).then(async (r) => withSignModels((await r.json()) as StreetCatalogue)), fetchOk(`${CARS}/parked.json`).then((r) => r.json() as Promise<CarCatalogue>)]);
+
+/** What the traffic signs need; null when they are switched off or their files are missing (then the kit's simple signs stand). */
+const signBook = async (base: string): Promise<SignBook | null> =>
+  isOn('signs')
+    ? loadSigns(base).catch((e) => {
+        console.warn('world: traffic signs not loaded, simple ones are used', e);
+        return null;
+      })
+    : null;
+
+/** Things made between two looks at the clock while a tile comes in. */
+const PORTION = 60;
+/** Plans on their way to the worker at the same time: one in work, one whose files are being read. */
+const IN_WORK = 2;
+
+/**
+ * Plans the streets tile by tile in a worker, for loading by distance: first what somebody waits for
+ * (`get`), then what comes next on the way (`want`). The reading begins at once round the tiles in `first`.
+ */
+export class DressingPlanner {
+  readonly books = catalogues();
+  /** Milliseconds each plan took in the worker. */
+  readonly ms: Record<string, number> = {};
+  private worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
+  readonly signs: Promise<SignBook | null>;
+  private asked = new Map<string, { answer: Promise<TilePart>; resolve(p: TilePart): void; reject(e: Error): void }>();
+  private queue: string[] = [];
+  /** Asked for by somebody who waits. */
+  private urgent = new Set<string>();
+  private failed = new Map<string, number>();
+  private working = 0;
+  private broken: Error | null = null;
+
+  /** `fences`: the switch `barriers` is on, their module takes its share of the map. */
+  constructor(base: string, manifest: Manifest, first: string[], keepFree: KeepFree[], fences = false) {
+    this.worker.onmessage = (e: MessageEvent<PlanAnswer>) => {
+      const a = e.data;
+      this.working--;
+      if ('error' in a) this.asked.get(a.id)?.reject(new Error(a.error));
+      else {
+        this.ms[a.id] = a.ms;
+        this.asked.get(a.id)?.resolve(a.part);
+      }
+      this.pump();
+    };
+    this.worker.onerror = (e) => {
+      this.broken = new Error(`street kit: ${e.message}`);
+      for (const q of this.asked.values()) q.reject(this.broken);
+    };
+    this.send({ base: new URL(base, location.href).href, manifest, first, fences });
+    this.signs = signBook(base);
+    Promise.all([this.books, this.signs]).then(([[kit, cars], signs]) => this.send({ books: { keepFree, kit, cars, signs, on: dressingParts() } }), () => undefined);
+  }
+
+  private send(q: PlanRequest): void {
+    this.worker.postMessage(q);
+  }
+
+  /** The plan of a tile, before everything that is only wanted. */
+  get(id: string): Promise<TilePart> {
+    this.urgent.add(id);
+    const answer = this.ask(id);
+    this.sort(this.queue.filter((o) => !this.urgent.has(o)));
+    this.pump();
+    return answer;
+  }
+
+  /** Tiles that will be needed, the most urgent first; those wanted earlier and no longer in the list are left. */
+  want(ids: readonly string[]): void {
+    const now = new Set(ids);
+    for (const id of this.queue) if (!this.urgent.has(id) && !now.has(id)) this.asked.delete(id);
+    for (const id of ids) this.ask(id);
+    this.sort(ids);
+    this.pump();
+  }
+
+  private sort(after: readonly string[]): void {
+    const queued = new Set(this.queue);
+    this.queue = [...new Set([...this.urgent, ...after])].filter((id) => queued.has(id));
+  }
+
+  /** Ends the worker: nothing will be planned. */
+  stop(): void {
+    this.broken ??= new Error('street kit: stopped');
+    this.worker.terminate();
+  }
+
+  /** Forgets a plan; it would come out the same again. */
+  forget(id: string): void {
+    if (!(id in this.ms)) return;
+    delete this.ms[id];
+    this.asked.delete(id);
+  }
+
+  private ask(id: string): Promise<TilePart> {
+    const known = this.asked.get(id);
+    if (known) return known.answer;
+    let [resolve, reject] = [(_: TilePart): void => undefined, (_: Error): void => undefined];
+    const answer = new Promise<TilePart>((yes, no) => ([resolve, reject] = [yes, no]));
+    answer.then(
+      () => this.urgent.delete(id),
+      () => {
+        this.urgent.delete(id);
+        const n = (this.failed.get(id) ?? 0) + 1;
+        this.failed.set(id, n);
+        if (n < 3 && !this.broken) this.asked.delete(id); // may be asked for again
+      },
+    );
+    this.asked.set(id, { answer, resolve, reject });
+    if (this.broken) reject(this.broken);
+    else this.queue.push(id);
+    return answer;
+  }
+
+  private pump(): void {
+    while (this.working < IN_WORK && this.queue.length && !this.broken) {
+      this.working++;
+      this.send({ plan: this.queue.shift()! });
+    }
+  }
+}
+
+/** Nothing: what is there when the tiles come one by one. */
+const NONE: DressingPlan = {
+  objects: [], cars: [], decals: [], hedges: [], graves: [], weeds: null, graffiti: [], shelters: [],
+  stats: { kit: { placed: {}, mapped: 0, invented: 0, moved: {}, dropped: {}, notDrawn: {} }, cars: null, bicycles: 0, decals: 0, placeMs: 0 },
+};
+
+export class Dressing {
+  readonly group = new THREE.Group();
+  readonly layers: InstanceLayer[] = [];
+  /** Null = switched off. */
+  readonly weeds: WeedLayer | null;
+  /** Lamp heads and signs glow; 0 = day, 1 = night. */
+  private night = { value: 0 };
+  /** Lamp light on the ground, by tile (`''` = everything at once); built when it gets dark. */
+  private light = new Map<string, (THREE.Mesh | THREE.Points)[]>();
+  private lighting = false;
+  /** Lamps that a vehicle felled, and where each lamp's patch of light lies in the mesh of its square. */
+  private felled = new Set<string>();
+  private patches = new Map<string, { tile: string; key: string; from: number; count: number }>();
+  private lightMaterial = lampLightMaterial(this.night);
+  /** What stands in each tile planned so far, when the tiles come and go; null = everything is there. */
+  private parts: Map<string, TilePart> | null = null;
+  private shown = new Set<string>();
+  /** Parked cars that somebody took: neither drawn nor solid again, whatever its tile does. */
+  readonly gone = new Set<string>();
+  private make: Maker[] = [];
+  /** Street names of single tiles. */
+  private boards = new Map<string, Maker & { free(): void }>();
+  private font: Promise<unknown> | null = null;
+  /** Objects with traffic signs on them. */
+  private signed = new Map<string, Placed>();
+
+  constructor(
+    readonly plan: DressingPlan,
+    readonly collision: ObjectCollision[],
+    private kit: StreetCatalogue,
+    private cars: CarCatalogue,
+    private standAt: GroundAt,
+    /** Where the plans come from when the tiles come and go; none = the world is there as a whole. */
+    private planner: DressingPlanner | null = null,
+    private signs: SignBook | null = null,
+  ) {
+    this.group.name = 'dressing';
+    this.weeds = dressingParts().weeds ? new WeedLayer() : null;
+    if (this.weeds) this.group.add(this.weeds.group);
+    // drawn once, dark and far below: the shaders of the evening are there before the evening
+    const speck = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, -999, 0, 0, -999, 0, 0, -999, 0], 3)).setAttribute('aFall', new THREE.Float32BufferAttribute([0, 0, 0], 1));
+    this.group.add(warmUp(new THREE.Mesh(speck.setAttribute('aSeed', new THREE.Uint8BufferAttribute([0, 0, 0], 1, true)), this.lightMaterial)), warmUp(lampHeads([0, -999, 0], [false])));
+    if (planner) this.parts = new Map();
+    this.noteSigns(plan.objects);
+  }
+
+  /** For loading by distance: the models are loaded, nothing is planned yet. */
+  static async byTile(planner: DressingPlanner, standAt: GroundAt, anisotropy: number): Promise<Dressing> {
+    const [[kit, cars], signs] = await Promise.all([planner.books, planner.signs]);
+    const d = new Dressing(NONE, [], kit, cars, standAt, planner, signs);
+    await d.loadModels(anisotropy);
+    return d;
+  }
+
+  /** Reads what is needed and decides where everything stands. `base` is the world's folder. */
+  static async plan(base: string, manifest: Manifest, tiles: SiteTile[], edges: PlanInput['edges'], standAt: GroundAt, keepFree: KeepFree[]): Promise<Dressing> {
+    const [[kit, cars], signs] = await Promise.all([catalogues(), signBook(base)]);
+    const surface = new SurfaceMap(manifest.bounds);
+    for (const file of await Promise.all(surfaceFiles(base, manifest).map((f) => fetchOk(f).then((r) => r.arrayBuffer())))) surface.add(file);
+    const crossings = manifest.bridges ? ((await fetchOk(`${base}/${manifest.bridges.path}/crossings.json`).then((r) => r.json())) as Parameters<typeof readDecks>[0]) : null;
+    const plan = planTown({ tiles, edges, surface, standAt, keepFree, kit, cars, signs }, crossings, dressingParts());
+    return new Dressing(plan, collisionOf(plan, kit, cars), kit, cars, standAt, undefined, signs);
+  }
+
+  get stats(): DressingStats {
+    return this.planner ? { ...this.plan.stats, tileMs: this.planner.ms } : this.plan.stats;
+  }
+
+  /** Loads the models and builds everything at once. `lift` = how much higher than the ground a carriageway is drawn. */
+  async build(anisotropy: number, lift: Lift): Promise<void> {
+    await this.loadModels(anisotropy);
+    const boards = this.names(this.plan.objects);
+    if (boards) {
+      this.make.push(boards);
+      this.addLayer(boards.layer);
+    }
+    for (const { layer, items } of this.make) {
+      layer.add('', [...items(this.plan, lift, '')]);
+      layer.reveal('');
+    }
+    if (this.plan.weeds) this.weeds?.add('', this.plan.weeds);
+    this.weeds?.reveal('');
+  }
+
+  // ---------------------------------------------------------------- tile by tile
+  /** Tiles that will come soon, the most urgent first. */
+  want(ids: readonly string[]): void {
+    this.planner?.want(ids.filter((id) => !this.parts!.has(id)));
+  }
+
+  /** Waits for the plan of a tile; null (with a warning) when it could not be made: the tile then has bare streets. */
+  async ready(id: string): Promise<TilePart | null> {
+    try {
+      const p = this.parts!.get(id) ?? (await this.planner!.get(id));
+      this.parts!.set(id, p);
+      this.noteSigns(p.objects);
+      return p;
+    } catch (e) {
+      console.warn(`world: tile ${id} without street kit`, e);
+      return null;
+    }
+  }
+
+  /** A parked car as it was planned. */
+  car(id: string): Placed | null {
+    for (const p of this.parts?.values() ?? [this.plan]) {
+      const o = p.cars.find((c) => c.id === id);
+      if (o) return o;
+    }
+    return null;
+  }
+
+  /** Parked cars of all tiles that are there, without those taken. */
+  *carsHere(): Generator<Placed> {
+    const plans = this.parts ? [...this.shown].map((id) => this.parts!.get(id)) : [this.plan];
+    for (const p of plans) for (const c of p?.cars ?? []) if (!this.gone.has(c.id)) yield c;
+  }
+
+  carModel(model: string): CarModel {
+    return this.cars.models[model]!;
+  }
+
+  /** Takes a parked car, with its shade, out of the picture for good. */
+  takeCar(id: string): void {
+    this.gone.add(id);
+    this.show(id, false);
+  }
+
+  /** Lets go of the plans of tiles far away. */
+  keep(near: (id: string) => boolean): void {
+    for (const id of Object.keys(this.planner?.ms ?? {})) {
+      if (this.shown.has(id) || near(id)) continue;
+      for (const o of this.parts!.get(id)?.objects ?? []) this.signed.delete(o.id);
+      this.parts!.delete(id);
+      this.planner!.forget(id);
+    }
+  }
+
+  /** What is solid in a tile. */
+  collisionIn(id: string): ObjectCollision[] {
+    const p = this.parts?.get(id);
+    return p ? collisionOf(p, this.kit, this.cars).filter((o) => !this.gone.has(o.id)) : [];
+  }
+
+  /** Garden hedges invented in a tile: the vegetation draws them. */
+  hedgesIn(id: string): DressingPlan['hedges'] {
+    return this.parts?.get(id)?.hedges ?? [];
+  }
+
+  /** Makes the copies of a tile, in slices (tiles/pace.ts); nothing of it is seen before `reveal`. */
+  async bring(id: string, lift: Lift): Promise<void> {
+    const p = this.parts?.get(id);
+    if (!p) return;
+    const boards = this.names(p.objects);
+    await breathe();
+    if (boards) {
+      this.boards.set(id, boards);
+      this.addLayer(boards.layer);
+    }
+    for (const { layer, items } of boards ? [...this.make, boards] : this.make) {
+      let portion: LayerItem[] = [];
+      for (const i of items(p, lift, id)) {
+        if (layer.has(i.id)) continue;
+        portion.push(i);
+        if (portion.length < PORTION) continue;
+        layer.add(id, portion);
+        portion = [];
+        await breathe();
+      }
+      layer.add(id, portion);
+      await breathe();
+    }
+    if (p.weeds) this.weeds?.add(id, p.weeds);
+    for (const o of this.gone) this.show(o, false);
+    if (this.night.value > 0) await this.lightTile(id, p.objects);
+  }
+
+  reveal(id: string): void {
+    if (!this.parts?.has(id)) return;
+    this.shown.add(id);
+    for (const l of this.layers) l.reveal(id);
+    this.weeds?.reveal(id);
+    for (const m of this.light.get(id) ?? []) m.visible = this.night.value > 0;
+  }
+
+  /** Takes a tile out of the picture and frees what was made for it. Does nothing for one that is not there. */
+  drop(id: string): void {
+    this.shown.delete(id);
+    // when it comes back, everything stands again
+    if (this.felled.size) for (const o of this.parts?.get(id)?.objects ?? []) this.felled.delete(o.id);
+    for (const l of this.layers) l.remove(id);
+    this.weeds?.remove(id);
+    const boards = this.boards.get(id);
+    if (boards) {
+      this.layers.splice(this.layers.indexOf(boards.layer), 1);
+      boards.free();
+      this.boards.delete(id);
+    }
+    for (const m of this.light.get(id) ?? []) {
+      m.removeFromParent();
+      m.geometry.dispose();
+    }
+    this.light.delete(id);
+  }
+
+  /** Objects and cars that are drawn, tile by tile. */
+  inPicture(): Record<string, { objects: number; cars: number }> {
+    return Object.fromEntries([...this.shown].map((id) => [id, { objects: this.parts!.get(id)!.objects.length, cars: this.parts!.get(id)!.cars.length }]));
+  }
+
+  /** Loads the models and gets the lists ready, still empty. */
+  async loadModels(anisotropy: number): Promise<void> {
+    const loader = new GLTFLoader();
+    const meshes = async (url: string): Promise<Map<string, THREE.BufferGeometry>> => {
+      const gltf = await loader.loadAsync(url);
+      measureBounds(gltf.scene);
+      const out = new Map<string, THREE.BufferGeometry>();
+      // the loader drops dots from node names; the mesh name in the file is kept in the parser's data
+      const names = (gltf.parser.json as { meshes: { name: string }[] }).meshes.map((m) => m.name);
+      await Promise.all(names.map(async (name, i) => out.set(name, ((await gltf.parser.getDependency('mesh', i)) as THREE.Mesh).geometry)));
+      for (const g of out.values()) {
+        g.computeBoundingSphere();
+        g.computeBoundingBox();
+      }
+      return out;
+    };
+    this.font ??= new FontFace('Barlow Semi Condensed', `url(${STREET}/barlow-semi-condensed-600.woff2)`, { weight: '600' }).load().then((f) => document.fonts.add(f));
+    await this.font;
+    const on = dressingParts();
+    const parked = this.planner ? on.parked : this.plan.cars.length > 0;
+    const [kitMeshes, kitLook, carMeshes, carLook] = await Promise.all([
+      meshes(`${STREET}/kit.glb`), kitMaterials(STREET, this.night, anisotropy),
+      parked ? meshes(`${CARS}/parked.glb`) : new Map<string, THREE.BufferGeometry>(),
+      parked ? carMaterials(CARS, this.cars.plateCell, anisotropy) : null,
+      this.signs ? this.addSigns(this.signs, anisotropy) : null,
+    ]);
+    this.addKit(kitMeshes, kitLook);
+    if (on.graffiti) this.layer(new InstanceLayer('graffiti', graffitiModels(graffitiSheet(anisotropy)), { name: 'iPaint', size: 4 }), (p) => graffitiItems(p.graffiti));
+    if (on.graves) this.layer(new InstanceLayer('graves', graveModels(this.night), { name: 'iTint', size: 4 }), (p) => graveItems(p.graves, matrixOf));
+    if (carLook) this.addCars(carMeshes, carLook);
+    if (this.planner ? on.wear : this.plan.decals.length) this.addDecals(kitLook.decal);
+  }
+
+  private addLayer(layer: InstanceLayer): void {
+    this.layers.push(layer);
+    this.group.add(layer.group);
+  }
+
+  private layer(layer: InstanceLayer, items: Maker['items']): void {
+    this.addLayer(layer);
+    this.make.push({ layer, items });
+  }
+
+  private addKit(meshes: Map<string, THREE.BufferGeometry>, look: KitMaterials): void {
+    const models = new Map<string, LayerModel>();
+    for (const [id, m] of Object.entries(this.kit.models)) {
+      const parts = (level: string): LayerLevel['parts'] => (['opaque', 'cutout', 'glass'] as const).flatMap((k) => {
+        const geometry = meshes.get(`${id}.${level}.${k}`);
+        return geometry ? [{ geometry, material: look[k] }] : [];
+      });
+      const near = parts('near');
+      const far = m.tris.far ? parts('far') : near;
+      const small = m.collision.shape === 'none';
+      const caster = m.tall ? far.find((p) => p.material === look.opaque)?.geometry : undefined;
+      models.set(id, {
+        levels: [{ parts: near, to: m.near, shadow: small ? 'receive' : 'both' }, { parts: far, to: m.far, shadow: small ? 'receive' : 'both' }],
+        ...(caster ? { caster } : {}),
+        radius: Math.hypot(m.size[0], m.size[1], m.size[2]),
+      });
+    }
+    this.layer(new InstanceLayer('street kit', models), function* (p) {
+      for (const o of p.objects) yield { id: o.id, model: o.model, matrix: matrixOf(o) };
+    });
+  }
+
+  private addCars(meshes: Map<string, THREE.BufferGeometry>, look: CarMaterials): void {
+    const models = new Map<string, LayerModel>();
+    for (const [id, m] of Object.entries(this.cars.models)) {
+      const body = meshes.get(`${id}.near.opaque`);
+      if (body) this.bodies.set(id, body);
+      const parts = (level: string): LayerLevel['parts'] => (['opaque', 'glass'] as const).flatMap((k) => {
+        const geometry = meshes.get(`${id}.${level}.${k}`);
+        return geometry ? [{ geometry, material: look[k] }] : [];
+      });
+      const hull = parts('hull');
+      models.set(id, {
+        levels: [{ parts: parts('near'), to: 17, shadow: 'both' }, { parts: parts('far'), to: 70, shadow: 'both' }, { parts: hull, to: 260, shadow: 'receive' }],
+        caster: hull[0]!.geometry,
+        radius: Math.hypot(m.size[0] / 2, m.size[1], m.size[2] / 2),
+      });
+    }
+    const colour = new THREE.Color();
+    const book = this.cars.models;
+    this.layer(new InstanceLayer('parked cars', models, { name: 'iPaint', size: 4 }), function* (p, lift) {
+      for (const o of p.cars) {
+        const fixed = book[o.model]!.paint;
+        if (fixed) colour.setRGB(...fixed, THREE.LinearSRGBColorSpace);
+        else colour.set(o.paint!);
+        yield { id: o.id, model: o.model, matrix: matrixOf(o, lift(o.x, o.z)), data: [colour.r, colour.g, colour.b, (o.plate ?? 0) + (fixed || isPlain(o.paint!) ? 0 : METALLIC)] };
+      }
+    });
+    // the dark patch under each car, one flat rectangle for all
+    const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const under = new Map<string, LayerModel>([['shade', { levels: [{ parts: [{ geometry: flat, material: look.shadow }], to: 60, shadow: 'none' }], radius: 1 }]]);
+    this.layer(new InstanceLayer('parked car shade', under), function* (p, lift) {
+      for (const o of p.cars) {
+        const [x0, z0, x1, z1] = book[o.model]!.shadow;
+        const matrix = matrixOf(o, lift(o.x, o.z) + 0.015).multiply(new THREE.Matrix4().makeTranslation((x0 + x1) / 2, 0, (z0 + z1) / 2)).multiply(new THREE.Matrix4().makeScale(x1 - x0, 1, z1 - z0));
+        yield { id: `shade ${o.id}`, model: 'shade', matrix };
+      }
+    });
+  }
+
+  private addDecals(material: THREE.Material): void {
+    const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const models = new Map<string, LayerModel>([['decal', { levels: [{ parts: [{ geometry: flat, material }], to: 55, shadow: 'receive' }], radius: 1 }]]);
+    const [ex, ey, ez] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    const { standAt } = this;
+    const book = this.kit.decals;
+    this.layer(new InstanceLayer('street wear', models, { name: 'iRect', size: 4 }), function* (p, lift, name) {
+      for (const [i, d] of p.decals.entries()) {
+        const { size, uv } = book[d.kind]!;
+        const y = standAt(d.x, d.z);
+        if (y === null) continue;
+        // lies in the slope of the ground
+        const h = (dx: number, dz: number): number => standAt(d.x + dx, d.z + dz) ?? y;
+        ey.set((h(-0.5, 0) - h(0.5, 0)) / 1, 1, (h(0, -0.5) - h(0, 0.5)) / 1).normalize();
+        if (ey.y < 0.985) continue; // over a kerb
+        ex.set(Math.cos(d.rotation), 0, -Math.sin(d.rotation)).projectOnPlane(ey).normalize();
+        ez.crossVectors(ex, ey);
+        const matrix = new THREE.Matrix4().makeBasis(ex.clone().multiplyScalar(size[0] * d.scale), ey.clone(), ez.clone().multiplyScalar(size[1] * d.scale)).setPosition(d.x, y + lift(d.x, d.z) + 0.012, d.z);
+        // opacity in whole hundredths on top of the last texture coordinate (materials.ts)
+        yield { id: `decal ${name} ${i}`, model: 'decal', matrix, data: [uv[0], uv[3], uv[2], uv[1] + 2 * Math.round(d.alpha * 100)] };
+      }
+    });
+  }
+
+  /** Street-name boards: the real names of these objects, all on one picture. */
+  private names(objects: readonly Placed[]): (Maker & { free(): void }) | null {
+    const names = [...new Set(objects.flatMap((o) => o.blades?.map((b) => b.name) ?? []))];
+    if (!names.length) return null;
+    // many names share one picture at 0.6 of the size: sharp from 2 m on
+    const k = names.length > 60 ? 0.6 : 1;
+    const [W, H] = [1024, 96];
+    const canvas = document.createElement('canvas');
+    canvas.width = 2 * W;
+    const g = canvas.getContext('2d')!;
+    const font65 = '600 65px "Barlow Semi Condensed"';
+    g.font = font65;
+    // in rows, each filled from the left
+    let [px, row] = [0, 0];
+    const spots = names.map((name) => {
+      const w = Math.min(W, Math.max(230, Math.ceil(g.measureText(name).width) + 60));
+      if ((px + w) * k > canvas.width) [px, row] = [0, row + 1];
+      const spot = { name, x: px, y: row * H, w };
+      px += w;
+      return spot;
+    });
+    canvas.height = Math.ceil((row + 1) * H * k);
+    const [CW, CH] = [canvas.width / k, canvas.height / k];
+    g.scale(k, k);
+    const at = new Map<string, { rect: number[]; width: number }>();
+    for (const { name, x, y, w } of spots) {
+      g.font = font65;
+      g.fillStyle = '#14161c';
+      g.fillRect(x, y, w, H);
+      g.strokeStyle = g.fillStyle = '#eeeeea';
+      g.lineWidth = 2.6;
+      g.beginPath();
+      g.roundRect(x + 6, y + 6, w - 12, H - 12, 10);
+      g.stroke();
+      g.textAlign = 'center';
+      g.fillText(name, x + w / 2, y + 70, w - 40);
+      at.set(name, { rect: [x / CW, y / CH, (x + w) / CW, (y + H) / CH], width: (w / H) * 0.175 });
+    }
+    const map = new THREE.CanvasTexture(canvas);
+    map.flipY = false;
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+    const material = new THREE.MeshStandardMaterial({ map, roughness: 0.4 });
+    material.name = 'street names';
+    rectFromInstance(material, 'street-names', false);
+    // a plate one metre long from the post outwards; both faces carry the text
+    const plate = new THREE.BoxGeometry(1, 0.175, 0.018).translate(0.5, 0, 0);
+    const [uv, normal, position] = [plate.getAttribute('uv'), plate.getAttribute('normal'), plate.getAttribute('position')];
+    for (let i = 0; i < uv.count; i++) {
+      const u = normal.getZ(i) < -0.5 ? 1 - position.getX(i) : position.getX(i);
+      if (Math.abs(normal.getZ(i)) > 0.5) uv.setXY(i, u, 0.5 - position.getY(i) / 0.175);
+      else uv.setXY(i, 0.01, 0.02);
+    }
+    const models = new Map<string, LayerModel>([['name', { levels: [{ parts: [{ geometry: plate, material }], to: 130, shadow: 'both' }], radius: 1.8 }]]);
+    const layer = new InstanceLayer('street names', models, { name: 'iRect', size: 4 });
+    const items: Maker['items'] = function* (p) {
+      for (const o of p.objects) {
+        for (const [i, b] of (o.blades ?? []).entries()) {
+          const { rect, width } = at.get(b.name)!;
+          const matrix = matrixOf(o).multiply(new THREE.Matrix4().makeRotationY(b.rotation - o.rotation).setPosition(0, b.y, 0)).multiply(new THREE.Matrix4().makeTranslation(0.035, 0, 0)).multiply(new THREE.Matrix4().makeScale(width, 1, 1));
+          yield { id: `${o.id}#name${i}`, model: 'name', matrix, data: rect };
+        }
+      }
+    };
+    const free = (): void => {
+      layer.dispose();
+      plate.dispose();
+      material.dispose();
+      map.dispose();
+    };
+    return { layer, items, free };
+  }
+
+  /** Traffic signs: one list for the faces, one for the boards with words, one for all posts. */
+  private async addSigns(book: SignBook, anisotropy: number): Promise<void> {
+    const picture = async (url: string): Promise<THREE.Texture> => {
+      const t = await new THREE.TextureLoader().loadAsync(url);
+      t.flipY = false;
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = anisotropy;
+      return t;
+    };
+    const [faces, words] = await Promise.all([picture(`${SIGNS}/signs.webp`), book.words ? picture(book.words) : null]);
+    const look = signLook(faces, words, this.night);
+    for (const l of look.plates) this.layer(new InstanceLayer(l.name, l.models, { name: 'iRect', size: 4 }), (p) => plateItems(p.objects, book, l.words, matrixOf));
+    this.layer(new InstanceLayer('sign posts', look.posts), (p) => postItems(p.objects, matrixOf));
+  }
+
+  /** Indicators of parked cars whose alarm goes: car id and until when, in milliseconds. */
+  private alarms = new Map<string, number>();
+  private blinkers = lampPoints(32, 0.6);
+
+  /** All four corners of a parked car blink for so many seconds. */
+  alarm(id: string, seconds: number): void {
+    if (!this.blinkers.root.parent) this.group.add(this.blinkers.root);
+    this.alarms.set(id, performance.now() + seconds * 1000);
+  }
+
+  private blink(): void {
+    if (!this.alarms.size) return;
+    const now = performance.now();
+    this.blinkers.begin();
+    for (const [id, until] of this.alarms) {
+      const car = this.gone.has(id) ? undefined : this.car(id);
+      const at = car && this.layers.find((l) => l.has(id))?.matrixOf(id);
+      if (!car || !at || now > until) {
+        this.alarms.delete(id);
+        continue;
+      }
+      if (now % BLINK > BLINK / 2) continue;
+      for (const c of this.cornersOf(car.model)) this.blinkers.add(this.corner.copy(c).applyMatrix4(at), 1.8, 0.62, 0.02);
+    }
+    this.blinkers.end();
+  }
+  private corner = new THREE.Vector3();
+  private bodies = new Map<string, THREE.BufferGeometry>();
+  private corners = new Map<string, THREE.Vector3[]>();
+
+  /** Where a car's indicators sit, near enough: the point of the body farthest out to each corner, at the height of the lamps. */
+  private cornersOf(model: string): THREE.Vector3[] {
+    let list = this.corners.get(model);
+    if (list) return list;
+    const p = this.bodies.get(model)?.getAttribute('position');
+    list = [];
+    for (const x of [-1, 1]) for (const z of [-1, 1]) {
+      const best = new THREE.Vector3();
+      for (let i = 0; p && i < p.count; i++) if (p.getY(i) > 0.6 && p.getY(i) < 0.88 && 1.7 * p.getX(i) * x + p.getZ(i) * z > 1.7 * best.x * x + best.z * z) best.fromBufferAttribute(p, i);
+      if (best.lengthSq()) list.push(best.add(new THREE.Vector3(x * 0.03, 0, z * 0.03)));
+    }
+    this.corners.set(model, list);
+    return list;
+  }
+
+  /** Once per picture. `growth`: the detail of what grows. */
+  update(camera: THREE.PerspectiveCamera, detail: number, growth = 1): void {
+    this.blink();
+    this.weeds?.update(camera, growth);
+    for (const l of this.layers) {
+      l.reach = 0.6 + 0.4 * detail;
+      l.update(camera);
+    }
+    if (!this.parts || this.lighting || this.night.value === 0) return;
+    // it got dark while tiles were there: one after the other gets its lamp light
+    for (const id of this.shown) {
+      if (this.light.has(id)) continue;
+      this.lighting = true;
+      void this.lightTile(id, this.parts.get(id)!.objects).then(() => (this.lighting = false));
+      return;
+    }
+  }
+
+  setNight(night: number): void {
+    this.night.value = night;
+    if (night > 0 && !this.parts && !this.light.size) for (const l of this.pools('', this.plan.objects)) void l;
+    for (const [id, list] of this.light) for (const m of list) m.visible = night > 0 && (!this.parts || this.shown.has(id));
+  }
+
+  private async lightTile(id: string, objects: readonly Placed[]): Promise<void> {
+    if (this.light.has(id)) return;
+    this.light.set(id, []);
+    for (const step of this.pools(id, objects)) {
+      void step;
+      await breathe();
+      if (!this.light.has(id)) return; // the tile went meanwhile
+    }
+  }
+
+  /** Light of the lamps on the ground: round patches that follow the ground, joined per 125 m square. A generator: lamp by lamp. */
+  private *pools(id: string, objects: readonly Placed[]): Generator<void> {
+    const cells = new Map<string, { p: number[]; fall: number[]; seed: number[]; index: number[]; heads: number[]; seeds: number[]; ids: string[] }>();
+    const [RINGS, STEPS] = [8, 24]; // fine enough to follow kerbs and verges
+    for (const o of objects) {
+      const light = this.kit.models[o.model]!.light;
+      if (!light) continue;
+      const [c, s] = [Math.cos(o.rotation), Math.sin(o.rotation)];
+      const [cx, cz] = [o.x + c * light[0] + s * light[2], o.z - s * light[0] + c * light[2]];
+      const reach = 7 + light[1] * 1.25;
+      const key = `${Math.floor(cx / 125)}_${Math.floor(cz / 125)}`;
+      let cell = cells.get(key);
+      if (!cell) cells.set(key, (cell = { p: [], fall: [], seed: [], index: [], heads: [], seeds: [], ids: [] }));
+      const base = cell.fall.length;
+      cell.heads.push(cx, o.y + light[1] - 0.05, cz);
+      cell.ids.push(o.id);
+      const seed = seedAt(o.x, o.z); // the lamp's glass works out the same (materials.ts)
+      cell.seeds.push(seed);
+      this.patches.set(o.id, { tile: id, key, from: base, count: (RINGS + 1) * STEPS });
+      for (let r = 0; r <= RINGS; r++) {
+        for (let q = 0; q < STEPS; q++) {
+          const d = (reach * r) / RINGS;
+          const [x, z] = [cx + Math.cos((q / STEPS) * 2 * Math.PI) * d, cz + Math.sin((q / STEPS) * 2 * Math.PI) * d];
+          cell.p.push(x, (this.standAt(x, z) ?? o.y) + 0.1, z);
+          cell.seed.push(seed * 255);
+          cell.fall.push(this.felled.has(o.id) ? 0 : 1 - r / RINGS);
+          if (r === RINGS) continue;
+          const [a, b] = [base + r * STEPS + q, base + r * STEPS + ((q + 1) % STEPS)];
+          cell.index.push(a, b, a + STEPS, b, b + STEPS, a + STEPS);
+        }
+      }
+      yield;
+    }
+    this.light.set(id, [...cells].flatMap(([key, cell]) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(cell.p, 3));
+      g.setAttribute('aFall', new THREE.Float32BufferAttribute(cell.fall, 1));
+      g.setAttribute('aSeed', new THREE.Uint8BufferAttribute(cell.seed, 1, true));
+      g.setIndex(cell.index);
+      g.computeBoundingSphere();
+      const m = new THREE.Mesh(g, this.lightMaterial);
+      m.name = `lamp light ${key}`;
+      m.userData.shadow = 'none';
+      m.matrixAutoUpdate = false;
+      m.visible = this.night.value > 0 && (!this.parts || this.shown.has(id));
+      const heads = lampHeads(cell.heads, cell.ids.map((o) => !this.felled.has(o)), cell.seeds);
+      heads.name = `lamp heads ${key}`;
+      heads.userData.ids = cell.ids;
+      heads.visible = m.visible;
+      this.group.add(m, heads);
+      return [m, heads];
+    }));
+  }
+
+  /** The lamp lies on the ground: no light under it any more. */
+  darken(id: string): void {
+    this.felled.add(id);
+    const p = this.patches.get(id);
+    const fall = p && this.light.get(p.tile)?.find((m) => m.name === `lamp light ${p.key}`)?.geometry.getAttribute('aFall');
+    const heads = p && this.light.get(p.tile)?.find((m) => m.name === `lamp heads ${p.key}`);
+    if (heads) {
+      const colour = heads.geometry.getAttribute('color') as THREE.BufferAttribute;
+      colour.setXYZ((heads.userData.ids as string[]).indexOf(id), 0, 0, 0);
+      colour.needsUpdate = true;
+    }
+    if (!p || !fall) return;
+    for (let i = p.from; i < p.from + p.count; i++) fall.setX(i, 0);
+    fall.needsUpdate = true;
+  }
+
+  /** Draws an object at another pose of its foot, with the boards on it. */
+  moveTo(id: string, position: { x: number; y: number; z: number }, rotation: { x: number; y: number; z: number; w: number }): void {
+    const layer = this.layers.find((l) => l.has(id));
+    const old = layer?.matrixOf(id);
+    if (!layer || !old) return;
+    const size = new THREE.Vector3().setFromMatrixScale(old);
+    const to = new THREE.Matrix4().compose(new THREE.Vector3(position.x, position.y, position.z), new THREE.Quaternion(rotation.x, rotation.y, rotation.z, rotation.w), size);
+    const change = to.clone().multiply(old.clone().invert());
+    for (const l of this.layers) {
+      for (const board of this.hangingOn(id)) {
+        const m = l.matrixOf(board);
+        if (m) l.move(board, change.clone().multiply(m));
+      }
+    }
+    layer.move(id, to);
+  }
+
+  /** Takes one object out of the picture, with the boards on it and the shade under it, or puts it back. */
+  show(id: string, visible: boolean): void {
+    for (const l of this.layers) for (const k of [id, ...this.hangingOn(id), `shade ${id}`]) l.show(k, visible);
+  }
+
+  private noteSigns(objects: readonly Placed[]): void {
+    for (const o of objects) if (o.signs) this.signed.set(o.id, o);
+  }
+
+  /** Copies in other lists that belong to an object: name boards, traffic signs and their posts, graffiti. */
+  private hangingOn(id: string): string[] {
+    const o = this.signed.get(id);
+    return [`${id}#tag`, ...(o ? signIds(o) : [`${id}#name0`, `${id}#name1`])];
+  }
+}
+
+function matrixOf(o: Placed, lift = 0): THREE.Matrix4 {
+  const s = o.scale ?? 1;
+  // pitch > 0 lifts the nose (−z), roll > 0 lowers the right side (+x)
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(o.pitch ?? 0, o.rotation, -(o.roll ?? 0), 'YXZ'));
+  return new THREE.Matrix4().compose(new THREE.Vector3(o.x, o.y + lift, o.z), q, new THREE.Vector3(s * (o.scaleX ?? 1), s, s));
+}

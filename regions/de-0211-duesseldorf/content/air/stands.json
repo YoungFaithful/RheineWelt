@@ -1,0 +1,8 @@
+[
+  { "id": "schloss", "kind": "helicopter", "name": "Hubschrauber am Schlosspark Benrath", "x": 385.5, "z": -882.5, "nose": 90 },
+  { "id": "oberkassel", "kind": "helicopter", "name": "Hubschrauber auf den Rheinwiesen", "x": -7035, "z": -8999, "nose": 90 },
+  { "id": "uniklinik", "kind": "helicopter", "name": "Hubschrauber an der Uniklinik", "x": -5451, "z": -5133, "nose": 0 },
+  { "id": "hafen", "kind": "helicopter", "name": "Hubschrauber im Hafen", "x": -8829, "z": -7283, "nose": 0 },
+  { "id": "himmelgeist", "kind": "plane", "name": "Flugzeug auf der Wiese bei Himmelgeist", "x": -4048, "z": -2112, "nose": 0 },
+  { "id": "loerick", "kind": "plane", "name": "Flugzeug auf den Wiesen bei Lörick", "x": -8490, "z": -10891, "nose": 120 }
+]

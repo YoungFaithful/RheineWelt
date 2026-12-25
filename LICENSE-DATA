@@ -1,0 +1,67 @@
+RheineWelt - licence for map-derived data
+SPDX-License-Identifier: ODbL-1.0
+
+What this covers
+----------------
+The data files in this repository that are derived from OpenStreetMap.
+
+Region folders (the list for one region, with what comes from the map, is
+in its LICENSE-ODbL.md):
+
+  regions/*/content/districts.json       district, quarter and park outlines
+  regions/*/content/jobs/**              bus lines, kitchens, places to avoid
+  regions/*/content/traffic/**           bus, tram and train lines and tracks
+  regions/*/content/races/**             race courses found on mapped roads
+  regions/*/content/places/**            names and coordinates of real places
+  regions/*/content/water/moorings.json  mapped marinas and boat clubs
+  regions/*/docs/places.md               place names and coordinates
+
+Made by hand on the same map, listed to be on the safe side:
+
+  regions/*/content/market/places.json   market places on mapped squares
+  regions/*/content/barriers.json        invisible barriers for cars
+  regions/*/content/pickups/**           places of things to pick up
+  regions/*/content/air/stands.json      places of aircraft
+  regions/*/tools/races/**               inputs of the race search
+
+Outside the region folders:
+
+  public/models/signs/south/signs.json   which traffic signs stand where
+  public/models/street/street.json       which gas lamp stands where
+  tests/fixtures/world/**                two baked tiles for the tests
+  tests/fixtures/motorway-pilot.json     motorway lines for the tests
+  tests/unit/data/tram-tracks.json       tram tracks for the tests
+
+Listed to be on the safe side, because their entries name OpenStreetMap ways:
+
+  tools/bake/roads_overrides.json
+  tools/bake/outline_overrides.json
+  tools/bake/palace_fences.json
+  tools/bake/full_area/closed.json
+  tools/bake/full_area/ramps_hand.json
+
+Any other file that names OpenStreetMap in a "credit" field is covered too,
+and so are the street positions in src/game/street/catalogue.ts and
+src/game/street/flucht/places.ts (the code around them is MIT).
+
+These database contents are made available under the Open Database License
+(ODbL) v1.0. Text of the licence: https://opendatacommons.org/licenses/odbl/1-0/
+
+Required attribution
+--------------------
+  (c) OpenStreetMap contributors, available under the Open Database License
+  https://www.openstreetmap.org/copyright
+
+Some of these files also contain heights or positions from Geobasis NRW,
+under "Datenlizenz Deutschland - Zero - Version 2.0" (dl-de/zero-2-0,
+https://www.govdata.de/dl-de/zero-2-0). That licence sets no conditions; the
+source is named as a courtesy and for clarity:
+
+  Geodata: Geobasis NRW
+
+Share-alike
+-----------
+If you publish an adapted version of this data, you must offer it under the
+ODbL too. The source code and the images the game produces from this data do
+not fall under that rule, but publicly shown images still need the
+OpenStreetMap attribution above.

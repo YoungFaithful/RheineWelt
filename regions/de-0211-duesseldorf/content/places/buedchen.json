@@ -1,0 +1,8 @@
+{
+  "id": "buedchen",
+  "name": "Büdchen am Park",
+  "label": [51.160619, 6.87411],
+  "spawn": [51.160619, 6.87411],
+  "facing": 320,
+  "prop": "kiosk"
+}

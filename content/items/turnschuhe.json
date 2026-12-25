@@ -1,0 +1,10 @@
+{
+  "id": "turnschuhe",
+  "name": "Restposten-Turnschuhe",
+  "kind": "gear",
+  "info": "Du rennst immer 12 % schneller",
+  "price": 49,
+  "effect": {
+    "runFactor": 1.12
+  }
+}

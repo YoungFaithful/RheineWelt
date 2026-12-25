@@ -1,0 +1,15 @@
+[
+  {"id": "marina-1", "name": "Marina Düsseldorf", "x": -7612.6, "z": -7312.5, "bow": 63},
+  {"id": "marina-2", "name": "Marina Düsseldorf", "x": -7574.7, "z": -7342.9, "bow": 61},
+  {"id": "marina-3", "name": "Marina Düsseldorf", "x": -7527.6, "z": -7356.7, "bow": 63},
+  {"id": "medienhafen", "name": "Hafenspitze am Medienhafen", "x": -7666, "z": -7499},
+  {"id": "altstadt", "name": "Rheinufer Altstadt", "x": -7212, "z": -7965},
+  {"id": "volmerswerth", "name": "Rheinufer Volmerswerth", "x": -6518, "z": -3936},
+  {"id": "segler", "name": "Düsseldorfer Segler-Verein", "x": -8891.7, "z": -3820.4, "bow": 32},
+  {"id": "himmelgeist", "name": "Himmelgeister Rheinbogen", "x": -1484, "z": -964},
+  {"id": "benrath", "name": "Benrather Schlossufer", "x": -1008, "z": -986},
+  {"id": "urdenbach", "name": "Urdenbacher Rheinufer", "x": -926, "z": 351},
+  {"id": "faehre", "name": "Fähranleger Urdenbach", "x": -1140, "z": 2535},
+  {"id": "unterbach", "name": "Unterbacher See, Nordufer", "x": 1187, "z": -5083},
+  {"id": "elbsee", "name": "Elbsee, Westufer", "x": 1814, "z": -3798}
+]

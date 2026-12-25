@@ -1,0 +1,13 @@
+{
+  "startMoney": 20,
+  "sellFactor": 0.5,
+  "maxRunFactor": 1.45,
+  "stackLimit": 9,
+  "emptiesLimit": 10,
+  "crash": {
+    "repairBase": 15,
+    "repairPerPoint": 0.85,
+    "towing": 25,
+    "fine": 15
+  }
+}

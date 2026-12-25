@@ -1,0 +1,272 @@
+// Draws the barriers: panels as instances per cell and sort near the eye, one simple mesh per cell
+// further out, nothing beyond. Cells are switched as a whole, as in props.ts.
+import * as THREE from 'three';
+import { type Box, cellKey, growBox, noBox, showLevel } from '../cells';
+import { type BarrierPlan, type Panel, SORTS } from './plan';
+import { OWN, PAINT, type PanelShape, panelShape, pieceShape, wirePicture } from './shapes';
+import { geometryOf, wallMaterial, type WallLook } from '../meshes';
+import type { RGB } from '../shapes';
+
+/** Metres to the nearest edge of a cell up to which it shows full panels, and simple bands. */
+const LIMITS = [40, 150] as const;
+
+export interface BarrierStats {
+  panels: number;
+  pieces: number;
+  cells: number;
+  /** Everything in full, and everything in the simple form. */
+  nearTriangles: number;
+  farTriangles: number;
+  nearMeshes: number;
+  farMeshes: number;
+}
+
+interface Batch {
+  geometry: THREE.BufferGeometry;
+  material: THREE.Material;
+  shadow: boolean;
+  matrices: THREE.Matrix4[];
+  colours: RGB[];
+}
+interface Cell {
+  box: Box;
+  current: number;
+  batches: Map<string, Batch>;
+  bands: { position: number[]; normal: number[]; colour: number[] };
+  levels: THREE.Mesh[][];
+}
+
+export class BarrierLayer {
+  readonly group = new THREE.Group();
+  readonly stats: BarrierStats = { panels: 0, pieces: 0, cells: 0, nearTriangles: 0, farTriangles: 0, nearMeshes: 0, farMeshes: 0 };
+  private cells: Cell[] = [];
+  private laid: { panel: Panel; cell: Cell; near: { key: string; index: number }[]; far: [number, number] }[] = [];
+
+  private constructor() {
+    this.group.name = 'barriers';
+  }
+
+  static async create(plans: readonly BarrierPlan[], textures: string, anisotropy: number): Promise<BarrierLayer> {
+    const layer = new BarrierLayer();
+    layer.build(plans, await (shared ??= materials(textures, anisotropy)));
+    return layer;
+  }
+
+  private build(plans: readonly BarrierPlan[], mats: Materials): void {
+    const cells = new Map<string, Cell>();
+    const cellAt = (x: number, y: number, z: number): Cell => {
+      const key = cellKey(x, z);
+      let c = cells.get(key);
+      if (!c) {
+        c = { box: noBox(), current: -1, batches: new Map(), bands: { position: [], normal: [], colour: [] }, levels: [] };
+        cells.set(key, c);
+      }
+      growBox(c.box, x, y, z);
+      return c;
+    };
+    const put = (c: Cell, key: string, geometry: THREE.BufferGeometry, material: THREE.Material, shadow: boolean, m: THREE.Matrix4, colour: RGB): void => {
+      let b = c.batches.get(key);
+      if (!b) c.batches.set(key, (b = { geometry, material, shadow, matrices: [], colours: [] }));
+      b.matrices.push(m);
+      b.colours.push(colour);
+    };
+    const shapes = new Map<string, PanelShape>();
+    for (const plan of plans) {
+      for (const p of plan.panels) {
+        let shape = shapes.get(p.sort);
+        if (!shape) shapes.set(p.sort, (shape = panelShape(p.sort)));
+        const [dx, dy, dz] = [p.b[0] - p.a[0], p.b[1] - p.a[1], p.b[2] - p.a[2]];
+        const flat = Math.hypot(dx, dz) || 1;
+        const long = SORTS[p.sort]!.length;
+        // the panel leans with the ground, its posts stay upright
+        const m = new THREE.Matrix4().set(dx / long, 0, -dz / flat, p.a[0], dy / long, p.h / shape.height, 0, p.a[1], dz / long, 0, dx / flat, p.a[2], 0, 0, 0, 1);
+        const paint: RGB = (p.colour && PAINT[p.colour]) || OWN[p.sort] || PAINT.wood!;
+        const c = cellAt((p.a[0] + p.b[0]) / 2, p.a[1], (p.a[2] + p.b[2]) / 2);
+        const heavy = shape.texture !== undefined || p.sort === 'noise';
+        const mine: BarrierLayer['laid'][number] = { panel: p, cell: c, near: [], far: [c.bands.position.length / 3, 0] };
+        const index = (key: string): number => c.batches.get(key)?.matrices.length ?? 0;
+        if (shape.solid) mine.near.push({ key: p.sort, index: index(p.sort) });
+        if (shape.wire) mine.near.push({ key: `${p.sort} wire`, index: index(`${p.sort} wire`) });
+        if (shape.solid) put(c, p.sort, shape.solid, shape.texture ? mats[shape.texture] : p.sort.startsWith('guard') || p.sort === 'tube' ? mats.metal : mats.plain, heavy, m, paint);
+        if (shape.wire) put(c, `${p.sort} wire`, shape.wire.geometry, mats[shape.wire.picture], false, m, paint);
+        for (const [y0, y1, own] of shape.far) band(c.bands, p.a, p.b, y0 * p.h, y1 * p.h, own ?? shape.farColour ?? paint, heavy || own ? SORTS[p.sort]!.half : 0);
+        if (shape.farBars) bars(c.bands, p.a, p.b, shape.farBars, p.h, paint);
+        mine.far[1] = c.bands.position.length / 3;
+        this.laid.push(mine);
+        this.stats.panels++;
+      }
+      for (const p of plan.pieces) {
+        const { geometry, stretch } = pieceOf(p.t);
+        const [sx, sy] = stretch === 'width' ? [p.w, p.h ?? 1] : [1, 1];
+        const m = new THREE.Matrix4().set(p.u[0] * sx, 0, -p.u[1] * sx, p.x, 0, sy, 0, p.y, p.u[1] * sx, 0, p.u[0] * sx, p.z, 0, 0, 0, 1);
+        put(cellAt(p.x, p.y, p.z), p.t, geometry, mats.plain, false, m, (p.c && PAINT[p.c]) || OWN[p.t] || PAINT.zinc!);
+        this.stats.pieces++;
+      }
+    }
+    const tint = new THREE.Color();
+    for (const c of cells.values()) {
+      const near = [...c.batches].map(([name, b]) => {
+        const mesh = new THREE.InstancedMesh(b.geometry, b.material, b.matrices.length);
+        mesh.name = `barriers ${name}`;
+        b.matrices.forEach((m, i) => {
+          mesh.setMatrixAt(i, m);
+          mesh.setColorAt(i, tint.setRGB(...b.colours[i]!, THREE.LinearSRGBColorSpace));
+        });
+        mesh.computeBoundingSphere();
+        mesh.userData.shadow = b.shadow ? 'both' : 'receive';
+        this.stats.nearTriangles += (b.geometry.getAttribute('position').count / 3) * b.matrices.length;
+        this.stats.nearMeshes++;
+        return mesh;
+      });
+      const far: THREE.Mesh[] = [];
+      if (c.bands.position.length) {
+        const mesh = new THREE.Mesh(geometryOf({ position: [c.bands.position, 3], normal: [c.bands.normal, 3], color: [c.bands.colour, 3] }), mats.far);
+        mesh.name = 'barriers far';
+        mesh.userData.shadow = 'receive';
+        this.stats.farTriangles += c.bands.position.length / 9;
+        this.stats.farMeshes++;
+        far.push(mesh);
+      }
+      c.levels = [near, far];
+      for (const mesh of [...near, ...far]) {
+        mesh.visible = false;
+        mesh.matrixAutoUpdate = false;
+        this.group.add(mesh);
+      }
+      this.cells.push(c);
+    }
+    this.stats.cells = this.cells.length;
+    // what was broken down before the tile went away still lies there
+    for (const l of this.laid) if (l.panel.down) this.flat(l);
+  }
+
+  /** The panels between a and b lie down, to the side the vehicle went (dx, dz). */
+  lay(ax: number, az: number, bx: number, bz: number, dx: number, dz: number): void {
+    const [mx, mz, half] = [(ax + bx) / 2, (az + bz) / 2, Math.hypot(bx - ax, bz - az) / 2];
+    const [ux, uz] = [(bx - ax) / (2 * half || 1), (bz - az) / (2 * half || 1)];
+    for (const l of this.laid) {
+      const { a, b, down } = l.panel;
+      const [px, pz] = [(a[0] + b[0]) / 2 - mx, (a[2] + b[2]) / 2 - mz];
+      if (down || Math.abs(px * ux + pz * uz) > half || Math.abs(px * uz - pz * ux) > 0.3) continue;
+      l.panel.down = -(b[2] - a[2]) * dx + (b[0] - a[0]) * dz > 0 ? 1 : -1;
+      this.flat(l);
+    }
+  }
+
+  private flat({ panel: p, cell, near, far }: BarrierLayer['laid'][number]): void {
+    const foot = new THREE.Vector3(...p.a);
+    const axis = new THREE.Vector3(...p.b).sub(foot).normalize();
+    const turn = new THREE.Matrix4().makeTranslation(foot.x, foot.y + 0.06, foot.z).multiply(new THREE.Matrix4().makeRotationAxis(axis, 1.5 * p.down!)).multiply(new THREE.Matrix4().makeTranslation(-foot.x, -foot.y, -foot.z));
+    const m = new THREE.Matrix4();
+    for (const { key, index } of near) {
+      const mesh = cell.levels[0]!.find((n) => n.name === `barriers ${key}`) as THREE.InstancedMesh | undefined;
+      if (!mesh) continue;
+      mesh.getMatrixAt(index, m);
+      mesh.setMatrixAt(index, m.premultiply(turn));
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    const at = cell.levels[1]?.[0]?.geometry.getAttribute('position');
+    if (!at) return;
+    for (let i = far[0]; i < far[1]; i++) at.setXYZ(i, foot.x, foot.y, foot.z);
+    at.needsUpdate = true;
+  }
+
+  update(camera: THREE.Camera): void {
+    const e = camera.matrixWorld.elements;
+    for (const c of this.cells) showLevel(c, LIMITS, e[12]!, e[13]!, e[14]!);
+  }
+}
+
+const pieces = new Map<string, ReturnType<typeof pieceShape>>();
+function pieceOf(kind: string): ReturnType<typeof pieceShape> {
+  let p = pieces.get(kind);
+  if (!p) pieces.set(kind, (p = pieceShape(kind)));
+  return p;
+}
+
+/** An upright strip from a to b, seen from both sides; with a thickness it gets a top as well. */
+function band(out: Cell['bands'], a: readonly number[], b: readonly number[], y0: number, y1: number, colour: RGB, half: number): void {
+  const flat = Math.hypot(b[0]! - a[0]!, b[2]! - a[2]!) || 1;
+  const n: RGB = [-(b[2]! - a[2]!) / flat, 0, (b[0]! - a[0]!) / flat];
+  const at = (p: readonly number[], y: number, side: number): RGB => [p[0]! + n[0] * side, p[1]! + y, p[2]! + n[2] * side];
+  const quad = (q: [RGB, RGB, RGB, RGB], normal: RGB): void => {
+    for (const k of [0, 1, 2, 0, 2, 3]) {
+      out.position.push(...q[k]!);
+      out.normal.push(...normal);
+      out.colour.push(...colour);
+    }
+  };
+  for (const s of half > 0 ? [half, -half] : [0]) {
+    const q: [RGB, RGB, RGB, RGB] = [at(a, y0, s), at(b, y0, s), at(b, y1, s), at(a, y1, s)];
+    quad(s < 0 ? [q[1], q[0], q[3], q[2]] : q, s < 0 ? [-n[0], 0, -n[2]] : n);
+  }
+  if (half > 0) quad([at(a, y1, half), at(b, y1, half), at(b, y1, -half), at(a, y1, -half)], [0, 1, 0]);
+}
+
+/** Upright strips spread over a panel, so that an open fence still stands there from afar. */
+function bars(out: Cell['bands'], a: readonly number[], b: readonly number[], { n, wide, y0, y1 }: NonNullable<PanelShape['farBars']>, h: number, colour: RGB): void {
+  const share = wide / 2 / (Math.hypot(b[0]! - a[0]!, b[2]! - a[2]!) || 1);
+  const at = (t: number): RGB => [a[0]! + (b[0]! - a[0]!) * t, a[1]! + (b[1]! - a[1]!) * t, a[2]! + (b[2]! - a[2]!) * t];
+  for (let i = 0; i < n; i++) band(out, at((i + 0.5) / n - share), at((i + 0.5) / n + share), y0 * h, y1 * h, colour, 0);
+}
+
+/** One set for all layers: with loading by distance every tile has a layer of its own. */
+let shared: Promise<Materials> | null = null;
+
+type Materials = Record<'plain' | 'metal' | 'far' | 'brick' | 'render' | 'concrete' | 'chain' | 'weld', THREE.Material>;
+
+/**
+ * Pictures lie on the panels in metres, whatever their stretch: along the panel by the place in the
+ * world, so that courses of bricks and wires go on from panel to panel.
+ */
+function inMetres(mat: THREE.MeshStandardMaterial, size: readonly [number, number]): void {
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.uTile = { value: new THREE.Vector2(1 / size[0], 1 / size[1]) };
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform vec2 uTile;')
+      .replace('#include <uv_vertex>', `#include <uv_vertex>
+        #if defined(USE_INSTANCING) && defined(USE_MAP)
+        { vec4 at = instanceMatrix * vec4(position, 1.);
+          vec2 way = normalize(instanceMatrix[0].xz);
+          vMapUv = vec2(dot(at.xz, way), position.y * length(instanceMatrix[1].xyz) + position.z) * uTile;
+          #ifdef USE_NORMALMAP
+          vNormalMapUv = vMapUv;
+          #endif
+        }
+        #endif`);
+  };
+}
+
+async function materials(base: string, anisotropy: number): Promise<Materials> {
+  const meta = (await (await fetch(`${base}/materials.json`)).json()) as Record<string, WallLook & { size: [number, number] }>;
+  const wall = async (name: string): Promise<THREE.Material> => {
+    const mat = await wallMaterial(base, name, meta[name]!, anisotropy);
+    inMetres(mat, meta[name]!.size);
+    return mat;
+  };
+  const wire = (kind: 'chain' | 'weld'): THREE.Material => {
+    const p = wirePicture(kind);
+    const map = new THREE.DataTexture(p.data, p.width, p.height, THREE.RGBAFormat);
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.magFilter = THREE.LinearFilter;
+    map.minFilter = THREE.LinearMipmapLinearFilter;
+    map.generateMipmaps = true;
+    map.anisotropy = anisotropy;
+    map.needsUpdate = true;
+    // blended, not cut out: from afar the wires become a thin veil instead of flickering dots
+    const mat = new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide, roughness: 0.6, vertexColors: true });
+    inMetres(mat, p.size);
+    return mat;
+  };
+  const [brick, render, concrete] = await Promise.all([wall('brick'), wall('render'), wall('concrete')]);
+  return {
+    plain: new THREE.MeshStandardMaterial({ roughness: 0.8, vertexColors: true }),
+    metal: new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.35, vertexColors: true }),
+    far: new THREE.MeshStandardMaterial({ roughness: 0.85, vertexColors: true, side: THREE.DoubleSide }),
+    brick: brick!,
+    render: render!,
+    concrete: concrete!,
+    chain: wire('chain'),
+    weld: wire('weld'),
+  };
+}

@@ -1,0 +1,223 @@
+// Bridges, the flyover, ramps, the underpass and the passages through houses: what is seen.
+// Files: docs/contracts/world.md, made by tools/bake/bridges.py. The bake
+// (tools/bake/bake.py --bridges) has already left the replaced solids out, set the ground and
+// added the structures' collision to the tiles; here the models are drawn, and the houses get
+// their passages cut.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { measureBounds } from '../core/bounds';
+import { LAYER_DETAIL } from './look';
+import { wallTextures } from './meshes';
+import { Passages, type Carve } from './passages';
+import type { Streets } from './streets';
+import { breathe } from './tiles/pace';
+
+export interface BridgesEntry {
+  path: string;
+  tiles: { id: string; model: boolean }[];
+  bytes: number;
+  credit: string;
+}
+
+/** `{path}/{tile}/edit.json`: what a tile's structures change in houses and streets. */
+export interface BridgeEdit {
+  carve: Carve[];
+  /** Polygons [[x, z], ...] where a structure brings its own surface: street triangles touching one are dropped. */
+  hideRoads: [number, number][][];
+  settle: StreetSettle;
+}
+
+/**
+ * The ground was lowered for a structure (`drops`: [x, z, metres] on the 2 m grid): street corners
+ * go down with it where that is more than `minDrop`, unless a `keep` point lies within `radius`.
+ */
+export interface StreetSettle {
+  minDrop: number;
+  radius: number;
+  keep: [number, number][];
+  drops: [number, number, number][];
+}
+
+/** Lowers the corners of a street geometry (world metres) with the edited ground. */
+export function settleStreets(geometry: THREE.BufferGeometry, settle: StreetSettle): number {
+  if (!settle.drops.length) return 0;
+  const low = new Map(settle.drops.map(([x, z, d]) => [`${x},${z}`, d]));
+  const d = (i: number, j: number): number => low.get(`${i * 2},${j * 2}`) ?? 0;
+  const P = geometry.getAttribute('position');
+  let moved = 0;
+  for (let k = 0; k < P.count; k++) {
+    const [x, z] = [P.getX(k), P.getZ(k)];
+    const [i, j] = [Math.floor(x / 2), Math.floor(z / 2)];
+    const [a, b] = [x / 2 - i, z / 2 - j]; // same cell diagonal as the ground
+    const drop = a + b <= 1 ? d(i, j) * (1 - a - b) + d(i + 1, j) * a + d(i, j + 1) * b : d(i + 1, j + 1) * (a + b - 1) + d(i + 1, j) * (1 - b) + d(i, j + 1) * (1 - a);
+    if (drop > settle.minDrop && !settle.keep.some((q) => Math.hypot(q[0] - x, q[1] - z) < settle.radius)) {
+      P.setY(k, P.getY(k) - drop);
+      moved++;
+    }
+  }
+  if (moved) {
+    P.needsUpdate = true;
+    geometry.computeBoundingBox();
+    geometry.computeBoundingSphere();
+  }
+  return moved;
+}
+
+/** [colour, roughness, metalness, texture folder or null, streaks 0..1] */
+const PARTS: Record<string, [number, number, number, 'concrete' | 'brick' | null, number]> = {
+  concrete: [0x9c978c, 0.95, 0, 'concrete', 1],
+  concrete_light: [0xbdb8ac, 0.95, 0, 'concrete', 1],
+  soffit: [0x857a6d, 0.95, 0, 'concrete', 0.5],
+  noise_wall: [0x625c52, 0.9, 0, 'concrete', 0.7],
+  noise_green: [0x6f8168, 0.7, 0, null, 0.7],
+  noise_grey: [0x8b9090, 0.7, 0, null, 0.7],
+  noise_beige: [0xa59a80, 0.75, 0, null, 0.7],
+  noise_glass: [0xa9c0c0, 0.12, 0, null, 0.2],
+  works_yellow: [0xd99a18, 0.6, 0, null, 0.5],
+  fascia_blue: [0x7c8fa3, 0.55, 0, null, 0.8],
+  brick: [0x664a42, 0.95, 0, 'brick', 0.5],
+  render_wall: [0xb9b2a4, 0.95, 0, 'concrete', 0.3],
+  bearing: [0x24221f, 0.7, 0, null, 0],
+  joint: [0x2a2a2b, 0.7, 0.3, null, 0],
+  drain: [0x1d1d1e, 0.7, 0.4, null, 0],
+  steel_red: [0x632c26, 0.7, 0, null, 1],
+  steel_dark: [0x4a2b25, 0.8, 0, null, 0.6],
+  steel_rail: [0x4b5254, 0.6, 0.2, null, 0],
+  galvanised: [0x9aa0a2, 0.45, 0.6, null, 0.4],
+  rail_white: [0xdedcd4, 0.6, 0, null, 0.3],
+  tunnel_lamp: [0xf4ecd4, 0.5, 0, null, 0],
+  tunnel_tile: [0xdcd9cd, 0.4, 0, null, 0.5],
+  exit_green: [0x15803f, 0.5, 0, null, 0],
+  sos_orange: [0xd9661a, 0.5, 0, null, 0],
+  wood: [0x6d5a44, 0.95, 0, null, 0.4],
+  path_wood: [0x7b6a54, 0.95, 0, null, 0.4],
+  path_metal: [0x74797a, 0.6, 0.5, null, 0.3],
+  gravel_dark: [0x5b544a, 1, 0, 'concrete', 0],
+};
+/** Thin parts: in the picture and the nearest shadow band only. */
+const THIN = new Set(['steel_rail', 'galvanised', 'rail_white', 'tunnel_lamp', 'bearing', 'joint', 'drain']);
+
+const NOISE = /* glsl */ `
+float qh(vec2 p){ return fract(sin(dot(p, vec2(12.98, 78.23))) * 43758.5); }
+float qn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(qh(i), qh(i+vec2(1,0)), f.x), mix(qh(i+vec2(0,1)), qh(i+vec2(1,1)), f.x), f.y); }`;
+
+/** uv0 is metres (walls: x up, y along). uv1.x = dirt, drawn as rain streaks on upright faces and as stains on flat ones. */
+function weather(m: THREE.MeshStandardMaterial, streaks: number, mean: THREE.Vector3 | null): void {
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uMean = { value: mean ?? new THREE.Vector3(1, 1, 1) };
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec2 aDirt; varying vec2 vMask; varying vec3 vP; varying vec3 vQ;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask = aDirt; vP = position; vQ = normal;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec2 vMask; varying vec3 vP; varying vec3 vQ; uniform vec3 uMean;\n${NOISE}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        ${mean ? 'diffuseColor.rgb /= uMean; diffuseColor.rgb = clamp(diffuseColor.rgb, 0., 1.);' : ''}
+        { float up = abs(normalize(vQ).y), along = vP.x * .8 + vP.z * .6;
+          float slow = qn(vP.xz * .4 + vP.y) * .6 + qn(vec2(along, vP.y) * 1.9) * .4;
+          diffuseColor.rgb *= .84 + .32 * slow;
+          float run = qn(vec2(along * 5., vP.y * .25)) * .6 + qn(vec2(along * 17., vP.y * .6)) * .4;
+          float d = vMask.x * mix(smoothstep(.32, .75, run), qn(vP.xz * 2.3) * .8, smoothstep(.5, .8, up));
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.34, .32, .28), clamp(d * ${streaks.toFixed(2)}, 0., 1.) * .75); }`);
+  };
+  m.customProgramCacheKey = () => `bridge${streaks}${!!mean}`;
+}
+
+export class Bridges {
+  readonly group = new THREE.Group();
+  /** Where a tile's meshes go while it is being loaded piece by piece; null = straight into `group`. */
+  into: THREE.Group | null = null;
+  triangles = 0;
+  /** Cuts through houses, of every tile. */
+  readonly passages: Passages;
+  private loader = new GLTFLoader();
+
+  private constructor(private base: string, readonly entry: BridgesEntry, private looks: Map<string, THREE.Material>, private edits: Map<string, BridgeEdit>) {
+    this.group.name = 'bridges';
+    this.passages = new Passages([...edits.values()].flatMap((e) => e.carve));
+    this.group.add(this.passages.samples);
+  }
+
+  /** `textures`: folder of the house materials (concrete and brick are shared with them). */
+  static async create(base: string, entry: BridgesEntry, textures: string, anisotropy: number): Promise<Bridges> {
+    const meta = (await (await fetch(`${textures}/materials.json`)).json()) as Record<string, { size: number[]; normalSize: number[]; meanLinear: number[] }>;
+    const maps = new Map<string, [THREE.Texture, THREE.Texture]>();
+    for (const n of ['concrete', 'brick']) {
+      const pair = await wallTextures(textures, n, anisotropy);
+      pair.forEach((t, i) => {
+        const z = i ? meta[n]!.normalSize : meta[n]!.size;
+        t.repeat.set(1 / z[1]!, 1 / z[0]!);
+        t.rotation = Math.PI / 2;
+      });
+      maps.set(n, pair);
+    }
+    const looks = new Map<string, THREE.Material>();
+    for (const [k, [colour, roughness, metalness, tex, streaks]] of Object.entries(PARTS)) {
+      const p = tex ? maps.get(tex)! : null;
+      const m = new THREE.MeshStandardMaterial({ color: colour, roughness, metalness, ...(p ? { map: p[0], normalMap: p[1] } : {}) });
+      if (k === 'joint' || k === 'drain') {
+        m.polygonOffset = true;
+        m.polygonOffsetFactor = m.polygonOffsetUnits = -4;
+      }
+      if (k === 'tunnel_lamp') {
+        // the lamp strips under a tunnel's ceiling glow by themselves, by day and by night
+        m.emissive.setHex(0xffe9b8);
+        m.emissiveIntensity = 1.4;
+      }
+      if (k === 'noise_glass') {
+        m.transparent = true;
+        m.opacity = 0.32;
+        m.depthWrite = false;
+      }
+      if (k === 'exit_green' || k === 'sos_orange') {
+        m.emissive.setHex(colour);
+        m.emissiveIntensity = 0.5;
+      }
+      weather(m, streaks, p ? new THREE.Vector3(...(meta[tex!]!.meanLinear as [number, number, number])) : null);
+      m.name = `bridge ${k}`;
+      looks.set(k, m);
+    }
+    const edits = new Map<string, BridgeEdit>();
+    await Promise.all(entry.tiles.map(async (t) => edits.set(t.id, (await (await fetch(`${base}/${t.id}/edit.json`)).json()) as BridgeEdit)));
+    return new Bridges(base, entry, looks, edits);
+  }
+
+  /** What a tile's structures change in its streets; null when nothing. */
+  edit(id: string): BridgeEdit | null {
+    return this.edits.get(id) ?? null;
+  }
+
+  /**
+   * Draws a tile's structures. Kinds the streets know (asphalt, kerbs, paving, lines) are drawn with
+   * the streets' own materials; without streets they are left out.
+   */
+  async loadTile(t: { id: string; x0: number; z0: number; size: number; photo: THREE.Texture }, streets: Streets | null): Promise<void> {
+    if (!this.entry.tiles.find((e) => e.id === t.id)?.model) return;
+    const gltf = await this.loader.loadAsync(`${this.base}/${t.id}/bridges.glb`);
+    measureBounds(gltf.scene);
+    const tile = new THREE.Group();
+    tile.name = `bridges ${t.id}`;
+    const surfaces: { geometry: THREE.BufferGeometry; kind: string }[] = [];
+    for (const o of [...gltf.scene.children] as THREE.Mesh[]) {
+      await breathe();
+      const kind = String(o.userData.kind);
+      const m = this.looks.get(kind);
+      if (!m) {
+        surfaces.push({ geometry: o.geometry, kind });
+        continue;
+      }
+      const dirt = o.geometry.getAttribute('uv1');
+      if (dirt) o.geometry.setAttribute('aDirt', dirt);
+      o.material = m;
+      o.name = `bridge ${kind} ${o.name}`;
+      if (THIN.has(kind)) o.layers.set(LAYER_DETAIL);
+      o.userData.shadow = kind === 'joint' || kind === 'drain' || kind === 'noise_glass' ? 'receive' : 'both';
+      o.matrixAutoUpdate = false;
+      o.updateMatrix();
+      tile.add(o);
+      this.triangles += o.geometry.index!.count / 3;
+    }
+    if (streets) for (const mesh of streets.structure(t, surfaces)) tile.add(mesh);
+    else if (surfaces.length) console.warn(`bridges: ${surfaces.length} street surfaces of ${t.id} left out, the world has no streets`);
+    (this.into ?? this.group).add(tile);
+  }
+}

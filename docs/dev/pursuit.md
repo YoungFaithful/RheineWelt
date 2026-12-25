@@ -1,0 +1,95 @@
+# Pursuit ("Blaulicht"): what the rest of the game may ask of the police
+
+For everybody who builds a job or anything else the police should react to. The types are
+`PursuitApi` and its neighbours in `src/core/types.ts`; the rules behind them are in
+`src/game/blaulicht/rules.ts`.
+
+All calls below are unit-tested against the real streets and houses (`tests/unit/blaulicht-session.test.ts`).
+`chase()` and `endChase()` have no caller in the game at the moment; jobs use `setJob` and `alarm`.
+
+With the switch `blaulicht` off
+(`src/core/switches.ts`, `?on=blaulicht`) `available` is false, every question answers "no
+police", and `chase()` returns false: say that it cannot start.
+
+## The calls
+
+| Call | What it does |
+|---|---|
+| `available` | the police are switched on |
+| `state()` | `stage` 0 to 5, `phase`, `searching` (they have lost him, the lamps blink), `seen`, `unseenFor` (seconds), `searchLeft` (seconds or null) |
+| `seen()` | "am I seen": an officer, a patrol car or the helicopter has eyes on the player right now. A glimpse of less than 0.4 to 1 second does not count |
+| `report(deed, at?)` | the player did something, at his place or at `at`. It only counts when somebody notices: returns false when nobody did. The deeds are the keys of `DEEDS` in `rules.ts` |
+| `addAerger(delta, reason)` | changes Ärger and writes the reason (German, as spoken) into the Akte. No police come of it |
+| `chase(options)` | starts an arranged chase (below). False when one is running already or the police are off |
+| `endChase()` | ends the arranged chase without a result: the units drive off |
+| `addHideout(hideout)` | one more place to hide; returns the function that removes it. Call that in `stop()` |
+
+Anything in the game can report a deed with the event `deed.done`.
+
+## An arranged chase
+
+```ts
+pursuit.chase({
+  stage: 3,             // 3 to 5: where it begins
+  maxStage: 4,          // it never gets worse than this (default: `stage`)
+  onEnd: (result) => (this.result = result), // 'escaped' or 'caught', once
+});
+// and when whatever arranged it stops:
+pursuit.endChase();
+```
+
+- **Caught in an arranged chase costs nothing**: no fine, no tow, no Akte. What it means is the
+  caller's business. `consequences: true` asks for the usual ones.
+- Without `from` the first car comes from the direction of the station on Börchemstraße and needs
+  25 to 45 seconds to reach the built area. For a chase that begins at once name a place id in
+  `from`: a car waits there. Choose one the player cannot see at that moment.
+- Escaping works by the normal rules: 5 seconds out of sight, then the search has to run empty.
+  How long, how wide and with how many cars is the table `STARS` in `rules.ts`, one row for each star.
+- Whatever was running before is dropped when the chase begins, and nothing of it comes back.
+
+## One star
+
+Somebody phoned (`unterwegs`). The police know only the place of the deed, then the place where they
+last saw the player: `search`. A patrol drives there and looks round it. While nobody has a line of
+sight to him the time runs down (`searchLeft`), and at zero the star and the note are gone. A glimpse
+starts the search again from the new place; `spotSeconds` in view without a break means two stars, or
+a chase after a serious deed. Where no way in is within 700 m of him, the car comes along a road 300
+to 420 m away.
+
+## While a job runs
+
+`setJob({ excused, burden, vehicle, patrol })`, and `setJob(null)` when it ends. All parts are optional, one job at a time.
+
+- `excused(deed)`: true = this deed does not count (an ambulance on a call: `auffaellig`). With
+  `auffaellig` excused a patrol that looks at him does not mind his speed either.
+- `burden()`: `{ fine, keen }`, factors with 1 = as usual. `fine` multiplies the fine; it can then take
+  up to half of the player's money instead of a fifth. `keen` is how much faster they notice him,
+  recognise him at one star, and lose patience. With `fine` above 1 being caught costs at one and two
+  stars too, as much as at three.
+- `vehicle()`: what the note says about the vehicle of the job, instead of the player's own car.
+- `patrol()`: a place a patrol passes on its round while nobody looks for him; null = nowhere special.
+
+`alarm(at, known)` is a bell at the station: one star at once, no witness needed. `known`: somebody
+saw what drove off, so the note has the vehicle. False when they are after him already.
+
+## A hiding place
+
+```ts
+this.away = pursuit.addHideout({ id: 'keller-tuer', place: 'keller-hof', kind: 'foot', label: 'im Kellereingang verstecken' });
+```
+
+`place` is a place id, `kind` is `foot` or `car`. The hint "{interact} – im Kellereingang
+verstecken" appears by itself. It only helps when nobody sees the player go in.
+
+## What does not exist, on purpose
+
+Nobody shoots, rams or hits, in either direction: catching is stopping and boxing in. There is no
+call to steer single officers, to place a patrol car on a spot (`patrol` only says where its round goes), or to make them see the player.
+Need one of these? Open an issue, with the scene it is for.
+
+## Shared movers
+
+The police bring their own `CarMover` and `FootMover` (`src/game/blaulicht/movers.ts`): pure
+kinematics, one object per unit. The crew uses `follow`, `update` and the pose (`x`, `z`,
+`heading`, `speed`, `y`) and nothing else, so the shared traffic and townspeople can take their
+place by offering the same.

@@ -1,0 +1,234 @@
+[
+{
+"name": "street-1-haydnstrasse",
+"x": 377.2,
+"z": -435.2,
+"compass": 189.9,
+"figure": [
+371.2,
+-424.1
+]
+},
+{
+"name": "street-2-silcherstrasse",
+"x": 605.2,
+"z": -437.8,
+"compass": 171.8,
+"figure": [
+610.9,
+-426.5
+]
+},
+{
+"name": "street-3-flotowstrasse",
+"x": 728.6,
+"z": -368.5,
+"compass": 178.2,
+"figure": [
+724.5,
+-356.4
+]
+},
+{
+"name": "street-4-haendelstrasse",
+"x": 489.1,
+"z": -370.3,
+"compass": 191.3,
+"figure": [
+482.3,
+-359.4
+]
+},
+{
+"name": "street-5-koblenzer-strasse",
+"x": 392.2,
+"z": -181.8,
+"compass": 329.4,
+"figure": [
+391.3,
+-195.2
+]
+},
+{
+"name": "street-6-humperdinckstrasse",
+"x": 445.2,
+"z": -625.3,
+"compass": 195.1,
+"figure": [
+437.7,
+-614.9
+]
+},
+{
+"name": "houses-close-1",
+"x": 374.5,
+"z": -357.5,
+"compass": 251.9,
+"pitch": 4,
+"figure": [
+367.4,
+-356.8
+]
+},
+{
+"name": "houses-close-2",
+"x": 603.3,
+"z": -375.6,
+"compass": 106.8,
+"pitch": 4,
+"figure": [
+609.6,
+-372.1
+]
+},
+{
+"name": "shop-1",
+"x": 488,
+"z": -889,
+"compass": 335,
+"pitch": 4,
+"figure": [
+487,
+-894
+]
+},
+{
+"name": "shop-2",
+"x": 801,
+"z": -87,
+"compass": 225,
+"pitch": 3,
+"figure": [
+797,
+-83
+]
+},
+{
+"name": "block-1",
+"x": 420,
+"z": -922,
+"compass": 325,
+"pitch": 12,
+"figure": [
+415,
+-931
+]
+},
+{
+"name": "block-2",
+"x": 668,
+"z": -52,
+"compass": 150,
+"pitch": 10,
+"figure": [
+672,
+-40
+]
+},
+{
+"name": "night-1",
+"x": 488,
+"z": -889,
+"compass": 300,
+"pitch": 4,
+"night": 1
+},
+{
+"name": "night-2",
+"x": 420,
+"z": -922,
+"compass": 325,
+"pitch": 12,
+"night": 1
+},
+{
+"name": "palace",
+"x": 100,
+"z": -835,
+"compass": 0,
+"pitch": 4
+},
+{
+"name": "garages",
+"x": 944,
+"z": -992,
+"compass": 165,
+"pitch": 1,
+"figure": [
+944,
+-986
+]
+},
+{
+"name": "pool",
+"x": 608,
+"z": -735,
+"compass": 100,
+"pitch": 5
+},
+{
+"name": "before",
+"x": 377.2,
+"z": -435.2,
+"compass": 189.9,
+"figure": [
+371.2,
+-424.1
+],
+"mode": "bare"
+},
+{
+"name": "before-close",
+"x": 374.5,
+"z": -357.5,
+"compass": 251.9,
+"pitch": 4,
+"figure": [
+367.4,
+-356.8
+],
+"mode": "bare"
+},
+{
+"name": "far-level-300m",
+"x": 300,
+"z": -160,
+"compass": 60,
+"eye": 25,
+"pitch": -4,
+"fov": 40,
+"mode": "far"
+},
+{
+"name": "near-level-300m",
+"x": 300,
+"z": -160,
+"compass": 60,
+"eye": 25,
+"pitch": -4,
+"fov": 40,
+"near": 900
+},
+{
+"name": "back-yard",
+"x": 535,
+"z": -388,
+"compass": 285,
+"pitch": 3,
+"figure": [
+527,
+-392
+]
+},
+{
+"name": "back-yard-2",
+"x": 536,
+"z": -396,
+"compass": 335,
+"pitch": 3,
+"figure": [
+531,
+-404
+]
+}
+]

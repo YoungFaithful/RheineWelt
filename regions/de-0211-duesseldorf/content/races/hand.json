@@ -1,0 +1,7 @@
+[
+  { "id": "sprint-allee", "type": "sprint", "name": "Allee-Sprint", "tier": 1, "rivals": 3, "prize": 450, "via": [[357, -960], [340, -677], [244, -364], [224, -205], [32, -95]] },
+  { "id": "duell-schwarzer-weg", "type": "duel", "name": "Duell an der Südallee", "tier": 1, "rivals": 1, "prize": 1200, "via": [[1047, -271], [954, -215], [728, -89], [533, 98], [346, 290], [211, 428], [100, 540]] },
+  { "id": "sprint-schoenenkamp", "type": "sprint", "name": "Schönenkamp-Sprint", "tier": 2, "rivals": 3, "prize": 1800, "via": [[547, -2916], [322, -3228], [8, -3653], [-354, -4008]] },
+  { "id": "blitzer-koblenzer", "type": "speedtrap", "name": "Blitzer Koblenzer Straße", "tier": 2, "rivals": 3, "prize": 2200, "via": [[246, -333], [416, -158], [1000, 369], [1485, 687], [1778, 932]] },
+  { "id": "duell-forst", "type": "duel", "name": "Duell in Hassels", "tier": 2, "rivals": 1, "prize": 3500, "via": [[404, -1725], [364, -1699], [380, -1967], [289, -2349], [158, -2542], [357, -2754], [547, -2916]] }
+]

@@ -1,0 +1,620 @@
+// Integration: creates the parts, runs the loop, and offers the debug hook.
+// Only the integrator edits this file (PLAN.md section 7, rule 9).
+import * as THREE from 'three';
+import type { ActionName } from './core/actions';
+import { hush } from './audio/mixer';
+import { createRadio } from './audio/radio';
+import { WorldSounds } from './audio/world';
+import { isOn, setSwitch, switchStates } from './core/switches';
+import { useHorn } from './player/horn';
+import { SURFACE_CLASSES } from './world/surfaces';
+import { createCrash } from './crash';
+import { createCheats } from './cheats';
+import { createDistrictPlate } from './ui/district/plate';
+import { createPhone } from './ui/phone';
+import { createFade } from './ui/fade';
+import { loadContent } from './core/content';
+import { compassToHeading } from './core/coords';
+import { createEvents } from './core/events';
+import { trackExplored } from './core/explored';
+import { Models } from './core/models';
+import { SaveService } from './core/save';
+import { readSettings, writeSettings } from './core/settings';
+import { Steady } from './core/steady';
+import { createGame } from './game';
+import { doorFor } from './game/street/door';
+import { bareOn } from './world/season';
+import { createWalkers } from './people/street';
+import type { Walkers } from './people/walkers';
+import { createCyclists, type Cyclists } from './cyclists';
+import { createSignals, type SignalLights } from './signals';
+import { createTraffic, type Traffic } from './traffic';
+import { TramDriver } from './traffic/rails/drive';
+import { stepStreet } from './traffic/street';
+import { FIXED_DT } from './player/physics';
+import { Knocks } from './player/knock';
+import { setPaintQuality } from './vehicles/paint';
+import { RiverMap } from './water/river-map';
+import { TyreEffects } from './vehicles/tyre-effects';
+import { RotorWind } from './vehicles/air/rotor-wind';
+import { ParkedCars } from './player/parked';
+import { DRESSING } from './world/dressing/switches';
+import { Player } from './player/player';
+import { createUi } from './ui';
+import { Perf, perfPanel } from './perf';
+import { ENGINE_TITLE, GAME_TITLE } from './core/title';
+import { VIEW_DISTANCE, createLook, type Quality, type TimeOfDay } from './world/look';
+import { Crowd, type Own } from './game/street/passengers/crowd';
+import { campGround } from './game/street/camp/rules';
+import { fireLight } from './world/night/fire-light';
+import { Headlight } from './world/night/headlight';
+import { dark, lampOn } from './world/night/dark';
+import { Markets } from './world/market';
+import { keepFree as marketGround } from './world/market/plan';
+import { World } from './world/world';
+import { createWeather } from './world/weather';
+import { STATES, type WeatherState } from './world/weather/states';
+
+/** How many windows are lit. */
+async function boot(): Promise<void> {
+  const canvas = document.getElementById('view') as HTMLCanvasElement;
+  const uiRoot = document.getElementById('ui') as HTMLElement;
+  const events = createEvents();
+  document.title = `${GAME_TITLE} – ${ENGINE_TITLE}`;
+  const save = new SaveService();
+  const content = loadContent();
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); // anti-aliasing happens in the look
+  const scene = new THREE.Scene();
+  const look = createLook(renderer, scene);
+  look.resize(window.innerWidth, window.innerHeight);
+  const weather = createWeather({ look, renderer, scene, events, save });
+  const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.15, VIEW_DISTANCE * 5);
+  camera.position.set(100, 80, -900);
+  window.addEventListener('resize', () => {
+    look.resize(window.innerWidth, window.innerHeight);
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+  });
+
+  let started = false;
+  let paused = false;
+  /** Tests only: game time moves with `advance()` alone, whatever the drawing speed. */
+  let held = false;
+  let ready = false;
+  let acc = 0;
+  let last = performance.now();
+  let frameMs = 0;
+  let frames = 0;
+  let cpuMs = 0;
+  let freeCam: { pos: [number, number, number]; lookAt: [number, number, number] } | null = null;
+
+  // Registered before Game and Interface, so a fresh start clears the save before they read it.
+  events.on('game.start', ({ fresh }) => {
+    if (!ready || started) return;
+    if (fresh) save.clear();
+    player.spawn(fresh);
+    parked.restore();
+    started = true;
+    acc = 0;
+    last = performance.now();
+    player.input.requestLock();
+  });
+  events.on('game.paused', (p) => {
+    paused = p.paused;
+    acc = 0;
+    last = performance.now();
+    hush('pause', p.paused);
+  });
+  // effects and voices are silent whenever the game stands still: behind the title, in a tab nobody sees
+  hush('title', true);
+  events.on('game.start', () => hush('title', false));
+  document.addEventListener('visibilitychange', () => hush('hidden', document.hidden));
+  events.on('area.ready', () => (ready = true));
+
+  trackExplored(events, save, content.place(content.config.startPlace));
+
+  // Picture quality: what the player picked in the pause menu, otherwise medium once the
+  // world is on screen (it stays out of the save game, so "new game" does not forget it).
+  const storedQuality = (): Quality | null => {
+    const q = readSettings().quality;
+    return q === 'low' || q === 'medium' || q === 'high' ? q : null;
+  };
+  const storeQuality = (q: Quality | null): void => writeSettings({ quality: q ?? undefined });
+  // By itself the game starts with medium, every time; while playing it goes down and up again by the pictures
+  // the player really gets (core/steady.ts). Only the player's own choice in the menu is remembered.
+  let steady = new Steady();
+  /** The level the game picked by itself; null = the player's own choice. */
+  let picked: Quality | null = null;
+  let qualityPending = true;
+  let qualityFrom = 0;
+  const settleQuality = (): void => {
+    qualityPending = false;
+    const q = storedQuality();
+    steady = new Steady();
+    look.setQuality(q ?? steady.level);
+    picked = q ? null : look.quality;
+    events.emit('quality.changed', { level: look.quality, auto: !q });
+  };
+  const keepSteady = (ms: number): void => {
+    // `quality !== picked`: set by a test
+    if (!started || paused || held || document.hidden || !picked || look.quality !== picked) return;
+    if (navigator.webdriver && !isOn('perf')) return;
+    if (!steady.add(ms, !!world.stream?.stats().coming)) return;
+    picked = steady.level;
+    look.setQuality(picked);
+    events.emit('quality.changed', { level: picked, auto: true });
+  };
+  // the clock of the free-roam game or a cheat asks for day or night
+  events.on('look.preset', ({ preset, clock, back }) => look.setPreset(clock || (back && game.street?.date()) ? null : preset));
+  events.on('look.sun', (at) => look.setSun(at));
+  events.on('quality.changed', ({ level }) => setPaintQuality(level));
+  events.on('quality.set', ({ level }) => {
+    storeQuality(level === 'auto' ? null : level);
+    settleQuality();
+  });
+
+  const models = new Models();
+  await models.load();
+  const world = new World(scene, events, renderer, models);
+  models.figures.groundAt = world.standAt;
+  const player = await Player.create({ scene, camera, dom: canvas, events, save, content, groundAt: world.standAt, gripAt: world.gripAt, roadLiftAt: world.roadLiftAt, secure: world.secure, isSolid: world.isSolid, builtAt: (x, z) => !world.stream || world.stream.tileAt(x, z) !== null, firmAt: (x, z) => !['water', 'unknown'].includes(SURFACE_CLASSES[world.surfaceAt(x, z)] ?? 'unknown'), waterShapes: () => world.mapTiles.flatMap((t) => t.water), models });
+  weather.attach({ world, player });
+  const rotorWind = isOn('rotorWind') ? new RotorWind({ scene, world, player, weather, share: () => (look.quality === 'low' ? 0.5 : 1) }) : null;
+  const tyres = isOn('tyreEffects') ? new TyreEffects({ scene, world, player, weather, share: () => (look.quality === 'low' ? 0.5 : 1) }) : null;
+  const markets = isOn('xmas') ? new Markets(scene, world, player.physics) : null;
+  let knocks: Knocks | null = null;
+  const parked = new ParkedCars({ physics: player.physics, dressing: () => world.dressing, knocks: () => knocks, save });
+  const game = createGame({ scene, events, world, player, save, content, models, audio: () => ({ desk: radio.desk }) });
+  const ui = createUi({ root: uiRoot, events, save, world, street: () => game.street?.overview() ?? null, career: () => game.street?.career ?? null, cheats: () => cheats });
+  createFade(events, uiRoot);
+  if (isOn('districtPlate')) createDistrictPlate(events, uiRoot).catch((e: unknown) => console.warn('districts: no names,', e));
+  const radio = createRadio(events, uiRoot); // after the interface: it adds a section to the pause menu
+  const career = game.street?.career;
+  if (career) {
+    const phone = createPhone({
+      events, root: uiRoot, prompts: ui.prompts, inbox: career.phone, desk: () => radio.desk, openList: game.openList, closeList: game.closeList,
+      busy: () => player.frozen || (game.street!.racing && !career.phone.inJob),
+    });
+    // a thumb pressed too hard on the stick while driving takes nothing out, unless there is something to read
+    player.input.onAction('phone', () => (player.input.device === 'pad' && Math.abs(player.getSpeed()) > 3 && !career.phone.unread ? undefined : phone.toggle()));
+    game.bagRows.push(phone.row);
+  }
+  let walkers: Walkers | null = null;
+  if (isOn('walkers')) {
+    events.on('area.ready', () => {
+      walkers = createWalkers({ scene, camera, figures: models.figures, world, player, quality: () => look.quality, standing: () => game.standing() });
+      game.street?.jobs.people(walkers);
+    });
+    events.on('look.preset', ({ preset }) => walkers && (walkers.hour = preset === 'night' ? 23 : 15.5));
+  }
+  let signals: SignalLights | null = null;
+  if (isOn('signals')) {
+    events.on('area.ready', () => {
+      const { plan } = (signals = createSignals({ scene, world, player }));
+      walkers?.setLights((x, z, dx, dz) => plan.walkAcross(x, z, dx, dz));
+    });
+  }
+  let traffic: Traffic | null = null;
+  const crowd = isOn('passengers') && isOn('traffic') ? new Crowd(scene, models.figures, world.roadLiftAt) : null;
+  const tram = isOn('rails') ? new TramDriver(player, events, { trains: () => traffic?.trains() ?? [], trackOf: (t) => traffic?.trackOf(t) ?? null, turn: (t) => traffic?.turn(t) ?? null, ground: world.standAt, sound: (id) => sounds?.pack?.shot(id, 0.8) }, uiRoot) : null;
+  /** Who rides with him on a line, for the picture. */
+  const aboard = (): Own | null => {
+    const people = game.street?.jobs.aboard()?.load;
+    if (people === undefined) return null;
+    if (tram?.driven()) return { people, tram: tram.cab.train ?? undefined };
+    const { kind, vehicle } = player.drawn();
+    return kind ? { people, bus: { kind, root: vehicle.root, body: vehicle.body } } : null;
+  };
+  if (tram && game.street) {
+    game.street.setCab(tram);
+    game.street.jobs.line('tram', tram.cab);
+  }
+  let cyclists: Cyclists | null = null;
+  if (isOn('traffic') || isOn('rails') || isOn('cyclists')) {
+    events.on('area.ready', () => {
+      traffic = createTraffic({ scene, camera, world, base: isOn('fullWorld') ? '/world-full' : '/world', player, models, quality: () => look.quality, cars: isOn('traffic'), rails: isOn('rails'), cab: tram, lights: signals?.plan ?? null, sounds: () => sounds?.pack ?? null });
+      traffic.link({ events, walkers: () => walkers, riders: () => cyclists, patrol: () => game.police });
+      traffic.sim.onFright = (v) => {
+        const [me, reach] = [player.getPosition(), 60];
+        const d = Math.hypot(v.x - me.x, v.z - me.z);
+        if (d < reach) sounds?.pack?.shot(v.kind.length > 6 ? 'horn_large' : 'horn_mid', 0.7 * (1 - d / reach) ** 1.5);
+      };
+      if (isOn('cyclists')) cyclists = createCyclists({ scene, camera, world, player, models, events, traffic, quality: () => look.quality, sounds: () => sounds?.pack ?? null });
+      traffic.setPeople((x, z, r) => [...(walkers?.near(x, z, r) ?? []), ...(cyclists?.near(x, z, r) ?? [])]);
+    });
+    events.on('look.preset', ({ preset }) => {
+      traffic?.setNight(preset !== 'day');
+      cyclists?.setHour(preset === 'night' ? 23 : 15.5);
+    });
+  }
+  const sounds = isOn('worldSounds') ? new WorldSounds(() => radio.desk, events, (x, z) => SURFACE_CLASSES[world.surfaceAt(x, z)] ?? 'unknown') : null;
+  player.gearing = () => sounds?.gearing() ?? null;
+  // in the free-roam game the garage and the dealer mend, and the mode itself tells the police
+  const crash = createCrash({ scene, camera, root: uiRoot, events, world, player, models, traffic: () => traffic, sounds, ...(game.street ? { options: { repair: false, trouble: false, scale: 0.5, limp: true } } : {}) });
+  if (sounds) useHorn(() => (tram?.driven() ? sounds.pack?.shot('tram_bell', 0.9) : sounds.horn()));
+  const cheats = createCheats({ events, root: uiRoot, player, world, game, save, content }); // after the interface as well
+  sounds?.surround({ events, weather, tiles: () => world.mapTiles, yaw: () => player.cam.yaw, cars: () => traffic });
+  weather.setAudio(() => (sounds?.ambient?.thunders ? null : radio.desk)); // the made thunder only until the recorded one is there
+  game.street?.connect(doorFor(player, cheats, () => traffic, weather, crash, parked));
+  // by the calendar: before the world loads, with a save, and later at nightfall, when nobody sees it
+  const dressTrees = (): void => {
+    const date = isOn('winterTrees') ? game.street?.date() : null;
+    if (date) world.setWinter(bareOn(date));
+  };
+  dressTrees();
+  events.on('game.start', dressTrees);
+  events.on('look.preset', ({ preset }) => preset === 'night' && dressTrees());
+  // the cheat "wischiwaschi" goes through the weathers, at once; with the switch `weather` off it keeps saying that nobody listens
+  if (weather.enabled) {
+    const kinds = (['clear', 'overcast', 'rain', 'storm', 'fog', 'snow'] as const).map((id) => ({ id, name: STATES[id].label }));
+    cheats.extras.connectWeather({ kinds, current: () => weather.getWeather().state, set: (id) => weather.setWeather(id as WeatherState, { now: true }) });
+  }
+
+  /**
+   * How much the world shows per quality setting: metres of fully detailed houses, and the
+   * shares for plants and landmarks (see `World.detail`).
+   */
+  const DETAIL = {
+    low: { houses: 90, trees: 0.55, grass: 0.4, grassReach: 20, landmarks: 0.35, people: 0.6 },
+    medium: { houses: 140, trees: 0.65, grass: 0.65, grassReach: 26, landmarks: 0.5, people: 0.85 },
+    high: { houses: 220, trees: 1, grass: 1, grassReach: 30, landmarks: 1, people: 1.25 },
+  };
+  const headlight = new Headlight(scene);
+  const riverMap = isOn('riverLook') ? new RiverMap(() => player.waters()) : null;
+  const draw = (dt = 1): void => {
+    if (world.night.value !== dark.value) world.setNight(dark.value);
+    const d = DETAIL[look.quality];
+    world.detailRange = d.houses;
+    world.detail = d;
+    world.update(camera.position);
+    if (started) riverMap?.update(camera.position);
+    markets?.update(camera.position, dt);
+    models.figures.nearShare = d.people;
+    models.figures.nearPixels = look.quality === 'high' && !qualityPending ? 1024 : 512;
+    models.figures.beforeDraw(scene, camera);
+    headlight.update(started ? player.driven() : null, lampOn(0.2) > 0.5, dt);
+    camera.updateMatrixWorld();
+    headlight.aim(camera);
+    fireLight.aim(camera);
+    look.render(scene, camera);
+  };
+
+  /** The electronic signs over the motorways follow the weather, and the traffic follows them. */
+  const obey = (g: { id: string; line: number; from: number; to: number }, limit: number | null): void => {
+    const sim = traffic?.motorway?.sim;
+    const line = sim?.net.numbers.get(g.line);
+    if (line !== undefined) sim!.setLimit(g.id, line, g.from, g.to, limit);
+  };
+  let lookedUp = 0;
+  const stepDisplays = (dt: number): void => {
+    if (!world.roadside || (lookedUp -= dt) > 0) return;
+    lookedUp = 2;
+    const signs = world.roadside.displays;
+    if (!signs.onLimit.length) signs.onLimit.push(obey);
+    signs.weather(weather.getWeather());
+    for (const g of signs.list()) obey(g, signs.shown(g).limit); // the traffic's lanes may have come after the signs
+  };
+
+  /** Everything of one picture. */
+  const picture = (dt: number): void => {
+    player.updateInput(dt);
+    if (started && !paused && !held) {
+      acc += dt;
+      let n = 0;
+      while (acc >= FIXED_DT && n < 6) {
+        player.fixedUpdate(FIXED_DT);
+        acc -= FIXED_DT;
+        n++;
+      }
+      if (n === 6) acc = 0; // too slow to keep up: drop time instead of spiralling
+      player.render(acc / FIXED_DT, dt);
+      game.update(dt);
+      crash?.update(dt);
+      sounds?.update(dt, player.soundState());
+      weather.update(dt);
+      stepDisplays(dt);
+      tyres?.update(dt);
+      rotorWind?.update(dt);
+    }
+    if (freeCam) {
+      camera.position.set(...freeCam.pos);
+      camera.lookAt(...freeCam.lookAt);
+    }
+    if (started && !paused && !held) {
+      const date = game.street?.date();
+      if (date) traffic?.setHour(date.hour + date.minute / 60);
+      stepStreet(dt, player.getPosition(), { walkers, signals, traffic, cyclists, patrol: game.police });
+    }
+    signals?.draw(camera.position, dt);
+    traffic?.draw(started && !paused ? dt : 0);
+    if (traffic) crowd?.update(traffic, camera, lampOn(0.2) > 0.5, aboard());
+    cyclists?.draw(started && !paused && !held ? dt : 0);
+    if (ready && qualityPending && !document.hidden) {
+      // measured when the first tiles are in, not while they load (8 s at most)
+      qualityFrom ||= performance.now();
+      const coming = world.stream?.stats();
+      if (!coming || (!coming.coming && !coming.missing) || performance.now() - qualityFrom > 8000) settleQuality();
+    }
+    draw(dt);
+  };
+
+  // What each picture costs, by system (switch `perf`). A new system gets one line here.
+  const perf = isOn('perf') ? new Perf() : null;
+  if (perf) {
+    perf.watchDraws(renderer);
+    events.on('area.ready', () => {
+      perf.watch('player', player, 'updateInput', 'fixedUpdate', 'render');
+      perf.watch('physics step', player.physics, 'step');
+      perf.watch('game', game, 'update');
+      perf.watch('sounds', sounds, 'update');
+      perf.watch('weather', weather, 'update', 'draw');
+      perf.watch('tyre effects', tyres, 'update');
+      perf.watch('rotor wind', rotorWind, 'update');
+      perf.watch('river map', riverMap, 'update');
+      perf.watch('walkers', walkers, 'update');
+      perf.watch('traffic', traffic, 'update', 'draw');
+      perf.watch('cyclists', cyclists, 'update', 'draw');
+      perf.watch('signals', signals, 'update', 'draw');
+      perf.watch('crash', crash, 'update');
+      perf.watch('people', models.figures, 'beforeDraw');
+      perf.watch('world', world, 'update');
+      perf.watch('tile loading', world.stream, 'update');
+      perf.watch('far view', world.overview, 'update');
+      perf.watch('plants', world.vegetation, 'update');
+      perf.watch('furniture', world.props, 'update');
+      perf.watch('barriers', world.barriers, 'update');
+      perf.watch('christmas markets', markets, 'update');
+      perf.watch('street kit', world.dressing, 'update');
+      perf.watch('look', look, 'render');
+      perf.watch('drawing', renderer, 'render');
+    });
+  }
+  const showPerf = perf && perfPanel(perf, uiRoot);
+
+  const frame = (now: number): void => {
+    const dt = Math.min(0.1, (now - last) / 1000);
+    const gap = now - last;
+    last = now;
+    const from = performance.now();
+    picture(dt);
+    perf?.picture(performance.now() - from);
+    showPerf?.(gap);
+    keepSteady(gap);
+    frameMs += (dt * 1000 - frameMs) * 0.05;
+    cpuMs += (performance.now() - now - cpuMs) * 0.05;
+    frames++;
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+
+  // ---- debug hook: lets the automatic play-through drive the game without the mouse
+  const hook = {
+    events,
+    world,
+    player,
+    game,
+    /** The people pack: every figure, and how many are drawn (`stats`). */
+    figures: models.figures,
+    /** People on the pavements (switch `walkers`), or null. */
+    walkers: () => walkers,
+    /** Traffic lights (switch `signals`), or null. */
+    signals: () => signals,
+    /** Moving traffic (switch `traffic`), or null. */
+    traffic: () => traffic,
+    /** Cyclists (switch `cyclists`), or null. */
+    cyclists: () => cyclists,
+    content,
+    save,
+    radio,
+    /** The world's recorded sounds (switch `worldSounds`): what is loaded, what plays. */
+    sounds: () => sounds?.state() ?? null,
+    switches: switchStates,
+    /** Cheats: spawn vehicles, fly, jump … (docs/dev/cheats.md). */
+    cheats,
+    /** The maps: view, way-point and its route, what the radar shows and costs. */
+    map: () => ui.mapState(),
+    isReady: () => ready,
+    scene,
+    camera,
+    /** States, grip, sight, forecast: src/world/weather/index.ts. */
+    weather,
+    /** Smoke, marks and dust of the player's tyres (switch `tyreEffects`), or null. */
+    tyres: () => tyres?.state() ?? null,
+    /** Dust and spray under the player's rotor (switch `rotorWind`), or null. */
+    rotorWind: () => rotorWind?.state() ?? null,
+    isStarted: () => started,
+    /** Tests: stop the real-time simulation; only `advance()` moves game time (a slow machine cannot change the run). */
+    holdTime: (on: boolean) => {
+      held = on;
+      acc = 0;
+    },
+    state: () => ({
+      ready,
+      started,
+      paused,
+      frames,
+      frameMs,
+      cpuMs,
+      renderer: { ...renderer.info.render, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, pixelRatio: renderer.getPixelRatio() },
+      worldStats: world.stats,
+      player: player.debugState(),
+      game: game.debugState(),
+    }),
+    /** Christmas markets (switch `xmas`), or null. */
+    markets,
+    /** Damage, the last blow and pushed cars (switch `crash`), or null. */
+    crash: () => crash?.state() ?? null,
+    /** Electronic signs over the motorways (src/world/motorway/displays.ts): `list()`, `set(id, limit | null | undefined, warning?)`. */
+    displays: () => world.roadside?.displays ?? null,
+    /** Other people's parked cars: `near(x, z, r)`, `take(id)`. */
+    parked,
+    /** What cars have knocked over; null when switched off. */
+    knocks: (): ReturnType<Knocks['state']> | null => null,
+    /** Start without the start screen. */
+    start: (fresh = true) => events.emit('game.start', { fresh }),
+    /** forward/right −1..1, run, jump, handbrake. Pass null to give the keyboard back. */
+    setInput: (v: Parameters<Player['setVirtualInput']>[0]) => player.setVirtualInput(v),
+    /** Any named action (src/core/actions.ts): 'interact', 'decline', 'recover', 'bag', 'menuUp', 'menuDown', 'fire' … */
+    press: (what: ActionName) => player.input.trigger(what),
+    /** Holds an action down or lets it go, e.g. hold('holdBreath', true). */
+    hold: (what: ActionName, down: boolean) => player.input.setVirtualAction(what, down),
+    /**
+     * A simulated controller (standard layout: axes [left x, left y, right x, right y], buttons by
+     * number), read exactly like a real one; null unplugs it. e.g. pad({ axes: [0, -1, 0, 0], buttons: { 0: 1 } })
+     */
+    pad: (p: Parameters<Player['input']['injectPad']>[0]) => player.input.injectPad(p),
+    /** The device used last: 'keyboard' (and mouse) or 'pad'. */
+    device: () => player.input.device,
+    nearestRoad: world.nearestRoad,
+    route: world.route,
+    /** Heading in compass degrees (0 = north, 90 = east). */
+    /** `nearY`: onto the floor nearest to that height (bridge deck, stair) instead of the terrain. */
+    teleport: (x: number, z: number, compassDeg?: number, nearY?: number) => player.teleport(x, z, compassDeg === undefined ? undefined : compassToHeading(compassDeg), nearY),
+    placeCar: (x: number, z: number, compassDeg = 0, nearY?: number) => player.placeCar(x, z, compassToHeading(compassDeg), nearY),
+    setCamera: (o: { compassDeg?: number; pitch?: number; distance?: number; firstPerson?: boolean }) => {
+      if (o.firstPerson !== undefined) player.setFirstPerson(o.firstPerson);
+      if (o.compassDeg !== undefined) player.cam.yaw = compassToHeading(o.compassDeg);
+      if (o.pitch !== undefined) player.cam.pitch = o.pitch;
+      if (o.distance !== undefined) player.cam.distance = o.distance;
+    },
+    /** Run the simulation for some seconds at once, independent of the drawing speed. */
+    advance: (seconds: number) => {
+      if (!started) return;
+      const steps = Math.round(seconds / FIXED_DT);
+      for (let i = 0; i < steps; i++) {
+        if (i % 2 === 0) player.updateInput(FIXED_DT * 2);
+        player.fixedUpdate(FIXED_DT);
+        if (i % 2 === 1) {
+          player.render(1, FIXED_DT * 2);
+          game.update(FIXED_DT * 2);
+          crash?.update(FIXED_DT * 2);
+          if (freeCam) {
+            camera.position.set(...freeCam.pos);
+            camera.lookAt(...freeCam.lookAt);
+          }
+          stepStreet(FIXED_DT * 2, player.getPosition(), { walkers, signals, traffic, cyclists, patrol: game.police });
+          sounds?.update(FIXED_DT * 2, player.soundState());
+          weather.update(FIXED_DT * 2);
+          stepDisplays(FIXED_DT * 2);
+          tyres?.update(FIXED_DT * 2);
+          rotorWind?.update(FIXED_DT * 2);
+        }
+      }
+      player.render(1, FIXED_DT);
+      game.update(FIXED_DT);
+      sounds?.update(FIXED_DT, player.soundState());
+      if (freeCam) {
+        camera.position.set(...freeCam.pos);
+        camera.lookAt(...freeCam.lookAt);
+      }
+      signals?.draw(camera.position, 1);
+      traffic?.draw(FIXED_DT);
+      if (traffic) crowd?.update(traffic, camera, lampOn(0.2) > 0.5, aboard());
+      cyclists?.draw(FIXED_DT);
+      draw();
+    },
+    /** Picture quality: device pixels per CSS pixel (1 = fast, 2 = sharp on a Retina screen). */
+    setPixelRatio: (r: number) => look.setPixelRatio(r),
+    /** Draws `n` pictures back to back and waits for the graphics card each time: ms per picture without any frame-rate cap. */
+    benchRender: (n: number) => look.measure(scene, camera, n),
+    /** The timing of the systems (switch `perf`), or null. */
+    perf,
+    /**
+     * Whole pictures back to back, simulation included, without the frame-rate cap: milliseconds of script,
+     * and until the graphics chip is done, of each one. Real time stands still meanwhile.
+     */
+    benchFrames: (n: number, dt = 1 / 60) => {
+      const gl = renderer.getContext();
+      const px = new Uint8Array(4);
+      const was = held;
+      held = false;
+      const out: { script: number; all: number }[] = [];
+      for (let i = 0; i < n; i++) {
+        const from = performance.now();
+        picture(dt);
+        const script = performance.now() - from;
+        perf?.picture(script);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        out.push({ script, all: performance.now() - from });
+      }
+      held = was;
+      acc = 0;
+      last = performance.now();
+      return out;
+    },
+    /** The look: quality in use, resolution, shadows, what was measured at start. */
+    look: () => look.stats(),
+    crowd,
+    /** Measuring only: the table of world detail per quality level; changes apply with the next picture. */
+    detail: DETAIL,
+    /** Measuring only: single values of the quality level in use, until the next setQuality. */
+    trySpec: (part: Parameters<typeof look.trySpec>[0]) => look.trySpec(part),
+    setQuality: (q: Quality | 'auto') => events.emit('quality.set', { level: q }),
+    setDebugView: (mode: 'final' | 'ao' | 'noao') => look.setDebugView(mode),
+    /** Time of day for the look: 'day' | 'dusk' | 'night'. */
+    setPreset: (p: TimeOfDay) => {
+      look.setPreset(p, 'now');
+      traffic?.setNight(p !== 'day');
+      cyclists?.setHour(p === 'night' ? 23 : 15.5);
+    },
+    /** Fog off for pictures from far above. */
+    setFog: (on: boolean) => look.setFog(on),
+    /** Frame times in ms over the next `seconds` of real time, as drawn on this screen. */
+    measureFrames: (seconds: number) =>
+      new Promise<{ frames: number; meanMs: number; p95Ms: number; maxMs: number }>((resolve) => {
+        const times: number[] = [];
+        let prev = performance.now();
+        const end = prev + seconds * 1000;
+        const tick = (now: number): void => {
+          times.push(now - prev);
+          prev = now;
+          if (now < end) requestAnimationFrame(tick);
+          else {
+            times.shift();
+            times.sort((a, b) => a - b);
+            const mean = times.reduce((a, b) => a + b, 0) / times.length;
+            resolve({ frames: times.length, meanMs: mean, p95Ms: times[Math.floor(times.length * 0.95)] ?? 0, maxMs: times[times.length - 1] ?? 0 });
+          }
+        };
+        requestAnimationFrame(tick);
+      }),
+    /** A free camera for pictures from above; null gives the camera back to the player. */
+    freeCamera: (pos: [number, number, number] | null, lookAt: [number, number, number] = [0, 0, 0]) => {
+      freeCam = pos ? { pos, lookAt } : null;
+      if (freeCam) {
+        camera.position.set(...freeCam.pos);
+        camera.lookAt(...freeCam.lookAt);
+      } else {
+        player.render(1, 0, true);
+      }
+      draw();
+    },
+  };
+  (window as unknown as { __game: typeof hook }).__game = hook;
+
+  // nothing is placed where the player, people and vehicles start (src/world/dressing/)
+  world.keepFree = [...content.places.values()].map((p) => ({ ax: p.x, az: p.z, bx: p.x, bz: p.z, r: 3.5 }));
+  if (markets) world.keepFree.push(...marketGround());
+  if (isOn('camping')) world.keepFree.push(...campGround());
+  try {
+    // a copy of the game without the larger world still starts: the four first tiles
+    if (isOn('fullWorld') && !(await fetch('/world-full/manifest.json').then((r) => r.ok && /json/.test(r.headers.get('content-type') ?? ''), () => false))) {
+      console.warn('world: the larger world is not here, the four first tiles are used');
+      setSwitch('fullWorld', false);
+    }
+    await world.load(isOn('fullWorld') ? '/world-full' : '/world', player);
+    // light things fall over when a car hits them
+    if ((DRESSING.knock && (world.dressing || world.roadside)) || crash) {
+      const made = (knocks = new Knocks(player.physics, (id, p) => crash?.moved(id, p) || markets?.moved(id, p.position, p.rotation) || world.roadside?.moved(id, p.position, p.rotation) || world.dressing?.moveTo(id, p.position, p.rotation)));
+      crash?.attach(made);
+      player.physics.onStep = made;
+      hook.knocks = () => made.state();
+    }
+  } catch (err) {
+    console.error(err);
+    events.emit('load.error', { message: err instanceof Error ? err.message : String(err) });
+  }
+}
+
+void boot();

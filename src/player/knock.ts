@@ -1,0 +1,178 @@
+// Knocking over light street furniture: wheelie bins, litter bins, small signs, bicycles.
+//
+// Until a vehicle comes near they are fixed bodies like every other post and cost nothing. Just before
+// a step in which a car would reach one fast enough, the fixed body is exchanged for a loose one of its
+// real weight; the blow itself, the tumbling and the speed the car loses are then plain physics.
+// What has fallen stays where it lands. No three.js in here.
+import type { ObjectCollision } from '../core/types';
+import { FIXED_DT, G_ALL, G_BARRIER, G_BUILDING, G_CAR, G_GROUND, G_KERB, G_KERB_FACE, G_WALL, type Physics, RAPIER, groups, objectCollider, objectRotation, willMeet } from './physics';
+
+/** So many things may move at once; beyond that the slowest is laid to rest. */
+export const MOST_AWAKE = 30;
+/** Speed from which things that only stand there (no foot in the ground) fall, m/s. */
+const LOOSE_SPEED = 1.5;
+/** A thing that does not come to rest by itself is laid to rest after so many seconds … */
+const LONGEST = 12;
+/** … once it is slower than this, m/s: a car that pushes it along would run into it as into a wall. */
+const CREEPS = 2;
+/** How far ahead of the car's body things come loose, in steps of its movement, and metres beside it. */
+const AHEAD = 2;
+const BESIDE = 0.06;
+const STILL = { x: 0, y: 0, z: 0 };
+
+/**
+ * Loose things belong to the group of the invisible barriers: the body of the car feels them, its
+ * wheels (rays) do not climb them, and nobody on foot is shut in by a fallen bin.
+ */
+const LOOSE = groups(G_BARRIER, G_GROUND | G_KERB | G_KERB_FACE | G_BUILDING | G_WALL | G_CAR);
+
+export interface Pose {
+  position: { x: number; y: number; z: number };
+  rotation: { x: number; y: number; z: number; w: number };
+}
+
+const halves = new WeakMap<RAPIER.Collider, { x: number; y: number; z: number }>();
+/** Half the size of the box round everything solid of a car: a plain box, or hulls cut to the metal (src/vehicles/solids.ts). */
+function solidHalf(car: RAPIER.RigidBody): { x: number; y: number; z: number } {
+  const first = car.collider(0);
+  const box = first.halfExtents();
+  if (box) return box;
+  let half = halves.get(first);
+  if (!half) {
+    half = { x: 0, y: 0, z: 0 };
+    for (let i = 0; i < car.numColliders(); i++) {
+      const c = car.collider(i);
+      const [v, round] = [c.vertices() ?? [], c.roundRadius() ?? 0];
+      for (let k = 0; k + 2 < v.length; k += 3) half = { x: Math.max(half.x, Math.abs(v[k]!) + round), y: Math.max(half.y, Math.abs(v[k + 1]!) + round), z: Math.max(half.z, Math.abs(v[k + 2]!) + round) };
+    }
+    halves.set(first, half);
+  }
+  return half;
+}
+
+export class Knocks {
+  private loose = new Map<string, { body: RAPIER.RigidBody; since: number; tile: string | null; half: RAPIER.Vector | null }>();
+  private time = 0;
+
+  /** Asked for things that otherwise stand fast (lamps, fences): does this one give way? (src/crash/) */
+  heavy: ((o: ObjectCollision, car: RAPIER.RigidBody, speed: number) => boolean) | null = null;
+  /** Just before the blow: this came loose. */
+  fell: ((o: ObjectCollision, car: RAPIER.RigidBody, speed: number) => void) | null = null;
+
+  /** Cars come loose as cars, with a body down to the ground; null = an ordinary thing. */
+  shaped: ((o: ObjectCollision) => ObjectCollision | null) | null = null;
+
+  constructor(
+    private physics: Physics,
+    /** Called after each step for everything that moved. The pose is that of the object's foot. */
+    private moved: (id: string, pose: Pose) => void,
+  ) {}
+
+  /** Ids of all that has been knocked over, and how many of them are moving. */
+  state(): { fallen: string[]; awake: number } {
+    return { fallen: [...this.loose.keys()], awake: [...this.loose.values()].filter((l) => !l.body.isSleeping()).length };
+  }
+
+  before(): void {
+    const cars: RAPIER.RigidBody[] = [];
+    this.physics.world.forEachRigidBody((b) => {
+      if (b.isDynamic() && b.numColliders() > 0 && (b.collider(0).collisionGroups() >>> 16) & G_CAR) cars.push(b);
+    });
+    for (const car of cars) {
+      const v = car.linvel();
+      const speed = Math.hypot(v.x, v.z);
+      if (speed < LOOSE_SPEED) continue;
+      const body = car.collider(0);
+      const half = this.halfOf(car.handle) ?? solidHalf(car);
+      const [p, ahead] = [body.translation(), (AHEAD * FIXED_DT) / 2];
+      // the car's box, drawn out over the way it goes
+      const reach = { x: half.x + BESIDE, y: half.y, z: half.z + speed * ahead + BESIDE };
+      const at = { x: p.x + v.x * ahead, y: p.y, z: p.z + v.z * ahead };
+      for (const o of this.physics.objectsIn(at, body.rotation(), reach)) {
+        const towards = (o.x - p.x) * v.x + (o.z - p.z) * v.z > 0;
+        if (!towards || !(o.light ? speed >= (o.breakSpeed ?? LOOSE_SPEED) : this.heavy?.(o, car, speed))) continue;
+        const solid = this.physics.colliderOf(o.id);
+        if (solid && !this.meets(car, v, solid)) continue;
+        const whole = this.shaped?.(o);
+        this.release(whole ?? o, !!whole);
+        this.fell?.(o, car, speed);
+      }
+    }
+  }
+
+  /** Half the size of a loose car: its solid is no box. */
+  private halfOf(handle: number): RAPIER.Vector | null {
+    for (const l of this.loose.values()) if (l.body.handle === handle) return l.half;
+    return null;
+  }
+
+  /** What a vehicle only just passes stays where it is. */
+  private meets(car: RAPIER.RigidBody, v: RAPIER.Vector, solid: RAPIER.Collider): boolean {
+    for (let i = 0; i < car.numColliders(); i++) if (willMeet(car.collider(i), v, solid, STILL, AHEAD * FIXED_DT)) return true;
+    return false;
+  }
+
+  has(id: string): boolean {
+    return this.loose.has(id);
+  }
+
+  bodyOf(id: string): RAPIER.RigidBody | null {
+    return this.loose.get(id)?.body ?? null;
+  }
+
+  /** Where a loose thing is now (its foot); null when it is not loose. */
+  pose(id: string): Pose | null {
+    const body = this.bodyOf(id);
+    return body && { position: body.translation(), rotation: body.rotation() };
+  }
+
+  /** `forget` took this away. */
+  went: ((id: string) => void) | null = null;
+
+  /** Takes a loose thing away for good. */
+  forget(id: string): void {
+    const l = this.loose.get(id);
+    if (!l) return;
+    this.physics.world.removeRigidBody(l.body);
+    this.loose.delete(id);
+    this.went?.(id);
+  }
+
+  after(): void {
+    this.time += FIXED_DT;
+    const awake: { body: RAPIER.RigidBody; speed: number }[] = [];
+    for (const [id, l] of this.loose) {
+      if (l.body.isSleeping()) {
+        l.since = this.time; // hit again later, it counts from then
+        continue;
+      }
+      const v = l.body.linvel();
+      const speed = Math.hypot(v.x, v.y, v.z);
+      if (this.time - l.since > LONGEST && speed < CREEPS) l.body.sleep();
+      else awake.push({ body: l.body, speed });
+      this.moved(id, { position: l.body.translation(), rotation: l.body.rotation() });
+    }
+    awake.sort((a, b) => a.speed - b.speed);
+    for (const l of awake.slice(0, Math.max(0, awake.length - MOST_AWAKE))) l.body.sleep();
+  }
+
+  /** A tile is dropped: what fell in it goes too. When it comes back, everything stands again. */
+  dropped(tile: string): void {
+    for (const [id, l] of this.loose) {
+      if (l.tile !== tile) continue;
+      this.physics.world.removeRigidBody(l.body);
+      this.loose.delete(id);
+    }
+  }
+
+  /** `car`: it is one, people cannot walk through it and other vehicles are pushed by it. */
+  release(o: ObjectCollision, car = false): RAPIER.RigidBody {
+    const { world } = this.physics;
+    const tile = this.physics.tileOf(o.id);
+    this.physics.removeObject(o.id);
+    const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(o.x, o.y + 0.02, o.z).setRotation(objectRotation(o)).setLinearDamping(0.3).setAngularDamping(0.9).setCcdEnabled(true));
+    world.createCollider(objectCollider(o, null).setMass(o.mass).setFriction(0.6).setRestitution(0.1).setCollisionGroups(car ? groups(G_CAR, G_ALL) : LOOSE), body);
+    this.loose.set(o.id, { body, since: this.time, tile, half: o.shape.kind === 'box' ? { x: o.shape.half[0], y: o.shape.half[1], z: o.shape.half[2] } : null });
+    return body;
+  }
+}

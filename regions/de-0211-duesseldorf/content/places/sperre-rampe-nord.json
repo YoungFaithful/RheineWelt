@@ -1,0 +1,13 @@
+{
+  "id": "sperre-rampe-nord",
+  "name": "Schleife zum Bahnhof",
+  "label": [
+    51.161362,
+    6.879275
+  ],
+  "spawn": [
+    51.161362,
+    6.879275
+  ],
+  "facing": 330
+}

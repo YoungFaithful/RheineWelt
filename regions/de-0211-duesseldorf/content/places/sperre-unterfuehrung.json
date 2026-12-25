@@ -1,0 +1,13 @@
+{
+  "id": "sperre-unterfuehrung",
+  "name": "Unterführung Hildener Straße",
+  "label": [
+    51.160939,
+    6.880388
+  ],
+  "spawn": [
+    51.160939,
+    6.880388
+  ],
+  "facing": 90
+}

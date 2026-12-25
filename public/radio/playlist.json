@@ -1,0 +1,144 @@
+{
+  "stations": [
+    {
+      "id": "boombap",
+      "slot": "TAPE 1",
+      "name": "Boom Bap",
+      "tracks": [
+        {
+          "file": "boombap/robbero-mr-wozzie.mp3",
+          "artist": "Robbero",
+          "title": "Mr. Wozzie",
+          "source": "https://ccmixter.org/files/Robbero/51883",
+          "licence": "CC BY 3.0",
+          "licenceUrl": "https://creativecommons.org/licenses/by/3.0/",
+          "uses": "\"Mysterium\" and \"Nocturnal\" by Doxent Zsigmond (CC BY 3.0)"
+        },
+        {
+          "file": "boombap/robbero-this-beat.mp3",
+          "artist": "Robbero feat. Donnie Ozone",
+          "title": "This Beat",
+          "source": "https://ccmixter.org/files/Robbero/48909",
+          "licence": "CC BY 3.0",
+          "licenceUrl": "https://creativecommons.org/licenses/by/3.0/",
+          "uses": "vocals \"This Beat\" by Donnie Ozone (CC BY 3.0)"
+        },
+        {
+          "file": "boombap/robbero-unknown-things.mp3",
+          "artist": "Robbero",
+          "title": "Unknown Things",
+          "source": "https://ccmixter.org/files/Robbero/53070",
+          "licence": "CC BY 3.0",
+          "licenceUrl": "https://creativecommons.org/licenses/by/3.0/",
+          "uses": "\"Fading Things\" by charlie_charles (CC BY 3.0)"
+        },
+        {
+          "file": "boombap/robbero-spheres.mp3",
+          "artist": "Robbero",
+          "title": "Spheres",
+          "source": "https://ccmixter.org/files/Robbero/43483",
+          "licence": "CC BY 3.0",
+          "licenceUrl": "https://creativecommons.org/licenses/by/3.0/",
+          "uses": "\"Spheres\" by Doxent Zsigmond (CC BY 3.0)"
+        },
+        {
+          "file": "boombap/reiswerk-bounce.mp3",
+          "artist": "Reiswerk feat. Duco",
+          "title": "Bounce",
+          "source": "https://ccmixter.org/files/Reiswerk/53117",
+          "licence": "CC BY 3.0",
+          "licenceUrl": "https://creativecommons.org/licenses/by/3.0/",
+          "uses": "vocals \"Bounce!\" by Duco feat. NorbertSN, Freefade (CC BY 3.0)"
+        },
+        {
+          "file": "boombap/macleod-griphop.mp3",
+          "artist": "Kevin MacLeod",
+          "title": "Griphop",
+          "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100413",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"
+        },
+        {
+          "file": "boombap/macleod-got-funk.mp3",
+          "artist": "Kevin MacLeod",
+          "title": "Got Funk",
+          "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200005",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"
+        }
+      ]
+    },
+    {
+      "id": "feierabend",
+      "slot": "CD-R",
+      "name": "Feierabend",
+      "tracks": [
+        {
+          "file": "feierabend/bff-night-owl.mp3",
+          "artist": "Broke For Free",
+          "title": "Night Owl",
+          "source": "https://archive.org/details/DirectionlessEP",
+          "licence": "CC BY 3.0",
+          "licenceUrl": "https://creativecommons.org/licenses/by/3.0/"
+        },
+        {
+          "file": "feierabend/lfm-chillin-with-a-drink.mp3",
+          "artist": "Loyalty Freak Music",
+          "title": "Chillin' with a drink at the club",
+          "source": "https://loyaltyfreakmusic.com/music/to-chill-and-stay-awake/",
+          "licence": "CC0 1.0",
+          "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+        },
+        {
+          "file": "feierabend/lfm-sunglasses.mp3",
+          "artist": "Loyalty Freak Music",
+          "title": "Sunglasses",
+          "source": "https://loyaltyfreakmusic.com/music/instrumental-rb-beats-to-sing-or-rap-on/",
+          "licence": "CC0 1.0",
+          "licenceUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+        },
+        {
+          "file": "feierabend/robbero-dirtbag.mp3",
+          "artist": "Robbero feat. Brad Sucks",
+          "title": "Dirtbag",
+          "source": "https://ccmixter.org/files/Robbero/59244",
+          "licence": "CC BY 2.5",
+          "licenceUrl": "https://creativecommons.org/licenses/by/2.5/",
+          "uses": "vocals \"Dirtbag\" by Brad Sucks (CC BY 2.5)"
+        },
+        {
+          "file": "feierabend/macleod-semi-funk.mp3",
+          "artist": "Kevin MacLeod",
+          "title": "Semi-Funk",
+          "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100083",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"
+        },
+        {
+          "file": "feierabend/purrplecat-lets-go-shopping.mp3",
+          "artist": "Purrple Cat",
+          "title": "Let's Go Shopping",
+          "source": "https://purrplecat.itch.io/up-all-night",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"
+        },
+        {
+          "file": "feierabend/purrplecat-this-feeling.mp3",
+          "artist": "Purrple Cat",
+          "title": "This Feeling",
+          "source": "https://purrplecat.itch.io/indigo-dreams",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"
+        },
+        {
+          "file": "feierabend/purrplecat-saturday-morning.mp3",
+          "artist": "Purrple Cat",
+          "title": "Saturday Morning",
+          "source": "https://purrplecat.itch.io/indigo-dreams",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"
+        }
+      ]
+    }
+  ]
+}

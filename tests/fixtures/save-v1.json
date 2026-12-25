@@ -1,0 +1,53 @@
+{
+  "note": "Real saves (localStorage suedwaerts.save.v1) written by the game at commit 8f9d0ed, before money existed: in the middle of the first mission, and after it.",
+  "middle": {
+    "game": {
+      "done": [],
+      "active": {
+        "mission": "picknickkorb",
+        "step": 4
+      },
+      "carried": [
+        {
+          "id": "picknickkorb",
+          "name": "Picknickkorb"
+        }
+      ]
+    },
+    "player": {
+      "x": 612.4999980004618,
+      "z": -332.0000007495032,
+      "heading": -3.141592653589793,
+      "mode": "foot",
+      "vehicles": {
+        "auto-1": {
+          "x": 249.9759979248047,
+          "z": -874.9942626953125,
+          "heading": -2.1818584197053803
+        }
+      }
+    }
+  },
+  "done": {
+    "game": {
+      "done": [
+        "picknickkorb"
+      ],
+      "active": null,
+      "carried": []
+    },
+    "player": {
+      "x": 129.30000267700106,
+      "z": -929.5000031235104,
+      "heading": -3.141592653589793,
+      "mode": "foot",
+      "vehicles": {
+        "auto-1": {
+          "x": 249.9207763671875,
+          "z": -874.994384765625,
+          "heading": -2.183013845740897
+        }
+      }
+    }
+  }
+}

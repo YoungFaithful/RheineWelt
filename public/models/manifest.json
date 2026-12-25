@@ -1,0 +1,226 @@
+{
+  "people": {
+    "player": {
+      "file": "people/man_red.near.glb",
+      "far": "people/man_red.far.glb",
+      "clipsFile": "people/clips_m.glb",
+      "scale": 0.94,
+      "speeds": {
+        "walk": 1.4,
+        "run": 4.01,
+        "sprint": 5.84
+      }
+    },
+    "frau-sommerfeld": {
+      "file": "people/woman_senior.near.glb",
+      "far": "people/woman_senior.far.glb",
+      "clipsFile": "people/clips_f.glb",
+      "scale": 0.97,
+      "speeds": {
+        "walk": 1.25,
+        "run": 4.01,
+        "sprint": 5.18
+      }
+    },
+    "polizist-jung": {
+      "file": "people/man_jacket.near.glb",
+      "far": "people/man_jacket.far.glb",
+      "clipsFile": "people/clips_m.glb",
+      "scale": 1.0,
+      "speeds": {
+        "walk": 1.4,
+        "run": 4.01,
+        "sprint": 5.84
+      }
+    },
+    "polizist-aelter": {
+      "file": "people/man_office.near.glb",
+      "far": "people/man_office.far.glb",
+      "clipsFile": "people/clips_m.glb",
+      "scale": 1.0,
+      "speeds": {
+        "walk": 1.4,
+        "run": 4.01,
+        "sprint": 5.84
+      }
+    }
+  },
+  "vehicles": {
+    "car_player": {
+      "file": "vehicles/car_player.near.glb",
+      "wheels": [
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ]
+    },
+    "car_sport": {
+      "file": "vehicles/car_sport.near.glb",
+      "wheels": [
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ]
+    },
+    "car_hatch_a": {
+      "file": "vehicles/car_hatch_a.near.glb",
+      "wheels": [
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "far": "vehicles/car_hatch_a.far.glb"
+    },
+    "car_suv_a": {
+      "file": "vehicles/car_suv_a.near.glb",
+      "wheels": [
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ]
+    },
+    "bicycle_city": {
+      "file": "vehicles/bicycle_city.near.glb",
+      "scale": 0.9
+    },
+    "van_delivery": {
+      "file": "vehicles/van_delivery.near.glb",
+      "wheels": [
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "far": "vehicles/van_delivery.far.glb"
+    },
+    "car_hatch_b": {
+      "file": "vehicles/car_hatch_b.near.glb",
+      "wheels": [
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "far": "vehicles/car_hatch_b.far.glb"
+    },
+    "car_small_b": {
+      "file": "vehicles/car_small_b.near.glb",
+      "wheels": [
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "far": "vehicles/car_small_b.far.glb"
+    },
+    "car_estate_a": {
+      "file": "vehicles/car_estate_a.near.glb",
+      "wheels": [
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "far": "vehicles/car_estate_a.far.glb"
+    },
+    "car_saloon_a": {
+      "file": "vehicles/car_saloon_a.near.glb",
+      "wheels": [
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "far": "vehicles/car_saloon_a.far.glb"
+    },
+    "car_van_a": {
+      "file": "vehicles/car_van_a.near.glb",
+      "wheels": [
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "far": "vehicles/car_van_a.far.glb"
+    },
+    "car_taxi": {
+      "file": "vehicles/car_taxi.near.glb",
+      "wheels": [
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "far": "vehicles/car_taxi.far.glb"
+    },
+    "bus_12m": {
+      "file": "vehicles/bus_12m.near.glb",
+      "wheels": [
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ],
+      "far": "vehicles/bus_12m.far.glb"
+    },
+    "streifenwagen": {
+      "file": "vehicles/car_estate_a.near.glb",
+      "wheels": [
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ]
+    },
+    "car_small_a": {
+      "file": "vehicles/car_small_a.near.glb",
+      "wheels": [
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ]
+    },
+    "car_estate_b": {
+      "file": "vehicles/car_estate_b.near.glb",
+      "wheels": [
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ]
+    },
+    "car_estate_box": {
+      "file": "vehicles/car_estate_box.near.glb",
+      "wheels": [
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ]
+    },
+    "car_suv_b": {
+      "file": "vehicles/car_suv_b.near.glb",
+      "wheels": [
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ]
+    },
+    "default": {
+      "file": "vehicles/car_player.near.glb",
+      "wheels": [
+        "wheel_fl",
+        "wheel_fr",
+        "wheel_rl",
+        "wheel_rr"
+      ]
+    }
+  },
+  "props": {}
+}

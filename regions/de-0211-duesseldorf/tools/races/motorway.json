@@ -1,0 +1,50 @@
+{
+  "//": "What motorway.mjs makes races of. A point is found by what is there, never by a line's number: the carriageway or slip road nearest to x, z that carries `ref` and runs towards `deg` (compass, within 40 degrees), so a new bake of the motorways only needs the tool to run again.",
+  "gateEvery": 750, "gateLeast": 500, "gateMargin": 0.5,
+  "forkClear": 80,
+  "runs": [
+    {
+      "id": "speedtrap-a46-a57", "kind": "speedtrap", "title": "A46 – A57", "rivals": 3, "traffic": "off",
+      "start": {"x": -6150, "z": -4438, "ref": "A 46", "deg": 240, "lane": "right"},
+      "over": [{"x": -7300, "z": -1185, "ref": "A 46", "deg": 231}, {"x": -9100, "z": -1890, "ref": "A 57", "deg": 304}],
+      "finish": {"x": -9500, "z": -2189, "ref": "A 57", "deg": 300}, "runout": 450
+    },
+    {
+      "id": "speedtrap-a57-a46", "kind": "speedtrap", "title": "A57 – A46", "rivals": 3, "traffic": "light",
+      "start": {"x": -9690, "z": -2272, "ref": "A 57", "deg": 116, "lane": "right"},
+      "over": [{"x": -8900, "z": -1500, "ref": "A 57", "deg": 125}, {"x": -7300, "z": -1165, "ref": "A 46", "deg": 52}],
+      "finish": {"x": -6396, "z": -4159, "ref": "A 46", "deg": 25}, "runout": 450
+    },
+    {
+      "id": "sprint-dreieck-neuss-sued", "kind": "sprint", "title": "Dreieck Neuss-Süd", "rivals": 3, "traffic": "off",
+      "start": {"x": -7100, "z": -1342, "ref": "A 46", "deg": 231, "lane": "right"},
+      "over": [],
+      "finish": {"x": -7790, "z": 158, "ref": "A 57", "deg": 142}, "runout": 350
+    }
+  ],
+  "assume": [{"from": [28128, -17021], "to": [28251, -16797], "why": "Kreuz Wuppertal-Nord, slip road from the A46 to the A1 towards Köln"}],
+  "long": [
+    {"id": "sprint-a57-neuss-meerbusch", "kind": "sprint", "title": "A57 Neuss – Meerbusch", "through": [["A 57", "Dreieck Neuss-Süd"], ["A 57", "Neuss-Hafen"], ["A 57", "Kreuz Meerbusch"]]},
+    {"id": "sprint-a57-meerbusch-neuss", "kind": "sprint", "title": "A57 Meerbusch – Neuss", "through": [["A 57", "Kreuz Meerbusch"], ["A 57", "Kreuz Neuss-West"], ["A 57", "Neuss-Hafen"]]},
+    {"id": "sprint-a46-hilden-haan", "kind": "sprint", "title": "A46 Hilden – Haan", "through": [["A 46", "Kreuz Hilden"], ["A 46", "Haan-Ost"]]},
+    {"id": "sprint-a46-haan-wuppertal", "kind": "sprint", "title": "A46 Haan – Wuppertal", "through": [["A 46", "Haan-Ost"], ["A 46", "Kreuz Wuppertal-Nord"]]},
+    {"id": "sprint-a59-richrath-leverkusen", "kind": "sprint", "title": "A59 Richrath – Leverkusen", "through": [["A 59", "Monheim"], ["A 59", "Kreuz Leverkusen-West"]]},
+    {"id": "speedtrap-a44-flughafen", "kind": "speedtrap", "title": "Flughafen", "through": [["A 44", "Kreuz Meerbusch"], ["A 44", "Düsseldorf-Flughafen"], ["A 44", "Ratingen-Ost"]]},
+    {"id": "sprint-a57-dormagen-koeln", "kind": "sprint", "title": "A57 Dormagen – Köln", "through": [["A 57", "Dormagen"], ["A 57", "Kreuz Köln-Nord"]]},
+    {"id": "sprint-a44-velbert", "kind": "sprint", "title": "A44 Velbert", "through": [["A 44", "Dreieck Velbert-Nord"], ["A 44", "Heiligenhaus"]]},
+    {"id": "sprint-a535", "kind": "sprint", "title": "A535 Velbert – Sonnborn", "through": [["A 535", "Velbert"], ["A 535", "Wuppertal-Dornap"]]},
+    {"id": "speedtrap-a3-hilden-leverkusen", "kind": "speedtrap", "title": "A3 Vollgas", "through": [["A 3", "Kreuz Hilden"], ["A 3", "Kreuz Leverkusen"]]},
+    {"id": "sprint-a3-breitscheid-ratingen", "kind": "sprint", "title": "A3 Breitscheid – Ratingen", "through": [["A 3", "Kreuz Breitscheid"], ["A 3", "Kreuz Ratingen-Ost"]]},
+    {"id": "sprint-a1-rheinbruecke", "kind": "sprint", "title": "A1 Leverkusener Brücke", "through": [["A 1", "Kreuz Köln-Nord"], ["A 1", "Kreuz Leverkusen"]]},
+    {"id": "sprint-a1-burscheid-remscheid", "kind": "sprint", "title": "A1 Bergisches Land", "through": [["A 1", "Burscheid"], ["A 1", "Remscheid"]]},
+    {"id": "sprint-a1-remscheid-wuppertal", "kind": "sprint", "title": "A1 Remscheid – Wuppertal", "through": [["A 1", "Remscheid"], ["A 1", "Kreuz Wuppertal-Nord"]]},
+    {"id": "sprint-a46-duesseldorf-wuppertal", "kind": "sprint", "title": "A46 Düsseldorf – Wuppertal", "through": [["A 46", -6396, -4159], ["A 46", "Haan-Ost"], ["A 46", "Kreuz Wuppertal-Nord"]]},
+    {"id": "speedtrap-a3-ganz", "kind": "speedtrap", "title": "A3 von Nord nach Süd", "through": [["A 3", "Kreuz Breitscheid"], ["A 3", "Kreuz Hilden"], ["A 3", "Kreuz Leverkusen"]]},
+    {"id": "circuit-grosser-ring", "kind": "circuit", "title": "Der große Ring", "through": [["A 57", "Kreuz Kaarst"], ["A 44", "Düsseldorf-Flughafen"], ["A 3", "Solingen"], ["A 1", "Köln-Niehl"], ["A 57", "Dormagen"], ["A 57", "Neuss-Hafen"]]},
+    {"id": "circuit-grosser-ring-rueck", "kind": "circuit", "title": "Der große Ring, andersherum", "through": [["A 57", "Kreuz Kaarst"], ["A 57", "Dormagen"], ["A 1", "Köln-Niehl"], ["A 3", "Solingen"], ["A 44", "Düsseldorf-Flughafen"]]},
+    {"id": "circuit-nordring", "kind": "circuit", "title": "Nordring", "through": [["A 57", "Kreuz Kaarst"], ["A 44", "Düsseldorf-Flughafen"], ["A 46", -6109, -4460], ["A 57", "Neuss-Hafen"]]},
+    {"id": "circuit-suedring", "kind": "circuit", "title": "Südring", "through": [["A 57", "Dormagen"], ["A 1", "Köln-Niehl"], ["A 3", "Solingen"], ["A 46", -6109, -4460]]},
+    {"id": "circuit-a59-ring", "kind": "circuit", "title": "A59-Ring", "through": [["A 57", "Dormagen"], ["A 1", "Köln-Niehl"], ["A 59", "Monheim"], ["A 46", -6109, -4460]]},
+    {"id": "circuit-bergischer-ring", "kind": "circuit", "title": "Bergischer Ring", "through": [["A 46", "Haan-Ost"], ["A 1", "Burscheid"], ["A 3", "Solingen"]]}
+  ]
+}

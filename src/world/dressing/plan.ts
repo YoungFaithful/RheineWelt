@@ -1,0 +1,159 @@
+// What stands where in the streets, as plain data: the whole world at once. Pure (no three.js), so the
+// same code runs in the game, in its worker (worker.ts) and in the unit tests.
+import type { GroundAt, KerbLine, ObjectCollision, ParkingRow } from '../../core/types';
+import { RoadIndex, insideRing } from '../lines';
+import { carShape, kitShape, type CarCatalogue, type Decal, type Placed, type StreetCatalogue } from './catalogue';
+import { placeCars, type CarStats } from './place-cars';
+import { placeBicycles, placeKit, shelterOutlines, type KitStats } from './place-kit';
+import { graveBodies, placeGraves } from './place-graves';
+import { placeWeeds, type Weeds } from './place-weeds';
+import { placeGraffiti, type Faces, type Graffito } from './place-graffiti';
+import { quarterOf } from './quarter';
+import type { SignBook } from './sign-facts';
+import { STREET, Site, readDecks, type Area, type Deck, type KeepFree, type SiteTile } from './site';
+import type { SurfaceMap } from './surface-map';
+import { dressingParts, type DressingParts } from './switches';
+
+export interface DressingStats {
+  kit: KitStats;
+  cars: CarStats | null;
+  bicycles: number;
+  decals: number;
+  /** Milliseconds for deciding where everything stands. */
+  placeMs: number;
+  /** With loading by distance: milliseconds for each tile planned so far, in the worker. */
+  tileMs?: Readonly<Record<string, number>>;
+}
+
+/** Everything placed, before anything is drawn. Pure data; the unit tests check this. */
+export interface DressingPlan {
+  objects: Placed[];
+  cars: Placed[];
+  decals: Decal[];
+  hedges: { line: number[]; height: number; tile: string }[];
+  /** Graves in the cemeteries (place-graves.ts, grave-look.ts). */
+  graves: Placed[];
+  /** Weeds of `own`; null = switched off. */
+  weeds: Weeds | null;
+  graffiti: Graffito[];
+  /** Outlines of buildings that are drawn as bus shelters instead. */
+  shelters: number[][];
+  stats: DressingStats;
+}
+
+export interface PlanInput {
+  tiles: SiteTile[];
+  edges: { kerbs: KerbLine[]; parking: ParkingRow[] };
+  surface: SurfaceMap;
+  standAt: GroundAt;
+  keepFree?: KeepFree[];
+  decks?: Deck[];
+  /** Place only what reaches into this square (tile-plan.ts). */
+  area?: Area;
+  /** The tile that is asked for: weeds grow in it alone. */
+  own?: Area;
+  /** Standing faces of bridges, and the landmarks nobody sprays at. */
+  faces?: readonly Faces[];
+  quiet?: readonly { x: number; z: number }[];
+  kit: StreetCatalogue;
+  cars: CarCatalogue;
+  /** Traffic signs (switch `signs`); without them the kit's simple signs stand. */
+  signs?: SignBook | null;
+}
+
+export function planDressing(input: PlanInput, on: DressingParts = dressingParts()): DressingPlan {
+  const t0 = performance.now();
+  const shelters = shelterOutlines(input.tiles);
+  const site = new Site(input.tiles, input.edges.kerbs, input.surface, input.standAt, input.keepFree, new Set(shelters.values()), input.decks, input.area);
+  const plan = placeKit(site, input.kit, shelters, { ...on, signs: input.signs ?? null });
+  const cars = on.parked ? placeCars(site, input.edges.parking, input.cars) : null;
+  const bicycles = on.parked ? placeBicycles(site, plan, input.kit) : [];
+  const objects = [...plan.placed, ...bicycles];
+  const quarter = quarterOf(site, input.tiles);
+  const own = input.own ?? input.area ?? null;
+  const weeds = on.weeds ? placeWeeds(site, input.tiles, objects, input.kit, quarter, own, input.own ? undefined : Infinity) : null;
+  const graffiti = on.graffiti ? placeGraffiti(site, input.tiles, objects, input.kit, quarter, own, input.faces ?? [], input.quiet ?? []) : [];
+  const graves = on.graves === false ? [] : placeGraves(site);
+  return {
+    objects,
+    cars: cars?.placed ?? [],
+    decals: plan.decals,
+    hedges: plan.hedges,
+    graves,
+    weeds,
+    graffiti,
+    shelters: [...shelters.values()],
+    stats: { kit: plan.stats, cars: cars?.stats ?? null, bicycles: bicycles.length, decals: plan.decals.length, placeMs: performance.now() - t0 },
+  };
+}
+
+/** What a car knocks over in the game: bins, bicycles, small signs (phase 3; lamps, fences and signals stand fast). */
+const LIGHT = /^(wheelie-|bin-green|bicycle-|sign-|stop-sign|guidepost|hydrant-sign|bollard-(redwhite|wood))/;
+
+/** One solid body per object, with what a vehicle does to it. */
+export function collisionOf(plan: Pick<DressingPlan, 'objects' | 'cars'> & { graves?: Placed[] }, kit: StreetCatalogue, cars: CarCatalogue): ObjectCollision[] {
+  const out: ObjectCollision[] = graveBodies(plan.graves ?? []);
+  for (const o of plan.objects) {
+    const m = kit.models[o.model]!;
+    const shape = kitShape(m, o.scale ?? 1, o.scaleX ?? 1);
+    if (shape) out.push({ id: o.id, model: o.model, x: o.x, y: o.y, z: o.z, rotation: o.rotation, shape, knock: m.knock, ...(m.breakSpeed ? { breakSpeed: m.breakSpeed } : {}), mass: m.mass, ...(LIGHT.test(o.model) ? { light: true as const } : {}) });
+  }
+  for (const o of plan.cars) {
+    const m = cars.models[o.model]!;
+    out.push({ id: o.id, model: o.model, x: o.x, y: o.y, z: o.z, rotation: o.rotation, pitch: o.pitch ?? 0, roll: o.roll ?? 0, shape: carShape(m, o.model), knock: 'solid', mass: m.mass });
+  }
+  return out;
+}
+
+/** Leaves the triangles out whose middle lies in one of the outlines (or within `margin` of it). */
+export function cutOutlines(vertices: ArrayLike<number>, indices: ArrayLike<number>, rings: readonly number[][], margin = 0.4): Uint32Array {
+  const boxes = rings.map((ring) => {
+    const grown = growRing(ring, margin);
+    return { ring: grown, x0: Math.min(...grown.filter((_, i) => i % 2 === 0)), x1: Math.max(...grown.filter((_, i) => i % 2 === 0)), z0: Math.min(...grown.filter((_, i) => i % 2 === 1)), z1: Math.max(...grown.filter((_, i) => i % 2 === 1)) };
+  });
+  const keep: number[] = [];
+  for (let i = 0; i < indices.length; i += 3) {
+    const [a, b, c] = [indices[i]!, indices[i + 1]!, indices[i + 2]!];
+    const x = (vertices[a * 3]! + vertices[b * 3]! + vertices[c * 3]!) / 3;
+    const z = (vertices[a * 3 + 2]! + vertices[b * 3 + 2]! + vertices[c * 3 + 2]!) / 3;
+    if (!boxes.some((q) => x > q.x0 && x < q.x1 && z > q.z0 && z < q.z1 && insideRing(x, z, q.ring))) keep.push(a, b, c);
+  }
+  return Uint32Array.from(keep);
+}
+function growRing(ring: readonly number[], by: number): number[] {
+  const n = ring.length / 2;
+  let [cx, cz] = [0, 0];
+  for (let i = 0; i < n; i++) [cx, cz] = [cx + ring[i * 2]! / n, cz + ring[i * 2 + 1]! / n];
+  return ring.map((v, i) => {
+    const k = i - (i % 2);
+    const [dx, dz] = [ring[k]! - cx, ring[k + 1]! - cz];
+    return v + ((i % 2 ? dz : dx) / (Math.hypot(dx, dz) || 1)) * by * 1.4;
+  });
+}
+
+/** `planDressing` for a loaded world: reads the bridge decks and keeps a way free from each start place to its street. */
+export function planTown(input: Omit<PlanInput, 'decks'>, crossings: Parameters<typeof readDecks>[0] | null, on: DressingParts): DressingPlan {
+  const roads = input.tiles.flatMap((t) => t.roads);
+  const keepFree = input.keepFree ?? [];
+  const streets = new RoadIndex(roads.filter((r) => STREET.test(r.class)));
+  const ways = keepFree.flatMap((k) => {
+    const n = streets.nearest(k.ax, k.az, 30);
+    return n ? [{ ax: k.ax, az: k.az, bx: n.x, bz: n.z, r: 1.1 }] : [];
+  });
+  return planDressing({ ...input, keepFree: [...keepFree, ...ways], decks: crossings ? readDecks(crossings, roads) : [] }, on);
+}
+
+/** The files that hold what the ground is made of: streets, and the carriageways on bridges; of all tiles or of one. */
+export function surfaceFiles(base: string, manifest: { roads?: { path: string; tiles: string[] }; bridges?: { path: string; tiles: { id: string; model?: unknown }[] } }, tile?: string): string[] {
+  const wanted = (id: string): boolean => tile === undefined || id === tile;
+  return [
+    ...(manifest.roads?.tiles ?? []).filter(wanted).map((id) => `${base}/${manifest.roads!.path}/${id}/roads.glb`),
+    ...(manifest.bridges?.tiles ?? []).filter((t) => t.model && wanted(t.id)).map((t) => `${base}/${manifest.bridges!.path}/${t.id}/bridges.glb`),
+  ];
+}
+
+export const fetchOk = async (url: string): Promise<Response> => {
+  const r = await fetch(url);
+  if (!r.ok || (r.headers.get('content-type') ?? '').includes('text/html')) throw new Error(`${url}: not found`);
+  return r;
+};

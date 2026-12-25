@@ -1,0 +1,44 @@
+# local only
+.DS_Store
+.env
+.env.*
+
+# build and dependencies
+# no slash: also a link to another copy's folder must never be committed
+node_modules
+dist/
+
+# downloaded source data and baked world (large, re-creatable)
+data/raw/
+data/cache/
+/data/world-full
+
+# baked world: unpacked by `pnpm world:get` (tools/world), and the links to it
+# no slash at the end: links must never be committed
+/worlds/
+/public/world
+/public/world-full
+/public/overview
+/public/audio/world
+
+# agent tooling: skills, agents, rules and the shared settings are tracked, everything else (worktrees, local settings) is not
+.claude/*
+!.claude/skills/
+!.claude/agents/
+!.claude/rules/
+!.claude/settings.json
+
+# test output
+test-results/
+playwright-report/
+
+# the owner's private tape: commercial music, this laptop only
+public/radio/private/
+
+# the owner's built copy of the last tagged state (tools/stable.sh)
+.stable/
+# a worktree's own baked world
+.world/
+__pycache__
+# private strings for tools/publish/scan.py
+tools/publish/blocklist.local.txt

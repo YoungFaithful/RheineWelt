@@ -1,0 +1,13 @@
+{
+  "id": "abschlepp-stellplatz",
+  "name": "Abstellplatz für abgeschleppte Wagen",
+  "label": [
+    51.160487,
+    6.878263
+  ],
+  "spawn": [
+    51.160487,
+    6.878263
+  ],
+  "facing": 90
+}

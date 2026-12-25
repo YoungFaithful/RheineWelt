@@ -1,0 +1,21 @@
+{
+  "wins": 3,
+  "levels": [
+    {"name": "Level 1", "tier": 1, "own": 1, "field": ["hatch", "saloon_diesel", "hatch"], "prize": 450, "pace": 15},
+    {"name": "Level 2", "tier": 1, "own": 2, "field": ["mini_retro", "saloon_80s", "roadster", "hatch_turbo"], "prize": 1100, "pace": 20},
+    {"name": "Level 3", "tier": 2, "own": 2, "field": ["hatch_turbo", "muscle_v8", "coupe_v6", "rally_awd"], "prize": 3100, "pace": 22},
+    {"name": "Level 4", "tier": 3, "own": 3, "field": ["coupe_six", "saloon_v8", "gt_track", "wedge_v10"], "guests": ["gt_sixties", "flat_twelve", null, null], "last": "proto_silver", "prize": 5000, "pace": 23}
+  ],
+  "prize": {"kind": {"sprint": 1, "circuit": 1.5, "drift": 1.1, "speedtrap": 1.2, "checkpoint": 1.1, "duel": 1.6}, "perLength": 0.6, "finale": 25000},
+  "motorway": {"from": 3, "most": 50000},
+  "jobs": [1, 2, 4, 6],
+  "score": {
+    "kind": {"sprint": 0, "checkpoint": 0.5, "circuit": 0.8, "speedtrap": 0.8, "drift": 1, "duel": 1.4},
+    "class": {"trunk": 1.2, "primary": 0.6},
+    "size": {"wide": 0, "normal": 0.4, "narrow": 0.9},
+    "perKm": 0.55,
+    "perDifficulty": 0.4,
+    "starTo": 3000,
+    "from": [1.9, 2.75, 3.6]
+  }
+}

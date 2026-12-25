@@ -1,0 +1,10 @@
+{
+  "id": "umhaengetasche",
+  "name": "Umhängetasche",
+  "kind": "gear",
+  "info": "Platz für 25 Pfandflaschen statt 10",
+  "price": 18,
+  "effect": {
+    "emptiesLimit": 25
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "id": "kaffee",
+  "name": "Kaffee",
+  "kind": "consumable",
+  "info": "90 Sekunden lang schneller rennen",
+  "price": 2.2,
+  "effect": {
+    "runFactor": 1.15,
+    "seconds": 90
+  }
+}

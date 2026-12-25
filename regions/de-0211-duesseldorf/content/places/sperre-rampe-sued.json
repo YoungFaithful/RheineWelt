@@ -1,0 +1,13 @@
+{
+  "id": "sperre-rampe-sued",
+  "name": "Auffahrt zur Hochstraße",
+  "label": [
+    51.16027,
+    6.880176
+  ],
+  "spawn": [
+    51.16027,
+    6.880176
+  ],
+  "facing": 225
+}

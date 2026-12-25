@@ -1,0 +1,12 @@
+{
+  "id": "diabolos",
+  "name": "Dose Diabolos",
+  "plural": "Dosen Diabolos",
+  "kind": "consumable",
+  "info": "Kugeln fürs Luftgewehr, reicht für 3 Versuche",
+  "price": 4,
+  "gives": {
+    "item": "diabolos-schuss",
+    "count": 3
+  }
+}

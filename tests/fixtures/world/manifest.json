@@ -1,0 +1,114 @@
+{
+ "version": 3,
+ "origin": {
+  "epsg": 25832,
+  "e": 351000,
+  "n": 5669000
+ },
+ "tileSize": 500,
+ "step": 2,
+ "samples": 251,
+ "bounds": {
+  "x0": 0,
+  "x1": 1000,
+  "z0": -1000,
+  "z1": -500
+ },
+ "tiles": [
+  {
+   "id": "0_-2",
+   "ix": 0,
+   "iz": -2,
+   "x0": 0,
+   "z0": -1000,
+   "minY": 38.36,
+   "maxY": 44.58,
+   "buildings": 222,
+   "tris": 7713,
+   "files": {
+    "height.bin": 252004,
+    "buildings_col.bin": 254888,
+    "data.json": 256704,
+    "trees.bin": 19940,
+    "shrubs.bin": 9204,
+    "furniture.json": 6394
+   },
+   "treeSpecies": [
+    {
+     "name": "Chamaecyparis nootkanensis",
+     "de": "Nutkazypresse"
+    },
+    {
+     "name": "Cryptomeria japonica",
+     "de": "Sicheltanne"
+    },
+    {
+     "name": "Ginkgo biloba",
+     "de": "Fächerblattbaum"
+    },
+    {
+     "name": "Ginkgo biloba",
+     "de": "Ginkgo"
+    },
+    {
+     "name": "Pseudolarix kaempferi",
+     "de": "Goldlärche"
+    },
+    {
+     "name": "Taxus baccata",
+     "de": "Eibe"
+    }
+   ],
+   "counts": {
+    "roads": 299,
+    "water": 19,
+    "barriers": 140,
+    "rails": 2,
+    "areas": 196,
+    "points": 271,
+    "pois": 36,
+    "entrances": 13,
+    "names": 33,
+    "trees": 1246,
+    "shrubs": 1150,
+    "furniture": 50,
+    "raised": 1
+   }
+  },
+  {
+   "id": "1_-2",
+   "ix": 1,
+   "iz": -2,
+   "x0": 500,
+   "z0": -1000,
+   "minY": 37.64,
+   "maxY": 47.08,
+   "buildings": 268,
+   "tris": 12201,
+   "files": {
+    "height.bin": 252004,
+    "buildings_col.bin": 415004,
+    "data.json": 256440,
+    "trees.bin": 13700,
+    "shrubs.bin": 13636,
+    "furniture.json": 7773
+   },
+   "treeSpecies": [],
+   "counts": {
+    "roads": 237,
+    "water": 12,
+    "barriers": 35,
+    "rails": 17,
+    "areas": 97,
+    "points": 236,
+    "pois": 12,
+    "entrances": 64,
+    "names": 25,
+    "trees": 856,
+    "shrubs": 1704,
+    "furniture": 61,
+    "raised": 3
+   }
+  }
+ ]
+}

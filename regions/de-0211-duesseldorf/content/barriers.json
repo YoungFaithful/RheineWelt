@@ -1,0 +1,15 @@
+[
+  {
+    "id": "hof-siedlung",
+    "note": "Tiefer Garten hinter den Häusern südwestlich der Kreuzung: Boden 41,1 m, Straße 42,6 m, steile Ränder.",
+    "points": [[499.5, -690], [518.5, -690], [522, -685.5], [527.5, -681], [527.5, -653], [501, -653], [501, -678], [499.5, -690]]
+  },
+  {
+    "id": "graben-allee",
+    "note": "Graben zwischen Schlosspark und Allee, vom Nordende bis zur Brücke bei z -700. Die Auffahrt bei z -860 bleibt frei.",
+    "points": [
+      [337, -822], [347.5, -822], [347.5, -802], [346.5, -790], [345.5, -740], [345.5, -706],
+      [331.5, -706], [331.5, -740], [333.5, -784], [336, -802], [337, -822]
+    ]
+  }
+]

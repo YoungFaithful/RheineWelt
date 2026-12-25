@@ -1,0 +1,13 @@
+{
+  "id": "versteck-hochstrasse",
+  "name": "Unter der Hochstraße",
+  "label": [
+    51.160835,
+    6.879106
+  ],
+  "spawn": [
+    51.160835,
+    6.879106
+  ],
+  "facing": 0
+}

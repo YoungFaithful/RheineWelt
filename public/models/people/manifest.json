@@ -1,0 +1,1699 @@
+{
+ "frame": "metres, y up, facing -z, origin on the ground between the feet",
+ "binding": "Load a figure and the clips file it names; play the clips with a THREE.AnimationMixer on the figure's scene. No retargeting needed. Set action.timeScale = wantedSpeed / (naturalSpeed * speedScale). See tools/assets/people-viewer/people.js.",
+ "clipFiles": [
+  {
+   "file": "clips_m.glb",
+   "bytes": 1587232,
+   "clips": [
+    {
+     "name": "idle",
+     "seconds": 15.5,
+     "loop": true,
+     "note": "standing, small weight shifts, blinks",
+     "source": "Microsoft Rocketbox, m_idle_neutral_02"
+    },
+    {
+     "name": "walk",
+     "seconds": 1.067,
+     "loop": true,
+     "naturalSpeed": 1.4,
+     "note": "in place; the game moves the figure",
+     "source": "Microsoft Rocketbox, m_walk_neutral"
+    },
+    {
+     "name": "run",
+     "seconds": 0.701,
+     "loop": true,
+     "naturalSpeed": 4.01,
+     "note": "in place; blend of two captured runs to reach 4 m/s",
+     "source": "Microsoft Rocketbox, m_run_neutral and m_run_fast_01"
+    },
+    {
+     "name": "sprint",
+     "seconds": 0.6,
+     "loop": true,
+     "naturalSpeed": 5.84,
+     "note": "in place; play at 5.5 to 6.5 m/s",
+     "source": "Microsoft Rocketbox, m_run_fast_01"
+    },
+    {
+     "name": "idle_look",
+     "seconds": 4.633,
+     "loop": false,
+     "note": "looks around once, starts and ends in idle",
+     "source": "Microsoft Rocketbox, m_idle_look_around_01"
+    },
+    {
+     "name": "idle_shift",
+     "seconds": 11.667,
+     "loop": true,
+     "note": "second standing idle",
+     "source": "Microsoft Rocketbox, m_idle_neutral_01"
+    },
+    {
+     "name": "wait",
+     "seconds": 47.0,
+     "loop": true,
+     "note": "waiting, a little bored; bus stop, balcony",
+     "source": "Microsoft Rocketbox, m_idle_waiting_01"
+    },
+    {
+     "name": "turn_left",
+     "seconds": 1.556,
+     "loop": false,
+     "turn": {
+      "degrees": 90,
+      "from": 0.09,
+      "to": 1.12,
+      "curve": "smoothstep"
+     },
+     "note": "steps for a quarter turn; the game turns the figure, see turn",
+     "source": "Microsoft Rocketbox, m_turn_left_90"
+    },
+    {
+     "name": "turn_right",
+     "seconds": 1.444,
+     "loop": false,
+     "turn": {
+      "degrees": -90,
+      "from": 0.0,
+      "to": 0.92,
+      "curve": "smoothstep"
+     },
+     "note": "steps for a quarter turn; the game turns the figure, see turn",
+     "source": "Microsoft Rocketbox, m_turn_right_90"
+    },
+    {
+     "name": "walk_bag",
+     "seconds": 1.067,
+     "loop": true,
+     "naturalSpeed": 1.4,
+     "note": "one arm hangs with a bag; bag not included",
+     "source": "Microsoft Rocketbox, m_walk_neutral with the arm of m_hold_bag_idle"
+    },
+    {
+     "name": "walk_push",
+     "seconds": 1.067,
+     "loop": true,
+     "naturalSpeed": 1.4,
+     "note": "both hands on a pram or trolley handle; pram not included",
+     "source": "Microsoft Rocketbox, m_walk_neutral, arms posed by this project"
+    },
+    {
+     "name": "talk",
+     "seconds": 35.567,
+     "loop": true,
+     "note": "hand gestures and mouth movement",
+     "source": "Microsoft Rocketbox, m_gestic_talk_neutral_01"
+    },
+    {
+     "name": "listen",
+     "seconds": 3.7,
+     "loop": false,
+     "note": "nods while listening, starts and ends in idle",
+     "source": "Microsoft Rocketbox, m_gestic_listen_accept_01"
+    },
+    {
+     "name": "wave",
+     "seconds": 2.833,
+     "loop": false,
+     "note": "greeting, starts and ends in idle",
+     "source": "Microsoft Rocketbox, m_wave_01"
+    },
+    {
+     "name": "sit",
+     "seconds": 12.7,
+     "loop": true,
+     "note": "on a chair or bench",
+     "source": "Microsoft Rocketbox, m_sit_chair_breathe_01"
+    },
+    {
+     "name": "drive",
+     "seconds": 12.7,
+     "loop": true,
+     "note": "seated, both hands on a steering wheel",
+     "source": "Microsoft Rocketbox, m_sit_chair_breathe_01, arms and seat posture posed by this project"
+    },
+    {
+     "name": "enter_car",
+     "seconds": 2.733,
+     "loop": false,
+     "note": "from standing at the open left door to the first frame of drive; origin is that of drive",
+     "source": "Microsoft Rocketbox, m_sit_down_chair_right, blended into drive"
+    },
+    {
+     "name": "exit_car",
+     "seconds": 2.111,
+     "loop": false,
+     "note": "from drive to standing outside the left door; origin is that of drive",
+     "source": "Microsoft Rocketbox, m_sit_stand_up_chair_left, blended out of drive"
+    },
+    {
+     "name": "use",
+     "seconds": 2.467,
+     "loop": false,
+     "note": "one-hand use: door, button, handing over",
+     "source": "Mesh2Motion interact (CC0)"
+    },
+    {
+     "name": "throw",
+     "seconds": 1.833,
+     "loop": false,
+     "note": "one-hand throw",
+     "source": "Mesh2Motion throw-ball (CC0)"
+    },
+    {
+     "name": "jump",
+     "seconds": 1.3,
+     "loop": false,
+     "note": "crouch, legs drawn up, landing; stays at ground level, the game adds the height",
+     "source": "Mesh2Motion jump-2 (CC0)"
+    },
+    {
+     "name": "pickup",
+     "seconds": 2.333,
+     "loop": false,
+     "note": "picks something up from the ground",
+     "source": "Mesh2Motion pick-up (CC0)"
+    }
+   ]
+  },
+  {
+   "file": "clips_f.glb",
+   "bytes": 1561788,
+   "clips": [
+    {
+     "name": "idle",
+     "seconds": 11.233,
+     "loop": true,
+     "note": "standing, small weight shifts, blinks",
+     "source": "Microsoft Rocketbox, f_idle_neutral_02"
+    },
+    {
+     "name": "walk",
+     "seconds": 1.233,
+     "loop": true,
+     "naturalSpeed": 1.25,
+     "note": "in place; the game moves the figure",
+     "source": "Microsoft Rocketbox, f_walk_neutral"
+    },
+    {
+     "name": "run",
+     "seconds": 0.767,
+     "loop": true,
+     "naturalSpeed": 4.01,
+     "note": "in place; blend of two captured runs to reach 4 m/s",
+     "source": "Microsoft Rocketbox, f_run_neutral and f_run_fast_01"
+    },
+    {
+     "name": "sprint",
+     "seconds": 0.7,
+     "loop": true,
+     "naturalSpeed": 5.18,
+     "note": "in place; play at 5.5 to 6.5 m/s",
+     "source": "Microsoft Rocketbox, f_run_fast_01"
+    },
+    {
+     "name": "idle_look",
+     "seconds": 4.467,
+     "loop": false,
+     "note": "looks around once, starts and ends in idle",
+     "source": "Microsoft Rocketbox, f_idle_look_around_01"
+    },
+    {
+     "name": "idle_shift",
+     "seconds": 15.533,
+     "loop": true,
+     "note": "second standing idle",
+     "source": "Microsoft Rocketbox, f_idle_neutral_01"
+    },
+    {
+     "name": "wait",
+     "seconds": 47.5,
+     "loop": true,
+     "note": "waiting, a little bored; bus stop, balcony",
+     "source": "Microsoft Rocketbox, f_idle_waiting_01"
+    },
+    {
+     "name": "turn_left",
+     "seconds": 1.556,
+     "loop": false,
+     "turn": {
+      "degrees": 90,
+      "from": 0.12,
+      "to": 1.4,
+      "curve": "smoothstep"
+     },
+     "note": "steps for a quarter turn; the game turns the figure, see turn",
+     "source": "Microsoft Rocketbox, f_turn_left_90"
+    },
+    {
+     "name": "turn_right",
+     "seconds": 1.556,
+     "loop": false,
+     "turn": {
+      "degrees": -90,
+      "from": 0.06,
+      "to": 1.28,
+      "curve": "smoothstep"
+     },
+     "note": "steps for a quarter turn; the game turns the figure, see turn",
+     "source": "Microsoft Rocketbox, f_turn_right_90"
+    },
+    {
+     "name": "walk_bag",
+     "seconds": 1.233,
+     "loop": true,
+     "naturalSpeed": 1.25,
+     "note": "one arm hangs with a bag; bag not included",
+     "source": "Microsoft Rocketbox, f_walk_neutral with the arm of f_hold_bag_idle"
+    },
+    {
+     "name": "walk_push",
+     "seconds": 1.233,
+     "loop": true,
+     "naturalSpeed": 1.25,
+     "note": "both hands on a pram or trolley handle; pram not included",
+     "source": "Microsoft Rocketbox, f_walk_neutral, arms posed by this project"
+    },
+    {
+     "name": "talk",
+     "seconds": 27.333,
+     "loop": true,
+     "note": "hand gestures and mouth movement",
+     "source": "Microsoft Rocketbox, f_gestic_talk_neutral_01"
+    },
+    {
+     "name": "listen",
+     "seconds": 2.033,
+     "loop": false,
+     "note": "nods while listening, starts and ends in idle",
+     "source": "Microsoft Rocketbox, f_gestic_listen_accept_01"
+    },
+    {
+     "name": "wave",
+     "seconds": 5.533,
+     "loop": false,
+     "note": "greeting, starts and ends in idle",
+     "source": "Microsoft Rocketbox, f_wave_01"
+    },
+    {
+     "name": "sit",
+     "seconds": 19.2,
+     "loop": true,
+     "note": "on a chair or bench",
+     "source": "Microsoft Rocketbox, f_sit_chair_breathe_01"
+    },
+    {
+     "name": "drive",
+     "seconds": 19.2,
+     "loop": true,
+     "note": "seated, both hands on a steering wheel",
+     "source": "Microsoft Rocketbox, f_sit_chair_breathe_01, arms and seat posture posed by this project"
+    },
+    {
+     "name": "enter_car",
+     "seconds": 2.667,
+     "loop": false,
+     "note": "from standing at the open left door to the first frame of drive; origin is that of drive",
+     "source": "Microsoft Rocketbox, f_sit_down_chair_right, blended into drive"
+    },
+    {
+     "name": "exit_car",
+     "seconds": 3.111,
+     "loop": false,
+     "note": "from drive to standing outside the left door; origin is that of drive",
+     "source": "Microsoft Rocketbox, f_sit_stand_up_chair_left, blended out of drive"
+    },
+    {
+     "name": "use",
+     "seconds": 2.467,
+     "loop": false,
+     "note": "one-hand use: door, button, handing over",
+     "source": "Mesh2Motion interact (CC0)"
+    },
+    {
+     "name": "throw",
+     "seconds": 1.833,
+     "loop": false,
+     "note": "one-hand throw",
+     "source": "Mesh2Motion throw-ball (CC0)"
+    },
+    {
+     "name": "jump",
+     "seconds": 1.3,
+     "loop": false,
+     "note": "crouch, legs drawn up, landing; stays at ground level, the game adds the height",
+     "source": "Mesh2Motion jump-2 (CC0)"
+    },
+    {
+     "name": "pickup",
+     "seconds": 2.333,
+     "loop": false,
+     "note": "picks something up from the ground",
+     "source": "Mesh2Motion pick-up (CC0)"
+    }
+   ]
+  },
+  {
+   "file": "clips_extra.glb",
+   "bytes": 493712,
+   "extends": [
+    "clips_m.glb",
+    "clips_f.glb"
+   ],
+   "note": "more clips for every figure, whichever of the two files it names",
+   "clips": [
+    {
+     "name": "aim_rifle",
+     "seconds": 6.0,
+     "loop": true,
+     "rifle": {
+      "butt": [
+       0.085,
+       1.525,
+       -0.1
+      ],
+      "length": 1.05,
+      "gripAt": 0.31,
+      "foreEndAt": 0.6,
+      "note": "metres in the figure's frame for the 1.80 m reference; multiply by speedScale. The barrel points along -z. Best: fasten the rifle to the joint R_Hand and aim it at L_Hand every frame, then the sway is included"
+     },
+     "note": "standing, long air rifle at the right shoulder, slight breathing sway; rifle not included",
+     "source": "posed by this project on Microsoft Rocketbox, m_idle_neutral_02 "
+    },
+    {
+     "name": "aim_rifle_kneel",
+     "seconds": 6.0,
+     "loop": true,
+     "rifle": {
+      "butt": [
+       0.085,
+       1.1,
+       -0.07
+      ],
+      "length": 1.05,
+      "gripAt": 0.31,
+      "foreEndAt": 0.6,
+      "note": "metres in the figure's frame for the 1.80 m reference; multiply by speedScale. The barrel points along -z. Best: fasten the rifle to the joint R_Hand and aim it at L_Hand every frame, then the sway is included"
+     },
+     "note": "the same on one knee, for a window sill",
+     "source": "posed by this project on Microsoft Rocketbox, m_idle_neutral_02 and Mesh2Motion kneel (CC0)"
+    },
+    {
+     "name": "throw_snowball",
+     "seconds": 1.333,
+     "loop": false,
+     "release": 0.43,
+     "note": "hard overarm throw with the right hand; the ball leaves R_Hand at `release` seconds",
+     "source": "Mesh2Motion spear-throw (CC0)"
+    },
+    {
+     "name": "crouch_idle",
+     "seconds": 6.867,
+     "loop": true,
+     "note": "squatting low, looks around",
+     "source": "Microsoft Rocketbox, m_crouch_idle"
+    },
+    {
+     "name": "crouch_walk",
+     "seconds": 2.467,
+     "loop": true,
+     "naturalSpeed": 0.55,
+     "note": "in place; deep duck walk",
+     "source": "Mesh2Motion crouch-walk (CC0), head raised by this project"
+    },
+    {
+     "name": "hang_on",
+     "seconds": 6.0,
+     "loop": true,
+     "rail": {
+      "height": 1.74,
+      "ahead": 0.36,
+      "gripHalfWidth": 0.17
+     },
+     "note": "both hands on a rail above the head, knees bent, balances the sway of the tram",
+     "source": "posed by this project on Microsoft Rocketbox, m_idle_neutral_02 "
+    },
+    {
+     "name": "shove",
+     "seconds": 1.4,
+     "loop": false,
+     "contact": 0.42,
+     "note": "steps in and pushes with both hands; hits at `contact` seconds, about 0.75 m ahead",
+     "source": "posed by this project on Microsoft Rocketbox, m_idle_neutral_02 "
+    },
+    {
+     "name": "stagger_fall",
+     "seconds": 2.033,
+     "loop": false,
+     "note": "staggers backwards, sits down hard and ends on the back",
+     "source": "Mesh2Motion death-d (CC0)"
+    },
+    {
+     "name": "get_up",
+     "seconds": 1.533,
+     "loop": false,
+     "endOffset": [
+      0.0,
+      0.0,
+      0.21
+     ],
+     "note": "from the last frame of stagger_fall to standing; afterwards move the figure by endOffset (its own frame, times speedScale) while fading to idle",
+     "source": "Mesh2Motion laytoidle (CC0)"
+    },
+    {
+     "name": "lean_wall",
+     "seconds": 6.0,
+     "loop": true,
+     "wall": {
+      "behind": 0.25,
+      "note": "metres from the origin to the wall behind the figure (+z), times speedScale"
+     },
+     "note": "back and one sole against a wall, arms folded",
+     "source": "posed by this project on Microsoft Rocketbox, m_idle_neutral_02 and Mesh2Motion idle-foldarms (CC0)"
+    },
+    {
+     "name": "sit_ground",
+     "seconds": 2.967,
+     "loop": true,
+     "note": "on the ground, leaning back on the hands",
+     "source": "Mesh2Motion sit-ground-idle (CC0)"
+    }
+   ]
+  }
+ ],
+ "driving": {
+  "hipHeight": 0.3,
+  "reclineDegrees": 14,
+  "wheelCentre": [
+   0,
+   0.64,
+   -0.36
+  ],
+  "wheelRadius": 0.185,
+  "wheelTiltDegrees": 25,
+  "ankles": {
+   "L": [
+    -0.13,
+    0.11,
+    -0.63
+   ],
+   "R": [
+    0.1,
+    0.11,
+    -0.66
+   ]
+  },
+  "note": "metres from the car-floor point below the driver's hips, which is the origin of drive, enter_car and exit_car; forward is -z"
+ },
+ "pram": {
+  "handleHeight": 1.02,
+  "handleAhead": 0.44,
+  "gripHalfWidth": 0.17,
+  "note": "metres; hands of walk_push for the reference figure"
+ },
+ "figures": [
+  {
+   "id": "player",
+   "description": "Man around 30, dark brown hoodie, dark jeans, black trainers. Neutral player character.",
+   "role": "player",
+   "clips": "clips_m.glb",
+   "heightMetres": 1.805,
+   "speedScale": 1.0,
+   "lod": {
+    "near": {
+     "file": "player.near.glb",
+     "bytes": 608288,
+     "triangles": 7120,
+     "drawCalls": 2
+    },
+    "far": {
+     "file": "player.far.glb",
+     "bytes": 112704,
+     "triangles": 2500,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Male_Adult_20"
+  },
+  {
+   "id": "man_jacket",
+   "description": "Man around 40, grey wool jacket over a rust shirt, blue jeans, brown shoes.",
+   "role": "townsperson",
+   "clips": "clips_m.glb",
+   "heightMetres": 1.82,
+   "speedScale": 1.0,
+   "lod": {
+    "near": {
+     "file": "man_jacket.near.glb",
+     "bytes": 790276,
+     "triangles": 7588,
+     "drawCalls": 3
+    },
+    "far": {
+     "file": "man_jacket.far.glb",
+     "bytes": 131404,
+     "triangles": 2499,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Male_Adult_07"
+  },
+  {
+   "id": "man_denim",
+   "description": "Black man around 30, denim jacket, white T-shirt, light jeans, white trainers.",
+   "role": "townsperson",
+   "clips": "clips_m.glb",
+   "heightMetres": 1.806,
+   "speedScale": 1.0,
+   "lod": {
+    "near": {
+     "file": "man_denim.near.glb",
+     "bytes": 704240,
+     "triangles": 6722,
+     "drawCalls": 2
+    },
+    "far": {
+     "file": "man_denim.far.glb",
+     "bytes": 131300,
+     "triangles": 2499,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Male_Adult_12"
+  },
+  {
+   "id": "man_senior",
+   "description": "Man in his sixties, grey hair, checked tweed jacket, dark trousers.",
+   "role": "townsperson",
+   "clips": "clips_m.glb",
+   "heightMetres": 1.806,
+   "speedScale": 1.0,
+   "lod": {
+    "near": {
+     "file": "man_senior.near.glb",
+     "bytes": 1228000,
+     "triangles": 7200,
+     "drawCalls": 3
+    },
+    "far": {
+     "file": "man_senior.far.glb",
+     "bytes": 166728,
+     "triangles": 2500,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Male_Adult_03"
+  },
+  {
+   "id": "man_worker",
+   "description": "Building worker, orange high-visibility vest, blue overalls, orange helmet.",
+   "role": "worker",
+   "clips": "clips_m.glb",
+   "heightMetres": 1.838,
+   "speedScale": 1.0,
+   "lod": {
+    "near": {
+     "file": "man_worker.near.glb",
+     "bytes": 646204,
+     "triangles": 8058,
+     "drawCalls": 3
+    },
+    "far": {
+     "file": "man_worker.far.glb",
+     "bytes": 126888,
+     "triangles": 2499,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Construction_Male_07"
+  },
+  {
+   "id": "woman_leather",
+   "description": "Woman around 30, short blonde hair, brown leather jacket, khaki trousers, boots.",
+   "role": "townsperson",
+   "clips": "clips_f.glb",
+   "heightMetres": 1.762,
+   "speedScale": 1.0387,
+   "lod": {
+    "near": {
+     "file": "woman_leather.near.glb",
+     "bytes": 951944,
+     "triangles": 9284,
+     "drawCalls": 3
+    },
+    "far": {
+     "file": "woman_leather.far.glb",
+     "bytes": 160532,
+     "triangles": 2500,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Female_Adult_04"
+  },
+  {
+   "id": "woman_coat",
+   "description": "Woman around 40, long grey-brown knitted coat, blouse, dark trousers, flat shoes.",
+   "role": "townsperson",
+   "clips": "clips_f.glb",
+   "heightMetres": 1.735,
+   "speedScale": 1.0387,
+   "lod": {
+    "near": {
+     "file": "woman_coat.near.glb",
+     "bytes": 988608,
+     "triangles": 9032,
+     "drawCalls": 3
+    },
+    "far": {
+     "file": "woman_coat.far.glb",
+     "bytes": 146904,
+     "triangles": 2500,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Female_Adult_09"
+  },
+  {
+   "id": "woman_dress",
+   "description": "Woman around 30, dark curly hair tied back, brown knitted dress with belt, boots.",
+   "role": "townsperson",
+   "clips": "clips_f.glb",
+   "heightMetres": 1.736,
+   "speedScale": 1.0387,
+   "lod": {
+    "near": {
+     "file": "woman_dress.near.glb",
+     "bytes": 962960,
+     "triangles": 8896,
+     "drawCalls": 3
+    },
+    "far": {
+     "file": "woman_dress.far.glb",
+     "bytes": 144308,
+     "triangles": 2500,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Female_Adult_11"
+  },
+  {
+   "id": "woman_senior",
+   "description": "Woman in her late fifties, glasses, dark red blazer, dark trousers.",
+   "role": "townsperson",
+   "clips": "clips_f.glb",
+   "heightMetres": 1.729,
+   "speedScale": 1.0387,
+   "lod": {
+    "near": {
+     "file": "woman_senior.near.glb",
+     "bytes": 1304804,
+     "triangles": 8640,
+     "drawCalls": 4
+    },
+    "far": {
+     "file": "woman_senior.far.glb",
+     "bytes": 169648,
+     "triangles": 2499,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Business_Female_02"
+  },
+  {
+   "id": "woman_sport",
+   "description": "Woman around 30, dark ponytail, grey sports top, navy training trousers, trainers.",
+   "role": "townsperson",
+   "clips": "clips_f.glb",
+   "heightMetres": 1.733,
+   "speedScale": 1.0387,
+   "lod": {
+    "near": {
+     "file": "woman_sport.near.glb",
+     "bytes": 867544,
+     "triangles": 8580,
+     "drawCalls": 3
+    },
+    "far": {
+     "file": "woman_sport.far.glb",
+     "bytes": 136224,
+     "triangles": 2500,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Sports_Female_02"
+  },
+  {
+   "id": "man_sweater",
+   "description": "Man around 30, beige knitted jumper, dark trousers, brown shoes.",
+   "role": "townsperson",
+   "clips": "clips_m.glb",
+   "heightMetres": 1.822,
+   "speedScale": 1.0,
+   "lod": {
+    "near": {
+     "file": "man_sweater.near.glb",
+     "bytes": 797344,
+     "triangles": 7312,
+     "drawCalls": 3
+    },
+    "far": {
+     "file": "man_sweater.far.glb",
+     "bytes": 139064,
+     "triangles": 2500,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Male_Adult_02"
+  },
+  {
+   "id": "man_vest",
+   "description": "Man in his fifties, grey beard, sand-coloured waistcoat over a green jumper, brown trousers.",
+   "role": "townsperson",
+   "clips": "clips_m.glb",
+   "heightMetres": 1.812,
+   "speedScale": 1.0,
+   "lod": {
+    "near": {
+     "file": "man_vest.near.glb",
+     "bytes": 991500,
+     "triangles": 7836,
+     "drawCalls": 3
+    },
+    "far": {
+     "file": "man_vest.far.glb",
+     "bytes": 146008,
+     "triangles": 2499,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Male_Adult_05"
+  },
+  {
+   "id": "man_red",
+   "description": "Man in his twenties, red long-sleeved shirt, jeans, trainers.",
+   "role": "townsperson",
+   "clips": "clips_m.glb",
+   "heightMetres": 1.831,
+   "speedScale": 1.0,
+   "lod": {
+    "near": {
+     "file": "man_red.near.glb",
+     "bytes": 1046072,
+     "triangles": 7456,
+     "drawCalls": 3
+    },
+    "far": {
+     "file": "man_red.far.glb",
+     "bytes": 152440,
+     "triangles": 2499,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Male_Adult_06"
+  },
+  {
+   "id": "man_argyle",
+   "description": "Man in his fifties, thinning hair, diamond-pattern jumper, jeans.",
+   "role": "townsperson",
+   "clips": "clips_m.glb",
+   "heightMetres": 1.805,
+   "speedScale": 1.0,
+   "lod": {
+    "near": {
+     "file": "man_argyle.near.glb",
+     "bytes": 671576,
+     "triangles": 6710,
+     "drawCalls": 2
+    },
+    "far": {
+     "file": "man_argyle.far.glb",
+     "bytes": 120568,
+     "triangles": 2499,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Male_Adult_13"
+  },
+  {
+   "id": "man_office",
+   "description": "Bald man in his fifties, white shirt and tie, jeans.",
+   "role": "townsperson",
+   "clips": "clips_m.glb",
+   "heightMetres": 1.795,
+   "speedScale": 1.0,
+   "lod": {
+    "near": {
+     "file": "man_office.near.glb",
+     "bytes": 617900,
+     "triangles": 6722,
+     "drawCalls": 2
+    },
+    "far": {
+     "file": "man_office.far.glb",
+     "bytes": 119872,
+     "triangles": 2500,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Business_Male_07"
+  },
+  {
+   "id": "woman_pink",
+   "description": "Woman in her twenties, blonde ponytail, pink shirt, jeans.",
+   "role": "townsperson",
+   "clips": "clips_f.glb",
+   "heightMetres": 1.739,
+   "speedScale": 1.0387,
+   "lod": {
+    "near": {
+     "file": "woman_pink.near.glb",
+     "bytes": 931372,
+     "triangles": 8732,
+     "drawCalls": 3
+    },
+    "far": {
+     "file": "woman_pink.far.glb",
+     "bytes": 151904,
+     "triangles": 2500,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Female_Adult_01"
+  },
+  {
+   "id": "woman_blazer",
+   "description": "Woman around 30, short dark hair, pale pink blazer, jeans.",
+   "role": "townsperson",
+   "clips": "clips_f.glb",
+   "heightMetres": 1.736,
+   "speedScale": 1.0387,
+   "lod": {
+    "near": {
+     "file": "woman_blazer.near.glb",
+     "bytes": 953376,
+     "triangles": 8288,
+     "drawCalls": 3
+    },
+    "far": {
+     "file": "woman_blazer.far.glb",
+     "bytes": 159220,
+     "triangles": 2500,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Female_Adult_05"
+  },
+  {
+   "id": "woman_headscarf",
+   "description": "Woman around 30, white headscarf, long olive dress over trousers.",
+   "role": "townsperson",
+   "clips": "clips_f.glb",
+   "heightMetres": 1.735,
+   "speedScale": 1.0387,
+   "lod": {
+    "near": {
+     "file": "woman_headscarf.near.glb",
+     "bytes": 706812,
+     "triangles": 6992,
+     "drawCalls": 3
+    },
+    "far": {
+     "file": "woman_headscarf.far.glb",
+     "bytes": 139796,
+     "triangles": 2500,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Female_Adult_06"
+  },
+  {
+   "id": "woman_cardigan",
+   "description": "Woman around 40, short brown hair, grey wrap cardigan, dark jeans, boots.",
+   "role": "townsperson",
+   "clips": "clips_f.glb",
+   "heightMetres": 1.739,
+   "speedScale": 1.0387,
+   "lod": {
+    "near": {
+     "file": "woman_cardigan.near.glb",
+     "bytes": 1297704,
+     "triangles": 8724,
+     "drawCalls": 3
+    },
+    "far": {
+     "file": "woman_cardigan.far.glb",
+     "bytes": 158696,
+     "triangles": 2498,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Female_Adult_14"
+  },
+  {
+   "id": "woman_skirt",
+   "description": "Woman around 30, long red-brown hair, blue shirt, dark skirt, boots.",
+   "role": "townsperson",
+   "clips": "clips_f.glb",
+   "heightMetres": 1.739,
+   "speedScale": 1.0387,
+   "lod": {
+    "near": {
+     "file": "woman_skirt.near.glb",
+     "bytes": 961600,
+     "triangles": 9832,
+     "drawCalls": 3
+    },
+    "far": {
+     "file": "woman_skirt.far.glb",
+     "bytes": 155532,
+     "triangles": 2500,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Female_Adult_15"
+  },
+  {
+   "id": "teen_player",
+   "description": "The player ('du'), sixteen, short dark-brown hair with a fringe. Winter: dark navy hoodie with white cords, wide dark-blue jeans, black skate shoes.",
+   "role": "player",
+   "clips": "clips_m.glb",
+   "heightMetres": 1.729,
+   "speedScale": 0.9513,
+   "lod": {
+    "near": {
+     "file": "teen_player.near.glb",
+     "bytes": 553460,
+     "triangles": 7120,
+     "drawCalls": 2
+    },
+    "far": {
+     "file": "teen_player.far.glb",
+     "bytes": 110616,
+     "triangles": 2499,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Male_Adult_20 (head), Male_Adult_20 (body), Male_Child_01 (face shape and skin); changed by this project",
+   "age": "teen",
+   "years": 16,
+   "character": "teen_player",
+   "outfit": "winter",
+   "contacts": {
+    "aim_rifle": {
+     "rifle": {
+      "butt": [
+       0.067,
+       1.44,
+       -0.078
+      ],
+      "length": 1.05
+     }
+    },
+    "aim_rifle_kneel": {
+     "rifle": {
+      "butt": [
+       0.069,
+       1.036,
+       -0.039
+      ],
+      "length": 1.05
+     }
+    },
+    "hang_on": {
+     "rail": {
+      "height": 1.647,
+      "ahead": 0.34
+     }
+    },
+    "lean_wall": {
+     "wall": {
+      "behind": 0.275
+     }
+    }
+   }
+  },
+  {
+   "id": "teen_player_summer",
+   "description": "The player ('du'), sixteen, short dark-brown hair with a fringe. Summer: dark T-shirt with an orange ring print, wide mid-blue jeans, black skate shoes.",
+   "role": "player",
+   "clips": "clips_m.glb",
+   "heightMetres": 1.729,
+   "speedScale": 0.9514,
+   "lod": {
+    "near": {
+     "file": "teen_player_summer.near.glb",
+     "bytes": 536736,
+     "triangles": 7150,
+     "drawCalls": 2
+    },
+    "far": {
+     "file": "teen_player_summer.far.glb",
+     "bytes": 115464,
+     "triangles": 2499,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Male_Adult_20 (head), Male_Adult_16 (body), Male_Child_01 (face shape and skin); changed by this project",
+   "age": "teen",
+   "years": 16,
+   "character": "teen_player",
+   "outfit": "summer",
+   "contacts": {
+    "aim_rifle": {
+     "rifle": {
+      "butt": [
+       0.067,
+       1.44,
+       -0.078
+      ],
+      "length": 1.05
+     }
+    },
+    "aim_rifle_kneel": {
+     "rifle": {
+      "butt": [
+       0.069,
+       1.036,
+       -0.039
+      ],
+      "length": 1.05
+     }
+    },
+    "hang_on": {
+     "rail": {
+      "height": 1.647,
+      "ahead": 0.34
+     }
+    },
+    "lean_wall": {
+     "wall": {
+      "behind": 0.232
+     }
+    }
+   }
+  },
+  {
+   "id": "teen_mo",
+   "description": "Mo, sixteen, big curly hair, never tired. Winter: olive bomber jacket with a grey hood over an orange shirt, wide sand cargo trousers, white trainers.",
+   "role": "clique",
+   "clips": "clips_m.glb",
+   "heightMetres": 1.82,
+   "speedScale": 0.9803,
+   "lod": {
+    "near": {
+     "file": "teen_mo.near.glb",
+     "bytes": 1059128,
+     "triangles": 8684,
+     "drawCalls": 3
+    },
+    "far": {
+     "file": "teen_mo.far.glb",
+     "bytes": 151088,
+     "triangles": 2500,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Male_Adult_04 (head), Male_Adult_04 (body), Male_Child_02 (face shape and skin); changed by this project",
+   "age": "teen",
+   "years": 16,
+   "character": "teen_mo",
+   "outfit": "winter",
+   "contacts": {
+    "aim_rifle": {
+     "rifle": {
+      "butt": [
+       0.066,
+       1.47,
+       -0.082
+      ],
+      "length": 1.05
+     }
+    },
+    "aim_rifle_kneel": {
+     "rifle": {
+      "butt": [
+       0.068,
+       1.054,
+       -0.037
+      ],
+      "length": 1.05
+     }
+    },
+    "hang_on": {
+     "rail": {
+      "height": 1.677,
+      "ahead": 0.339
+     }
+    },
+    "lean_wall": {
+     "wall": {
+      "behind": 0.251
+     }
+    }
+   }
+  },
+  {
+   "id": "teen_mo_summer",
+   "description": "Mo, sixteen, big curly hair, never tired. Summer: loose orange basketball vest with number 40, long dark shorts with an orange hem, white canvas shoes.",
+   "role": "clique",
+   "clips": "clips_m.glb",
+   "heightMetres": 1.82,
+   "speedScale": 0.9802,
+   "lod": {
+    "near": {
+     "file": "teen_mo_summer.near.glb",
+     "bytes": 915688,
+     "triangles": 8486,
+     "drawCalls": 3
+    },
+    "far": {
+     "file": "teen_mo_summer.far.glb",
+     "bytes": 133916,
+     "triangles": 2499,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Male_Adult_04 (head), Sports_Male_04 + Male_Adult_01 (body), Male_Child_02 (face shape and skin); changed by this project",
+   "age": "teen",
+   "years": 16,
+   "character": "teen_mo",
+   "outfit": "summer",
+   "contacts": {
+    "aim_rifle": {
+     "rifle": {
+      "butt": [
+       0.066,
+       1.469,
+       -0.082
+      ],
+      "length": 1.05
+     }
+    },
+    "aim_rifle_kneel": {
+     "rifle": {
+      "butt": [
+       0.068,
+       1.053,
+       -0.037
+      ],
+      "length": 1.05
+     }
+    },
+    "hang_on": {
+     "rail": {
+      "height": 1.677,
+      "ahead": 0.339
+     }
+    },
+    "lean_wall": {
+     "wall": {
+      "behind": 0.227
+     }
+    }
+   }
+  },
+  {
+   "id": "teen_schulle",
+   "description": "Schulle, sixteen, tall and solid, short blond hair, always hungry. Winter: short red puffer jacket, black tracksuit trousers, navy knitted hat.",
+   "role": "clique",
+   "clips": "clips_m.glb",
+   "heightMetres": 1.776,
+   "speedScale": 0.9678,
+   "lod": {
+    "near": {
+     "file": "teen_schulle.near.glb",
+     "bytes": 671804,
+     "triangles": 9903,
+     "drawCalls": 3
+    },
+    "far": {
+     "file": "teen_schulle.far.glb",
+     "bytes": 117676,
+     "triangles": 2499,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Male_Adult_16 (head), Male_Adult_10 (body), Male_Child_01 (face shape and skin); changed by this project",
+   "age": "teen",
+   "years": 16,
+   "character": "teen_schulle",
+   "outfit": "winter",
+   "contacts": {
+    "aim_rifle": {
+     "rifle": {
+      "butt": [
+       0.077,
+       1.474,
+       -0.079
+      ],
+      "length": 1.05
+     }
+    },
+    "aim_rifle_kneel": {
+     "rifle": {
+      "butt": [
+       0.08,
+       1.063,
+       -0.046
+      ],
+      "length": 1.05
+     }
+    },
+    "hang_on": {
+     "rail": {
+      "height": 1.682,
+      "ahead": 0.342
+     }
+    },
+    "lean_wall": {
+     "wall": {
+      "behind": 0.295
+     }
+    }
+   }
+  },
+  {
+   "id": "teen_schulle_summer",
+   "description": "Schulle, sixteen, tall and solid, short blond hair, always hungry. Summer: red and white striped polo shirt, long grey-green shorts, red cap.",
+   "role": "clique",
+   "clips": "clips_m.glb",
+   "heightMetres": 1.775,
+   "speedScale": 0.9685,
+   "lod": {
+    "near": {
+     "file": "teen_schulle_summer.near.glb",
+     "bytes": 612684,
+     "triangles": 7529,
+     "drawCalls": 3
+    },
+    "far": {
+     "file": "teen_schulle_summer.far.glb",
+     "bytes": 132444,
+     "triangles": 2499,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Male_Adult_16 (head), Male_Adult_01 (body), Male_Child_01 (face shape and skin); changed by this project",
+   "age": "teen",
+   "years": 16,
+   "character": "teen_schulle",
+   "outfit": "summer",
+   "contacts": {
+    "aim_rifle": {
+     "rifle": {
+      "butt": [
+       0.077,
+       1.475,
+       -0.08
+      ],
+      "length": 1.05
+     }
+    },
+    "aim_rifle_kneel": {
+     "rifle": {
+      "butt": [
+       0.08,
+       1.064,
+       -0.047
+      ],
+      "length": 1.05
+     }
+    },
+    "hang_on": {
+     "rail": {
+      "height": 1.683,
+      "ahead": 0.342
+     }
+    },
+    "lean_wall": {
+     "wall": {
+      "behind": 0.26
+     }
+    }
+   }
+  },
+  {
+   "id": "teen_fips",
+   "description": "Fips, fifteen, small and thin, shaggy brown hair, glasses, afraid of everything. Winter: yellow and navy hooded jacket, blue jeans, pale trainers, glasses, dark green backpack.",
+   "role": "clique",
+   "clips": "clips_m.glb",
+   "heightMetres": 1.644,
+   "speedScale": 0.8839,
+   "lod": {
+    "near": {
+     "file": "teen_fips.near.glb",
+     "bytes": 1004260,
+     "triangles": 8137,
+     "drawCalls": 4
+    },
+    "far": {
+     "file": "teen_fips.far.glb",
+     "bytes": 149952,
+     "triangles": 2499,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Male_Adult_01 (head), Male_Adult_17 (body), Male_Child_01 (face shape and skin); changed by this project",
+   "age": "teen",
+   "years": 15,
+   "character": "teen_fips",
+   "outfit": "winter",
+   "contacts": {
+    "aim_rifle": {
+     "rifle": {
+      "butt": [
+       0.055,
+       1.346,
+       -0.059
+      ],
+      "length": 1.05
+     }
+    },
+    "aim_rifle_kneel": {
+     "rifle": {
+      "butt": [
+       0.057,
+       0.971,
+       -0.021
+      ],
+      "length": 1.05
+     }
+    },
+    "hang_on": {
+     "rail": {
+      "height": 1.541,
+      "ahead": 0.324
+     }
+    },
+    "lean_wall": {
+     "wall": {
+      "behind": 0.247
+     }
+    }
+   }
+  },
+  {
+   "id": "teen_fips_summer",
+   "description": "Fips, fifteen, small and thin, shaggy brown hair, glasses, afraid of everything. Summer: yellow T-shirt with a pixel rocket, light trousers, glasses, dark green backpack.",
+   "role": "clique",
+   "clips": "clips_m.glb",
+   "heightMetres": 1.644,
+   "speedScale": 0.8834,
+   "lod": {
+    "near": {
+     "file": "teen_fips_summer.near.glb",
+     "bytes": 962084,
+     "triangles": 8071,
+     "drawCalls": 4
+    },
+    "far": {
+     "file": "teen_fips_summer.far.glb",
+     "bytes": 144808,
+     "triangles": 2500,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Male_Adult_01 (head), Male_Adult_09 (body), Male_Child_01 (face shape and skin); changed by this project",
+   "age": "teen",
+   "years": 15,
+   "character": "teen_fips",
+   "outfit": "summer",
+   "contacts": {
+    "aim_rifle": {
+     "rifle": {
+      "butt": [
+       0.055,
+       1.346,
+       -0.059
+      ],
+      "length": 1.05
+     }
+    },
+    "aim_rifle_kneel": {
+     "rifle": {
+      "butt": [
+       0.057,
+       0.971,
+       -0.021
+      ],
+      "length": 1.05
+     }
+    },
+    "hang_on": {
+     "rail": {
+      "height": 1.54,
+      "ahead": 0.324
+     }
+    },
+    "lean_wall": {
+     "wall": {
+      "behind": 0.214
+     }
+    }
+   }
+  },
+  {
+   "id": "teen_kira",
+   "description": "Kira, seventeen, long dark hair, drives better than everyone. Winter: shiny light-blue blouson with navy cuffs, dark jeans, black skate shoes.",
+   "role": "clique",
+   "clips": "clips_f.glb",
+   "heightMetres": 1.67,
+   "speedScale": 0.9925,
+   "lod": {
+    "near": {
+     "file": "teen_kira.near.glb",
+     "bytes": 1022100,
+     "triangles": 8802,
+     "drawCalls": 3
+    },
+    "far": {
+     "file": "teen_kira.far.glb",
+     "bytes": 146428,
+     "triangles": 2499,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Female_Adult_08 (head), Female_Adult_04 + Female_Adult_08 + Female_Adult_12 (body), Female_Child_01 (face shape and skin); changed by this project",
+   "age": "teen",
+   "years": 17,
+   "character": "teen_kira",
+   "outfit": "winter",
+   "contacts": {
+    "aim_rifle": {
+     "rifle": {
+      "butt": [
+       0.039,
+       1.398,
+       -0.019
+      ],
+      "length": 1.05
+     }
+    },
+    "aim_rifle_kneel": {
+     "rifle": {
+      "butt": [
+       0.057,
+       0.979,
+       0.054
+      ],
+      "length": 1.05
+     }
+    },
+    "hang_on": {
+     "rail": {
+      "height": 1.582,
+      "ahead": 0.278
+     }
+    },
+    "lean_wall": {
+     "wall": {
+      "behind": 0.282
+     }
+    }
+   }
+  },
+  {
+   "id": "teen_kira_summer",
+   "description": "Kira, seventeen, long dark hair, drives better than everyone. Summer: white T-shirt with a light-blue band, light jeans, flat shoes.",
+   "role": "clique",
+   "clips": "clips_f.glb",
+   "heightMetres": 1.67,
+   "speedScale": 0.9928,
+   "lod": {
+    "near": {
+     "file": "teen_kira_summer.near.glb",
+     "bytes": 914820,
+     "triangles": 8746,
+     "drawCalls": 3
+    },
+    "far": {
+     "file": "teen_kira_summer.far.glb",
+     "bytes": 138660,
+     "triangles": 2500,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Female_Adult_08 (head), Female_Adult_17 (body), Female_Child_01 (face shape and skin); changed by this project",
+   "age": "teen",
+   "years": 17,
+   "character": "teen_kira",
+   "outfit": "summer",
+   "contacts": {
+    "aim_rifle": {
+     "rifle": {
+      "butt": [
+       0.039,
+       1.398,
+       -0.019
+      ],
+      "length": 1.05
+     }
+    },
+    "aim_rifle_kneel": {
+     "rifle": {
+      "butt": [
+       0.057,
+       0.979,
+       0.054
+      ],
+      "length": 1.05
+     }
+    },
+    "hang_on": {
+     "rail": {
+      "height": 1.582,
+      "ahead": 0.278
+     }
+    },
+    "lean_wall": {
+     "wall": {
+      "behind": 0.23
+     }
+    }
+   }
+  },
+  {
+   "id": "teen_juno",
+   "description": "Juno, seventeen, dyed red hair with a fringe and a ponytail, keeps 'das Buch' in her bag. Winter: black hooded jacket with violet, denim shorts over striped tights, skate shoes, olive shoulder bag.",
+   "role": "clique",
+   "clips": "clips_f.glb",
+   "heightMetres": 1.621,
+   "speedScale": 0.9566,
+   "lod": {
+    "near": {
+     "file": "teen_juno.near.glb",
+     "bytes": 924988,
+     "triangles": 9446,
+     "drawCalls": 4
+    },
+    "far": {
+     "file": "teen_juno.far.glb",
+     "bytes": 139124,
+     "triangles": 2499,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Female_Adult_12 (head), Female_Adult_12 (body), Female_Child_01 (face shape and skin); changed by this project",
+   "age": "teen",
+   "years": 17,
+   "character": "teen_juno",
+   "outfit": "winter",
+   "contacts": {
+    "aim_rifle": {
+     "rifle": {
+      "butt": [
+       0.037,
+       1.358,
+       -0.015
+      ],
+      "length": 1.05
+     }
+    },
+    "aim_rifle_kneel": {
+     "rifle": {
+      "butt": [
+       0.055,
+       0.954,
+       0.053
+      ],
+      "length": 1.05
+     }
+    },
+    "hang_on": {
+     "rail": {
+      "height": 1.54,
+      "ahead": 0.277
+     }
+    },
+    "lean_wall": {
+     "wall": {
+      "behind": 0.266
+     }
+    }
+   }
+  },
+  {
+   "id": "teen_juno_summer",
+   "description": "Juno, seventeen, dyed red hair with a fringe and a ponytail, keeps 'das Buch' in her bag. Summer: black T-shirt with a violet moon print, denim shorts with checked turn-ups, black skate shoes, olive shoulder bag.",
+   "role": "clique",
+   "clips": "clips_f.glb",
+   "heightMetres": 1.621,
+   "speedScale": 0.9566,
+   "lod": {
+    "near": {
+     "file": "teen_juno_summer.near.glb",
+     "bytes": 903564,
+     "triangles": 9428,
+     "drawCalls": 4
+    },
+    "far": {
+     "file": "teen_juno_summer.far.glb",
+     "bytes": 137420,
+     "triangles": 2499,
+     "drawCalls": 1
+    }
+   },
+   "source": "Microsoft Rocketbox Female_Adult_12 (head), Female_Adult_08 + Female_Adult_12 (body), Female_Child_01 (face shape and skin); changed by this project",
+   "age": "teen",
+   "years": 17,
+   "character": "teen_juno",
+   "outfit": "summer",
+   "contacts": {
+    "aim_rifle": {
+     "rifle": {
+      "butt": [
+       0.037,
+       1.358,
+       -0.015
+      ],
+      "length": 1.05
+     }
+    },
+    "aim_rifle_kneel": {
+     "rifle": {
+      "butt": [
+       0.055,
+       0.954,
+       0.053
+      ],
+      "length": 1.05
+     }
+    },
+    "hang_on": {
+     "rail": {
+      "height": 1.54,
+      "ahead": 0.277
+     }
+    },
+    "lean_wall": {
+     "wall": {
+      "behind": 0.225
+     }
+    }
+   }
+  }
+ ]
+}

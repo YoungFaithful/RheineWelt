@@ -1,0 +1,12 @@
+{
+  "id": "broetchen",
+  "name": "Brötchen",
+  "plural": "Brötchen",
+  "kind": "consumable",
+  "info": "30 Sekunden lang ein kleiner Schub",
+  "price": 0.6,
+  "effect": {
+    "runFactor": 1.05,
+    "seconds": 30
+  }
+}

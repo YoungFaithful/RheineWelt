@@ -1,0 +1,12 @@
+{
+  "about": "What the public sound part leaves out of the owner's sound pack, read by pack.py. `replace`: these sounds stay in the list under their own name but play the files (with revs and loop points) of another sound; their own files are left out, because the licence of their recordings is not confirmed. `drop`: sounds that no code asks for any more (the jingles of the removed missions). `leaveOut`: files that are not for players.",
+  "replace": {
+    "engine_large_petrol_idle": "engine_small_petrol_idle",
+    "engine_large_petrol_low": "engine_small_petrol_low",
+    "engine_large_petrol_mid": "engine_small_petrol_mid",
+    "engine_large_petrol_high": "engine_small_petrol_high",
+    "engine_large_petrol_start": "engine_small_petrol_start"
+  },
+  "drop": ["mission_start", "mission_done", "mission_failed"],
+  "leaveOut": ["listen.html", "INTEGRATION.md"]
+}

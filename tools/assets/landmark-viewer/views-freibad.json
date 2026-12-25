@@ -1,0 +1,21 @@
+[
+{"name": "f_lawn_tower", "at": [742.5, 43.2, -688.5], "look": [724, 43.0, -702], "fov": 62, "sun": [215, 45], "state": "summer", "figure": [735.2, -695.2]},
+{"name": "f_lanes", "at": [735.5, 43.6, -711.5], "look": [700, 41.5, -692], "fov": 66, "sun": [215, 48], "state": "summer", "figure": [733.4, -716.0]},
+{"name": "f_slide", "at": [676.5, 43.4, -712.5], "look": [662, 42.4, -694], "fov": 64, "sun": [250, 45], "state": "summer", "figure": [673.5, -694.2]},
+{"name": "f_kiosk", "at": [701.5, 43.2, -697.0], "look": [708.0, 42.7, -688.5], "fov": 70, "sun": [300, 40], "state": "summer", "figure": [705.0, -691.0]},
+{"name": "f_splash", "at": [698.0, 43.6, -651.5], "look": [712, 42.0, -662], "fov": 70, "sun": [170, 45], "state": "summer", "figure": [703.6, -657.8]},
+{"name": "f_tower_close", "at": [734.6, 43.3, -703.6], "look": [728.4, 43.2, -698.5], "fov": 70, "sun": [120, 45], "state": "summer", "figure": [732.2, -697.6]},
+{"name": "f_pumphouse", "at": [738.5, 43.4, -599.0], "look": [728.0, 42.9, -591.0], "fov": 62, "sun": [80, 40], "state": "summer", "figure": [731.8, -595.8]},
+{"name": "f_climb_school", "at": [662.5, 44.6, -646.0], "look": [672, 43.2, -649.5], "fov": 66, "sun": [215, 45], "state": "summer", "figure": [667.4, -647.8]},
+{"name": "f_gate_south", "at": [738.4, 43.3, -581.5], "look": [733.8, 42.6, -589.5], "fov": 66, "sun": [200, 45], "state": "summer", "figure": [736.8, -586.6]},
+{"name": "f_turnstile", "at": [703.0, 44.6, -754.0], "look": [696.2, 43.8, -760.8], "fov": 60, "sun": [150, 45], "state": "summer", "figure": [698.6, -756.6]},
+{"name": "f_winter", "at": [747, 43.2, -683], "look": [724, 43.0, -702], "fov": 62, "sun": [200, 16], "state": "winter", "figure": [737.5, -693.6]},
+{"name": "f_winter_west", "at": [650.8, 43.5, -716.5], "look": [676, 41.6, -704], "fov": 68, "sun": [200, 18], "state": "winter", "figure": [653.0, -713.4]},
+{"name": "f_night_fence", "at": [820.5, 43.6, -651.2], "look": [770, 41.5, -676], "fov": 60, "sun": [215, 45], "state": "summer", "night": 0.85, "lit": true, "figure": [817.4, -653.6]},
+{"name": "f_night_school", "at": [667.2, 45.3, -647.0], "look": [700, 41.0, -688], "fov": 66, "sun": [215, 45], "state": "summer", "night": 0.85, "lit": true},
+{"name": "f_night_pool", "at": [744, 43.3, -692], "look": [715, 42.2, -704], "fov": 66, "sun": [215, 45], "state": "summer", "night": 0.85, "lit": true, "figure": [737.5, -697.6]},
+{"name": "f_night_dark", "at": [744, 43.3, -692], "look": [715, 42.2, -704], "fov": 66, "sun": [215, 45], "state": "summer", "night": 0.85, "figure": [737.5, -697.6]},
+{"name": "f_above", "at": [770, 105, -600], "look": [706, 42, -678], "fov": 52, "sun": [230, 45], "state": "summer"},
+{"name": "f_plan", "at": [712, 330, -671.99], "look": [712, 41, -672], "fov": 27.0, "size": [1600, 1400], "sun": [245, 28], "state": "winter", "mark": "near"},
+{"name": "f_far", "at": [770, 105, -600], "look": [706, 42, -678], "fov": 52, "sun": [230, 45], "state": "winter", "mark": "far"}
+]

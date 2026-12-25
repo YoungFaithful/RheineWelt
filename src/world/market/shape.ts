@@ -1,0 +1,116 @@
+// Collects the triangles of a whole market in one list: position, normal, place in the picture (look.ts), colour, and
+// how strongly a point shines at night. One market is one mesh with one material.
+import * as THREE from 'three';
+
+export type Rgb = readonly [number, number, number];
+/** A rectangle of the picture: u0, v0, u1, v1. */
+export type Rect = readonly [number, number, number, number];
+
+export const rgb = (hex: number): Rgb => {
+  const c = new THREE.Color(hex);
+  return [c.r, c.g, c.b];
+};
+/** Strongest light a point can have. */
+export const GLOW_MOST = 8;
+
+type V = readonly [number, number, number];
+
+export class Shape {
+  private p: number[] = [];
+  private n: number[] = [];
+  private uv: number[] = [];
+  private c: number[] = [];
+  private g: number[] = [];
+  /** Everything added from now on is placed by this. */
+  readonly at = new THREE.Matrix4();
+  private v = new THREE.Vector3();
+  private a = new THREE.Vector3();
+  private b = new THREE.Vector3();
+
+  constructor(private white: Rect) {}
+
+  get points(): number {
+    return this.p.length / 3;
+  }
+
+  place(x: number, y: number, z: number, heading = 0): this {
+    this.at.makeRotationY(heading).setPosition(x, y, z);
+    return this;
+  }
+
+  /** A triangle, seen from the side its corners run round anticlockwise. */
+  tri(a: V, b: V, c: V, colour: Rgb | readonly Rgb[], glow: number | readonly number[] = 0, uv?: readonly number[]): void {
+    this.a.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    this.b.set(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
+    const n = this.a.cross(this.b).normalize().transformDirection(this.at);
+    const own = Array.isArray(colour[0]);
+    [a, b, c].forEach((q, i) => {
+      this.v.set(q[0], q[1], q[2]).applyMatrix4(this.at);
+      this.p.push(this.v.x, this.v.y, this.v.z);
+      this.n.push(n.x, n.y, n.z);
+      const w = this.white;
+      if (uv) this.uv.push(uv[i * 2]!, uv[i * 2 + 1]!);
+      else this.uv.push((w[0] + w[2]) / 2, (w[1] + w[3]) / 2);
+      const k = (own ? colour[i] : colour) as Rgb;
+      this.c.push(k[0], k[1], k[2]);
+      this.g.push(typeof glow === 'number' ? glow : glow[i]!);
+    });
+  }
+
+  /** Four corners, anticlockwise from the lower left one; `rect` = its part of the picture. */
+  quad(a: V, b: V, c: V, d: V, colour: Rgb, glow: number | readonly number[] = 0, rect: Rect = this.white): void {
+    const g = typeof glow === 'number' ? [glow, glow, glow, glow] : glow;
+    const plain = rect === this.white;
+    const [u0, v0, u1, v1] = rect;
+    this.tri(a, b, c, colour, [g[0]!, g[1]!, g[2]!], plain ? undefined : [u0, v0, u1, v0, u1, v1]);
+    this.tri(a, c, d, colour, [g[0]!, g[2]!, g[3]!], plain ? undefined : [u0, v0, u1, v1, u0, v1]);
+  }
+
+  /** A box from its middle and full sizes. */
+  box(x: number, y: number, z: number, w: number, h: number, d: number, colour: Rgb, glow = 0, rect?: Rect): void {
+    const [x0, x1, y0, y1, z0, z1] = [x - w / 2, x + w / 2, y - h / 2, y + h / 2, z - d / 2, z + d / 2];
+    this.quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], colour, glow, rect);
+    this.quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], colour, glow, rect);
+    this.quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], colour, glow, rect);
+    this.quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], colour, glow, rect);
+    this.quad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], colour, glow);
+    this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], colour, glow);
+  }
+
+  /** A round body: radii at heights, from below to above. `colour` per section if a list. */
+  turned(x: number, z: number, rings: readonly (readonly [number, number])[], sides: number, colour: Rgb | ((section: number, side: number) => Rgb), glow = 0): void {
+    const at = (i: number, k: number): V => {
+      const t = (k / sides) * 2 * Math.PI;
+      const [r, y] = rings[i]!;
+      return [x + Math.sin(t) * r, y, z + Math.cos(t) * r];
+    };
+    for (let i = 0; i + 1 < rings.length; i++) {
+      for (let k = 0; k < sides; k++) {
+        const col = typeof colour === 'function' ? colour(i, k) : colour;
+        if (rings[i]![0] > 0) this.tri(at(i, k), at(i, k + 1), at(i + 1, k + 1), col, glow);
+        if (rings[i + 1]![0] > 0) this.tri(at(i, k), at(i + 1, k + 1), at(i + 1, k), col, glow);
+      }
+    }
+  }
+
+  /** A bulb; the larger ones are seen from close by and rounder. */
+  drop(x: number, y: number, z: number, r: number, colour: Rgb, glow: number): void {
+    this.turned(x, z, r < 0.04 ? [[0, y - r], [r, y], [0, y + r]] : [[0, y - r], [r * 0.9, y - r * 0.4], [r * 0.9, y + r * 0.4], [0, y + r]], r < 0.04 ? 4 : 5, colour, glow);
+  }
+
+  /** A round ball. */
+  ball(x: number, y: number, z: number, r: number, colour: Rgb, glow: number): void {
+    this.turned(x, z, [[0, y - r], [r * 0.75, y - r * 0.66], [r, y], [r * 0.75, y + r * 0.66], [0, y + r]], 8, colour, glow);
+  }
+
+  geometry(): THREE.BufferGeometry {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(this.n, (v) => Math.round(v * 127)), 3, true));
+    g.setAttribute('uv', new THREE.BufferAttribute(Uint16Array.from(this.uv, (v) => Math.round(Math.min(1, Math.max(0, v)) * 65535)), 2, true));
+    g.setAttribute('color', new THREE.BufferAttribute(Uint16Array.from(this.c, (v) => Math.round(Math.min(1, v) * 65535)), 3, true));
+    g.setAttribute('aGlow', new THREE.BufferAttribute(Uint16Array.from(this.g, (v) => Math.round((Math.min(GLOW_MOST, v) / GLOW_MOST) * 65535)), 1, true));
+    g.computeBoundingSphere();
+    return g;
+  }
+}

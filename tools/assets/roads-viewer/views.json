@@ -1,0 +1,16 @@
+[
+  {"name": "street-residential", "x": 604.5, "z": -400, "compass": 181, "cars": true, "figure": [598.4, -388]},
+  {"name": "junction-signals", "x": 306, "z": -238, "compass": 35, "pitch": -7, "eye": 1.8},
+  {"name": "junction-zebra", "x": 460.5, "z": -971, "compass": 0, "pitch": -9},
+  {"name": "tram-avenue", "x": 615, "z": -872, "compass": 95, "pitch": -8},
+  {"name": "tram-crossing", "x": 600, "z": -898, "compass": 350, "pitch": -9},
+  {"name": "driveway", "x": 604, "z": -396, "compass": 235, "pitch": -14, "figure": [597.6, -393.5]},
+  {"name": "park-path", "x": 99, "z": -134, "compass": 290, "pitch": -9},
+  {"name": "kerb-close", "x": 601.6, "z": -402.2, "compass": 275, "pitch": -22, "eye": 1.2, "fov": 50, "figure": [598.4, -403]},
+  {"name": "kerb-dropped", "x": 602, "z": -399.5, "compass": 215, "pitch": -24, "eye": 1.2, "fov": 50},
+  {"name": "top-four-tiles", "x": 500, "z": -500, "compass": 0, "top": 1010},
+  {"name": "top-four-tiles-photo", "x": 500, "z": -500, "compass": 0, "top": 1010, "roads": false},
+  {"name": "top-junction", "x": 320, "z": -250, "compass": 0, "top": 90},
+  {"name": "top-junction-photo", "x": 320, "z": -250, "compass": 0, "top": 90, "roads": false},
+  {"name": "top-tram", "x": 625, "z": -870, "compass": 0, "top": 90}
+]
