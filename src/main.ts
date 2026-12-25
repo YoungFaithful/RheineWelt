@@ -36,6 +36,8 @@ import { stepStreet } from './traffic/street';
 import { FIXED_DT } from './player/physics';
 import { Knocks } from './player/knock';
 import { setPaintQuality } from './vehicles/paint';
+import { shadeLight } from './vehicles/shade';
+import { Surroundings } from './vehicles/surroundings';
 import { RiverMap } from './water/river-map';
 import { TyreEffects } from './vehicles/tyre-effects';
 import { Hoist } from './vehicles/air/hoist';
@@ -270,6 +272,7 @@ async function boot(): Promise<void> {
     high: { houses: 220, trees: 1, grass: 1, grassReach: 30, landmarks: 1, people: 1.25 },
   };
   const headlight = new Headlight(scene);
+  const surroundings = Surroundings.make(renderer, scene);
   const riverMap = isOn('riverLook') ? new RiverMap(() => player.waters()) : null;
   const draw = (dt = 1): void => {
     if (world.night.value !== dark.value) world.setNight(dark.value);
@@ -286,7 +289,10 @@ async function boot(): Promise<void> {
     camera.updateMatrixWorld();
     headlight.aim(camera);
     fireLight.aim(camera);
+    shadeLight(weather.getWeather().sun);
     look.render(scene, camera);
+    const { figure, vehicle } = player.drawn();
+    surroundings?.update(dt, started && look.quality !== 'low', player.getPosition(), [figure, vehicle.root, headlight.points.root]);
   };
 
   /** The electronic signs over the motorways follow the weather, and the traffic follows them. */
@@ -565,6 +571,8 @@ async function boot(): Promise<void> {
     },
     /** The look: quality in use, resolution, shadows, what was measured at start. */
     look: () => look.stats(),
+    /** What the mirror picture round the car costs (switch `carReflection`), or null. */
+    surroundings: () => surroundings?.stats ?? null,
     crowd,
     /** Jumps: what is going on, the last one, the best ones. */
     stunts: () => stunts?.state() ?? null,

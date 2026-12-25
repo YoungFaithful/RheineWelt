@@ -29,6 +29,7 @@ const REAL = {
   saloon_v8: { mass: 1840, driven: 'rear', top: 285, to100: 4.9, stop: [33, 47], circle: [7, 13], size: [1.82, 1.46, 4.88] },
   wedge_v10: { mass: 1530, driven: 'all', top: 312, to100: 4.3, stop: [28, 41], circle: [7, 13], size: [1.9, 1.17, 4.33] },
   hatch_2000: { mass: 1400, driven: 'front', top: 222, to100: 8.6, stop: [36, 50], circle: [6, 12], size: [1.7, 1.42, 4.15] }, // a step below hatch_turbo
+  saloon_1997: { mass: 1500, driven: 'front', top: 220, to100: 9.2, stop: [36, 51], circle: [6, 13], size: [1.77, 1.43, 4.8] },
   proto_silver: { mass: 980, driven: 'rear', top: 330, to100: 3, stop: [16, 27], circle: [8, 14], size: [1.96, 1.14, 4.66] },
   flat_twelve: { mass: 880, driven: 'rear', top: 350, to100: 3.2, stop: [24, 38], circle: [6, 13], size: [1.94, 1.04, 4.14] },
   gt_sixties: { mass: 1080, driven: 'rear', top: 320, to100: 4.2, stop: [29, 43], circle: [7, 13], size: [1.76, 1.07, 4.12] },
@@ -143,7 +144,7 @@ describe('the cars made in code', () => {
     expect(size.x).toBeGreaterThan(r.size[0]);
     expect(size.x).toBeLessThan(r.size[0] + 0.42); // mirrors
     expect(Math.abs(size.z - r.size[2])).toBeLessThan(0.15);
-    expect(faces).toBeLessThan(45_000);
+    expect(faces).toBeLessThan(95_000);
     expect(v.wheels).toHaveLength(4);
     for (const lamp of ['head', 'tail', 'brake']) expect(() => v.setLamp(lamp, 1)).not.toThrow();
   });

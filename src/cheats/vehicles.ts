@@ -28,6 +28,7 @@ export const VEHICLE_CODES: Record<string, { word: string; pad: PadCombo }> = {
   saloon_v8: { word: 'chefetage', pad: ['left', 'up', 'triangle'] },
   wedge_v10: { word: 'flunder', pad: ['right', 'up', 'triangle'] },
   hatch_2000: { word: 'schlipstraeger', pad: ['down', 'left', 'triangle'] },
+  saloon_1997: { word: 'dienstwagen', pad: ['down', 'right', 'triangle'] },
   proto_silver: { word: 'silberpfeil', pad: ['up', 'left', 'triangle'] },
   flat_twelve: { word: 'kurzheck', pad: ['up', 'down', 'triangle'] },
   gt_sixties: { word: 'flachmann', pad: ['down', 'down', 'triangle'] },

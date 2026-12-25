@@ -41,6 +41,7 @@ The cars stand here under their invented names (`src/core/names.ts` decides whic
 | Falkner Zwölf Kurzheck, Rennwagen von 1970 (`vehicle:flat_twelve`) | kurzheck | up, down, triangle |
 | Harlan Vierzig, Rennwagen der Sechziger (`vehicle:gt_sixties`) | flachmann | down, down, triangle |
 | Donau Drei, der Kompakte von 2000 (`vehicle:hatch_2000`) | schlipstraeger | down, left, triangle |
+| Donau Sechs, die große Limousine von 1997 (`vehicle:saloon_1997`) | dienstwagen | down, right, triangle |
 | Fahrrad (`vehicle:bicycle`) | klapprad | down, left, cross |
 | BMX (`vehicle:bmx`) | hopsassa | down, right, cross |
 | Moped (`vehicle:moped`) | fuffziger | up, left, cross |

@@ -1,7 +1,8 @@
 // The picture of trams, trains and buses: every kind of body is drawn all at once (instances).
 import * as THREE from 'three';
+import { isOn } from '../../core/switches';
 import { operatorName } from '../../core/names';
-import { CarMetal, carPaint, forTraffic } from '../../vehicles/paint';
+import { CarMetal, carPaint, forTraffic, whitePoints } from '../../vehicles/paint';
 import { RoadBeams } from '../../world/night/beams';
 import { lampOn, seedOf } from '../../world/night/dark';
 import { busShapes, busWork, FAR_FROM, farBuses, litWindows } from './buses';
@@ -60,6 +61,10 @@ const lettering = (text: string, aspect: number): THREE.Material => new THREE.Me
 /** On a bus: matt black foil under the name, or the sky in the shiny side washes it out. */
 const nameOnFoil = (): THREE.Material => new THREE.MeshStandardMaterial({ map: letters(operatorName(), 4.9, '#0c0d0e'), vertexColors: true, roughness: 0.95 });
 
+const TRAMS = isOn('tramLook') ? /^(bus|low_|new_|old_)/ : /^bus/;
+/** Paint, windows and evening light like the cars; the others are plain. */
+const shiny = (id: string): boolean => TRAMS.test(id);
+
 export class StockView {
   readonly group = new THREE.Group();
   readonly stats = { bodies: 0, meshes: 0 };
@@ -68,7 +73,7 @@ export class StockView {
   private shapes = new Map<string, Shape>();
   private paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.15 });
   private glass = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.35, emissive: '#ffd79a', emissiveIntensity: 0 });
-  /** Buses shine like the cars of the traffic and share their shader programs. */
+  /** Buses, and trams with the switch `tramLook`, shine like the cars of the traffic and share their shader programs. */
   private busPaint = Object.assign(carPaint(0xffffff, false), { name: 'livery' });
   private busGlass = new CarMetal({ roughness: 0.04, metalness: 0 });
   /** Their windows at night, by shape. */
@@ -138,7 +143,7 @@ export class StockView {
       ? this.mesh(`${id} number`, geometry, () => lettering(NUMBERS[id as PartId] ?? '', id === 'loco' ? 6.4 : 3.4), 'none')
       : surface === 'display' || surface === 'rollsign'
       ? this.mesh(`${id} ${surface} ${display}`, geometry, () => new THREE.MeshBasicMaterial({ map: sign(display, surface === 'rollsign') }), 'none')
-      : this.mesh(`${id} ${surface}`, geometry, () => (id.startsWith('bus') && surface === 'paint' ? this.busPaint : id.startsWith('bus') && surface === 'glass' ? this.busGlass : this[surface as 'paint' | 'glass' | 'lamp' | 'tail']), surface === 'paint' ? 'both' : surface === 'glass' ? 'receive' : 'none');
+      : this.mesh(`${id} ${surface}`, geometry, () => (shiny(id) && surface === 'paint' ? this.busPaint : shiny(id) && surface === 'glass' ? this.busGlass : this[surface as 'paint' | 'glass' | 'lamp' | 'tail']), surface === 'paint' ? 'both' : surface === 'glass' ? 'receive' : 'none');
     if (mesh.count >= MOST) return;
     const i = mesh.count++;
     mesh.setMatrixAt(i, this.m);
@@ -172,12 +177,15 @@ export class StockView {
         const simple = far || this.work.has(part.id) ? farBuses[part.id] : undefined;
         const id = simple ? `${part.id} far` : part.id;
         let shape = this.shapes.get(id);
-        if (!shape) this.shapes.set(id, (shape = (simple ?? SHAPES[part.id])()));
+        if (!shape) {
+          this.shapes.set(id, (shape = (simple ?? SHAPES[part.id])()));
+          if (shiny(id)) for (const s of ['paint', 'glass'] as const) if (shape[s]) whitePoints(shape[s]); // as their materials want them
+        }
         if (night > 0 && i === 0) this.beams.add(part.back ? this.w.makeRotationY(Math.PI).premultiply(this.m) : this.m, -LENGTH[part.id] / 2, night);
         const tail = v.braking ? BRIGHT : this.tails.copy(DIM).lerp(DAY, night);
         const lamp = i > 0 ? RED : road ? this.heads.copy(DAY).lerp(BRIGHT, night) : BRIGHT;
         for (const [surface, g] of Object.entries(shape) as [Surface, THREE.BufferGeometry][]) this.put(id, surface, g, v.display, lamp, tail);
-        if (night > 0 && road && shape.glass) {
+        if (night > 0 && shiny(id) && shape.glass) {
           let lit = this.lit.get(id);
           if (!lit) this.lit.set(id, (lit = litWindows(shape.glass)));
           const mesh = this.mesh(`${id} lit`, lit, () => this.lamp, 'none');
