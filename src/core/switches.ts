@@ -149,6 +149,10 @@ const DEFAULTS = {
   /** The camera behind the car lives: wider with speed, back under gas, closer under braking, lower when fast (src/player/chase.ts).
    *  Off by itself where the computer asks for reduced motion. */
   liveCamera: PLAYER,
+  /** Views from closer by: near behind, over the bonnet, and from the driver's seat with live instruments; the pick is kept per kind of vehicle (src/player/inside/). */
+  insideViews: PLAYER,
+  /** The pilot's seat of the helicopter and the plane in the same round of views, with their hulls hollowed out for it (src/player/inside/flight.ts). Parked: seen in one short test flight only. */
+  airCockpits: false,
   /** Slides after the handbrake last longer and go further (LONG in src/player/car.ts). */
   longSlides: PLAYER,
   /** Tyre smoke, tyre marks, dust, and a denser spray on wet roads, in free roam and races (src/vehicles/tyre-effects.ts). */

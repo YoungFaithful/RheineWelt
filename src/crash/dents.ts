@@ -241,7 +241,7 @@ export class Dents {
     const parts: Part[] = [];
     const box = new THREE.Box3();
     const visit = (o: THREE.Object3D): void => {
-      if (/^wheel_/.test(o.name) || /shadow/.test(o.name)) return;
+      if (/^wheel_/.test(o.name) || /shadow/.test(o.name) || o.userData['cockpit']) return; // the driver's place (src/player/inside) stays whole
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh && !(o as THREE.InstancedMesh).isInstancedMesh && !Array.isArray(mesh.material) && mesh.material.name !== 'contact_shadow') {
         const into = home.clone().multiply(mesh.matrixWorld);

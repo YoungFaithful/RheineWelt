@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildContent } from '../../src/core/content';
 import { createEvents, type Events, type PursuitView } from '../../src/core/events';
+import { setSwitch } from '../../src/core/switches';
 import type { PlayerApi, TileData, WorldApi } from '../../src/core/types';
 import { Session } from '../../src/game/blaulicht/session';
 import { Wallet } from '../../src/game/wallet';
@@ -28,8 +29,7 @@ beforeAll(async () => {
   physics.step();
 });
 
-function game() {
-  const events: Events = createEvents();
+function game(events: Events = createEvents(), more: { grip?: number; openGround?: (x: number, z: number) => boolean } = {}) {
   const me = { x: 454, z: -760, heading: 0, speed: 0, mode: 'foot' as 'foot' | 'car', car: { x: 0, z: 0 } };
   const body = createBody(physics);
   const at = () => ({ x: me.x, y: world.standAt(me.x, me.z) ?? 0, z: me.z });
@@ -54,8 +54,8 @@ function game() {
   events.on('toast', (e) => toasts.push(e.text));
   const s = new Session({
     events, content, player, wallet, dialogue,
-    world: { ...{ nearestRoad: net.nearestRoad.bind(net), route: net.route.bind(net), roadSpots: net.roadSpots.bind(net) }, bounds: world.manifest.bounds, standAt: world.standAt, gripAt: () => 1, mapTiles } as unknown as WorldApi,
-    money: () => {}, commit: () => {}, closeAll: () => {}, people: () => [], random: rng(5),
+    world: { ...{ nearestRoad: net.nearestRoad.bind(net), route: net.route.bind(net), roadSpots: net.roadSpots.bind(net) }, bounds: world.manifest.bounds, standAt: world.standAt, gripAt: () => more.grip ?? 1, mapTiles } as unknown as WorldApi,
+    money: () => {}, commit: () => {}, closeAll: () => {}, people: () => [], random: rng(5), ...(more.openGround && { openGround: more.openGround }),
   });
   s.test.calm();
   const run = (seconds: number, until: () => boolean = () => false): number => {
@@ -166,6 +166,60 @@ describe('Blaulicht in the real streets', () => {
     g.s.test.calm(); // the helper had them patrol for ten minutes
     expect(g.run(400, () => g.s.units.length === 0), 'and drive home').toBeGreaterThanOrEqual(0);
     g.end();
+  });
+
+  it('driving on the lawn brings a star, but not on ground that is there for it', () => {
+    const r = net.nearestRoad(454, -760, { for: 'car' })!;
+    const drive = (openGround?: (x: number, z: number) => boolean) => {
+      const g = game(createEvents(), { grip: 0.4, ...(openGround && { openGround }) });
+      Object.assign(g.me, { mode: 'car', x: r.x, z: r.z, speed: 10 });
+      g.s.test.patrol(r.x, r.z - 15, Math.PI); // somebody who sees it
+      g.run(3);
+      const aerger = g.wallet.get('aerger');
+      g.end();
+      return aerger;
+    };
+    expect(drive()).toBeGreaterThan(0);
+    expect(drive((x) => Math.abs(x - r.x) > 5), 'elsewhere it still counts').toBeGreaterThan(0);
+    expect(drive((x) => Math.abs(x - r.x) < 5)).toBe(0);
+  });
+
+  describe('the noise of a car', () => {
+    /** Beside a road with houses: whatever is loud there is heard. */
+    const driving = (crash: boolean) => {
+      setSwitch('crash', crash);
+      const events = createEvents();
+      const g = game(events);
+      setSwitch('crash', false);
+      const r = net.nearestRoad(454, -760, { for: 'car' })!;
+      Object.assign(g.me, { mode: 'car', x: r.x, z: r.z, speed: 24 });
+      g.run(0.2);
+      const hit = (what: string): void => events.emit('vehicle.crash', { vehicle: 'auto-1', driven: false, band: 'heavy', street: false, strength: 11, what, zone: 'front', x: r.x, z: r.z });
+      return { g, hit };
+    };
+    it('the landing of a jump brings nobody, however much speed it takes', () => {
+      const { g, hit } = driving(true);
+      hit('ground');
+      g.me.speed = 14;
+      g.run(1);
+      expect(g.s.rules.phase).toBe('ruhe');
+      expect(g.wallet.get('aerger')).toBe(0);
+      g.end();
+    });
+    it('a wall is heard', () => {
+      const { g, hit } = driving(true);
+      hit('house');
+      g.run(0.1);
+      expect(g.s.rules.phase).toBe('zuruf');
+      g.end();
+    });
+    it('without the crash system the sudden loss of speed tells', () => {
+      const { g } = driving(false);
+      g.me.speed = 14;
+      g.run(0.1);
+      expect(g.s.rules.phase).toBe('zuruf');
+      g.end();
+    });
   });
 
   it('one star, the car dark or lit in the yard behind the houses: the patrol comes, looks round the place, never at him, and the star goes', () => {

@@ -95,6 +95,9 @@ export const DEEDS = {
 export type DeedId = keyof typeof DEEDS;
 export const isDeed = (id: string): id is DeedId => Object.hasOwn(DEEDS, id);
 
+/** A blow against something that somebody else hears or minds. Coming down on the ground after a jump is none. */
+export const hitSomething = (e: { band: 'bump' | 'crash' | 'heavy'; what: string }): boolean => e.band !== 'bump' && e.what !== 'ground';
+
 type WitnessKind = 'police' | 'shop' | 'window' | 'passerby';
 export interface Witness extends XZ {
   kind: WitnessKind;

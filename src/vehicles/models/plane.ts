@@ -1,5 +1,6 @@
 // A small single-engine plane with its wing on top, made here: cabin with doors, struts, nose wheel, two-blade propeller.
 import * as THREE from 'three';
+import { isOn } from '../../core/switches';
 import type { Car } from '../../player/car';
 import { PLANE, type Plane } from '../air/plane';
 import { MAT, Sketch, groundShadow, paint } from '../sketch';
@@ -9,10 +10,21 @@ export function planeView(): VehicleView {
   const [white, blue] = [paint(0xf0ede2, 0.2), paint(0x1f4e8c, 0.2)];
   const w = PLANE.wing;
   const s = new Sketch();
-  // cowling, lower half of the cabin, tail
-  s.slab(white, [[-2.45, 0.86], [-2.5, 1.3], [-1.35, 1.42], [-1.2, 1.42], [1.1, 1.42], [1.1, 0.62], [-1.5, 0.6]], 1.06, 0, 0.12)
-    .tube(white, [0, 1.12, 0.95], [0, 1.4, 4.9], 0.5, 14, 0.14)
-    .slab(blue, [[-2.3, 1.02], [-2.3, 1.14], [1.05, 1.18], [1.05, 1.04]], 1.085, 0, 0.01)
+  // cowling, lower half of the cabin (for the pilot's seat an open tub), tail
+  if (isOn('airCockpits')) {
+    for (const x of [-1, 1]) {
+      s.slab(white, [[-1.3, 1.42], [1.1, 1.42], [1.1, 0.62], [-1.3, 0.6]], 0.05, x * 0.505, 0.01)
+        .slab(blue, [[-1.3, 1.02], [-1.3, 1.158], [1.05, 1.18], [1.05, 1.04]], 0.015, x * 0.536);
+    }
+    s.slab(white, [[-2.45, 0.86], [-2.5, 1.3], [-1.35, 1.42], [-1.25, 1.42], [-1.25, 0.6], [-1.5, 0.6]], 1.06, 0, 0.12)
+      .box(white, [1.0, 0.06, 2.4], [0, 0.63, -0.1])
+      .box(white, [1.0, 0.8, 0.05], [0, 1.02, 1.07])
+      .slab(blue, [[-2.3, 1.02], [-2.3, 1.14], [-1.27, 1.158], [-1.27, 1.02]], 1.085, 0, 0.01);
+  } else {
+    s.slab(white, [[-2.45, 0.86], [-2.5, 1.3], [-1.35, 1.42], [-1.2, 1.42], [1.1, 1.42], [1.1, 0.62], [-1.5, 0.6]], 1.06, 0, 0.12)
+      .slab(blue, [[-2.3, 1.02], [-2.3, 1.14], [1.05, 1.18], [1.05, 1.04]], 1.085, 0, 0.01);
+  }
+  s.tube(white, [0, 1.12, 0.95], [0, 1.4, 4.9], 0.5, 14, 0.14)
     .ball(white, [0.36, 0.33, 0.2], [0, 1.1, -2.48], undefined, 18)
     .box(MAT.black, [0.62, 0.12, 0.05], [0, 0.94, -2.55], undefined, 0.02)
     // glass all round, roof posts

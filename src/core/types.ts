@@ -593,6 +593,8 @@ export interface PlayerSound {
   z: number;
   /** Metres per second over ground. */
   speed: number;
+  /** He sits inside and the picture is his: engine and road sound duller. */
+  inside?: boolean;
   /** On foot: standing on something / going up (a jump, not a fall). */
   grounded: boolean;
   rising: boolean;
@@ -642,6 +644,8 @@ export interface VehicleGauge {
   sign?: string;
   /** The gear one hears and its revs 0..1; without it the dial works both out from the speed. */
   heard?: { gear: number; rev: number };
+  /** The dashboard in the picture shows it already: no dial over it. */
+  dash?: boolean;
 }
 
 /** Pedals and wheel, merged from keyboard and controller, with the values and signs the player's own car receives. */

@@ -147,6 +147,8 @@ export interface LookParts {
   readonly sunDirection: THREE.Vector3;
   /** The finished light of the last picture before tone mapping, or null on settings that do not keep it. */
   lastPicture(): THREE.Texture | null;
+  /** How far everything in the picture just drawn is; null before the first one. */
+  depth(): THREE.DepthTexture | null;
 }
 
 export interface LookExtension {
@@ -873,6 +875,7 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene): L
         sunLights: () => csm?.lights ?? [],
         base: () => now,
         sunDirection,
+        depth: () => sceneTarget?.depthTexture ?? null,
         lastPicture: () => (picturesOf === workTarget ? (workTarget?.texture ?? null) : null),
       });
       for (const [m, a] of adopted) applyCsm(m, a);

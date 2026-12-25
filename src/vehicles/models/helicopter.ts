@@ -13,8 +13,17 @@ export function helicopterView(): VehicleView {
   const col = paint(0xb8321f, 0.2);
   const s = new Sketch();
   // cabin: floor, back wall and roof solid, the bubble glass
-  s.ball(col, [0.72, 0.42, 1.25], [0, 0.72, -0.5], undefined, 26)
-    .box(MAT.interior, [1.15, 0.05, 1.5], [0, 0.72, -0.75], undefined, 0.02)
+  // for the pilot's seat the hull is an open shell, with a pane under his feet
+  const shell = (mat: THREE.Material, from: number, wide: number, top: number, deep: number): Sketch => s.add(mat, new THREE.SphereGeometry(1, Math.ceil(wide * 5), Math.ceil(deep * 6), from, wide, top, deep).scale(0.72, 0.42, 1.25), [0, 0.72, -0.5]);
+  const [nose, half] = [Math.PI * 1.5, 0.62];
+  if (isOn('airCockpits')) {
+    shell(col, nose + half, Math.PI * 2 - 2 * half, 1.25, Math.PI - 1.25);
+    shell(col, nose - half, 2 * half, 1.25, 0.25);
+    shell(MAT.glass, nose - half, 2 * half, 1.5, 0.85);
+    shell(col, nose - half, 2 * half, 2.35, Math.PI - 2.35);
+    s.box(MAT.interior, [1.15, 0.05, 0.95], [0, 0.72, -0.5], undefined, 0.02);
+  } else s.ball(col, [0.72, 0.42, 1.25], [0, 0.72, -0.5], undefined, 26).box(MAT.interior, [1.15, 0.05, 1.5], [0, 0.72, -0.75], undefined, 0.02);
+  s
     .add(MAT.glass, new THREE.SphereGeometry(1, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.5).scale(0.7, 0.98, 1.22), [0, 0.8, -0.55])
     .slab(col, [[-0.25, 1.82], [0.1, 1.86], [0.75, 1.62], [1.25, 1.35], [1.25, 0.95], [0.6, 0.55], [0.0, 0.6], [-0.05, 1.5]], 1.12, 0, 0.12)
     .box(col, [0.05, 0.06, 1.35], [0, 1.72, -0.68], [0.42, 0, 0], 0.02);

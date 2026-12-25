@@ -13,6 +13,9 @@ import { Astride } from './astride';
 import { createBody } from './body';
 import { FollowCamera, SENSITIVITY } from './camera';
 import { CHASE, Chase } from './chase';
+import { Inside, hasSeat } from './inside';
+import { seatFov } from './inside/head';
+import { ViewMemory, nextView, type ViewName } from './inside/views';
 import { readSettings } from '../core/settings';
 import { isOn } from '../core/switches';
 import { drawVehicle } from '../vehicles/draw';
@@ -216,6 +219,9 @@ export class Player implements PlayerApi {
   /** The camera's answer to speed, gas and brake; null = the still one (switch `liveCamera`). */
   private chase = isOn('liveCamera') && !this.calm ? new Chase() : null;
   private airView = isOn('heliCamera') ? new AirCamera() : null;
+  /** Views from closer by and from the driver's seat (switch `insideViews`); null = the four of the vehicle's kind. */
+  private views = isOn('insideViews') ? new ViewMemory() : null;
+  private inside = this.views ? new Inside(this.calm) : null;
   private kerbs = isOn('kerbs') ? new KerbFeel() : null;
   private pos: Vec3 = { x: 0, y: 0, z: 0 };
 
@@ -712,7 +718,10 @@ export class Player implements PlayerApi {
     const moved = car.recoveries !== this.lastRecoveries; // put somewhere else, not a crash
     this.lastCarVel = { x: v.x, y: v.y, z: v.z };
     this.lastRecoveries = car.recoveries;
-    if (this.mode === 'car') this.chase?.feel(car.forwardSpeed(), FIXED_DT, moved);
+    if (this.mode === 'car') {
+      this.chase?.feel(car.forwardSpeed(), FIXED_DT, moved);
+      this.inside?.feel(car, FIXED_DT, moved || settle);
+    }
     if (this.kerbs) {
       const { group } = this.kind;
       if (settle || moved || this.mode !== 'car' || group === 'air' || group === 'boat') this.kerbs.reset();
@@ -803,7 +812,10 @@ export class Player implements PlayerApi {
       if (inWater.lay && this.walkerModel.figure) this.walkerModel.figure.lifted = true; // no shadow of soles on the water
     }
     this.wasSeated = seated;
-    this.walkerView.visible = (seated || !!approach || (this.mode === 'foot' && !this.cam.firstPerson())) && !this.pose;
+    // from the driver's seat: his place with wheel and instruments instead of the figure
+    const seat = this.viewNow() === 'seat' && !this.pose && !this.arcade && !(this.cam.behind && this.inside!.blind(this.kind)) ? this.inside!.open(this.carView, this.kind) : null;
+    if (!seat) this.inside?.close();
+    this.walkerView.visible = ((seated && !seat) || !!approach || (this.mode === 'foot' && !this.cam.firstPerson())) && !this.pose;
     this.walkerModel.update(frameDt);
     this.mover?.render(this.walkerView, frameDt);
     const rider = seated ? this.carView.rider : undefined;
@@ -817,7 +829,8 @@ export class Player implements PlayerApi {
 
     // camera
     const look = this.input.consumeLook();
-    const turn = this.input.padLook(frameDt);
+    const stick = seat ? this.input.padStick() : null;
+    const turn = seat ? { right: 0, down: 0 } : this.input.padLook(frameDt);
     if (this.arcade) {
       if (!this.frozen && this.running) {
         this.events.emit('input.aim', {
@@ -832,7 +845,7 @@ export class Player implements PlayerApi {
         });
       }
       this.fired = false;
-    } else {
+    } else if (!seat) {
       this.cam.look(look.dx, look.dy);
       this.cam.turn(turn.right, turn.down);
     }
@@ -855,7 +868,8 @@ export class Player implements PlayerApi {
     this.cam.back = live?.back ?? above?.back ?? 0;
     this.cam.down = above?.down ?? 0;
     this.cam.low = live?.low ?? 0;
-    if (!this.pose) this.setFov(this.worldFov + (live ? live.wide : above ? above.wide : (SPEED_FOV + 6 * Math.min(1, this.rushNow)) * fast ** 1.5 + 5 * Math.max(0, this.rushNow - 1)));
+    if (seat && !this.pose) this.setFov(seatFov(car.speed(), Math.max(0, this.rushNow - 1)));
+    else if (!this.pose) this.setFov(this.worldFov + (live ? live.wide : above ? above.wide : (SPEED_FOV + 6 * Math.min(1, this.rushNow)) * fast ** 1.5 + 5 * Math.max(0, this.rushNow - 1)));
     if (this.mode === 'foot') {
       this.cam.stretch = 1 + 0.4 * fast;
       this.cam.shyOfLeaves = 1;
@@ -868,11 +882,15 @@ export class Player implements PlayerApi {
       // `groundAt` knows neither bridges nor the lid of a tunnel: far above it, a car on wheels stands on one of them
       const onDeck = gy !== null && group !== 'air' && group !== 'boat' && wheels - gy > 1.5;
       this.pos = { x: cx, y: gy === null || onDeck ? wheels : gy, z: cz };
-      if (this.cam.firstPerson()) {
+      if (seat) {
+        const keys = Number(this.input.actionDown('lookLeft')) - Number(this.input.actionDown('lookRight'));
+        const off = this.inside!.look(this.cam.camera, this.carView, car, { mouse: { left: -look.dx * SENSITIVITY, up: -look.dy * SENSITIVITY }, stick, keys: this.frozen ? 0 : keys, behind: this.cam.behind }, this.vehicleGauge()!, frameDt, snap);
+        this.cam.yaw = heading + (this.cam.behind ? 0 : off);
+      } else if (this.cam.firstPerson()) {
         // over the bonnet: the view turns with the car; looking back it is over the boot
         this.cam.yaw += angleDiff(heading, this.lastCarHeading);
         const b = car.profile.bonnet;
-        const eye = this.lookOut.set(b.x, b.y, this.cam.behind ? 2.3 : b.z).applyQuaternion(g.quaternion).add(g.position);
+        const eye = this.lookOut.set(b.x, b.y, this.cam.behind ? (this.inside ? Math.max(2.3, (car.profile.frame?.half.z ?? 0) + 0.15) : 2.3) : b.z).applyQuaternion(g.quaternion).add(g.position);
         this.cam.update(eye, frameDt, heading, snap, cy - car.rideHeight);
       } else {
         // swings after the car, and in a slide half towards where it really goes
@@ -932,6 +950,7 @@ export class Player implements PlayerApi {
       speed: this.getSpeed(),
       grounded: (w?.grounded ?? true) || this.wet.swims, // the water has sounds of its own
       rising: (w?.verticalSpeed() ?? 0) > 1,
+      ...(this.inside?.active && { inside: true }),
       car: c ? { profile: c.profile.id, maxSpeed: c.profile.maxSpeed, throttle: c.throttle, handbrake: c.handbrake, locked: c.rearLock.amount, slip: c.slipAngle(), wheelSpin: c.wheelSpin, airborne: c.wheelsOnGround() < 2, sound: soundOf(this.kind, c), dead: this.watcher?.dead(c) ?? false } : null,
     };
   }
@@ -943,7 +962,7 @@ export class Player implements PlayerApi {
     if (this.mode !== 'car' || !this.car) return null;
     const v = this.car.body.linvel();
     const heard = this.gearing();
-    return { ...(heard && { heard }), kmh: Math.hypot(v.x, v.z) * 3.6, reversing: this.car.reversing, handbrake: this.car.handbrake, scaleKmh: this.car.profile.scaleKmh, ...(this.car instanceof Aircraft && { sign: `${Math.round(this.car.height)} m` }) };
+    return { ...(heard && { heard }), kmh: Math.hypot(v.x, v.z) * 3.6, reversing: this.car.reversing, handbrake: this.car.handbrake, scaleKmh: this.car.profile.scaleKmh, ...(this.car instanceof Aircraft && { sign: `${Math.round(this.car.height)} m` }), ...(this.inside?.active && { dash: true }) };
   }
 
   get inAircraft(): boolean {
@@ -1234,20 +1253,44 @@ export class Player implements PlayerApi {
   }
 
   setFirstPerson(on: boolean): void {
-    if (this.mode === 'car') this.carViewIndex = on ? this.kind.camera.views.indexOf(0) : CAR_VIEW;
+    if (this.mode === 'car' && this.views) this.views.set(this.kind.id, on ? 'bonnet' : 'chase');
+    else if (this.mode === 'car') this.carViewIndex = on ? this.kind.camera.views.indexOf(0) : CAR_VIEW;
     else this.firstPerson = on;
     this.applyView();
   }
 
+  /** What the camera shows of the vehicle in use; null on foot and without the switch. */
+  viewNow(): ViewName | null {
+    return this.views && this.mode === 'car' ? this.views.of(this.kind.id, hasSeat(this.kind)) : null;
+  }
+
+  /** Debug hook and tests: one of the vehicle's views, for this kind from now on. */
+  setView(view: ViewName): void {
+    if (this.mode !== 'car' || !this.views) return;
+    this.views.set(this.kind.id, view);
+    this.applyView();
+  }
+
+  /** Corners of the windscreen he looks through, in the world: left below, right below, right above, left above; null = none, or another view. */
+  windscreen(): readonly THREE.Vector3[] | null {
+    return this.inside?.windscreen(this.carView) ?? null;
+  }
+
   /** V key: on foot through the eyes or from behind; in a vehicle its next one. */
   private changeView(): void {
-    if (this.mode === 'car') this.carViewIndex = (this.carViewIndex + 1) % this.kind.camera.views.length;
+    const now = this.viewNow();
+    if (now) this.views!.set(this.kind.id, nextView(now, hasSeat(this.kind)));
+    else if (this.mode === 'car') this.carViewIndex = (this.carViewIndex + 1) % this.kind.camera.views.length;
     else this.firstPerson = !this.firstPerson;
     this.applyView();
   }
 
   private applyView(): void {
-    this.cam.distance = this.mode === 'car' ? this.kind.camera.views[this.carViewIndex]! : this.firstPerson ? 0 : CAM_FOOT;
+    const { views } = this.kind.camera;
+    const now = this.viewNow();
+    // the two from behind are the kind's own distances: the middle one as always, and the short one
+    const back = now ? { chase: views[CAR_VIEW]!, near: views[0]!, bonnet: 0, seat: 0 }[now] : views[this.carViewIndex]!;
+    this.cam.distance = this.mode === 'car' ? back : this.firstPerson ? 0 : CAM_FOOT;
     if (this.mode === 'car') this.cam.pitch = this.cam.distance === 0 ? 0.08 : 0.24;
   }
 
@@ -1283,7 +1326,7 @@ export class Player implements PlayerApi {
       carId: this.carId,
       cars: this.cars().map(({ id, kind, car: c }) => ({ id, kind, ...c.position(), heading: c.heading(), up: c.upY() })),
       car: car && cp ? { x: cp.x, y: cp.y, z: cp.z, ground: this.groundAt(cp.x, cp.z, cp.y - car.rideHeight), up: car.upY(), speed: car.forwardSpeed(), wheelsOnGround: car.wheelsOnGround(), kind: car.profile.id, slip: car.slipAngle(), wheelSpin: car.wheelSpin, lean: { ...car.lean }, recoveries: car.recoveries, heading: car.heading() } : null,
-      camera: { yaw: this.cam.yaw, pitch: this.cam.pitch, distance: this.cam.distance, x: this.cam.camera.position.x, y: this.cam.camera.position.y, z: this.cam.camera.position.z, ground: this.groundAt(this.cam.camera.position.x, this.cam.camera.position.z) },
+      camera: { view: this.viewNow(), yaw: this.cam.yaw, pitch: this.cam.pitch, distance: this.cam.distance, x: this.cam.camera.position.x, y: this.cam.camera.position.y, z: this.cam.camera.position.z, ground: this.groundAt(this.cam.camera.position.x, this.cam.camera.position.z) },
     };
   }
 

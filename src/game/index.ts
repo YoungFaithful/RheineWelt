@@ -24,6 +24,8 @@ import { Wallet } from './wallet';
 import { createWaterBill } from '../water/bill';
 import { createClaims } from '../crash/claims';
 import { createBlaulicht } from './blaulicht';
+import { PLACES } from './street/stunts/places';
+import { onOwnGround } from './street/stunts/rules';
 import { NO_POLICE, type Session } from './blaulicht/session';
 import { createStreet, type Street, type StreetContext } from './street';
 import { START } from './street/catalogue';
@@ -159,6 +161,7 @@ export function createGame(ctx: GameContext): Game {
   // the police and the paint shop: null behind their switch
   const blaulicht = createBlaulicht({
     ...ctx, wallet, dialogue, menu, money, commit, claims,
+    ...(isOn('stuntJumps') && { openGround: (x: number, z: number) => onOwnGround(x, z, PLACES) }),
     people: () => (people?.list ?? []).map((p) => ({ id: p.def.id, x: p.pos.x, z: p.pos.z, shop: [...content.shops.values()].some((s) => s.keeper === p.def.id) })),
   });
 

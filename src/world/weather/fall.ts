@@ -19,6 +19,7 @@ export interface FallBudget {
 }
 
 const PLACE = /* glsl */ `
+uniform float clear;
 attribute vec4 seed; uniform vec3 box; uniform vec3 carried; uniform vec3 middle; uniform float share;
 ${SHELTER_GLSL}
 // where this drop is now: the box repeats, so a drop that leaves it comes in on the other side
@@ -48,7 +49,7 @@ void main() {
   // thinner than a pixel is drawn a pixel wide, but fainter
   float faint = 0.0028 / wide;
   vec3 e = abs( p - middle ) / ( 0.5 * box );
-  vA = dropShown( p ) * mix( 0.42, 1.0, faint ) * smoothstep( 0.7, 1.8, dist ) * ( 1.0 - smoothstep( 0.75, 1.0, max( e.x, e.z ) ) );
+  vA = dropShown( p ) * mix( 0.42, 1.0, faint ) * smoothstep( 0.7 + clear, 1.8 + clear, dist ) * ( 1.0 - smoothstep( 0.75, 1.0, max( e.x, e.z ) ) );
   vQ = vec2( position.x, position.y );
   gl_Position = vA > 0.0 ? projectionMatrix * viewMatrix * vec4( at, 1.0 ) : vec4( 0.0, 0.0, 2.0, 1.0 );
 }`;
@@ -72,7 +73,7 @@ void main() {
   float size = max( real, dist * pixel * 0.8 );
   vec3 right = vec3( viewMatrix[0].x, viewMatrix[1].x, viewMatrix[2].x ), up = vec3( viewMatrix[0].y, viewMatrix[1].y, viewMatrix[2].y );
   vec3 e = abs( p - middle ) / ( 0.5 * box );
-  vA = dropShown( p ) * min( 1.0, 0.35 + real / size ) * smoothstep( 0.35, 1.1, dist ) * ( 1.0 - smoothstep( 0.75, 1.0, max( e.x, e.z ) ) );
+  vA = dropShown( p ) * min( 1.0, 0.35 + real / size ) * smoothstep( 0.35 + clear, 1.1 + clear, dist ) * ( 1.0 - smoothstep( 0.75, 1.0, max( e.x, e.z ) ) );
   vQ = position.xy * 2.0;
   gl_Position = vA > 0.0 ? projectionMatrix * viewMatrix * vec4( p + ( right * position.x + up * position.y ) * size * 2.0, 1.0 ) : vec4( 0.0, 0.0, 2.0, 1.0 );
 }`;
@@ -84,6 +85,7 @@ void main() {
 }`;
 
 const SPLASH_VERTEX = /* glsl */ `
+uniform float clear;
 attribute vec4 seed; uniform vec3 middle; uniform float time; uniform float share; uniform float reach;
 ${SHELTER_GLSL}
 varying vec2 vQ; varying float vAge; varying float vA;
@@ -102,7 +104,7 @@ void main() {
   float size = 0.035 + 0.035 * seed.w;
   vec3 right = vec3( viewMatrix[0].x, viewMatrix[1].x, viewMatrix[2].x );
   vQ = vec2( position.x * 2.0, position.y + 0.5 );
-  vA = ( 1.0 - smoothstep( reach * 0.6, reach, d ) ) * smoothstep( 0.8, 1.6, dist );
+  vA = ( 1.0 - smoothstep( reach * 0.6, reach, d ) ) * smoothstep( 0.8 + clear, 1.6 + clear, dist );
   gl_Position = dry ? vec4( 0.0, 0.0, 2.0, 1.0 ) : projectionMatrix * viewMatrix * vec4( p + right * position.x * size * 2.0 + vec3( 0.0, ( position.y + 0.5 ) * size * 1.5, 0.0 ), 1.0 );
 }`;
 const SPLASH_FRAGMENT = /* glsl */ `
@@ -183,6 +185,8 @@ export class Falling {
   private middle = { value: new THREE.Vector3() };
   private pixel = { value: 0.001 };
   private time = { value: 0 };
+  /** Metres round the eye that stay free of drops besides the usual: the cabin. */
+  readonly clear = { value: 0 };
   private rain;
   private snow;
   private splash;
@@ -198,7 +202,7 @@ export class Falling {
     this.group.name = 'weather fall';
     this.budget = most;
     const maps = { wxShelter: wx.wxShelter, wxShelterAt: wx.wxShelterAt, wxLit: wx.wxLit };
-    const common = (): Record<string, THREE.IUniform> => ({ ...maps, box: { value: BOX }, middle: this.middle, pixel: this.pixel, time: this.time, share: { value: 1 }, strength: { value: 0 } });
+    const common = (): Record<string, THREE.IUniform> => ({ ...maps, box: { value: BOX }, middle: this.middle, pixel: this.pixel, time: this.time, clear: this.clear, share: { value: 1 }, strength: { value: 0 } });
     this.rain = flying(most.rain, RAIN_VERTEX, RAIN_FRAGMENT, { ...common(), carried: { value: this.rainCarried }, fall: { value: new THREE.Vector3() }, ridden: { value: this.ridden } }, 'rain');
     this.snow = flying(most.snow, SNOW_VERTEX, SNOW_FRAGMENT, { ...common(), carried: { value: this.snowCarried } }, 'snowflakes');
     this.splash = flying(most.splashes, SPLASH_VERTEX, SPLASH_FRAGMENT, { ...common(), reach: { value: 13 } }, 'splashes');

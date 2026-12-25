@@ -24,6 +24,8 @@ const FIRST = [
 ];
 const WET = 'tyre_wet_road';
 const TYRES = ['tyre_asphalt', 'tyre_gravel', 'tyre_grass', WET];
+/** Hz the engine and the tyres are cut at: outside, and through doors and glass. */
+const [OPEN_AIR, INDOORS] = [20000, 1500];
 const OPEN = new Set<string>(['cycle', 'motorbike', 'boat']);
 
 interface Engine {
@@ -56,6 +58,8 @@ export class WorldSounds {
   private air = 0;
   private stepCount = 0;
   private engine: Engine | null = null;
+  /** Engine and tyres go through this: open, or as one hears them from inside the car. */
+  private cabin: BiquadFilterNode | null = null;
   private whistle: Whistle | null = null;
   private tyres = new Map<string, LoopVoice>();
   private skid: LoopVoice | null = null;
@@ -203,7 +207,7 @@ export class WorldSounds {
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
     filter.frequency.value = 1400;
-    filter.connect(effects);
+    filter.connect(this.through(effects));
     const loops = ids.map((id) => bank.loop(id, filter));
     if (loops.some((l) => !l)) {
       // not all decoded yet: try again in the next frame
@@ -213,6 +217,16 @@ export class WorldSounds {
     }
     const recorded = ids.map((id) => bank.def(id)!.rpm!);
     return { family, profile, loops: loops as LoopVoice[], recorded, filter, box: new (this.live ? DrivenGearbox : Gearbox)(recorded[0]!, recorded[recorded.length - 1]!), fade: 0 };
+  }
+
+  private through(effects: AudioNode): BiquadFilterNode {
+    if (this.cabin) return this.cabin;
+    const f = (this.cabin = effects.context.createBiquadFilter());
+    f.type = 'lowpass';
+    f.Q.value = 0.4;
+    f.frequency.value = OPEN_AIR;
+    f.connect(effects);
+    return f;
   }
 
   private hush(): void {
@@ -244,6 +258,7 @@ export class WorldSounds {
     }
     this.engine ??= this.makeEngine(car);
     this.hornId = car.sound?.horn ?? 'horn_mid';
+    this.cabin?.frequency.setTargetAtTime(p.inside ? INDOORS : OPEN_AIR, bank.mixer.ctx.currentTime, 0.12);
     this.playExtras(car.sound);
     const rolls = car.sound?.rolls !== false;
     const e = this.engine;
@@ -272,7 +287,7 @@ export class WorldSounds {
     for (const id of TYRES) {
       let l = this.tyres.get(id);
       if (!l) {
-        const made = bank.loop(id);
+        const made = bank.loop(id, this.through(bank.mixer.effects));
         if (!made) continue;
         this.tyres.set(id, (l = made));
       }

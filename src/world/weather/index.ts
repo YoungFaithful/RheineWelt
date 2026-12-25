@@ -149,6 +149,9 @@ export interface WeatherPlayer {
   getPosition(): Vec3;
   getHeading(): number;
   getSpeed(): number;
+  /** From the driver's seat: 'seat', and the corners of his windscreen in the world. */
+  viewNow?(): string | null;
+  windscreen?(): readonly THREE.Vector3[] | null;
 }
 
 export interface WeatherOptions {
@@ -545,6 +548,10 @@ class LiveWeather implements Weather {
     const behindGlass = !!p && p.mode === 'car' && p.cam.firstPerson();
     this.toRoof = behindGlass && falls ? (this.dryAt(this.eye.x, this.eye.z, this.eye.y - 1.5) ? 0 : Math.max(v.rain * 1.15, v.snow * 0.4)) : 0;
     this.lens.update(Math.min(1, this.toRoof), v.rain, dt, camera.aspect);
+    // from the driver's seat they sit on the windscreen, and none falls in the cabin
+    const seat = behindGlass && p.viewNow?.() === 'seat' && !p.cam.behind;
+    this.lens.onGlass(seat && this.toRoof > 0 ? (p.windscreen?.() ?? null) : null, camera, parts.depth());
+    this.falling.clear.value = seat ? 1.1 : 0;
   }
 
   private lastView = new THREE.Matrix4();

@@ -69,6 +69,8 @@ export const ACTIONS: Record<ActionName, Binding> = {
   again: { keys: ['KeyG'], in: ['world', 'menu'] }, // stunt jumps, races; in a list: the plate of a race that is over
   tabPrev: { keys: [] }, // L1 / R1 in a menu
   tabNext: { keys: [] },
+  lookLeft: { keys: ['Comma'], in: ['world'] }, // from the driver's seat, held
+  lookRight: { keys: ['Period'], in: ['world'] },
 };
 
 const NAMES = Object.keys(ACTIONS) as ActionName[];
@@ -307,6 +309,12 @@ export class Input {
     const l = this.lookOwner.pad(this.frame.look);
     const k = this.settings.sensitivity * dt;
     return { right: l.x * PAD.yawRate * k, down: l.y * PAD.pitchRate * k * (this.settings.invertY ? -1 : 1) };
+  }
+
+  /** The stick itself, −1..1, for a head that turns as far as the stick is pushed; null while the mouse has the camera. */
+  padStick(): { x: number; y: number } | null {
+    const l = this.lookOwner.pad(this.frame.look);
+    return this.lookOwner.owner === 'pad' ? { x: l.x, y: l.y * (this.settings.invertY ? -1 : 1) } : null;
   }
 
   /** 0..1 for tools that aim: how much they may help. Always 0 with keyboard and mouse. */

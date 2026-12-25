@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { enter, flight, JumpWatch, keyFor, OWN_SPOTS, placeOf, readRecords, SLOW, SlideWatch, SlowMotion, STUNT, Trail, type JumpEvent, type Place, type Records, type Step, uprightAt } from '../../src/game/street/stunts/rules';
+import { enter, flight, goesBack, JumpWatch, keyFor, onOwnGround, OWN_SPOTS, placeOf, readRecords, SLOW, SlideWatch, SlowMotion, STUNT, Trail, type JumpEvent, type Place, type Records, type Step, uprightAt } from '../../src/game/street/stunts/rules';
 import { PLACES } from '../../src/game/street/stunts/places';
 import { Line } from '../../src/game/street/races/line';
 import { Race } from '../../src/game/street/races/rules';
@@ -187,6 +187,11 @@ describe('places and records', () => {
 });
 
 describe('going back', () => {
+  it('before a jump always, before a missed drift and to a race start only with the switch', () => {
+    expect(goesBack('jump', false)).toBe(true);
+    expect([goesBack('drift', false), goesBack('race', false)]).toEqual([false, false]);
+    expect([goesBack('drift', true), goesBack('race', true)]).toEqual([true, true]);
+  });
   const world = loadWorld();
   let physics: Physics;
   beforeAll(async () => {
@@ -264,6 +269,13 @@ describe('going back', () => {
 });
 
 describe('the marked places', () => {
+  it('have ground of their own: the run-up and the landing, and nothing beside or beyond', () => {
+    for (const p of PLACES) {
+      const at = (ahead: number, right: number): boolean => onOwnGround(p.x - Math.sin(p.heading) * ahead + Math.cos(p.heading) * right, p.z - Math.cos(p.heading) * ahead - Math.sin(p.heading) * right, [p]);
+      expect([-p.run, -p.run / 2, 0, 36, 70].map((a) => at(a, 0)), p.id).toEqual([true, true, true, true, true]);
+      expect([at(0, 10), at(0, -10), at(0, 15), at(0, -15), at(-p.run - 15, 0), at(90, 0)], p.id).toEqual([true, true, false, false, false, false]);
+    }
+  });
   it('have ids and names of their own and a run-up', () => {
     expect(new Set(PLACES.map((p) => p.id)).size).toBe(PLACES.length);
     expect(new Set(PLACES.map((p) => p.name)).size).toBe(PLACES.length);

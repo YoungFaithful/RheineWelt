@@ -13,11 +13,12 @@ import { G_BARRIER, G_BUILDING, G_OBJECT, G_WALL } from '../../../player/physics
 import type { Player } from '../../../player/player';
 import type { Prompts } from '../../../ui/prompts';
 import { kindOf } from '../../../vehicles/kinds';
+import { hitSomething } from '../../blaulicht/rules';
 import type { Street } from '..';
 import { Lane } from './lane';
 import { PLACES } from './places';
 import { StuntPlate } from './plate';
-import { enter, JumpWatch, keyFor, placeOf, readRecords, SlideWatch, SlowMotion, STUNT, Trail, type Jump, type JumpEvent, type Place, type Records, type Step } from './rules';
+import { enter, goesBack, JumpWatch, keyFor, placeOf, readRecords, SlideWatch, SlowMotion, STUNT, Trail, type Jump, type JumpEvent, type Place, type Records, type Step } from './rules';
 
 interface Moment {
   car: CarMoment;
@@ -86,7 +87,7 @@ export class Stunts {
     this.lane = new Lane(c.scene, c.world.standAt);
     if (!this.calm) player.shot = (camera, car) => this.shoot(camera, car);
     player.input.onAction('again', () => this.again());
-    events.on('vehicle.crash', (e) => (this.hit ||= e.driven && e.band !== 'bump'));
+    events.on('vehicle.crash', (e) => (this.hit ||= hitSomething(e)));
     events.on('game.start', () => {
       this.records = readRecords((c.save.get('stunts') as { best?: unknown } | null)?.best);
       c.tellMarks();
@@ -138,7 +139,7 @@ export class Stunts {
     const slide = this.slides.step(dt, { slip: car.slipAngle(), speed: car.speed(), wheels, hit: this.hit });
     this.hit = false;
     if (slide === 'begin') this.slide = this.trail.back(STUNT.before.drift);
-    else if (slide === 'missed' && isOn('againKey') && this.slide && this.jumps.phase === 'ground') {
+    else if (slide === 'missed' && goesBack('drift', isOn('againKey')) && this.slide && this.jumps.phase === 'ground') {
       this.offer = { kind: 'drift', moment: this.slide, car: this.car, left: STUNT.offer };
       const inRace = this.slide.race !== null;
       this.slide = null;
@@ -188,7 +189,7 @@ export class Stunts {
     const { player, street } = this.c;
     // the plate of a race, and its countdown, freeze the input: there it is the race's key
     if (this.offer && !player.frozen && this.goBack(this.offer)) return;
-    if (isOn('againKey') && street.again()) this.forget();
+    if (goesBack('race', isOn('againKey')) && street.again()) this.forget();
   }
 
   state(): Record<string, unknown> {
@@ -225,7 +226,7 @@ export class Stunts {
     const { street, events, save } = this.c;
     if (e.kind === 'up') {
       const moment = this.trail.back(STUNT.before.jump);
-      if (moment) this.offer = { kind: 'jump', moment, car: this.car, left: STUNT.offer };
+      if (moment && goesBack('jump', isOn('againKey'))) this.offer = { kind: 'jump', moment, car: this.car, left: STUNT.offer };
       this.pickSide(s, e.left);
       this.slow.begin();
     } else if (e.kind === 'off') this.stop();

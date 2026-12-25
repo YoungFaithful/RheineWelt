@@ -16,6 +16,7 @@ import type { Wallet } from '../wallet';
 import { DEALERS, GARAGE, START, TUNER, heldBack, labelOf, ownedId, priceOf, repairPrice, stockOf, wordsOf, type Dealer } from './catalogue';
 import { DAMAGE, Health, impactLoss, powerAt, smokeAt } from './damage';
 import type { Door, Loot, Spot } from './door';
+import { hitSomething } from '../blaulicht/rules';
 import { createCamping, type CampSave } from './camp';
 import { createFlucht } from './flucht';
 import { uncovered } from '../../core/explored';
@@ -196,7 +197,7 @@ export function createStreet(c: StreetContext): Street | null {
     door?.wear?.restore(id);
     health.mend(id);
   };
-  /** A real blow told by the crash system since the last step. */
+  /** A real blow against something, told by the crash system since the last step; the landing of a jump is none. */
   let knock = false;
   /** A new game: the player is set beside his car and told what to do, once the car is there. */
   let arrive = false;
@@ -204,7 +205,8 @@ export function createStreet(c: StreetContext): Street | null {
   /** Seconds the engine has been dead in a running race. */
   let dead = 0;
   events.on('vehicle.crash', (e) => {
-    knock ||= e.band !== 'bump';
+    if (!hitSomething(e)) return;
+    knock = true;
     hard ||= e.band === 'heavy';
   });
   const owned: string[] = [START.vehicle];

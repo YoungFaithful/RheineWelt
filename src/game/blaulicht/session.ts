@@ -5,12 +5,13 @@ import { recordOf } from '../../core/check';
 import type { Content } from '../../core/content';
 import { apart, type Pose, type XZ } from '../../core/coords';
 import type { Events } from '../../core/events';
+import { isOn } from '../../core/switches';
 import type { ChaseOptions, Hideout, JobHook, Place, PlayerApi, PursuitApi, WorldApi } from '../../core/types';
 import type { Dialogue } from '../dialogue';
 import type { MenuItem } from '../menu';
 import type { Wallet } from '../wallet';
 import { Crew, type Entry, type Orders, type Quarry, type Report, type Unit } from './crew';
-import { DAY, DEEDS, Note, Pursuit, RULES, STAGE_NAMES, WITNESS, consequences, isDeed, starOf, witnessOf, type DeedId, type Look, type Senses, type Stage, type Witness } from './rules';
+import { DAY, DEEDS, Note, Pursuit, RULES, STAGE_NAMES, WITNESS, consequences, hitSomething, isDeed, starOf, witnessOf, type DeedId, type Look, type Senses, type Stage, type Witness } from './rules';
 
 /** Place ids. A place outside the built area is left out, and used by itself once its tile exists. */
 const PLACES = {
@@ -43,6 +44,8 @@ export interface SessionContext {
   closeAll(): void;
   /** People standing about, for witnesses. */
   people(): (XZ & { id: string; shop: boolean })[];
+  /** Ground off the road that is there to be driven on: no star for the lawn. */
+  openGround?(x: number, z: number): boolean;
   random?(): number;
 }
 
@@ -102,6 +105,8 @@ export class Session implements PursuitApi {
   private told = false;
   private pause = new Map<string, number>();
   private lastSpeed = 0;
+  /** The crash system tells what was hit; without it a sudden loss of speed has to do. */
+  private readonly crashTold = isOn('crash');
   private lastDistance = Infinity;
   private away = 0;
   private time = 0;
@@ -123,6 +128,7 @@ export class Session implements PursuitApi {
     this.hideouts = HIDEOUTS.filter((h) => inside(at(h.place)));
     this.crew = new Crew({ roads: world, body: c.player.body, bounds: b, standAt: world.standAt, random: c.random ?? Math.random }, entries, chokes);
     c.events.on('deed.done', ({ deed, x, z }) => void this.report(deed, x === undefined || z === undefined ? undefined : { x, z }));
+    if (this.crashTold) c.events.on('vehicle.crash', (e) => void (e.band === 'heavy' && hitSomething(e) && this.racket(c.player.getPosition())));
     c.events.on('look.preset', ({ preset }) => (this.night = preset === 'night'));
     c.events.on('player.horn', () => {
       const p = c.player.getPosition();
@@ -314,17 +320,20 @@ export class Session implements PursuitApi {
     return /residential|living|service/.test(road.class) ? 30 : 50;
   }
 
+  /** Metal on something, loud enough for the neighbours. */
+  private racket(at: XZ): void {
+    this.rules.noise(at.x, at.z);
+    this.report('blech');
+  }
+
   /** What the player does with his car that somebody could mind. */
   private deeds(dt: number, q: Quarry): void {
     const drop = this.lastSpeed - q.speed;
     this.lastSpeed = q.speed;
     if (!q.inVehicle || this.c.player.inAircraft) return; // it may roll on a meadow, and in the air no rule of the road holds
-    if (drop > 4 && dt <= 0.11 && drop / Math.max(dt, 1 / 60) > 35) {
-      this.rules.noise(q.x, q.z);
-      this.report('blech');
-    }
+    if (!this.crashTold && drop > 4 && dt <= 0.11 && drop / Math.max(dt, 1 / 60) > 35) this.racket(q);
     const g = this.c.player.vehicleGauge();
-    this.lawn = this.c.world.gripAt(q.x, q.z) < 0.6 && q.speed > 4 ? this.lawn + dt : 0;
+    this.lawn = this.c.world.gripAt(q.x, q.z) < 0.6 && q.speed > 4 && !this.c.openGround?.(q.x, q.z) ? this.lawn + dt : 0;
     if (this.lawn > 1.2) this.report('rasen');
     if (this.report_.seen && (this.rules.phase === 'ruhe' || this.rules.phase === 'unterwegs') && g && (g.kmh > this.limit(q) + 25 || (g.handbrake && q.speed > 6))) this.report('auffaellig');
   }

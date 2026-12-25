@@ -7,7 +7,7 @@ export const ACTION_NAMES = [
   'move', 'look', 'sprint', 'jump', 'interact', 'decline', 'vehicle', 'accelerate', 'brake', 'steer', 'handbrake', 'lookBehind',
   'aim', 'fire', 'holdBreath', 'toolNext', 'toolPrev', 'radioNext', 'radioPrev', 'map', 'bag', 'pause',
   'menuUp', 'menuDown', 'menuLeft', 'menuRight', 'menuConfirm', 'menuBack', 'recover', 'camera', 'horn', 'mapSize', 'mapJump',
-  'radioTape', 'radioPower', 'volumeUp', 'volumeDown', 'lift', 'sink', 'phone', 'again', 'tabPrev', 'tabNext',
+  'radioTape', 'radioPower', 'volumeUp', 'volumeDown', 'lift', 'sink', 'phone', 'again', 'tabPrev', 'tabNext', 'lookLeft', 'lookRight',
 ] as const;
 export type ActionName = (typeof ACTION_NAMES)[number];
 
@@ -16,7 +16,7 @@ export const KEY_LABELS: Record<ActionName, string> = {
   move: 'W A S D', look: 'Maus', sprint: 'Shift', jump: 'Leertaste', interact: 'E', decline: 'Q', vehicle: 'E', accelerate: 'W', brake: 'S', steer: 'A D',
   handbrake: 'Leertaste', lookBehind: 'C', aim: 'rechte Maustaste', fire: 'Klick', holdBreath: 'Shift', toolNext: '–', toolPrev: '–', radioNext: 'N', radioPrev: '–',
   map: 'M', bag: 'Tab', pause: 'Esc', menuUp: 'W', menuDown: 'S', menuLeft: 'A', menuRight: 'D', menuConfirm: 'E', menuBack: 'Q', recover: 'R', camera: 'V',
-  horn: 'H', mapSize: '–', mapJump: 'J', radioTape: 'B', radioPower: 'T', volumeUp: '+', volumeDown: '−', lift: 'Leertaste', sink: 'Shift', phone: 'X', again: 'G', tabPrev: '–', tabNext: '–',
+  horn: 'H', mapSize: '–', mapJump: 'J', radioTape: 'B', radioPower: 'T', volumeUp: '+', volumeDown: '−', lift: 'Leertaste', sink: 'Shift', phone: 'X', again: 'G', tabPrev: '–', tabNext: '–', lookLeft: ',', lookRight: '.',
 };
 
 /** Stands for the key or button of an action in any text for the screen. */

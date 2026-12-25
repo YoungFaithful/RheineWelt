@@ -277,6 +277,17 @@ export interface Place {
   run: number;
 }
 
+/** The own ground of a jump place, metres: behind the start of the run-up, beyond the take-off (flight and roll), to either side. */
+export const OWN_GROUND = { behind: 10, beyond: 80, side: 12 };
+
+/** Inside the marked run-up or landing ground of one of these places. */
+export const onOwnGround = (x: number, z: number, places: readonly Place[]): boolean =>
+  places.some((p) => {
+    const [dx, dz, s, c] = [x - p.x, z - p.z, Math.sin(p.heading), Math.cos(p.heading)];
+    const ahead = -dx * s - dz * c;
+    return ahead > -p.run - OWN_GROUND.behind && ahead < OWN_GROUND.beyond && Math.abs(dx * c - dz * s) < OWN_GROUND.side;
+  });
+
 /** Best jumps by place: the known ones by their id, any other spot by where it is. */
 export type Records = Record<string, { distance: number; time: number; height: number }>;
 
@@ -299,6 +310,9 @@ export function keyFor(jump: { x: number; z: number; heading: number }, places: 
   }
   return `@${Math.round(jump.x)},${Math.round(jump.z)},${Math.round((jump.heading * 180) / Math.PI)}`;
 }
+
+/** What the "again" key goes back to: a jump always, a missed drift and the start of a race only with the switch `againKey`. */
+export const goesBack = (to: 'jump' | 'drift' | 'race', againKey: boolean): boolean => to === 'jump' || againKey;
 
 /** A new best is further by at least this much (metres): the plate shows one decimal. */
 const FURTHER = 0.1;

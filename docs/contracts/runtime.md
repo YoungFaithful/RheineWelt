@@ -415,7 +415,8 @@ The controller raises the same actions from its own table (see "Controller").
 | `phone` | X | world, menu | career: takes the phone out or puts it away |
 | `again` | G | world, menu | switch `stuntJumps`: back before the last jump, at the speed the car had there; with the switch `againKey` also before a missed drift, and from a race's plate or in its first 20 s to its start, later in a race when pressed twice (`src/game/street/stunts/`, `Street.again`) |
 | `recover` | R | world | see "Physics" |
-| `camera` | V | world | on foot: from behind / through the eyes; in the car: three distances, then over the bonnet |
+| `camera` | V | world | on foot: from behind / through the eyes; in the car: behind, closer, over the bonnet, from the driver's seat, kept per kind of vehicle (switch `insideViews`; off = three distances, then the bonnet) |
+| `lookLeft`, `lookRight` | , and . (hold) | world | from the driver's seat: turns the head |
 | `lookBehind` | C (hold) | world | the picture shows what is behind |
 | `horn` | H | world | |
 | `pause` | Esc, P | all | read by Interface: pause menu (also opens when the mouse capture is lost) |
@@ -464,7 +465,7 @@ rumble rules). Reading the browser's gamepads: `src/player/gamepad.ts`. `main.ts
 | Control | On foot | In the car | Menus / dialogue |
 |---|---|---|---|
 | Left stick | move (analogue: 4 m/s at full push) | steer (`steer`; 75 % of the lock at top speed) | move the selection (repeats after 0.4 s); map: move |
-| Right stick | camera | camera; swings back behind the car after 1.5 s | scroll the page; map: move |
+| Right stick | camera | camera; swings back behind the car after 1.5 s; from the driver's seat it turns the head as far as the stick is pushed | scroll the page; map: move |
 | Cross | `sprint` (hold) | `sprint` (hold): nitro, on two wheels the sprint | `menuConfirm` / dialogue: `interact` |
 | Square | `jump` | `handbrake` | — |
 | **Triangle** | **`interact`: everything — talk, pick up, get in** | tap `interact` = get out, held 0.45 s `again` | dialogue: `interact` |

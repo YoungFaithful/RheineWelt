@@ -40,7 +40,7 @@ export function createDial(events: Events): HTMLElement {
   let own: VehicleGauge | null = null;
   const tell = (): void => {
     const gauge = own ?? real;
-    show(el, gauge !== null);
+    show(el, gauge !== null && !gauge.dash);
     if (!gauge) return;
     const g = gauge.heard ?? gearAt(gauge.kmh, gauge.scaleKmh);
     const n = Math.min(BARS, Math.round((gauge.sign === undefined ? g.rev : gauge.kmh / gauge.scaleKmh) * BARS));

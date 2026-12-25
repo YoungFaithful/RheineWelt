@@ -1,6 +1,6 @@
 // The rules of being chased, without a world.
 import { describe, expect, it } from 'vitest';
-import { consequences, DEEDS, FINES, Pursuit, RULES, STARS, witnessOf, type Look, type PursuitEvent, type Senses, type Stage, type Witness } from '../../src/game/blaulicht/rules';
+import { consequences, DEEDS, FINES, hitSomething, Pursuit, RULES, STARS, witnessOf, type Look, type PursuitEvent, type Senses, type Stage, type Witness } from '../../src/game/blaulicht/rules';
 import { Glimpse, inView, sightRange } from '../../src/game/blaulicht/sight';
 
 const cop: Witness = { kind: 'police', id: 'streife', x: 0, z: 0 };
@@ -25,6 +25,11 @@ const chased = (stage: Stage): Pursuit => {
 };
 
 describe('deeds and witnesses', () => {
+  it('a hard landing hits nothing, a wall or a lamp is hit, a scrape is no matter', () => {
+    expect((['crash', 'heavy'] as const).map((band) => hitSomething({ band, what: 'ground' }))).toEqual([false, false]);
+    expect(['house', 'wall', 'lamp', 'car', 'tree'].every((what) => hitSomething({ band: 'crash', what }))).toBe(true);
+    expect(hitSomething({ band: 'bump', what: 'car' })).toBe(false);
+  });
   it('nobody saw it: nothing happens', () => {
     const p = new Pursuit();
     expect(p.deed('fahrzeugklau', nobody, null)).toBe(false);
