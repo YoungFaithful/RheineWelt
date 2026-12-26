@@ -17,6 +17,8 @@ export function digits(hours: number, minutes: number, seconds: number): [number
 export const minuteOfDay = (): number => LAMPS.low.value.z + 10 * LAMPS.high.value.x + 60 * (LAMPS.high.value.y + 10 * LAMPS.high.value.z);
 
 let driven = false;
+/** Whether the game has a time of day (switch `clock`); without it the clock shows an hour of its own. */
+export const isDriven = (): boolean => driven;
 
 function set(hours: number, minutes: number, seconds: number): void {
   const d = digits(hours, minutes, seconds);
