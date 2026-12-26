@@ -40,6 +40,8 @@ const DEFAULTS = {
   barriers: PLAYER,
   /** Street furniture from the street kit instead of the simple shapes; light things fall over (src/world/dressing/). */
   streetKit: PLAYER,
+  /** Arrows on the lanes before junctions as the open map has them, by rule where it is silent (src/world/lane-arrows/). Off: the pattern of the baked world. */
+  laneArrows: PLAYER,
   /** Official traffic signs, town signs, direction signs (src/world/dressing/place-signs.ts); needs streetKit. */
   signs: PLAYER,
   /** Parked cars and bicycles; needs streetKit. */

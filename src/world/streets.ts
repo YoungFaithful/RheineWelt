@@ -13,7 +13,9 @@ import * as THREE from 'three';
 import { settleStreets, type BridgeEdit } from './bridges';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { dataUrl } from '../core/base';
+import { isOn } from '../core/switches';
 import type { WaterShape } from '../core/types';
+import { layArrows, loadArrows, rowsOf, type ArrowData } from './lane-arrows';
 import { LAYER_DETAIL } from './look';
 import { pushTo } from './lines';
 import { geometryOf, still } from './meshes';
@@ -442,12 +444,12 @@ export class Streets {
   private covered: Pick<StreetTileInput, 'id' | 'x0' | 'z0' | 'size' | 'hide'>[] = [];
   private loader = new GLTFLoader();
 
-  private constructor(private base: string, private kit: GroundKit, private marks: THREE.DataArrayTexture) {
+  private constructor(private base: string, private kit: GroundKit, private marks: THREE.DataArrayTexture, private laneArrows: ArrowData | null) {
     this.group.name = 'streets';
   }
 
   static async create(base: string, kit: GroundKit): Promise<Streets> {
-    return new Streets(base, kit, await loadStack(dataUrl('/textures/streets/marks.webp'), 256, 512, MARKS.length - 1, false));
+    return new Streets(base, kit, await loadStack(dataUrl('/textures/streets/marks.webp'), 256, 512, MARKS.length - 1, false), isOn('laneArrows') ? await loadArrows() : null);
   }
 
   /**
@@ -497,12 +499,18 @@ export class Streets {
       for (const [ch, tris] of lists) parts[part][ch]!.push({ geometry, kind, tris });
       this.triangles += I.count / 3;
     };
+    const rows = rowsOf(this.laneArrows, t.id, t.x0, t.z0);
     for (const gltf of [roads, marks]) {
       for (const o of gltf.scene.children as THREE.Mesh[]) {
         await breathe();
         if (edit) settleStreets(o.geometry, edit.settle);
+        if (rows && String(o.userData.kind).startsWith('mark_arrow')) continue; // the map's arrows come instead
         sort(o.geometry, String(o.userData.kind));
       }
+    }
+    if (rows?.length) {
+      const surfaces = [roads, marks].flatMap((g) => (g.scene.children as THREE.Mesh[]).map((o) => ({ geometry: o.geometry, kind: String(o.userData.kind) })));
+      for (const p of layArrows(rows, surfaces).pieces) sort(p.geometry, p.kind);
     }
     for (const e of extra) sort(e.geometry, e.kind);
     await breathe();
