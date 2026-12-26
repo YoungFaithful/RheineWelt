@@ -20,6 +20,7 @@ The cars stand here under their invented names (`src/core/names.ts` decides whic
 | Motor ohne Grenze (`speed`) | zackzack | right, up, circle |
 | Bildzeit (`frames`) | guckuck | down, up, cross |
 | Kombi (`vehicle:estate`) | schulausflug | left, left, square |
+| Kombi mit Dachzelt (`vehicle:estate_camper`) | dachterrasse | down, up, triangle |
 | Kleinwagen (`vehicle:hatch`) | flohsack | left, right, square |
 | Sportwagen (`vehicle:sport`) | haifisch | right, right, square |
 | Geländewagen (`vehicle:offroad`) | waldfuchs | left, up, square |

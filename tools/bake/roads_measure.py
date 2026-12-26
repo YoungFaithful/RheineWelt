@@ -11,7 +11,7 @@ road. Kerbs run along the road and shadows mostly do not, so brightness steps ar
 averaged ALONG the road: what is left are the lines parallel to it. The best pair of
 steps, with the map's class width as a mild preference, is the carriageway. Outside it
 the same strips say where grass or soil (tree strips) and paving lie, and where a
-driveway cuts through the tree strip. Rules and limits: docs/research/roads/README.md
+driveway cuts through the tree strip.
 """
 import argparse
 import json

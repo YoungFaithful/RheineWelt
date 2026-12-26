@@ -274,10 +274,12 @@ export function createGame(ctx: GameContext): Game {
     const repair = claims?.action(e);
     if (repair) return repair;
     if (player.mode === 'car') {
+      const fast = player.tooFastToLeave?.();
       return {
-        hint: `${e} – ${player.vehicleWords?.().leave ?? 'aussteigen'}`,
+        hint: fast ? '' : `${e} – ${player.vehicleWords?.().leave ?? 'aussteigen'}`, // no offer while it would be refused
         run: () => {
-          if (!player.exitVehicle()) events.emit('toast', { text: player.vehicleWords?.().stuck ?? 'Hier ist kein Platz zum Aussteigen.' });
+          if (fast) events.emit('toast', { text: fast, seconds: 2.5 });
+          else if (!player.exitVehicle()) events.emit('toast', { text: player.vehicleWords?.().stuck ?? 'Hier ist kein Platz zum Aussteigen.' });
         },
       };
     }
@@ -307,7 +309,7 @@ export function createGame(ctx: GameContext): Game {
   const busy = (): boolean => dialogue.open || menu.open;
 
   function updateHint(): void {
-    const next = busy() ? null : (currentAction()?.hint ?? null);
+    const next = busy() ? null : currentAction()?.hint || null;
     if (next === hint) return;
     hint = next;
     events.emit('hint.show', { text: hint });
@@ -410,7 +412,8 @@ export function createGame(ctx: GameContext): Game {
       people.update(dt, pos, talkingTo);
       navigation.setGoal(street?.goal() ?? null);
       // the arrows lead to the way-point of the map while the free-roam game has no goal
-      guide.update(pos, player.mode, navigation.get('goal') ?? navigation.get('way'));
+      const goal = navigation.get('goal');
+      guide.update(pos, player.mode, goal ?? navigation.get('way'), goal ? 'goal' : 'way');
       updateHint();
       sinceSave += dt;
       if (sinceSave > SAVE_EVERY) commit();

@@ -1,4 +1,4 @@
-// Loads the output of tools/bake/bridges.py. Self-contained: the game can copy this file. Formats: docs/research/bridges/README.md
+// Loads the output of tools/bake/bridges.py. Self-contained: the game can copy this file. The files: docs/contracts/world.md, "Bridges, flyover, underpasses and passages"
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 

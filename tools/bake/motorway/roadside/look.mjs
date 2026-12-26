@@ -1,6 +1,6 @@
 // The one headless look at the roadside of a stretch: pictures from the driver's eye, and a car that leans on a guard rail.
 //   PORT=5281 browser-slot.sh node tools/bake/motorway/roadside/look.mjs --world=<joined world> --stretch=<stretch folder> --out=<folder>
-//        [--shots='[["name", line, metres, "ahead"|"rail", across?, "day"|"night", shown?]]'] [--scrape='[[line, side, from, to, kmh, press?, metres from the paving to the face?]]'] [--knock='[[line, metres]]']
+//        [--shots='[["name", line, metres, "ahead"|"rail", across?, "day"|"night", shown?]]'] [--scrape='[[line, side, from, to, kmh, press?, metres from the paving to the face?]]'] [--knock='[[line, metres]]'] [--bare]
 // `scrape`: run-up in the lane, then leans on the rail to the end; writes down every loss of 5 km/h in a twentieth of a second, set-backs and jumps.
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -29,6 +29,10 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', (e) => console.log('page error', e.message));
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/GL Driver|GPU stall/.test(m.text()) && console.log('console', m.text().slice(0, 240)));
+  if (o.bare) await page.route('**/roadside/*.json', async (r) => { // no guard rails: the car reaches the parapet or tunnel wall behind them
+    const a = await r.fetch(), d = await a.json().catch(() => null);
+    return d?.guard ? r.fulfill({ response: a, json: { ...d, guard: [] } }) : r.fulfill({ response: a });
+  });
   const open = async () => {
     await page.goto(`${url}?as=player&off=traffic,walkers,cyclists,blaulicht,rails,weather,clock,street,mapFog,xmas`);
     await page.waitForFunction(() => window.__game?.isReady(), null, { timeout: 300_000, polling: 300 });
@@ -99,6 +103,11 @@ try {
             s.lift = Math.max(s.lift, Math.abs(c.y - s.was.y) / dt);
           }
           if (room < 1.3) s.seen = true;
+          if (!s.left) { // the last second before the car comes off the rail, and half a second after
+            (s.tail ??= []).push([s.k * 2, +room.toFixed(2), +(wrap(h - w[2]) * 57.3).toFixed(1), Math.round(v * 3.6), +(p.car.body.angvel().y).toFixed(2), +c.x.toFixed(1), +c.z.toFixed(1)]);
+            if (on && s.touch > 5 && room > 1.6 && (s.off = (s.off ?? 0) + 1) > 6) s.left = s.tail.slice(-30);
+            if (s.tail.length > 60) s.tail.splice(0, 30);
+          }
           if (s.seen && s.log.length < 40) s.log.push([s.k * 2, +room.toFixed(2), Math.round(skew * 10) / 10, Math.round(v * 3.6), +c.y.toFixed(2)]);
           if (on) { s.held++; if (room < 1.15) s.touch++; s.low = Math.min(s.low, v); s.turned = Math.max(s.turned, skew); s.near = Math.min(s.near ?? 99, room); if (s.enter === undefined) s.enter = v; }
           s.was = { ...c }; s.v = v; s.top = Math.max(s.top, v); s.slow = v < 2 && s.metres > 20 ? s.slow + dt : 0;
@@ -108,7 +117,7 @@ try {
         }
         for (let i = 0; i < 60; i++) { const q = g.world.stream.stats(); if (!q.coming && !q.missing) break; await new Promise((r) => setTimeout(r, 50)); }
         const kmh = (v) => Math.round(v * 3.6);
-        return { done: s.done, stuck: !!s.stuck, metres: Math.round(s.metres), of: s.way.length * 2, top: kmh(s.top), atRail: kmh(s.enter ?? 0), slowest: kmh(s.low), now: kmh(s.v), touching: +(s.touch / Math.max(1, s.held)).toFixed(2), nearest: +(s.near ?? 0).toFixed(2), 'blows [m, loss, before, angle, room]': s.blows, jumps: s.jumps, lift: +s.lift.toFixed(1), recoveries: p.car.recoveries - s.set, turned: Math.round(s.turned), 'first touch [m, room, angle, kmh, y]': s.done ? s.log : 0 };
+        return { done: s.done, stuck: !!s.stuck, metres: Math.round(s.metres), of: s.way.length * 2, top: kmh(s.top), atRail: kmh(s.enter ?? 0), slowest: kmh(s.low), now: kmh(s.v), touching: +(s.touch / Math.max(1, s.held)).toFixed(2), nearest: +(s.near ?? 0).toFixed(2), 'blows [m, loss, before, angle, room]': s.blows, jumps: s.jumps, lift: +s.lift.toFixed(1), recoveries: p.car.recoveries - s.set, 'came off [m, room, angle, kmh, turning, x, z]': s.done ? s.left ?? [] : 0, turned: Math.round(s.turned), 'first touch [m, room, angle, kmh, y]': s.done ? s.log : 0 };
       }, { want: kmh / 3.6, runUp });
       if (r.atRail && !r.shot) { await page.screenshot({ path: `${o.out}/scrape-${id}-${side}.jpg`, type: 'jpeg', quality: 85 }); }
     }

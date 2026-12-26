@@ -8,7 +8,8 @@ import type { Career } from '../game/street/career';
 import { controlsPage, remapScreen } from './controls';
 import { show } from './dom';
 import { createHud } from './hud';
-import { FACE, HUD_CSS } from './hud-style';
+import { HUD_CSS } from './hud-style';
+import { FACE_CSS, loadFace } from './look';
 import { createMap } from './map';
 import { moveFocus, type Dir } from './navigate';
 import { Prompts } from './prompts';
@@ -41,9 +42,9 @@ export interface Ui {
 export function createUi(ctx: UiContext): Ui {
   const { root, events } = ctx;
   const style = document.createElement('style');
-  style.textContent = CSS + HUD_CSS + SPEED_STYLE + SCREENS_CSS;
+  style.textContent = FACE_CSS + CSS + HUD_CSS + SPEED_STYLE + SCREENS_CSS;
   document.head.append(style);
-  document.fonts.load(`800 20px ${FACE}`).catch(() => {}); // without it the next face of the list serves
+  loadFace().catch(() => {}); // without it the next face of the list serves
 
   const prompts = new Prompts(events);
   let padId: string | null = null;

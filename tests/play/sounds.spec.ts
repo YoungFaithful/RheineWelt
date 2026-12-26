@@ -1,6 +1,6 @@
 // The world's recorded sounds in the running game (switch `worldSounds`): steps follow the ground
-// and the pace, the engine revs through its gears, tyres and handbrake are heard, the horn is the
-// recorded one — and with the switch off nothing of it exists.
+// and the pace, the engine revs through its gears, tyres and handbrake are heard, the horn is that
+// of the vehicle's class — and with the switch off nothing of it exists.
 import { expect, test, type Page } from '@playwright/test';
 
 const sounds = (page: Page) => page.evaluate(() => (window as any).__game.sounds());
@@ -182,7 +182,7 @@ test('world sounds: steps by ground and pace, engine through the gears, tyres, h
   s = await sounds(page);
   expect(s.skid, 'and is quiet again at rest').toBe(0);
 
-  // ---- the horn is the recorded one
+  // ---- the horn is that of the car's class
   before = s.counts;
   await page.evaluate(() => {
     const g = (window as any).__game;
@@ -191,7 +191,7 @@ test('world sounds: steps by ground and pace, engine through the gears, tyres, h
   });
   s = await sounds(page);
   expect((s.counts.horn ?? 0) - (before.horn ?? 0)).toBe(1);
-  expect(s.played).toContain('horn_mid');
+  expect(s.played).toContain('horn_twin'); // the estate's
 
   // ---- getting out: the engine stops
   await page.evaluate(() => {
@@ -204,6 +204,35 @@ test('world sounds: steps by ground and pace, engine through the gears, tyres, h
   expect(s.tyres).toEqual({});
   expect(s.played).toContain('engine_large_petrol_stop');
   expect(s.failed).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('every class of vehicle sounds its own horn', async ({ page }) => {
+  const errors = await open(page, '/');
+  await expect.poll(async () => (await advance(page, 0.1), (await sounds(page)).decoded), { timeout: 90_000 }).toBeGreaterThan(110);
+  const heard = await page.evaluate(() => {
+    const g = (window as any).__game;
+    g.player.enterVehicle(true);
+    g.placeCar(555.1, -23.1, 314);
+    const out: Record<string, string[]> = {};
+    for (const kind of ['mini_retro', 'estate', 'saloon_v8', 'suv_turbo', 'gt_track', 'muscle_v8', 'motorbike', 'van', 'bus', 'lorry']) {
+      g.player.swapCar(kind);
+      g.advance(1);
+      const before = g.sounds().counts.horn ?? 0;
+      g.press('horn');
+      g.advance(0.1);
+      const s = g.sounds();
+      const last = s.played.filter((id: string) => id.startsWith('horn_')).pop();
+      out[kind] = [`${(s.counts.horn ?? 0) - before}`, last];
+    }
+    return out;
+  });
+  console.log('horns', JSON.stringify(heard));
+  expect(heard).toEqual({
+    mini_retro: ['1', 'horn_thin'], estate: ['1', 'horn_twin'], saloon_v8: ['1', 'horn_full'], suv_turbo: ['1', 'horn_deep'], gt_track: ['1', 'horn_sharp'],
+    muscle_v8: ['1', 'horn_chord'], motorbike: ['1', 'horn_single'], van: ['1', 'horn_van'], bus: ['1', 'horn_coach'], lorry: ['1', 'horn_air'],
+  });
+  expect((await sounds(page)).failed).toEqual([]);
   expect(errors).toEqual([]);
 });
 

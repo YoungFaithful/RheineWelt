@@ -15,12 +15,13 @@ export const BAND: Record<Level, number> = { 1: 1.4, 2: 1, 3: 0.4 };
 /** Races against the clock: the pace asked for, as a share of the course's own. */
 export const CLOCK: Record<Level, number> = { 1: 0.88, 2: 1, 3: 1.1 };
 
-/** The level a race has by itself: the first race is easy, the classes get harder. */
-export function levelOf(def: { id: string; tier: 1 | 2 | 3; first?: boolean; own?: Level }): Level {
+/** The level a race has by itself: the first race is easy, the classes get harder, the ★ races come in all three. */
+export function levelOf(def: { id: string; tier: 1 | 2 | 3; first?: boolean; star?: boolean; own?: Level }): Level {
   if (def.own) return def.own;
   if (def.first) return 1;
   let h = 0;
   for (let i = 0; i < def.id.length; i++) h = (h * 31 + def.id.charCodeAt(i)) >>> 0;
+  if (def.star) return ((h % 3) + 1) as Level;
   return def.tier === 1 ? (h % 3 === 0 ? 2 : 1) : def.tier === 2 ? ([1, 2, 2, 3] as const)[h % 4]! : h % 3 === 0 ? 2 : 3;
 }
 

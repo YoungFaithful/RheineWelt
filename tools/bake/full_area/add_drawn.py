@@ -1,11 +1,17 @@
 """Adds triangles (n, 3, 3) to a tile's bridges.glb, as road asphalt or another of its kinds."""
 import json
 import struct
+import sys
+from pathlib import Path
 
 import numpy as np
 
+sys.path.append(str(Path(__file__).resolve().parents[2]))
+import own_folder
+
 
 def add_drawn(path, T, kind="road_asphalt"):
+    own_folder.no_links(path.parents[2], [path])  # <world>/bridges/{tile}/bridges.glb
     b = path.read_bytes()
     n = struct.unpack_from("<I", b, 12)[0]
     doc, buf = json.loads(b[20:20 + n]), bytearray(b[28 + n:])

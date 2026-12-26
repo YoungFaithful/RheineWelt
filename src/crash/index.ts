@@ -298,7 +298,7 @@ export function createCrash(c: { scene: THREE.Scene; camera: THREE.PerspectiveCa
     update(dt) {
       if (!asked && c.sounds?.pack) {
         asked = true;
-        void c.sounds.pack.preload([...NOISES, 'horn'].filter((f) => c.sounds!.pack!.has(f)));
+        void c.sounds.pack.preload([...NOISES, 'horn_twin'].filter((f) => c.sounds!.pack!.has(f)));
       }
       brushed.left -= dt;
       if (rubbing && (rubbing.left -= dt) < -dt) rubbing = null;

@@ -4,13 +4,16 @@
 import { isOn } from '../core/switches';
 import type { Events } from '../core/events';
 import { REGION } from '../core/region';
-import { GAME_TITLE } from '../core/title';
+import { ENGINE_TITLE, GAME_TITLE } from '../core/title';
 import { deviceTable, type KeyRow } from './controls';
 import { h, show } from './dom';
 import { cheatsPage, garagePage, phonePage, racesPage, standPage, textPage, type PageContext } from './menu-pages';
 import { createShell, tabbed, type Page, type Shell } from './menu-shell';
 import type { Prompts } from './prompts';
 import { soundCredits } from './sound-credits';
+
+// The line under the title on the start screen.
+const DEDICATION = 'Frohe Weihnachten!';
 
 export const KEYS: KeyRow[] = [
   ['W A S D', 'gehen / fahren'],
@@ -38,6 +41,7 @@ const CREDITS = [
   'Karte, Wege, Bäume, Ortsnamen: © OpenStreetMap contributors, Open Database License (ODbL) 1.0 (https://www.openstreetmap.org/copyright)',
   'Figuren und Bewegungen: Microsoft Rocketbox Avatar Library, Copyright (c) 2020 Microsoft (MIT); Mesh2Motion (CC0)',
   'Boden-, Wand- und Dachmaterialien: Poly Haven, ambientCG (CC0)',
+  'Schrift: Barlow Semi Condensed, Copyright 2017 The Barlow Project Authors (SIL Open Font License 1.1)',
   'three.js (MIT), N8AO (CC0)',
   'Rapier (Apache-2.0)',
 ];
@@ -161,7 +165,7 @@ export function startScreen(hasSave: boolean, start: (fresh: boolean) => void, p
   const ask: Page = { el: h('div', { class: 'pm-text' }, h('p', {}, 'Dein Spielstand wird dabei überschrieben: Geld, Fahrzeuge, Bestwerte. Zurückholen geht nicht.'), h('div', { class: 'pm-choices' }, no, yes)) };
   const shell = createShell(
     'start',
-    [h('h1', {}, GAME_TITLE), loading, status],
+    [GAME_TITLE.startsWith(ENGINE_TITLE) ? h('h1', { class: 'marked' }, h('span', { class: 'brand' }), GAME_TITLE.slice(ENGINE_TITLE.length)) : h('h1', {}, GAME_TITLE), h('p', { class: 'dedication' }, DEDICATION), loading, status],
     [
       ...(hasSave ? [{ id: 'continue', label: 'Weiterfahren', verb: 'losfahren', page: textPage('Dein Wagen steht noch da, wo du ihn gelassen hast.'), run: () => start(false) }] : []),
       hasSave

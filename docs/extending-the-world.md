@@ -536,7 +536,7 @@ Motorways are not baked by the chain. They have tools of their own in `tools/bak
 
 `corridor.py`, `pack.sh`, `mix_world.py` and `join.sh` replace an output folder only if they made it themselves, and never an input. One from before they left marks has to be moved away by hand.
 
-`join.sh` does all of it, but its defaults are folders on a maintainer's computer: set `CITY`, `SOUTH` and `CENTRE`. It refuses under 7 GB of free disk, and refuses a package baked by code you do not have. That check looks for the commit in the Git history. The public repository began with a new history, so for packages from before you must give the commit yourself, after making sure that your code is not older: `CODE=<motorwayBuild from the package's manifest.json>`.
+`join.sh` does all of it. It has no default folders and stops unless you set all three base worlds: `CITY` (the city copy, or give it as third argument), `SOUTH` (the southern districts) and `CENTRE` (the four centre tiles). It refuses under 7 GB of free disk, and refuses a package baked by code you do not have. That check looks for the commit in the Git history. The public repository began with a new history, so for packages from before you must give the commit yourself, after making sure that your code is not older: `CODE=<motorwayBuild from the package's manifest.json>`.
 
 Learned on the way: guard rails made of single boxes threw cars into the air at their joints, so they are one smooth body now. Line ids change with every solution; remember OpenStreetMap way ids.
 

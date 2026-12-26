@@ -32,6 +32,7 @@ import { createCyclists, type Cyclists } from './cyclists';
 import { createSignals, type SignalLights } from './signals';
 import { createTraffic, type Traffic } from './traffic';
 import { TramDriver } from './traffic/rails/drive';
+import { Rider, either } from './traffic/rails/ride';
 import { stepStreet } from './traffic/street';
 import { FIXED_DT } from './player/physics';
 import { Knocks } from './player/knock';
@@ -42,7 +43,7 @@ import { RiverMap } from './water/river-map';
 import { TyreEffects } from './vehicles/tyre-effects';
 import { Hoist } from './vehicles/air/hoist';
 import { RotorWind } from './vehicles/air/rotor-wind';
-import { ParkedCars } from './player/parked';
+import { ParkedCars, hornOfModel } from './player/parked';
 import { DRESSING } from './world/dressing/switches';
 import { Player } from './player/player';
 import { createUi } from './ui';
@@ -65,7 +66,7 @@ async function boot(): Promise<void> {
   const canvas = document.getElementById('view') as HTMLCanvasElement;
   const uiRoot = document.getElementById('ui') as HTMLElement;
   const events = createEvents();
-  document.title = `${GAME_TITLE} – ${ENGINE_TITLE}`;
+  document.title = GAME_TITLE.startsWith(ENGINE_TITLE) ? GAME_TITLE : `${GAME_TITLE} – ${ENGINE_TITLE}`;
   const save = new SaveService();
   const content = loadContent();
 
@@ -194,7 +195,7 @@ async function boot(): Promise<void> {
   let walkers: Walkers | null = null;
   if (isOn('walkers')) {
     events.on('area.ready', () => {
-      walkers = createWalkers({ scene, camera, figures: models.figures, world, player, quality: () => look.quality, standing: () => game.standing() });
+      walkers = createWalkers({ scene, camera, figures: models.figures, world, player, quality: () => look.quality, standing: () => game.standing(), struck: (x, z) => events.emit('deed.done', { deed: 'mensch', x, z }) });
       game.street?.jobs.people(walkers);
     });
     events.on('look.preset', ({ preset }) => walkers && (walkers.hour = preset === 'night' ? 23 : 15.5));
@@ -209,6 +210,8 @@ async function boot(): Promise<void> {
   let traffic: Traffic | null = null;
   const crowd = isOn('passengers') && isOn('traffic') ? new Crowd(scene, models.figures, world.roadLiftAt) : null;
   const tram = isOn('rails') ? new TramDriver(player, events, { trains: () => traffic?.trains() ?? [], trackOf: (t) => traffic?.trackOf(t) ?? null, turn: (t) => traffic?.turn(t) ?? null, ground: world.standAt, sound: (id) => sounds?.pack?.shot(id, 0.8) }, uiRoot) : null;
+  const rider = tram && isOn('railRide') ? new Rider(player, events, { trains: () => traffic?.trains() ?? [], ground: world.standAt }, uiRoot) : null;
+  const inRails = tram && rider ? either(tram, rider) : tram;
   /** Who rides with him on a line, for the picture. */
   const aboard = (): Own | null => {
     const people = game.street?.jobs.aboard()?.load;
@@ -218,18 +221,18 @@ async function boot(): Promise<void> {
     return kind ? { people, bus: { kind, root: vehicle.root, body: vehicle.body } } : null;
   };
   if (tram && game.street) {
-    game.street.setCab(tram);
+    game.street.setCab(inRails!);
     game.street.jobs.line('tram', tram.cab);
   }
   let cyclists: Cyclists | null = null;
   if (isOn('traffic') || isOn('rails') || isOn('cyclists')) {
     events.on('area.ready', () => {
-      traffic = createTraffic({ scene, camera, world, base: isOn('fullWorld') ? '/world-full' : '/world', player, models, quality: () => look.quality, cars: isOn('traffic'), rails: isOn('rails'), cab: tram, lights: signals?.plan ?? null, sounds: () => sounds?.pack ?? null });
+      traffic = createTraffic({ scene, camera, world, base: isOn('fullWorld') ? '/world-full' : '/world', player, models, quality: () => look.quality, cars: isOn('traffic'), rails: isOn('rails'), cab: inRails, lights: signals?.plan ?? null, sounds: () => sounds?.pack ?? null });
       traffic.link({ events, walkers: () => walkers, riders: () => cyclists, patrol: () => game.police });
       traffic.sim.onFright = (v) => {
         const [me, reach] = [player.getPosition(), 60];
         const d = Math.hypot(v.x - me.x, v.z - me.z);
-        if (d < reach) sounds?.pack?.shot(v.kind.length > 6 ? 'horn_large' : 'horn_mid', 0.7 * (1 - d / reach) ** 1.5);
+        if (d < reach) sounds?.pack?.shot(hornOfModel(v.kind.id), 0.7 * (1 - d / reach) ** 1.5);
       };
       if (isOn('cyclists')) cyclists = createCyclists({ scene, camera, world, player, models, events, traffic, quality: () => look.quality, sounds: () => sounds?.pack ?? null });
       traffic.setPeople((x, z, r) => [...(walkers?.near(x, z, r) ?? []), ...(cyclists?.near(x, z, r) ?? [])]);

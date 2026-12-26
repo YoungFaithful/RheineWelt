@@ -10,12 +10,15 @@ trees.bin, shrubs.bin and furniture.json lose what stands there. Works on a fini
 
   uv run tools/bake/full_area/under_lids.py --world DIR [--tiles a,b] [--dry]
 """
-import argparse, json, struct
+import argparse, json, struct, sys
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 from scipy import ndimage
+
+sys.path.append(str(Path(__file__).resolve().parents[2]))
+import own_folder
 
 DT = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
 GREEN, ASPHALT, NEAR = (4, 5, 6, 7), 1, 0.35  # lawn, meadow, forest floor, soil; metres between floor and ground
@@ -79,6 +82,8 @@ for f in sorted((a.world / "bridges").glob("*/bridges.glb")):
         floor[i0:i1, j0:j1] |= (u >= -0.01) & (v >= -0.01) & (u + v <= 1.01) & (np.abs(y - on_grid(h, x, z)) < NEAR)
     if not floor.any():
         continue
+    if not a.dry:
+        own_folder.no_links(a.world, [d / name for name in ("trees.bin", "shrubs.bin", "furniture.json", "surface.png")])
     wide = ndimage.binary_dilation(floor, iterations=max(1, round(0.6 / px)))
     green = wide & np.isin(S, GREEN)
     stands = lambda x, z: floor[np.minimum((np.asarray(z) / px).astype(int), N - 1), np.minimum((np.asarray(x) / px).astype(int), N - 1)]

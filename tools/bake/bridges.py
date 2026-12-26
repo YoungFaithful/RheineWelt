@@ -11,7 +11,7 @@
 The ground must be one that no bridge has lowered yet: --world takes a world baked with the landmarks except annette, without --bridges
 (the finished world, which is the default, has the bridges' ground already: a second run on it gives wrong heights).
 
-Method, formats and what is measured or guessed: docs/research/bridges/README.md
+The files and what the bake does with them: docs/contracts/world.md, "Bridges, flyover, underpasses and passages"
 """
 import argparse
 import json
@@ -1469,7 +1469,7 @@ class Build:
             low = [c for c in rec["clearances"]]
             for c in low:
                 w = ways[c["below"]]
-                if w["id"] == "w1225597930":  # the round wheelchair ramp down into the pit: mapped, but not built (see README)
+                if w["id"] == "w1225597930":  # the round wheelchair ramp down into the pit: mapped, but not built
                     c["notBuilt"] = True
                     rows.append({"structure": rec["id"], "name": rec["name"], "above": {"ways": up, "what": kind, "level": 1}, "below": {"way": w["id"], "name": "Rollstuhlrampe der Unterführung", "class": "path", "level": 0},
                                  "clearHeight": c["lowest"], "clearWidth": None, "heightSource": "-", "widthSource": None, "openBelow": None, "blockedAt": [], "groundJump_cm": None, "note": "round ramp mapped but not built: use the stairs"})

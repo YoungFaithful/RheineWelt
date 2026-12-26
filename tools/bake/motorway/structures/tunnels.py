@@ -7,7 +7,7 @@ WALL = 0.9  # metres from the paving to a wall
 CEILING = 4.87  # over the road
 COVER = 5.6  # the hill begins here
 TILES = 3.1  # the light band of a wall ends here
-WING = 1.7  # the same 10 m before the portal
+WING, LEAD = 1.9, 30.0  # the wing's distance at its outer end, and how far that is before the portal: flat enough to slide along at speed
 SIDE = 7.0  # metres the portal reaches into the bank
 
 
@@ -85,14 +85,30 @@ def slide(self, c, a, b, k, foot, out, ok, sign):
             continue
         run, n = foot[i:j + 1], np.stack([out[i:j + 1, 0], 0 * k[i:j + 1], out[i:j + 1, 1]], 1)
         for end, s, turn in ((0, a, 1), (-1, b, -1)):
-            back = float(np.clip(s - turn * 10, 0, c.L))
-            if not (i == 0 if end == 0 else j == len(k) - 1) or abs(back - s) < 2 or not is_mouth(self, c, s, turn):
+            if not (i == 0 if end == 0 else j == len(k) - 1) or not is_mouth(self, c, s, turn):
                 continue
-            p, m, _ = self.at(c, back)
-            q = p + m * sign * (float(c.val("wl" if sign < 0 else "wr", back)) + WING)
-            more = np.array([[q[0], float(c.val("h", back)), q[1]]]), np.array([[m[0] * sign, 0, m[1] * sign]])
+            w, m = wing(self, c, s, turn, sign, WALL)
+            if len(w) < 2:
+                continue
+            more = (w[:0:-1], m[:0:-1]) if end == 0 else (w[1:], m[1:])
             run, n = (np.concatenate([x, y] if end == 0 else [y, x]) for x, y in zip(more, (run, n)))
         self.slider(run, -n, -0.45, CEILING)
+
+
+def wing(self, c, s, turn, sign, e):
+    """Foot of the wall along the ramp from the portal outwards, and its directions away from the road."""
+    far = min(LEAD, s if turn > 0 else c.L - s)
+    p, n, _ = self.at(c, s)
+    q = (p + n * sign * float(c.val("wl" if sign < 0 else "wr", s)))[None]
+    if self.st.gap(c, q, np.array([float(c.val("h", s))]))[0][0] < 2 * (e + 2):
+        far = 0  # the other carriageway is there
+    q, m = [], []
+    for x in np.linspace(0, far, max(2, int(far / 5) + 1)) if far > 2 else ():
+        p, n, _ = self.at(c, float(s - turn * x))
+        v = p + n * sign * (float(c.val("wl" if sign < 0 else "wr", s - turn * x)) + e + (WING - e) * x / LEAD)
+        q.append([v[0], float(c.val("h", s - turn * x)), v[1]])
+        m.append([n[0] * sign, 0, n[1] * sign])
+    return np.array(q), np.array(m)
 
 
 def strip(self, kind, at, along, wide, high, off, dirt=0.0):
@@ -204,16 +220,13 @@ def portal(self, c, s, turn, gallery, valley):
         if reach > 0.1 and not (gallery and sign == valley):
             face(i, o, y - 1.5, y - 1.5, top, top - fall, "portal")
         if reach > 2 and not (gallery and sign == valley):  # wing beside the ramp
-            back = np.clip(s - turn * 10, 0, c.L)
-            pb, nb, _ = self.at(c, float(back))
-            far = pb + nb * sign * (float(c.val("wl" if sign < 0 else "wr", back)) + WING)
-            yb = float(c.val("h", back))
-            q4 = [v3(i, y - 1), v3(far, yb - 1), v3(i, y + CEILING), v3(far, yb + 0.9)]
-            t = np.array([(q4[0], q4[1], q4[2]), (q4[2], q4[1], q4[3])])
-            m = np.array([[(y - 1, 0), (yb - 1, 10), (y + CEILING, 0)], [(y + CEILING, 0), (yb - 1, 10), (yb + 0.9, 10)]], float)
-            soup.add("concrete", t, m, solid=False)
-            soup.add("concrete", t[:, ::-1], m[:, ::-1], solid=False)
-            self.face("wing", c, v3(i, y), v3(far, yb), min(y + CEILING, yb + 0.9), np.array([n[0], 0, n[1]]) * -sign)
+            w, m = wing(self, c, s, turn, sign, e)
+            if len(w) > 1:
+                x = np.linspace(0, 1, len(w))
+                top_ = w + UP * (CEILING + (0.9 - CEILING) * x)[:, None]
+                lr = (lambda u, v: (u, v)) if sign * turn < 0 else (lambda u, v: (v, u))
+                soup.quads("concrete", *lr(w - UP, top_), s=x * LEAD, both=True, solid=False)
+                self.face("wing", c, w[0], w[1], top_[1][1], -m[0])
     face(inner[0], inner[1], y + CEILING - 0.02, y + CEILING - 0.02, top, top)
     f, uv = np.array(f), np.array(uv, float)
     turned = np.einsum("ij,j->i", np.cross(f[:, 1] - f[:, 0], f[:, 2] - f[:, 0]), front) < 0

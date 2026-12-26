@@ -1,5 +1,5 @@
 // Loads roads.glb and markings.glb of a tile and gives every surface kind its material.
-// Self-contained: the game can copy this file. Formats: docs/research/roads/README.md
+// Self-contained: the game can copy this file. What the files are for: docs/contracts/world.md, "Real streets"
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 

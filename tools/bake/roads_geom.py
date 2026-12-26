@@ -8,7 +8,7 @@
     uv run tools/bake/roads_geom.py        (then this; exits 1 if a check fails)
 
 Everything is built as ONE plan of the whole square kilometre and only cut into tiles at
-the end, so nothing can differ at a tile border. Rules, formats, limits: docs/research/roads/README.md
+the end, so nothing can differ at a tile border. What the files are for: docs/contracts/world.md, "Real streets"
 """
 import argparse
 import json

@@ -67,6 +67,9 @@ test("from the driver's seat", async ({ page }) => {
     }, view);
     costs[kind] = { chase: await cost('chase'), seat: await cost('seat') };
     await shot(`${kind}-day`);
+    // map, money and hint stay in the picture, and the hint leaves the instruments free
+    for (const id of ['#radar', '#wallet', '#hint']) await expect(page.locator(id), `${kind}: ${id}`).toBeVisible();
+    expect((await page.locator('#hint').boundingBox())!.x, `${kind}: hint beside the wheel`).toBeGreaterThan(1300);
     // rolling with the wheel turned
     await page.evaluate(() => (window as any).__game.setInput({ forward: 1, right: -0.5 }));
     await page.waitForTimeout(1300);

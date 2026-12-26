@@ -251,12 +251,13 @@ describe('races', () => {
   });
   it('races from the checked list: a class, a prize and a name of its own each; beyond the Rhine only with a road there', () => {
     const c = (over: object) => ({ id: 'a', kind: 'sprint', district: 'Benrath', via: [[0, 0], [0, -900]], length: 900, streets: ['Tönisstraße'], ...over });
-    const got = racesFrom([c({}), c({ id: 'b' }), c({ id: 'c', kind: 'duel', district: 'Itter', length: 1600 }), c({ id: 'd', district: 'Uedesheim' }), c({ id: 'e', district: 'Uedesheim', reach: true }), c({ id: 'f', kind: 'boat' })]);
-    expect(got.map((r) => r.id)).toEqual(['kurs-a', 'kurs-b', 'kurs-c', 'kurs-e']);
-    expect(got.map((r) => r.name)).toEqual(['Tönisstraße', 'Tönisstraße (Benrath)', 'Tönisstraße', 'Tönisstraße (Uedesheim 2)']);
-    expect(got[0]).toMatchObject({ type: 'sprint', tier: 1, rivals: 3 });
-    expect(got[2]).toMatchObject({ type: 'duel', tier: 3, rivals: 1 });
-    expect(got[2]!.prize).toBeGreaterThan(got[0]!.prize * 5);
+    const got = racesFrom([c({}), c({ id: 'b' }), c({ id: 'c', kind: 'duel', district: 'Itter', length: 1600 }), c({ id: 'd', district: 'Uedesheim' }), c({ id: 'e', district: 'Uedesheim', reach: true }), c({ id: 'f', kind: 'boat' }), c({ id: 'g', star: true })]);
+    expect(got.map((r) => r.id)).toEqual(['kurs-g', 'kurs-a', 'kurs-b', 'kurs-c', 'kurs-e']);
+    expect(got.map((r) => r.name)).toEqual(['Tönisstraße', 'Tönisstraße (Benrath)', 'Tönisstraße (Benrath 2)', 'Tönisstraße', 'Tönisstraße (Uedesheim 3)']);
+    expect(got[0]).toMatchObject({ type: 'sprint', tier: 1, rivals: 3, star: true });
+    expect(got[1]!.star).toBeUndefined();
+    expect(got[3]).toMatchObject({ type: 'duel', tier: 3, rivals: 1 });
+    expect(got[3]!.prize).toBeGreaterThan(got[0]!.prize * 5);
     expect(COURSES.length).toBeGreaterThan(30);
   });
   it('circuit: counts the laps', () => {
@@ -482,12 +483,12 @@ describe('time of day', () => {
 });
 
 describe('the first race', () => {
-  it('the course marked first is an easy sprint with one rival; the Rhine run is a solo run for the first car', () => {
+  it('the course marked first is an easy sprint with one rival; the Rhine run is a starred solo run for the first car', () => {
     const first = COURSES.filter((r) => r.first);
     expect(first).toHaveLength(1);
     expect(first[0]).toMatchObject({ type: 'sprint', tier: 1, rivals: 1, prize: 300 });
     expect(COURSES.some((r) => r.id === 'kurs-checkpoint-floesserstrasse')).toBe(true);
-    expect(COURSES.find((r) => r.id === 'kurs-checkpoint-rheinlauf')).toMatchObject({ type: 'checkpoint', tier: 1 });
+    expect(COURSES.find((r) => r.id === 'kurs-checkpoint-rheinlauf')).toMatchObject({ type: 'checkpoint', tier: 1, star: true });
   });
 });
 
@@ -524,9 +525,10 @@ describe('two cars touch', () => {
 });
 
 describe('how hard a race is', () => {
-  it('the first race is easy; the list has all three levels', () => {
+  it('the first race is easy; the list has all three levels, the ★ races too', () => {
     expect(levelOf(COURSES.find((r) => r.first)!)).toBe(1);
     expect(new Set(COURSES.map(levelOf)).size).toBe(3);
+    expect(new Set(COURSES.filter((r) => r.star).map(levelOf)).size).toBe(3);
     expect(levelMarks(2)).toBe('●●○');
   });
   it('easier pays less, harder more; a record of another level has its own place', () => {

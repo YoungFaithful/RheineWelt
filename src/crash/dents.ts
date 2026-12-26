@@ -221,7 +221,7 @@ interface Entry {
 
 /** Every mesh of a body that a blow can bend; `inner` = behind the paint and the glass. */
 function dentable(o: THREE.Object3D, found: (mesh: THREE.Mesh, inner: boolean) => void, within = false): void {
-  if (/^wheel_/.test(o.name) || /shadow/.test(o.name) || o.userData['cockpit']) return; // the driver's place (src/player/inside) stays whole
+  if (/^wheel_/.test(o.name) || /shadow/.test(o.name) || o.userData['cockpit'] || o.userData['whole']) return; // the driver's place (src/player/inside) and a roof tent stay whole
   const inner = within || /^(cabin|steering_)/.test(o.name);
   const mesh = o as THREE.Mesh;
   if (mesh.isMesh && !(o as THREE.InstancedMesh).isInstancedMesh && !Array.isArray(mesh.material) && mesh.material.name !== 'contact_shadow') found(mesh, inner);

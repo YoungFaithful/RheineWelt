@@ -1,5 +1,5 @@
 // Loads and draws the output of tools/bake/facade_gen.py. Self-contained: the game can copy
-// this one file. Formats: docs/research/assets/buildings/README.md.
+// this one file. How the game uses the files: docs/contracts/world.md, "Detailed houses".
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 

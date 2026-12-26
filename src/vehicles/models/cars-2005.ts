@@ -18,7 +18,7 @@ const GUNMETAL = metal(0x4c5054, 0.35, 0.7);
 export const GLOSS = metal(0x0a0b0d, 0.08, 0);
 const WHITE = metal(0xeceded, 0.16, 0);
 const SMOKED = metal(0x2b2f33, 0.05, 0.3);
-export const seats = (color: number, rear: number | null, high = 0.62) => ({ mat: roomLight(new THREE.MeshStandardMaterial({ color, roughness: 0.85 })), rear, high });
+export const seats = (color: number, rear: number | null, high = 0.62) => ({ mat: roomLight(new THREE.MeshStandardMaterial({ color, roughness: 0.85 }), 'weave'), rear, high });
 
 /** Tail pipes ending at `z`; `twin` = the same again on the other side. */
 export function pipes(s: Sketch, xs: readonly number[], y: number, z: number, r: number, twin = true): void {

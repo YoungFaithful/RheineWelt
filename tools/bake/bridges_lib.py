@@ -1,4 +1,4 @@
-"""Helpers of bridges.py: laser points, deck fitting, sweeps, collision, terrain edits. Formats: docs/research/bridges/README.md"""
+"""Helpers of bridges.py: laser points, deck fitting, sweeps, collision, terrain edits. The files: docs/contracts/world.md, 'Bridges, flyover, underpasses and passages'"""
 import json
 import struct
 import sys

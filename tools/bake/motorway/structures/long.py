@@ -1,9 +1,11 @@
 """The two Rhine bridges of the motorways outside the city: places of their piers, pylons and cables. Used by build.py.
 
-Measures: German Wikipedia, "Flughafenbrücke" and "Rheinbrücke Leverkusen" (the bridge of 1965, which stood in 2005).
+Also the light masts of the Sonnborner Kreuz (52 of concrete, 30 to 54 m, there until 2017; their places are a guess).
+Measures: German Wikipedia, "Flughafenbrücke" and "Rheinbrücke Leverkusen" (the bridge of 1965, which stood in 2005), "Autobahnkreuz Wuppertal-Sonnborn".
 What those do not say (where a cable is tied to the deck, how far the V opens, colours) is a guess.
 """
 import numpy as np
+import shapely
 
 UP = np.array([0, 1.0, 0])
 #: `ways`: map ways of both carriageways; `spans`: metres, from west to east; `main`: the one over the river; heights over the road
@@ -115,3 +117,35 @@ def pylons(self, c, at, k):
                     up, low = (0, 0.16) if off else (0, 0.0)
                     prism(soup, "galvanised", e + side * np.sign(off) * low + UP * 0.3, h + side * off + UP * up, side, (0.13, 0.13), (0.13, 0.13))
     self.long.append({"name": k["name"], "pylons": [[round(float(v), 1) for v in axis(s)[0]] for s in at], "high": k["high"], "free": round(min(axis(s)[1] for s in at), 2)})
+
+
+SONNBORN, REACH, MASTS = (15900.0, -9850.0), 620.0, 52
+
+
+def masts(self):
+    """High masts between the roads of the Sonnborner Kreuz: as far from each other as they can stand, never nearer than 4 m to a paving."""
+    st = self.st
+    if not st.region.intersects(shapely.Point(SONNBORN).buffer(REACH)):
+        return
+    g = np.arange(-REACH, REACH + 1, 20)
+    q = np.stack(np.meshgrid(g, g), -1).reshape(-1, 2) + SONNBORN
+    q = q[(np.hypot(*(q - SONNBORN).T) < REACH) & shapely.contains_xy(st.region, *q.T)]
+    fast = shapely.union_all([shapely.LineString(c.p) for c in st.lines if c.kind in ("main", "link")])
+    every = shapely.union_all([p for p, c in zip(st.pave, st.lines)])  # paving and 6 m
+    p = shapely.points(q)
+    q = q[(shapely.distance(p, fast) < 45) & ~shapely.intersects(every, p)]
+    q = q[np.isfinite(st.ground(q))]
+    if not len(q):
+        return
+    at, far = [int(np.argmin(np.hypot(*(q - SONNBORN).T)))], np.full(len(q), np.inf)
+    while len(at) < MASTS:
+        far = np.minimum(far, np.hypot(*(q - q[at[-1]]).T))
+        if far.max() < 55:
+            break
+        at.append(int(np.argmax(far)))
+    for k in at:
+        y, high = float(st.ground(q[k:k + 1])[0]), 30 + (int(abs(q[k][0]) * 7 + abs(q[k][1]) * 3) % 5) * 6
+        for a, b, r in ((-1, high * 0.4, 0.55), (high * 0.4, high * 0.75, 0.42), (high * 0.75, high, 0.3)):
+            self.soup.drum("concrete_light", q[k], r, y + a, y + b, 8, solid=a < 0)
+        self.soup.drum("steel_dark", q[k], 1.9, y + high - 0.4, y + high + 0.3, 8, solid=False)
+    self.long.append({"name": "Sonnborner Kreuz", "masts": [[round(float(v), 1) for v in q[k]] for k in at]})

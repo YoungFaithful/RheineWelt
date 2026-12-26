@@ -136,13 +136,18 @@ lanes for the traffic (`tools/traffic/motorway_lanes.py`). The part has the ordi
 changed: a road comes out of them at their ground's height, also where its paving only brushes one. `<out>` is replaced only if
 `mix_world.py` made it (mark `.made-by-mix_world`). `over.sh <part> <joined world> <out>` lays a newer part over a joined world.
 
-In a build of `tools/stable.sh` (the package counts as part of the city copy):
+In a build of `tools/stable.sh` (the package counts as part of the city copy; `$CITY` is a copy without motorway squares, a larger package replaces the smaller one):
 
 ```sh
 python3 tools/mix_world.py --centre "$CITY" --around <package> --out <folder that stays>
-CITY_WORLD=<that folder> tools/stable.sh <tag>
-sh tools/bake/motorway/finish.sh .stable/world-full <package>   # traffic lanes and motorwayBuild
+FULL_WORLD=<south copy> CITY_WORLD=<that folder> MOTORWAY_PART=<package> tools/stable.sh <tag>   # both worlds are needed; writes the traffic lanes by itself (finish.sh)
 ```
+
+`finish.sh` also opens the motorways of the part for the route finder where the survey (`tools/far.mjs`) takes the wall under a bridge's first metre, or the rail of a
+bridge above, for one across the road.
+
+Several stretches that are delivered together are baked as one: `stretches.json` gets an entry with the squares of all of them (signs, traffic lanes and power lines are one
+file per part). Solve with the plain list, bake with `--stretch <that entry>`. 208 squares take about 30 minutes, 428 take 37.
 
 `tools/bake/motorway/pack.sh <part> <out> <base world> …` makes the package: only what the game reads, `FILES.txt` (sha256), `BASE.txt` (the files of the neighbour squares the
 part was fitted to; they must be the same where it is joined). An `<out>` that exists is replaced only if it is such a package. The manifest names the commit of the bake (`motorwayBuild`): serve a part only with code that contains it.

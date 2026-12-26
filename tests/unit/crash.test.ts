@@ -486,7 +486,7 @@ describe('what gives way', () => {
     expect(two.moved(item!.id, { position: { x: 1, y: 0, z: 85 }, rotation: { x: 0, y: 0, z: 0, w: 1 } })).toBe(true);
     expect([other.x, other.z]).toEqual([1, 85]);
     two.update(2, { x: 0, z: 90 });
-    expect(heard).toEqual(['horn_mid']);
+    expect(heard, "a hatchback's own horn").toEqual(['horn_twin']);
     sim.vehicles = [];
     two.update(0.1, { x: 0, z: 90 });
     expect(two.list.size).toBe(0);

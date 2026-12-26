@@ -1,9 +1,10 @@
 // Drives a car along routes of the game's own road net in a joined world, headless: the proof for a motorway stretch.
 //   PORT=5287 node tools/bake/motorway/drive.mjs --world=<joined world> --routes='[["name",[[x,z],[x,z],…]],…]' --out=<folder>
-//        [--kmh=300] [--car=racer] [--live] [--every=1000] [--off=switches]
+//        [--kmh=300] [--car=racer] [--live] [--every=1000] [--off=switches] [--fresh]   (--fresh: the game loaded anew for every route)
 // Each route goes through its places in turn (each leg asked of the road net). `--live`: in real time, measures the pictures
 // (length of each, longest, tiles missing under and before the car). Without it time is held and a picture is taken every
-// `every` metres; blows, jumps and the height above the road are written down. The world is linked as public/world-full while this runs; the link that lay there comes back at the end.
+// `every` metres; a line's first point may carry the road's height as a third number (needed on bridges and in tunnels). Only CLEAN
+// counts: arrived, no blow; a drive that stopped early has no blow either. Blows, jumps and the height above the road are written down. The world is linked as public/world-full while this runs; the link that lay there comes back at the end.
 import { spawn } from 'node:child_process';
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
@@ -25,9 +26,12 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', (e) => console.log('page error', e.message));
   page.on('console', (m) => m.type() === 'error' && console.log('console', m.text().slice(0, 200)));
-  await page.goto(`${url}?as=player&off=${typeof o.off === 'string' ? o.off : 'traffic,walkers,cyclists,blaulicht,rails,weather,clock,street,mapFog,xmas,crash'}`);
-  await page.waitForFunction(() => window.__game?.isReady(), null, { timeout: 300_000, polling: 300 });
-  await page.evaluate(() => { const g = window.__game; g.start(true); g.holdTime(true); g.world.setWinter?.(true); });
+  const open = async () => {
+    await page.goto(`${url}?as=player&off=${typeof o.off === 'string' ? o.off : 'traffic,walkers,cyclists,blaulicht,rails,weather,clock,street,mapFog,xmas,crash'}`);
+    await page.waitForFunction(() => window.__game?.isReady(), null, { timeout: 300_000, polling: 300 });
+    await page.evaluate(() => { const g = window.__game; g.start(true); g.holdTime(true); g.world.setWinter?.(true); });
+  };
+  await open();
   console.log('world', JSON.stringify(await page.evaluate(() => { const w = window.__game.world; return { squares: w.stream?.tiles?.size ?? w.stream?.tiles?.length ?? null, stats: w.stream?.stats() }; })));
   // --stills='[{"name":…,"at":[x,z,degrees],"eye":[x,y,z],"look":[x,y,z]},…]': pictures only, from the car or from a free camera
   for (const q of JSON.parse(o.stills ?? '[]')) {
@@ -52,6 +56,7 @@ try {
   // --lanes=<alignment.json>: the one-way carriageways the traffic is held against
   const lanes = o.lanes ? JSON.parse(readFileSync(o.lanes)).lines.filter((l) => l.kind === 'main').map((l) => l.x.map((x, i) => [x, l.z[i]]).filter((_, i) => i % 5 === 0)) : null;
   for (const [name, places] of [...JSON.parse(o.routes ?? '[]'), ...given]) {
+    if (o.fresh && results.length) await open(); // the car of the last drive stands where that one ended, maybe in the way of this one
     const way = given.has(name) ? { line: given.get(name), legs: [] } : await page.evaluate((places) => {
       const g = window.__game, out = [];
       let from = { x: places[0][0], z: places[0][1] };
@@ -74,8 +79,10 @@ try {
       if (p.mode === 'car') { p.exitVehicle(); g.advance(0.2); }
       g.teleport(a[0], a[1], deg);
       for (let i = 0; i < 300; i++) { g.advance(0.05); const s = w.stream.stats(); if (i > 2 && !s.coming && !s.missing) break; await new Promise((r) => setTimeout(r, 200)); }
-      const id = g.cheats.spawn(car, { x: a[0], z: a[1], compassDeg: deg });
+      const id = g.cheats.spawn(car, { x: a[0], z: a[1], y: a[2], compassDeg: deg });
       if (!id) return { failed: 'no room for the car' };
+      const away = Math.hypot(id.x - a[0], id.z - a[1]), high = a[2] === undefined ? 0 : id.y - a[2];
+      if (away > 8 || Math.abs(high) > 1) return { failed: `the car was put ${away.toFixed(1)} m beside and ${high.toFixed(1)} m above the start` };
       p.takeCar(id.vehicle);
       p.enterVehicle(true);
       g.advance(0.3);
@@ -107,7 +114,7 @@ try {
         let [best, bd] = [st.k, 1e9];
         for (let q = st.k; q < Math.min(way.length, st.k + 60); q++) { const d = Math.hypot(way[q][0] - c.x, way[q][1] - c.z); if (d < bd) [bd, best] = [d, q]; }
         st.k = best; if (bd > st.off) { st.off = bd; st.offAt = [Math.round(c.x), Math.round(c.z), Math.round(p.car.speed() * 3.6), Math.round(st.metres)]; }
-        if (best > way.length - 6) { st.done = true; return; }
+        if (best > way.length - 6) { st.done = st.arrived = true; return; }
         const ahead = way[Math.min(way.length - 1, best + Math.round((6 + v * 0.45) / 2))];
         const to = Math.atan2(-(ahead[0] - c.x), -(ahead[1] - c.z));
         const err = Math.atan2(Math.sin(to - h), Math.cos(to - h));
@@ -144,7 +151,7 @@ try {
       g.holdTime(true); g.setInput({ forward: 0, right: 0, handbrake: true });
       const s1 = w.stream.stats(), f = st.frames.slice(30), ms = f.map((x) => x[0]).sort((a, b) => a - b);
       const fast = f.filter((x) => x[2] > 0.85 * st.top), worst = [...f].sort((a, b) => b[0] - a[0]).slice(0, 6);
-      return { metres: Math.round(st.metres), of: way.length * 2, stopped: st.stopped, top: Math.round(st.top * 3.6), seconds: Math.round(f.reduce((a, x) => a + x[0], 0) / 1000), fps: Math.round((1000 * f.length) / f.reduce((a, x) => a + x[0], 0)), median: ms[ms.length >> 1], p99: Math.round(ms[Math.floor(ms.length * 0.99)]), longest: Math.round(ms.at(-1)), over50: ms.filter((m) => m > 50).length,
+      return { metres: Math.round(st.metres), of: way.length * 2, arrived: !!st.arrived, stopped: st.stopped, top: Math.round(st.top * 3.6), seconds: Math.round(f.reduce((a, x) => a + x[0], 0) / 1000), fps: Math.round((1000 * f.length) / f.reduce((a, x) => a + x[0], 0)), median: ms[ms.length >> 1], p99: Math.round(ms[Math.floor(ms.length * 0.99)]), longest: Math.round(ms.at(-1)), over50: ms.filter((m) => m > 50).length,
         notShownUnder: f.filter((x) => x[1]).length, fpsFast: Math.round((1000 * fast.length) / fast.reduce((a, x) => a + x[0], 0)), forced: s1.forced - s0.forced, slowestTileMs: Math.round(s1.slowestMs), errors: s1.errors, worst: worst.map((x) => [Math.round(x[0]), Math.round(x[2] * 3.6), x[3], x[4]]), blows: st.blows, vehiclesSeen: st.way1.seen, wrongWay: st.way1.wrong, off: +st.off.toFixed(1), recoveries: p.car.recoveries - st.set };
     }, { line: way.line, car: o.car ?? 'racer', kmh, live: !!o.live, lanes });
     if (o.live || res.failed) { console.log(name, 'legs', JSON.stringify(way.legs), JSON.stringify(res)); results.push({ name, ...res }); continue; }
@@ -159,9 +166,11 @@ try {
       if (s.metres >= next || s.done) { await page.evaluate(() => window.__game.advance(0.02)); await page.waitForTimeout(150); await page.screenshot({ path: `${o.out}/${name}-${String(shots++).padStart(2, '0')}.jpg`, type: 'jpeg', quality: 82 }); console.log('  picture', shots - 1, Math.round(s.metres), 'm', JSON.stringify(s.at)); next += Number(o.every ?? 1000); }
       if (s.done) break;
     }
-    const end = await page.evaluate(() => { const s = window.__drive, p = window.__game.player; window.__game.setInput({ forward: 0, right: 0, handbrake: true }); return { metres: Math.round(s.metres), of: s.way.length * 2, stopped: s.stopped, top: Math.round(s.top * 3.6), blows: s.blows, off: +s.off.toFixed(1), offAt: s.offAt, hardest: s.bump.toFixed(1), hardestAt: s.bumpAt, recoveries: p.car.recoveries - s.set }; });
+    const end = await page.evaluate(() => { const s = window.__drive, p = window.__game.player; window.__game.setInput({ forward: 0, right: 0, handbrake: true }); return { metres: Math.round(s.metres), of: s.way.length * 2, arrived: !!s.arrived, stopped: s.stopped, top: Math.round(s.top * 3.6), blows: s.blows, off: +s.off.toFixed(1), offAt: s.offAt, hardest: s.bump.toFixed(1), hardestAt: s.bumpAt, recoveries: p.car.recoveries - s.set }; });
     console.log(name, 'legs', JSON.stringify(way.legs), JSON.stringify(end)); results.push({ name, ...end });
   }
+  const clean = results.filter((q) => q.arrived && !q.blows.length && !q.recoveries);
+  console.log('CLEAN', clean.length, 'of', results.length, 'driven to the end without a blow or a reset; not:', results.filter((q) => !clean.includes(q)).map((q) => q.name).join(' ') || 'none');
 } finally {
   writeFileSync(`${o.out}/drive.json`, JSON.stringify(results));
   await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 10_000))]);
