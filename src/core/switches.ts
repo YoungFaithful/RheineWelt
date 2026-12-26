@@ -38,6 +38,8 @@ const DEFAULTS = {
   fullWorld: PLAYER,
   /** Fences, walls, hedges by rule, guard rails, railings, gates (src/world/barriers/). */
   barriers: PLAYER,
+  /** Railings at the moat, street lamps, hedges and shrubs modelled with Blender by script (src/world/finer/, tools/assets/finer/). */
+  finerProps: PLAYER,
   /** Street furniture from the street kit instead of the simple shapes; light things fall over (src/world/dressing/). */
   streetKit: PLAYER,
   /** Official traffic signs, town signs, direction signs (src/world/dressing/place-signs.ts); needs streetKit. */
