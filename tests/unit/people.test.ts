@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { CAST } from '../../src/people/cast';
 import { gaitFor, gaitRate, HEAD, headTurn, type Gait } from '../../src/people/gait';
+import { PeopleHour } from '../../src/people/hour';
 import { BUDGET, LOOKS, pickPerson, sharesAt, wantedCount, Zones, type Zone } from '../../src/people/mix';
 import { dangerFrom, outOfBox, stepAside, type MovingBox } from '../../src/people/sense';
 import { inSight, type Eye } from '../../src/people/sight';
@@ -97,6 +98,49 @@ describe('who is out', () => {
     expect(zones.at(600, 0)).toBe('school');
     expect(zones.at(40, 1040)).toBe('station');
     expect(zones.at(300, 300)).toBe('street');
+  });
+});
+
+describe('the hour the people go by', () => {
+  it('follows the clock', () => {
+    const h = new PeopleHour();
+    h.follow(7.75, false);
+    expect(h.now).toBe(7.75);
+    h.ask({ preset: 'night', clock: true }); // the clock's own word changes nothing
+    h.follow(18, false);
+    expect(h.now).toBe(18);
+  });
+
+  it('without a clock it is afternoon or late evening, as asked', () => {
+    const h = new PeopleHour();
+    h.follow(null, false);
+    expect(h.now).toBe(15.5);
+    h.ask({ preset: 'night' });
+    h.follow(null, false);
+    expect(h.now).toBe(23);
+    h.ask({ preset: 'day' });
+    expect(h.now).toBe(15.5);
+  });
+
+  it('a cheat overrules the clock until its next part of the day, or until it is given back', () => {
+    for (const end of [{ preset: 'dusk', clock: true }, { preset: 'day', back: true }] as const) {
+      const h = new PeopleHour();
+      h.ask({ preset: 'night' });
+      h.follow(15.6, false);
+      expect(h.now).toBe(23);
+      h.ask(end);
+      h.follow(16.5, false);
+      expect(h.now).toBe(16.5);
+    }
+  });
+
+  it('stands still while a race runs, and catches up afterwards', () => {
+    const h = new PeopleHour();
+    h.follow(15.5, false);
+    h.follow(23.5, true);
+    expect(h.now).toBe(15.5);
+    h.follow(23.5, false);
+    expect(h.now).toBe(23.5);
   });
 });
 
