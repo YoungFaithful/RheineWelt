@@ -13,6 +13,7 @@ import { SURFACE, type GroundLook } from './ground-info';
 import type { VegetationManifest } from './pick-tree';
 import { Scatter } from './scatter';
 import { isTrodden, onTrodden } from './trodden';
+import { varied } from './variety';
 
 const LEAF_FILL = vegetationUniforms.uLeafFill.value.clone();
 /** What is left in the crowns at night: little and bluish. */
@@ -43,10 +44,10 @@ export async function loadVegetation(base = VEGETATION_BASE): Promise<Vegetation
       return t;
     };
     const atlas = async (bare: boolean): Promise<Atlas> => {
-      const file = (f: string): string => (bare ? f.replace('impostors', 'impostors_bare') : f);
+      const file = (f: string): string => (bare ? f.replace('impostors', varied() ? 'impostors_twigs' : 'impostors_bare') : f);
       const [color, normal] = await Promise.all([texture(file(manifest.impostors.color), true), texture(file(manifest.impostors.normal), false)]);
       const evergreen = Object.entries(manifest.species).flatMap(([id, s]) => (DECIDUOUS.has(id) ? [] : s.variants.map((v) => v.impostor?.row ?? -1))).reduce((bits, row) => (row < 0 ? bits : bits | (1 << row)), 0);
-      return { color, normal, views: manifest.impostors.views, rows: manifest.impostors.rows, evergreen };
+      return { bare, color, normal, views: manifest.impostors.views, rows: manifest.impostors.rows, evergreen };
     };
     const [first, ...species] = await Promise.all([atlas(winter.value > 0), ...Object.keys(manifest.species).map((id) => loadSpecies(base, id, manifest))]);
     const looks = new Map<boolean, { species: Map<string, Species>; atlas: Atlas }>();

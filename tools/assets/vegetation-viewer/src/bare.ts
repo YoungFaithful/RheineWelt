@@ -1,6 +1,7 @@
 // Pictures of the bare trees for the far cards, drawn from the game's own winter models (src/world/vegetation/bare.ts).
 // Same layout as the leafy ones (manifest.json, `impostors`): a row per variant, eight views, colour and normals in tree space.
 import * as THREE from 'three'
+// Twigs are blended here as in the game (switch `plantVariety`), so a card holds their true coverage.
 import { DECIDUOUS, bareSpecies } from '../../../../src/world/vegetation/bare'
 import { loadManifest, loadSpecies } from '../../../../src/world/vegetation/foliage'
 
@@ -8,7 +9,7 @@ const CELL = 256, VIEWS = 8, SS = 4
 const renderer = new THREE.WebGLRenderer({ antialias: false })
 const b64 = (u8: Uint8Array): string => { let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode(...u8.subarray(i, i + 32768)); return btoa(s) }
 
-/** Drawn four times as large and averaged by coverage. Twigs are thinner than a pixel here: their coverage is raised, or the card's cut would lose them. */
+/** Drawn four times as large and averaged by coverage (the picture holds colour times coverage). */
 function capture(scene: THREE.Scene, cam: THREE.Camera, empty: [number, number, number]): Uint8Array {
   const N = CELL * SS, rt = new THREE.WebGLRenderTarget(N, N), px = new Uint8Array(N * N * 4), out = new Uint8Array(CELL * CELL * 4)
   renderer.setRenderTarget(rt); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(scene, cam)
@@ -18,11 +19,11 @@ function capture(scene: THREE.Scene, cam: THREE.Camera, empty: [number, number, 
     const s = [0, 0, 0]; let a = 0
     for (let j = 0; j < SS; j++) for (let i = 0; i < SS; i++) {
       const k = 4 * ((y * SS + j) * N + x * SS + i)
-      if (px[k + 3]) { a++; for (let c = 0; c < 3; c++) s[c]! += px[k + c]! }
+      a += px[k + 3]! / 255; for (let c = 0; c < 3; c++) s[c]! += px[k + c]!
     }
     const o = 4 * ((CELL - 1 - y) * CELL + x), cover = a / (SS * SS)
-    for (let c = 0; c < 3; c++) out[o + c] = a ? s[c]! / a : empty[c]!
-    out[o + 3] = 255 * Math.min(1, cover * 1.35)
+    for (let c = 0; c < 3; c++) out[o + c] = a > 0.02 ? Math.min(255, s[c]! / a) : empty[c]!
+    out[o + 3] = 255 * Math.min(1, cover)
   }
   return out
 }
@@ -37,11 +38,11 @@ async function bake(): Promise<{ rows: { row: number; color: string; normal: str
       const scene = new THREE.Scene(), uMode = { value: 0 }
       for (const p of v.lods[0]!) {
         const m = new THREE.ShaderMaterial({
-          side: THREE.DoubleSide, uniforms: { map: { value: p.material.map }, uMode, uTwig: { value: p.material.userData.foliage ? 1 : 0 } },
+          side: THREE.DoubleSide, transparent: !!p.material.userData.foliage, depthWrite: !p.material.userData.foliage, forceSinglePass: true, blending: p.material.userData.foliage ? THREE.CustomBlending : THREE.NoBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, uniforms: { map: { value: p.material.map }, uMode, uTwig: { value: p.material.userData.foliage ? 1 : 0 } },
           vertexShader: 'attribute vec3 color; varying vec2 vUv; varying vec3 vC; varying vec3 vN; void main(){vUv=uv;vC=color;vN=normal;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}',
           fragmentShader: `uniform sampler2D map; uniform float uMode,uTwig; varying vec2 vUv; varying vec3 vC; varying vec3 vN;
-            void main(){ vec4 t=texture2D(map,vUv); if(uTwig>.5&&t.a<.4) discard; if(uMode>.5){gl_FragColor=vec4(normalize(vN)*.5+.5,1.);return;}
-            gl_FragColor=vec4(pow(t.rgb*mix(vec3(1.),vC,uTwig),vec3(1./2.2)),1.); }`,
+            void main(){ vec4 t=texture2D(map,vUv); float a=uTwig>.5?min(t.a,1.):1.; if(a<.004) discard; if(uMode>.5){gl_FragColor=vec4((normalize(vN)*.5+.5)*a,a);return;}
+            gl_FragColor=vec4(pow(t.rgb*mix(vec3(1.),vC,uTwig),vec3(1./2.2))*a,a); }`,
         })
         const mesh = new THREE.Mesh(p.geometry, m); mesh.frustumCulled = false; scene.add(mesh)
       }
