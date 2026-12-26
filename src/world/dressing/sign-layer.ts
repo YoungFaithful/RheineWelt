@@ -48,8 +48,14 @@ const HEAD = '#include <common>\nattribute vec4 iRect; attribute float aPart; va
 /** Thin the edge less in the smaller levels of the picture, so that far signs keep their size. */
 const CUT = `{ vec2 tx = vMapUv * vec2(textureSize(map, 0)); float lv = max(0., .5 * log2(max(dot(dFdx(tx), dFdx(tx)), dot(dFdy(tx), dFdy(tx))))); diffuseColor.a = vPart > 1.5 ? 1. : min(1., diffuseColor.a * (1. + lv * .3)); }`;
 
-/** `seen`: metres at which headlights begin to light the face up, and at which it is as bright as it gets. */
-function plateMaterial(map: THREE.Texture, night: { value: number }, seen: readonly [number, number] = [75, 8]): THREE.MeshStandardMaterial {
+/** A face sends light back to where it came from: how much of it, from the player's headlights (values of night/headlight.ts, which look.ts gives to every lit material). */
+const IN_BEAM = `vec3 from = - vViewPosition - hlAt; float far = length(from); from /= far;
+          back += hlLight * (hlLamps.x + hlLamps.y) * .057 * smoothstep(75., 8., far) * smoothstep(.87, .97, dot(from, hlAhead)) * smoothstep(.2, .7, - dot(from, normal));`;
+/** The boards of a motorway are read from further away than the beam reaches: they shine for whoever looks at them. */
+const FOR_THE_EYE = 'back += uNight * .4 * smoothstep(.82, .97, normalize(vViewPosition).z) * smoothstep(260., 30., length(vViewPosition));';
+
+/** `beam`: the face lights up in the headlights only; without it, wherever the player looks. */
+function plateMaterial(map: THREE.Texture, night: { value: number }, beam: boolean): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.5, roughness: 0.45 });
   m.name = 'traffic sign';
   m.onBeforeCompile = (s) => {
@@ -65,11 +71,11 @@ function plateMaterial(map: THREE.Texture, night: { value: number }, seen: reado
           diffuseColor.rgb *= 1. - .22 * vAge * run * smoothstep(.75, 0., vAt.y) - .05 * vAge; }`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (vPart > .5) roughnessFactor = .55;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (vPart > .5) metalnessFactor = .6;')
-      // the face sends light back to where it came from: bright in front of whoever looks (and drives) at it
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        if (vPart < .5 && uNight > 0.) { vec3 to = normalize(vViewPosition); totalEmissiveRadiance += diffuseColor.rgb * uNight * (.03 + .4 * smoothstep(.82, .97, to.z) * smoothstep(${seen[0].toFixed(1)}, ${seen[1].toFixed(1)}, length(vViewPosition))); }`);
+        if (vPart < .5 && uNight > 0.) { vec3 back = vec3(.03 * uNight); ${beam ? IN_BEAM : FOR_THE_EYE}
+          totalEmissiveRadiance += diffuseColor.rgb * back; }`);
   };
-  m.customProgramCacheKey = () => `traffic-sign ${seen.join()}`;
+  m.customProgramCacheKey = () => `traffic-sign ${beam}`;
   return m;
 }
 
@@ -94,7 +100,7 @@ export interface SignLook {
 export function signLook(faces: THREE.Texture, words: THREE.Texture | null, night: { value: number }): SignLook {
   const [near, far] = [plate(true), plate(false)];
   const models = (map: THREE.Texture): Map<string, LayerModel> => {
-    const [material, depth] = [plateMaterial(map, night), plateDepth(map)];
+    const [material, depth] = [plateMaterial(map, night, true), plateDepth(map)];
     return new Map([['plate', { levels: [{ parts: [{ geometry: near, material, depth }], to: NEAR, shadow: 'both' }, { parts: [{ geometry: far, material }], to: FAR, shadow: 'receive' }], radius: 0.75 }]]);
   };
   const tube = (sides: number): THREE.BufferGeometry => {
@@ -112,7 +118,7 @@ export function signLook(faces: THREE.Texture, words: THREE.Texture | null, nigh
 /** The boards of a motorway (src/world/motorway/): `large` ones are read from far away. */
 export function boardModels(map: THREE.Texture, night: { value: number }): { models: Map<string, LayerModel>; free(): void } {
   const [near, far] = [plate(true), plate(false)];
-  const [material, depth] = [plateMaterial(map, night, [260, 30]), plateDepth(map)];
+  const [material, depth] = [plateMaterial(map, night, false), plateDepth(map)];
   const levels = (a: number, b: number): LayerModel => ({ levels: [{ parts: [{ geometry: near, material, depth }], to: a, shadow: 'both' }, { parts: [{ geometry: far, material }], to: b, shadow: 'receive' }], radius: 0.75 });
   return {
     models: new Map([['large', levels(40, 900)], ['small', levels(NEAR, 260)]]),
