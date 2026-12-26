@@ -228,3 +228,9 @@ The crowds of the town's feasts (`src/game/events/shared/`): bodies from the peo
 Hall, stage, instruments, crowd, flags, lettering and light are own work, made in code; the band and the guests close to the
 camera are figures of the people pack listed above and no likenesses of real persons. The letters on the cloths are set in the
 typeface of the interface. No emblem or word mark of a band, no music, lyrics, cover art or film.
+
+## Layers of house fronts (`public/textures/fronts`, `src/world/fronts`)
+
+Walls, socles, windows, doors, bands, shutters and dirt: generated pictures (generated, Gemini 2.5 Flash Image, 2026-12-26), cut out,
+evened out and stacked by `tools/assets/front_layers.py`; no real house, no brand, no text. The plain painted band (`c_plain`) is drawn by that script.
+The project's author has not yet agreed to generated pictures: `houseFronts` in `src/core/switches.ts` takes them out again.

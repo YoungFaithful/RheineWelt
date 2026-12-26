@@ -6,6 +6,9 @@
 import { LAMP_NOW, dark } from './night/dark';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { isOn } from '../core/switches';
+import { dressFronts } from './fronts';
+import { kitPictures, loadFronts, wallLayers } from './fronts/look';
 import { LAYER_DETAIL } from './look';
 import { farCaster, meshesOf, wallMaterial, type WallLook } from './meshes';
 import type { Passages } from './passages';
@@ -27,6 +30,7 @@ float bn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
 // ---------------------------------------------------------------- walls and roofs
 export async function loadHouseMaterials(base: string, maxAnisotropy: number): Promise<Record<string, THREE.Material>> {
   const meta = (await (await fetch(`${base}/materials.json`)).json()) as Record<string, MatMeta>;
+  if (isOn('houseFronts')) await loadFronts();
   const out: Record<string, THREE.Material> = {};
   await Promise.all(Object.entries(meta).map(async ([name, m]) => {
     const mat = await wallMaterial(base, name, m, maxAnisotropy);
@@ -59,6 +63,7 @@ function weather(mat: THREE.MeshStandardMaterial, roof: boolean): void {
           diffuseColor.rgb *= 1. - .27 * smoothstep(.12, .55, run) * exp(-max(under, 0.) * .85) * step(under, 19.);`} }`)
       // plaster, brick and tiles are dusty: without this they glare white at flat angles
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= .3; material.specularColorBlended *= .3; material.specularF90 = .25;');
+    if (!roof && isOn('houseFronts')) wallLayers(s, UV);
   };
   mat.customProgramCacheKey = () => `weather${roof}${!!mat.map}`;
 }
@@ -198,6 +203,7 @@ function kitMaterial(night: { value: number }, signs: THREE.Texture): THREE.Mate
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += kitGlow;')
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
         if (glass) { material.specularColor = vec3(.13); material.specularColorBlended = vec3(.13); } // two panes, four faces`);
+    if (isOn('houseFronts')) kitPictures(s);
   };
   return mat;
 }
@@ -306,6 +312,7 @@ export class Houses {
         }
       }
     }
+    if (isOn('houseFronts')) await dressFronts(`${this.base}/../tiles/${id}/data.json`, [...map.values()], this.kitMat);
   }
 
   /** Lets go of a tile's books; whoever set `into` frees its meshes. */

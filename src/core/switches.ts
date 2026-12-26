@@ -234,6 +234,9 @@ const DEFAULTS = {
   loadingPictures: PLAYER,
   /** The key "again" also before a missed drift and to the start of a race. Off: nobody has seen it in the game yet. Needs `stuntJumps`. */
   againKey: false,
+  /** House fronts of the streets in the region's content/fronts/streets.json put together from layers: wall, ground floor, socle, cornice,
+   *  windows, bands, shutters, door and dirt, chosen per house (src/world/fronts/). */
+  houseFronts: PLAYER,
   /** Shows and measures what each picture costs, by system (docs/dev/perf.md). */
   perf: false,
 };
