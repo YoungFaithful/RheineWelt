@@ -205,6 +205,8 @@ const DEFAULTS = {
   kerbs: PLAYER,
   /** The water near the eye shows its current, shallow edges, a line of foam and the banks mirrored in it (src/water/river-map.ts, src/world/surfaces.ts). */
   riverLook: PLAYER,
+  /** Streams stay in their bed: where the ground climbs out of the water, a stony bank is drawn instead of water (src/water/over-level.ts, src/world/surfaces.ts). */
+  waterBanks: PLAYER,
   riverLevel: false, // the Rhine rises and falls by the calendar: floods, dry gravel (src/water/level/), docs/dev/river-level.md
   /** The dark under every vehicle worked out from its body and tyres instead of a painted patch (src/vehicles/shade.ts). */
   carShade: PLAYER,

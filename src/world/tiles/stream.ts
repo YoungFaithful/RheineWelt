@@ -976,7 +976,7 @@ export class TileStream {
     host.group.add(root); // look.ts makes new materials part of the light while they come in
     const material = makePhotoMaterial(photo, { detail: true, surface: t.surface, kit: this.kit });
     material.userData.perTile = true;
-    const ground = new THREE.Mesh(buildGroundGeometry(files.heights, level.now ? (x, z) => level.now!.groundAt(x, z) ?? host.field.exactAt(x, z) : host.field.exactAt), material);
+    const ground = new THREE.Mesh(buildGroundGeometry(files.heights, level.now ? (x, z) => level.now!.groundAt(x, z) ?? host.field.exactAt(x, z) : host.field.exactAt, neighbourhood(this.tiles, t, m.tileSize).flatMap((o) => o.data?.water ?? [])), material);
     this.riverGround?.begin(t.id, ground);
     ground.name = 'ground';
     ground.userData.shadow = 'receive';
