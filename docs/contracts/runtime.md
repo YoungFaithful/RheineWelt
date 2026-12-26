@@ -445,7 +445,7 @@ The controller raises the same actions from its own table (see "Controller").
   invents, else the kind in German. A build made with `VITE_NAMES=real` (for private use, never published) shows the real
   name from the map data first, as plain lettering, never a logo; a practice, a parlour, schools and homes never show a real
   name even there, and `keep: true` does the same for one caller. `vehicleName` works the same way with
-  `src/vehicles/real-names.ts`. `placeName` lets public places through, with real names on also clubs and companies.
+  `src/vehicles/real-names.private.ts`, a file the game also runs without: the public repository does not have it. `placeName` lets public places through, with real names on also clubs and companies.
   `usePrivateNames` is the hook for a private copy and goes first.
 - **Way-point:** Interface owns it and raises `waypoint.changed`. The arrows of Game lead there. It clears itself on arrival and is not saved.
 - **Save:** one service (`src/core/save.ts`, localStorage key

@@ -31,8 +31,12 @@ export interface VegetationModels {
 export async function loadVegetation(base = VEGETATION_BASE): Promise<VegetationModels | null> {
   try {
     const manifest = await loadManifest(base);
+    const decoded = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
     const texture = async (file: string, srgb: boolean): Promise<THREE.Texture> => {
-      const t = await new THREE.TextureLoader().loadAsync(base + file);
+      // decoded beside the game: the sheet for the other half of the year comes while playing, and decoding it in the picture stops that
+      const t = new THREE.Texture(await decoded.loadAsync(base + file) as unknown as HTMLImageElement);
+      t.flipY = false; // it is turned over already
+      t.needsUpdate = true;
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 4;
       return t;
