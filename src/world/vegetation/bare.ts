@@ -9,8 +9,8 @@ import { TWIGS, twigStyle, varied, type TwigStyle } from './variety';
 export { DECIDUOUS };
 /** Share of the cards that is left per level, near to far. */
 const CARDS = [0.45, 0.42, 0.5] as const;
-/** The same for blended twigs: thinner ones, so more of them. */
-const SOFT_CARDS = [0.62, 0.58, 0.66] as const;
+/** The same for blended twigs: thinner ones, so a few more of them. */
+const SOFT_CARDS = [0.36, 0.34, 0.42] as const;
 /** Triangles for trunk and boughs of the middle level. */
 const BOUGHS = 1900;
 const SIZE = 1024;
@@ -128,7 +128,7 @@ function spray(g: CanvasRenderingContext2D, x0: number, y0: number, size: number
       if (left > 0 && t > 0.08 && i % style.every === 0) {
         side = -side;
         const reach = length * style.reach * Math.sin(Math.PI * Math.min(1, 0.22 + 0.74 * t)) * (0.6 + 0.5 * R());
-        if (reach > 16) grow(x, y, a + side * (style.angle + 0.36 * R()), reach, Math.max(1.1, w * 0.5), left - 1);
+        if (reach > 24) grow(x, y, a + side * (style.angle + 0.36 * R()), reach, Math.max(1.1, w * 0.5), left - 1);
       }
     }
   };
@@ -137,7 +137,7 @@ function spray(g: CanvasRenderingContext2D, x0: number, y0: number, size: number
   g.rect(x0 + 3, y0 + 1, size - 6, size - 1);
   g.clip();
   g.lineCap = 'round';
-  grow(x0 + size / 2, y0 + size, 0, size * 0.86, style.thick, 3);
+  grow(x0 + size / 2, y0 + size, 0, size * 0.86, style.thick, 2);
   g.restore();
 }
 
@@ -189,6 +189,96 @@ function only(src: THREE.BufferGeometry, index: number[]): THREE.BufferGeometry 
 export const fewerCards = (src: THREE.BufferGeometry, share: number): THREE.BufferGeometry =>
   only(src, [...pieces(src)].flatMap(([card, t]) => (((Math.imul(card + 1, 2654435761) >>> 8) % 1000) / 1000 < share ? t : [])));
 
+/** Blended sprays are drawn larger than the leaves' cards they replace, so that they reach into each other. */
+const WIDER = 1.35;
+/** A spray farther from every bough than this stays without a branch, metres. */
+const REACH = 3.2;
+/** Birch twigs hang far below their boughs: branches that long would look like wires. */
+const REACH_BIRCH = 1.3;
+/** Pieces of a branch. */
+const BENDS = 3;
+
+/** Points on trunk and boughs that a branch can start from. */
+export function boughPoints(src: THREE.BufferGeometry, most = 2600): Float32Array {
+  const at = src.getAttribute('position');
+  const step = Math.max(1, Math.ceil(at.count / most));
+  const out = new Float32Array(Math.ceil(at.count / step) * 3);
+  for (let i = 0, k = 0; i < at.count; i += step) (out[k++] = at.getX(i)), (out[k++] = at.getY(i)), (out[k++] = at.getZ(i));
+  return out;
+}
+
+/** A share of the cards, each hung on the nearest bough by a thin branch: a strip out of the same picture, blended like the twigs. */
+export function sprays(src: THREE.BufferGeometry, share: number, boughs: Float32Array, reach = REACH): THREE.BufferGeometry {
+  const kept = [...pieces(src)].filter(([card]) => ((Math.imul(card + 1, 2654435761) >>> 8) % 1000) / 1000 < share).map(([, t]) => t);
+  const names = Object.keys(src.attributes);
+  const lists = new Map<string, number[]>(names.map((n) => [n, []]));
+  const index: number[] = [];
+  const [at, uv] = [src.getAttribute('position'), src.getAttribute('uv')];
+  let count = 0;
+  const vertex = (i: number, change: { position?: number[]; uv?: number[] } = {}): number => {
+    for (const n of names) {
+      const a = src.getAttribute(n);
+      const own = change[n as 'position' | 'uv'];
+      for (let k = 0; k < a.itemSize; k++) lists.get(n)!.push(own ? own[k]! : a.getComponent(i, k));
+    }
+    return count++;
+  };
+  const [base, tip, from, side] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  const hung: number[] = [];
+  for (const t of kept) {
+    const corners = [...new Set(t)];
+    const vs = corners.map((i) => uv.getY(i));
+    const [low, high] = [Math.max(...vs), Math.min(...vs)]; // sprays grow from the lower edge of a tile: the larger v
+    const mean = (to: THREE.Vector3, v: number): void => {
+      const those = corners.filter((_, k) => Math.abs(vs[k]! - v) < 1e-3);
+      to.set(0, 0, 0);
+      for (const i of those) (to.x += at.getX(i)), (to.y += at.getY(i)), (to.z += at.getZ(i));
+      to.divideScalar(those.length);
+    };
+    mean(base, low);
+    mean(tip, high);
+    const old = new Map(corners.map((i) => [i, vertex(i, { position: [base.x + (at.getX(i) - base.x) * WIDER, base.y + (at.getY(i) - base.y) * WIDER, base.z + (at.getZ(i) - base.z) * WIDER] })]));
+    for (const i of t) index.push(old.get(i)!);
+    // sprays that grow from one spot share a branch
+    let shared = false;
+    for (let k = 0; k < hung.length && !shared; k += 3) shared = Math.hypot(base.x - hung[k]!, base.y - hung[k + 1]!, base.z - hung[k + 2]!) < 0.4;
+    if (shared) continue;
+    hung.push(base.x, base.y, base.z);
+    // the nearest place on a bough, rather behind and below the spray than beside it
+    tip.sub(base).normalize();
+    let [best, near] = [-1, Infinity];
+    for (let k = 0; k < boughs.length; k += 3) {
+      const [dx, dy, dz] = [base.x - boughs[k]!, base.y - boughs[k + 1]!, base.z - boughs[k + 2]!];
+      const d = Math.hypot(dx, dy, dz);
+      const cost = d * (1.6 - 0.6 * ((dx * tip.x + dy * tip.y + dz * tip.z) / (d + 1e-3))) + 0.4 * Math.max(0, -dy);
+      if (cost < near) [near, best] = [cost, k];
+    }
+    from.set(boughs[best]!, boughs[best + 1]!, boughs[best + 2]!);
+    const long = from.distanceTo(base);
+    if (long > reach || long < 0.12) continue;
+    // the strip shows the foot of the spray: the stem below its first side twigs
+    side.subVectors(base, from).cross(tip.set(from.z, 0.3, -from.x)).normalize().multiplyScalar(0.045 + long * 0.012);
+    const mid = Math.floor(uv.getX(corners[0]!) * 2 + 1e-4) / 2 + 0.25;
+    const foot = Math.ceil(low * 2 - 1e-2) / 2 - 0.004;
+    // it rises steeply and arches over, a little to one side: nothing in a crown is straight
+    const bend = long * 0.16;
+    const aside = bend * (((Math.imul(t[0]! + 1, 2654435761) >>> 8) % 1000) / 500 - 1);
+    for (let k = 0; k <= BENDS; k++) {
+      const f = k / BENDS;
+      const arch = 4 * f * (1 - f);
+      const [x, y, z] = [from.x + (base.x - from.x) * f, from.y + (base.y - from.y) * f + arch * bend, from.z + (base.z - from.z) * f];
+      const [ox, oz] = [(-(base.z - from.z) / long) * arch * aside, ((base.x - from.x) / long) * arch * aside];
+      const n = vertex(corners[0]!, { position: [x + ox - side.x, y - side.y, z + oz - side.z], uv: [mid - 0.014, foot - 0.04 * f] });
+      vertex(corners[0]!, { position: [x + ox + side.x, y + side.y, z + oz + side.z], uv: [mid + 0.014, foot - 0.04 * f] });
+      if (k) index.push(n - 2, n - 1, n + 1, n - 2, n + 1, n);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  for (const n of names) g.setAttribute(n, new THREE.Float32BufferAttribute(lists.get(n)!, src.getAttribute(n).itemSize));
+  g.setIndex(index);
+  return g;
+}
+
 /** The trunk and the longest boughs, up to so many triangles. */
 export function longestBoughs(src: THREE.BufferGeometry, triangles: number): THREE.BufferGeometry {
   const at = src.getAttribute('position');
@@ -207,6 +297,8 @@ function twigMaterial(like: THREE.MeshLambertMaterial): THREE.MeshLambertMateria
   return (twigs = foliageMaterial({ name: 'twigs', map: twigTexture(), normalMap: flat, normalScale: like.normalScale, userData: { foliage: true, translucency: 0, shadowCut: 0.04 } } as unknown as THREE.MeshStandardMaterial));
 }
 
+/** The grainy picture still casts the shadows: averaged coverage would cast all or nothing. */
+let cutTwigs: THREE.DataTexture | null = null;
 const softTwigs = new Map<string, THREE.MeshLambertMaterial>();
 /** Switch `plantVariety`: a picture of twigs for each habit, blended; one program for all of them. */
 function softTwigMaterial(species: string, like: THREE.MeshLambertMaterial): THREE.MeshLambertMaterial {
@@ -215,7 +307,7 @@ function softTwigMaterial(species: string, like: THREE.MeshLambertMaterial): THR
   if (!m) {
     const flat = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1);
     flat.needsUpdate = true;
-    m = twigsMaterial({ name: `twigs_${habit}`, map: softTwigTexture(TWIGS[habit], 31 + habit.length * 7), normalMap: flat, normalScale: like.normalScale, userData: { translucency: 0, shadowCut: 0.16 } } as unknown as THREE.MeshStandardMaterial);
+    m = twigsMaterial({ name: `twigs_${habit}`, map: softTwigTexture(TWIGS[habit], 31 + habit.length * 7), normalMap: flat, normalScale: like.normalScale, userData: { translucency: 0, shadowCut: 0.45, shadowMap: (cutTwigs ??= twigTexture()) } } as unknown as THREE.MeshStandardMaterial);
     softTwigs.set(habit, m);
   }
   return m;
@@ -225,13 +317,17 @@ function softTwigMaterial(species: string, like: THREE.MeshLambertMaterial): THR
 export function bareSpecies(s: Species): Species {
   if (!DECIDUOUS.has(s.id)) return s;
   const soft = varied();
-  const twig = (p: Part, level: number): Part => ({ geometry: fewerCards(p.geometry, (soft ? SOFT_CARDS : CARDS)[level]!), material: soft ? softTwigMaterial(s.id, p.material) : twigMaterial(p.material) });
   return {
     id: s.id,
-    variants: s.variants.map((v) => ({
-      ...v,
-      // the boughs are what one sees now: each level borrows them from the one before it
-      lods: v.lods.map((parts, level) => parts.map((p, k) => (p.material.userData.foliage ? twig(p, level) : level === 0 ? p : level === 1 ? { ...p, geometry: longestBoughs(v.lods[0]![k]!.geometry, BOUGHS) } : v.lods[1]![k]!))),
-    })),
+    variants: s.variants.map((v) => {
+      const points = soft ? boughPoints(v.lods[0]!.find((p) => !p.material.userData.foliage)!.geometry) : null;
+      const twig = (p: Part, level: number): Part =>
+        points ? { geometry: sprays(p.geometry, SOFT_CARDS[level]!, points, s.id === 'birch' ? REACH_BIRCH : REACH), material: softTwigMaterial(s.id, p.material) } : { geometry: fewerCards(p.geometry, CARDS[level]!), material: twigMaterial(p.material) };
+      return {
+        ...v,
+        // the boughs are what one sees now: each level borrows them from the one before it
+        lods: v.lods.map((parts, level) => parts.map((p, k) => (p.material.userData.foliage ? twig(p, level) : level === 0 ? p : level === 1 ? { ...p, geometry: longestBoughs(v.lods[0]![k]!.geometry, BOUGHS) } : v.lods[1]![k]!))),
+      };
+    }),
   };
 }

@@ -487,8 +487,11 @@ export class Forest extends THREE.Group {
       mesh.userData.shadow = 'cast';
       mesh.customDepthMaterial = depthMaterial(p.material.userData.foliage ? p.material.map : null, p.material.userData.shadowCut);
       // there for the shadow maps, empty for the picture itself
-      mesh.onBeforeShadow = () => {
+      mesh.onBeforeShadow = (_r, _o, _c, _s, _g, depth) => {
         mesh.count = caster.n;
+        // three.js has just laid the drawn material's picture and cut over the shadow's own
+        const own = (mesh.material as THREE.Material).userData;
+        if (own.shadowMap) Object.assign(depth, { map: own.shadowMap, alphaTest: own.shadowCut });
       };
       mesh.onAfterShadow = () => {
         mesh.count = 0;
@@ -773,7 +776,7 @@ function farMaterial(atlas: Atlas, soft = false): THREE.MeshLambertMaterial {
       vec4 texA = texture2D(map, vUv2.xy), texB = texture2D(map, vUv2.zw);
       vec4 tx = mix(texA, texB, bl); tx.rgb = mix(texA.rgb * texA.a, texB.rgb * texB.a, bl) / max(tx.a, 0.01);
       vec2 tl = vUv2.xy * vec2(textureSize(map, 0)); float lod = max(0.0, 0.5 * log2(max(dot(dFdx(tl), dFdx(tl)), dot(dFdy(tl), dFdy(tl)))));
-      tx.a *= 1.0 + 0.08 * lod;
+      tx.a *= 1.0 + ${soft ? '0.0' : '0.08'} * lod;
       // a bare tree is not green: neither the tint of the leaves nor the light through them is for it
       float leafy = uWinter < 0.5 ? 1.0 : smoothstep(0.0, 0.02, tx.g - tx.r);
       diffuseColor *= vec4(tx.rgb * mix(vec3(0.85), vTint, leafy), tx.a);

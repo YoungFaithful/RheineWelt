@@ -167,7 +167,7 @@ function patch(m: THREE.MeshLambertMaterial, foliage: boolean) {
     Object.assign(s.uniforms, vegetationUniforms, { uThin, uTurns }, vary && { uTone, uHedge })
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERT_HEAD}${vary ? VARY_HEAD : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${WIND}${vary ? VARY_VERTEX : ''}`)
     let f = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAG_HEAD}uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uLeafFill; uniform float uThin;`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n#ifdef USE_INSTANCING\n diffuseColor.rgb *= vTree.rgb;\n\n if (vTree.w > 1.5) diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), diffuseColor.rgb, 0.45);\n#endif`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n#ifdef USE_INSTANCING\n diffuseColor.rgb *= ${soft ? 'vec3(dot(vTree.rgb, vec3(0.3)))' : 'vTree.rgb'};\n if (vTree.w > 1.5) diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), diffuseColor.rgb, 0.45);\n#endif`)
     if (vary) {
       f = f.replace('#include <common>', `#include <common>\nuniform float uWinter;${foliage ? '' : ' uniform float uTurns;'} ${VARY_FRAG_HEAD}`)
       // behind what the plant's own number does to it
@@ -181,7 +181,7 @@ function patch(m: THREE.MeshLambertMaterial, foliage: boolean) {
     // Small mip levels average the gaps away; raise alpha so far crowns stay as dense as near ones.
     vec2 texel = vMapUv * vec2(textureSize(map, 0));
     float lod = max(0.0, 0.5 * log2(max(dot(dFdx(texel), dFdx(texel)), dot(dFdy(texel), dFdy(texel)))));
-    diffuseColor.a *= 1.0 + 0.1 * lod;
+    diffuseColor.a *= 1.0 + ${soft ? '0.0' : '0.1'} * lod;
     // A card seen edge-on would show as a line: let it dissolve.
     vec3 face = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
     diffuseColor.a *= smoothstep(0.06, 0.32, abs(dot(face, normalize(vViewPosition))));
@@ -237,6 +237,7 @@ export function foliageMaterial(src: THREE.MeshStandardMaterial) {
 export function twigsMaterial(src: THREE.MeshStandardMaterial) {
   const m = matte(src)
   m.side = THREE.DoubleSide; m.transparent = true; m.depthWrite = false; m.forceSinglePass = true
+  m.alphaTest = 0.012 // above 0 also for the shadow pass, which takes over this number (forest.ts, onBeforeShadow)
   m.blending = THREE.CustomBlending
   m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor
   m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor

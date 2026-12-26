@@ -25,11 +25,11 @@ export function leanOf(p: TreePlacement): readonly [number, number] {
 export interface TwigStyle { reach: number; angle: number; crooked: number; thick: number; every: number; hang: number; colour: readonly [number, number, number] }
 export const TWIGS: Record<'fine' | 'broad' | 'strong', TwigStyle> = {
   /** Birch and beech: long, thin, close together. */
-  fine: { reach: 0.62, angle: 0.36, crooked: 0.16, thick: 5, every: 2, hang: 0.02, colour: [92, 74, 70] },
+  fine: { reach: 0.6, angle: 0.32, crooked: 0.16, thick: 5, every: 3, hang: 0.02, colour: [82, 70, 66] },
   /** Lime and fruit trees. */
-  broad: { reach: 0.64, angle: 0.44, crooked: 0.22, thick: 6.5, every: 2, hang: 0.012, colour: [90, 80, 72] },
+  broad: { reach: 0.62, angle: 0.4, crooked: 0.2, thick: 6.5, every: 3, hang: 0.012, colour: [80, 73, 68] },
   /** Oak, plane and chestnut: fewer, thicker, crooked. */
-  strong: { reach: 0.6, angle: 0.58, crooked: 0.36, thick: 8, every: 3, hang: 0.006, colour: [96, 88, 78] },
+  strong: { reach: 0.6, angle: 0.58, crooked: 0.36, thick: 8, every: 4, hang: 0.006, colour: [84, 77, 70] },
 };
 export const twigStyle = (species: string): keyof typeof TWIGS => (species === 'birch' || species === 'beech' ? 'fine' : species === 'oak' || species === 'plane' || species === 'chestnut' ? 'strong' : 'broad');
 
@@ -83,5 +83,5 @@ export const VARY_BARK = /* glsl */ `
   float north = 0.5 - 0.5 * normalize( vVaryN + vec3( 0.0, 1e-4, 0.0 ) ).z; // north is -z
   float algae = clamp( smoothstep( 2.6, 0.0, vVary.z ) * 0.55 + north * north * smoothstep( 7.0, 1.0, vVary.z ) * 0.6, 0.0, 1.0 ) * smoothstep( 0.25, 0.75, patchy * 0.6 + slow * 0.4 );
   float l = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
-  diffuseColor.rgb = mix( diffuseColor.rgb, l * vec3( 0.86, 1.12, 0.46 ), algae * 0.75 );
+  diffuseColor.rgb = mix( diffuseColor.rgb, l * vec3( 0.92, 1.06, 0.62 ), algae * 0.55 );
 }`;
