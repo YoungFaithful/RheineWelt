@@ -277,7 +277,9 @@ export function createGame(ctx: GameContext): Game {
       return {
         hint: `${e} – ${player.vehicleWords?.().leave ?? 'aussteigen'}`,
         run: () => {
-          if (!player.exitVehicle()) events.emit('toast', { text: player.vehicleWords?.().stuck ?? 'Hier ist kein Platz zum Aussteigen.' });
+          const fast = player.tooFastToLeave?.();
+          if (fast) events.emit('toast', { text: fast, seconds: 2.5 });
+          else if (!player.exitVehicle()) events.emit('toast', { text: player.vehicleWords?.().stuck ?? 'Hier ist kein Platz zum Aussteigen.' });
         },
       };
     }

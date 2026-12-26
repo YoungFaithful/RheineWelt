@@ -34,6 +34,7 @@ import { Fleet, MOST_CARS, type ParkedCar } from './fleet';
 import { floorNear } from './floor';
 import { beep } from './horn';
 import { Input, type VirtualControls } from './input';
+import { tooFastToLeave } from './leaving';
 import { crashShake, engineShake, kerbShake, landingShake } from './pad';
 import { KerbFeel } from './kerbs';
 import { FIXED_DT, G_BUILDING, Physics, initPhysics, type SolidMesh } from './physics';
@@ -980,6 +981,11 @@ export class Player implements PlayerApi {
     if (group === 'cycle' || group === 'motorbike') return { enter: 'aufsteigen', leave: 'absteigen', stuck: 'Hier ist kein Platz zum Absteigen.' };
     const stuck = group === 'boat' ? (this.wet.swimmer ? 'Hier ist kein Platz zum Aussteigen.' : 'Erst ans Ufer. Schwimmen ist heute nicht.') : group === 'air' ? 'Erst landen, und zwar auf etwas Ebenem.' : 'Hier ist kein Platz zum Aussteigen.';
     return { enter: 'einsteigen', leave: 'aussteigen', stuck };
+  }
+
+  /** Why the key does not let him out right now: too fast. A car going under is left at any speed. */
+  tooFastToLeave(): string | null {
+    return this.mode === 'car' && this.car && !this.wet.drowned(this.car) ? tooFastToLeave(this.kind.group, this.car.speed()) : null;
   }
 
   vehicleInReach(): boolean {

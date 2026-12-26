@@ -90,7 +90,7 @@ export interface StreetOverview {
   /** `here` = out in the world, else in the garage. */
   vehicles: { id: string; name: string; health: number; parts: string; here: boolean }[];
   /** `prize` in euros, as it is paid now; `best` = null until it was won. */
-  races: { id: string; kind: string; name: string; prize: number; best: string | null; x: number; z: number; /** One to three: leicht, mittel, schwer. */ level: number; /** A narrow street. */ narrow?: boolean; /** On the motorway. */ motorway?: boolean }[];
+  races: { id: string; kind: string; name: string; prize: number; best: string | null; x: number; z: number; /** One to three: leicht, mittel, schwer. */ level: number; /** Carries a ★. */ star?: boolean; /** A narrow street. */ narrow?: boolean; /** On the motorway. */ motorway?: boolean }[];
 }
 
 export interface Street {
@@ -1264,7 +1264,7 @@ export function createStreet(c: StreetContext): Street | null {
             }
           }
           if (car && player.mode === 'foot') player.teleport(car.x + Math.cos(car.heading) * 2, car.z - Math.sin(car.heading) * 2, car.heading);
-          if (!running) toast(`Dein Kombi, 500 € in der Tasche. ${prompt('interact')} – einsteigen. Die Pfeile auf der Straße führen zum ersten Rennen; gewinn Geld für schnellere Wagen.`, 8);
+          if (!running) events.emit('toast', { text: `Dein Kombi, 500 € in der Tasche. ${prompt('interact')} – einsteigen. Die Pfeile auf der Straße führen zum ersten Rennen; gewinn Geld für schnellere Wagen.`, seconds: 8, onFoot: true });
         }
         if (!quiet) pick(dt);
         camp?.update(dt, quiet);
@@ -1328,7 +1328,7 @@ export function createStreet(c: StreetContext): Street | null {
     get stamp() {
       return (sites ? 1 : 0) + (running ? 1 : 0) + ended * 2 + settled * 1000 + jobs.stamp * 1e6 + ((career?.stamp ?? 0) + (stevie?.stamp ?? 0)) * 1e10;
     },
-    marks: () => guard(() => (running || jobs.running ? [] : [...jobs.marks(), ...(stevie?.marks() ?? []), ...(camp?.marks() ?? []), ...(sites ?? []).filter(shown).map((s) => ({ id: s.id, kind: s.kind, name: s.kind === 'race' ? `${TYPE_NAMES[s.race!.type]}: ${s.name} ${levelMarks(taken(s.race!))} · ${formatEuro(prizeOf(s.race!))}` : s.name, x: s.x, z: s.z, ...(s.kind === 'race' && s.race!.type !== 'sprint' && { type: s.race!.type }) }))]), []),
+    marks: () => guard(() => (running || jobs.running ? [] : [...jobs.marks(), ...(stevie?.marks() ?? []), ...(camp?.marks() ?? []), ...(sites ?? []).filter(shown).map((s) => ({ id: s.id, kind: s.kind, name: s.kind === 'race' ? `${s.race!.star ? '★ ' : ''}${TYPE_NAMES[s.race!.type]}: ${s.name} ${levelMarks(taken(s.race!))} · ${formatEuro(prizeOf(s.race!))}` : s.name, x: s.x, z: s.z, ...(s.kind === 'race' && s.race!.type !== 'sprint' && { type: s.race!.type }) }))]), []),
     date: () => clock?.date() ?? null,
     save: () => ({ owned: [...owned], health: health.toJSON(), races: results, tune: Object.fromEntries(tunes), guided, ...(clock && { calendar: Math.round(clock.seconds) }), jobs: jobs.save(), ...(career && { career: career.save() }), ...(stevie && { stevie: stevie.save() }), ...(streich && { streich: streich.save() }), ...(camp && { camp: camp.save() }) }),
     restore(raw, fresh) {
@@ -1403,7 +1403,7 @@ export function createStreet(c: StreetContext): Street | null {
         return {
           ...(running && { race: { name: running.def.name, restart, quit: () => void (running?.race && finish(running.race.abandon())) } }),
           vehicles: owned.map((kind) => ({ id: ownedId(kind), name: nameOf(kind), health: healthOf(ownedId(kind)), parts: parts(tuneOf(ownedId(kind), kind)), here: door?.has(ownedId(kind)) ?? false })),
-          races: (sites ?? []).filter(shown).flatMap(({ race: d, x, z }) => (d ? [{ id: d.id, kind: TYPE_NAMES[d.type], name: d.name, prize: prizeOf(d) / 100, best: results[d.id]?.best == null ? null : best(d, results[d.id]!.best!), x, z, level: taken(d), ...(d.narrow && { narrow: true }), ...(d.motorway && { motorway: true }) }] : [])),
+          races: (sites ?? []).filter(shown).flatMap(({ race: d, x, z }) => (d ? [{ id: d.id, kind: TYPE_NAMES[d.type], name: d.name, prize: prizeOf(d) / 100, best: results[d.id]?.best == null ? null : best(d, results[d.id]!.best!), x, z, level: taken(d), ...(d.star && { star: true }), ...(d.narrow && { narrow: true }), ...(d.motorway && { motorway: true }) }] : [])),
         };
       }, { vehicles: [], races: [] }),
   };

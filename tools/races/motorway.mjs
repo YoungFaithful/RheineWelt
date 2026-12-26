@@ -1,5 +1,5 @@
 // Races on the motorways: ways, wide gates far apart and the speed trap, from a joined world that holds a baked motorway part.
-//   node tools/races/motorway.mjs <joined world with far/> <work folder with solids/> [--alignment f] [--out <the region's content/races/motorway.json>]
+//   node tools/races/motorway.mjs <joined world with far/> <work folder with solids/> [--alignment f] [--runs <list of motorway_plan.py>] [--out <the region's content/races/motorway.json>]
 // What to make is in tools/races/motorway.json of the region. The way is the game's own (its route finder on the stored road facts), so what is
 // measured here is what is driven there. Heights, lanes and hard shoulder of a gate come from the alignment where the point lies
 // on it (docs/dev/motorway.md), else from the solids and the width of the road. Writes the list, prints every fault, ends with 1 if there is one.
@@ -73,7 +73,8 @@ function steady(sets, least) {
 }
 
 const out = [], problems = [], say = (id, w) => { problems.push(`${id}: ${w}`); console.log(`  FAULT ${w}`); };
-for (const run of spec.runs) {
+for (const run of [...spec.runs, ...(option('--runs') ? json(option('--runs')) : [])]) {
+  const every = run.gateEvery ?? spec.gateEvery, least = run.gateLeast ?? spec.gateLeast;
   console.log(run.id);
   const wishes = [run.start, ...run.over, run.finish], via = wishes.map(find);
   if (via.some((v) => !v)) { say(run.id, `no carriageway at ${wishes.filter((_, i) => !via[i]).map((p) => `(${p.x}, ${p.z}) ${p.ref}`)}`); continue; }
@@ -151,11 +152,11 @@ for (const run of spec.runs) {
   { let was = null; pts.forEach((p, i) => { const q = segAt(p), k = q && `${q.s.road.class}|${q.s.road.ref ?? ''}`; if (was !== null && k !== was) forks.push((i / (pts.length - 1)) * L); was = k; }); }
   for (const j of A.meets) for (const e of j.lines) { const l = A.lines[e.line]; if (!l || !ways.includes(l)) continue; const k = Math.min(l.x.length - 1, Math.round(e.at / l.step)); pts.forEach((p, i) => { if (Math.hypot(p.x - l.x[k], p.z - l.z[k]) < 2.2) forks.push((i / (pts.length - 1)) * L); }); }
   const clear = (s) => forks.every((f) => Math.abs(f - s) >= spec.forkClear);
-  const n = Math.max(1, Math.round(L / spec.gateEvery)), spots = [];
+  const n = Math.max(1, Math.round(L / every)), spots = [];
   for (let i = 1; i < n; i++) { // the nearest clear place to an even share
     const s = (L * i) / n;
     let found = null;
-    for (let d = 0; d <= spec.gateEvery / 2 && found === null; d += 10) for (const c of [s + d, s - d]) if (found === null && clear(c) && c - (spots.at(-1) ?? 0) >= spec.gateLeast && L - c >= spec.gateLeast) found = c;
+    for (let d = 0; d <= every / 2 && found === null; d += 10) for (const c of [s + d, s - d]) if (found === null && clear(c) && c - (spots.at(-1) ?? 0) >= least && L - c >= least) found = c;
     if (found !== null) spots.push(found);
   }
   spots.push(L);

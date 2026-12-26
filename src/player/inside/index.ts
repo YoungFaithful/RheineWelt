@@ -91,9 +91,10 @@ export class Inside {
     // turned round he leans to the middle and sees out between the seats
     const under = c.deep ? THREE.MathUtils.clamp((-head.pitch - 0.45) / 0.7, 0, 1) : 0; // looking down he leans out over the edge
     const round = THREE.MathUtils.clamp((Math.abs(head.yaw) - 1.7) / 1, 0, 1);
-    camera.position.set(c.eye.x * (1 - 0.8 * round) + head.x - Math.sin(head.yaw) * 0.36 * under, c.eye.y + head.y + 0.03 * round, c.eye.z + head.z - 0.05 * round - Math.max(0, Math.cos(head.yaw)) * 0.24 * under);
+    const over = Math.max(0, Math.cos(head.yaw)) * (1 - under); // only as far as he looks ahead
+    camera.position.set(c.eye.x * (1 - 0.8 * round) + head.x - Math.sin(head.yaw) * 0.36 * under, c.eye.y + head.y + 0.03 * round + (c.over?.up ?? 0) * over, c.eye.z + head.z - 0.05 * round - Math.max(0, Math.cos(head.yaw)) * 0.24 * under);
     view.body.localToWorld(camera.position);
-    camera.quaternion.copy(view.root.quaternion).multiply(view.body.quaternion).multiply(this.turn.setFromEuler(this.euler.set(head.pitch - c.down * (1 - Math.max(round, under)), head.yaw, head.roll)));
+    camera.quaternion.copy(view.root.quaternion).multiply(view.body.quaternion).multiply(this.turn.setFromEuler(this.euler.set(head.pitch - c.down * (1 - Math.max(round, under)) - (c.over?.down ?? 0) * over, head.yaw, head.roll)));
     return head.yaw;
   }
 

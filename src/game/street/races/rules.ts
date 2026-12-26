@@ -47,6 +47,8 @@ export interface RaceDef {
   prize: number;
   /** Drift: points for the medals. */
   drift?: { bronze: number; silver: number; gold: number };
+  /** Carries a ★ (one of the region's featured streets, or a solo showpiece): first in lists. */
+  star?: boolean;
   /** The race a new game's arrows lead to. */
   first?: boolean;
   /** The level it is driven at (levels.ts); left out = its own. */

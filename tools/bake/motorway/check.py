@@ -57,7 +57,7 @@ bad=[];room=[];gr=0;nn=0;by=defaultdict(float);IN=set(D["tiles"])
 inn=lambda q: np.array([f"{int(x//500)}_{int(z//500)}" in IN for x,z in q])
 for c in C:
     if c["kind"] not in("main","link","road"): continue
-    s=np.arange(0,c["s"][-1],1.0)
+    s=np.arange(.6,c["s"][-1]-.5,1.0)  # the first and last half metre lie on another road's paving, whose lanes are driven too
     p=np.stack([np.interp(s,c["s"],c["p"][:,a]) for a in(0,1)],1); n=np.stack([np.interp(s,c["s"],c["n"][:,a]) for a in(0,1)],1); h=np.interp(s,c["s"],c["h"])
     L=c["lanes"].max(); by[c["kind"]]+=inn(p).sum()/1000
     for lane in range(L):
@@ -70,7 +70,7 @@ for c in C:
         for k,(x,z) in enumerate(q):
             if not here[k]: y=None; continue
             f=floors(x,z); nn+=1
-            if y is None: g=f[np.argmin(np.abs(f-h[k]))]
+            if y is None: g=f[f<=f[np.argmin(np.abs(f-h[k]))]+.6][-1]  # the top one: beside an old square the ground lies hidden under paving that rises to it
             else:
                 r=f[f<=y+.6]; g=r[-1] if len(r) else f[0]
                 if k and abs(g-y)>.045+abs(h[k]-h[k-1]): bad.append((round(g-y,3),c["kind"],next((w[0] for w in c["ways"] if s[k]<=c["raw_s"][w[2]]+.01),0),lane,round(x,1),round(z,1)))

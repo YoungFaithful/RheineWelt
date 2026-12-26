@@ -110,7 +110,7 @@ def pack_col(P, i):
 
 
 def far_view(b, x0, z0, gone):
-    """The tile of the far view without the blocks of the replaced buildings (format: overview/FORMAT.md)."""
+    """The tile of the far view without the blocks of the replaced buildings (format: tools/bake/full_area/overview_format.md)."""
     o = list(struct.unpack("<5I", b[4:24]))
     s = b[o[2]:o[3]]
     B, R, C, T = struct.unpack("<4I", s[:16])

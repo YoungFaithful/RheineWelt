@@ -22,7 +22,7 @@ def put(R, l, s, key, make, what, left=True, foot=1.7, tries=(0, -5, 5, -10, 10,
         return q
     p = make()
     c = l.at(q, -float(l.v("left", q)) - min(gap / 2, 1.3))
-    if R.w.room(c[None], np.array([l.v("y", q)]), (), 5.0)[0] < 0.45 or any(np.hypot(*(c - o)) < r + 0.8 for o, r in R.taken):
+    if R.w.room(c[None], np.array([l.v("y", q)]), (), 5.0)[0] < 0.45 or not R.stands(l, q, c)[0] or any(np.hypot(*(c - o)) < r + 0.8 for o, r in R.taken):
         return q
     g = R.w.ground(c[None])[0]
     road = float(l.v("y", q))

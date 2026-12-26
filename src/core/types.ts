@@ -681,6 +681,8 @@ export interface PlayerApi {
   vehicleInReach(): boolean;
   /** The words for getting in, getting out and not being able to: one gets "on" a bicycle. */
   vehicleWords?(): { enter: string; leave: string; stuck: string };
+  /** What to tell him when he wants out at speed, or null. */
+  tooFastToLeave?(): string | null;
   /** Get into the vehicle in reach. Returns false when none is in reach. */
   enterVehicle(): boolean;
   /** Get out. Returns false when not in a vehicle or no free spot next to it. */

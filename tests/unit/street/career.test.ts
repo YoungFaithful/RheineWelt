@@ -31,8 +31,11 @@ describe('career: the level of a race', () => {
     const with1 = new Set(on(1).map(districtOf));
     expect(RACES.map(districtOf).filter((d) => !with1.has(d))).toEqual([]);
   });
-  it('starts with the first race, and the races get longer from level to level', () => {
+  it('starts with the first race, has ★ races on every level, and the races get longer from level to level', () => {
     expect(levels.get(RACES.find((d) => d.first)!.id)).toBe(1);
+    const stars = (l: CareerLevel) => on(l).filter((d) => d.star).length;
+    expect(stars(1)).toBeGreaterThan(5);
+    for (const l of [2, 3, 4] as const) expect(stars(l)).toBeGreaterThan(0);
     const km = (l: CareerLevel) => on(l).reduce((n, d) => n + (d.laps ?? 1) * d.via.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - d.via[i]![0], p[1] - d.via[i]![1]), 0), 0) / on(l).length;
     expect(km(1)).toBeLessThan(km(2));
     expect(km(2)).toBeLessThan(km(3));

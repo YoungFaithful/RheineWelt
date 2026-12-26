@@ -27,6 +27,7 @@ test('from the pilot\'s seat', async ({ page }) => {
       // southwards: to the north the loaded world ends after a few metres
       g.player.swapCar(kind, { x: p.x, z: p.z, heading: Math.PI });
       g.player.enterVehicle(true);
+      g.player.setView('seat');
       const c = g.player.cars()[0].car;
       const q = c.body.translation();
       // lifted by hand, with the engine running, and flying ahead
@@ -46,6 +47,20 @@ test('from the pilot\'s seat', async ({ page }) => {
     await shot(`${kind}-ahead-16x10`);
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.waitForTimeout(400);
+    if (kind === 'plane') {
+      // the nose up with the real key: some horizon has to stay in the picture
+      await page.evaluate(() => (window as any).__game.setInput(null));
+      await page.keyboard.down('KeyW');
+      await page.keyboard.down('Space');
+      await page.waitForTimeout(1800);
+      const nose = await page.evaluate(() => (window as any).__game.player.cars()[0].car.forward().y);
+      await shot('plane-climb');
+      await page.keyboard.up('Space');
+      await page.keyboard.up('KeyW');
+      expect(nose).toBeGreaterThan(0.3);
+      await page.evaluate(() => (window as any).__game.setInput({ forward: 1, right: 0 }));
+      await page.waitForTimeout(1500);
+    }
     // down past the seat: the mouse, as a player does it
     await page.evaluate(() => { const g = (window as any).__game; g.player.inside.head.look = { yaw: 0.55, pitch: -1.05 }; });
     await page.waitForTimeout(120);
@@ -79,9 +94,26 @@ test('the helicopter flown from the seat with the keys', async ({ page }) => {
     g.start(true);
     g.weather?.setWeather?.('fair', { now: true });
     g.setPreset('day');
-    if (g.player.mode === 'foot') g.player.enterVehicle(true);
+  });
+  // the note that says how to get in goes once he is in
+  const note = page.locator('.toast', { hasText: 'Dein Kombi' });
+  await expect(note).toBeVisible();
+  await page.evaluate(() => (window as any).__game.player.enterVehicle(true));
+  await expect(note).toHaveCount(0, { timeout: 1500 });
+  await page.evaluate(() => {
+    const g = (window as any).__game;
+    // standing on the ground in the plane
     const p = g.player.getPosition();
     // southwards: to the north the loaded world ends after a few metres
+    g.player.swapCar('plane', { x: p.x, z: p.z, heading: Math.PI });
+    g.player.enterVehicle(true);
+    g.player.setView('seat');
+  });
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: `${OUT}/plane-ground.jpg`, type: 'jpeg', quality: 88 });
+  await page.evaluate(() => {
+    const g = (window as any).__game;
+    const p = g.player.getPosition();
     g.player.swapCar('helicopter', { x: p.x, z: p.z, heading: Math.PI });
     g.player.enterVehicle(true);
     g.player.setView('chase');

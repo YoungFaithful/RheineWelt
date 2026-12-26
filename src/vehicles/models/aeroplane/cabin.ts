@@ -1,6 +1,6 @@
 // Inside the plane: lining, floor, two seats, dashboard, yokes, pedals, luggage behind.
 // While somebody looks out of the pilot's seat, live instruments and a moving yoke take the place of everything that lies
-// wholly in the box z −1.25..−0.8, y 1.15..1.53, |x| < 0.46 (src/player/inside/flight.ts): so the still ones are in it.
+// wholly in the box z −1.125..−0.8, y 1.15..1.53, |x| < 0.435 (src/player/inside/flight.ts): so the still ones are in it.
 import * as THREE from 'three';
 import { MAT, Sketch, type V3 } from '../../sketch';
 import { even } from '../../shell';

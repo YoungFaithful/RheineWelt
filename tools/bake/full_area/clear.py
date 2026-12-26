@@ -23,6 +23,7 @@ from shapely.geometry import LineString
 import common as c
 import drive_check as dc
 import osm_all
+import own_folder
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--world", type=Path, required=True)
@@ -222,6 +223,7 @@ for b in boxes:
     for t in {f"{int((b['centre'][0] + i) // 500)}_{int((b['centre'][1] + j) // 500)}" for i in (-R, R) for j in (-R, R)} & w.tiles:
         tiles[t].append(b)
 near_all = {t: [b for i in (-1, 0, 1) for j in (-1, 0, 1) for b in tiles.get(f"{int(t.split('_')[0]) + i}_{int(t.split('_')[1]) + j}", [])] for t in w.tiles}  # a house or deck of the next tile can reach over
+own_folder.no_links(a.world, [p for t, bs in near_all.items() if bs for f in (f"tiles/{t}/buildings_col.bin", f"bridges/{t}/bridges.glb", f"bridges/{t}/edit.json") if (p := a.world / f).exists()])
 for t, bs in sorted(near_all.items()):
     if not bs:
         continue

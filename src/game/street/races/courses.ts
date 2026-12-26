@@ -13,6 +13,8 @@ interface Course {
   streets?: string[];
   /** Narrowest free width between parked cars and posts, metres. */
   free?: number;
+  /** Runs along one of the region's featured streets: a ★ before the name, first among its district's. */
+  star?: boolean;
   /** A road leads there from the south of the town. Asked of courses beyond the Rhine only. */
   reach?: boolean;
   /** The race a new game's arrows lead to: short, wide, easy. */
@@ -31,7 +33,7 @@ interface Course {
 const HELD = new Set<string>();
 
 /** Where the first cars race; everything else is for the second class and up. */
-const HOME = new Set(['Benrath', 'Urdenbach', 'Hassels', 'Garath']);
+const STARTERS = new Set(['Benrath', 'Urdenbach', 'Hassels', 'Garath']);
 /** Beyond the Rhine: only with a road that leads there. */
 const FAR = new Set(['Sankt Peter', 'Uedesheim', 'Stürzelberg']);
 /** Under this free width (metres) a course is a narrow special: marked "eng", one rival at most, after the wide roads in every list. */
@@ -42,9 +44,10 @@ const KINDS: readonly RaceType[] = ['sprint', 'circuit', 'drift', 'speedtrap', '
 const FACTOR: Record<RaceType, number> = { sprint: 1, circuit: 1.5, drift: 1.1, speedtrap: 1.2, checkpoint: 1.1, duel: 2.4 };
 const BASE = { 1: 420, 2: 1600, 3: 4200 } as const;
 
-export function tierOf(c: Pick<Course, 'kind' | 'district' | 'length'>): 1 | 2 | 3 {
+export function tierOf(c: Pick<Course, 'kind' | 'district' | 'length' | 'star'>): 1 | 2 | 3 {
+  if (c.star && STARTERS.has(c.district)) return 1; // races on the featured streets there are open to the first car
   const long = (c.kind === 'speedtrap' && c.length > 1700) || (c.kind === 'duel' && c.length > 1500) || (c.kind === 'checkpoint' && c.length > 3400) || (c.kind === 'sprint' && c.length > 1500);
-  return Math.min(3, (HOME.has(c.district) ? 1 : 2) + (long ? 1 : 0)) as 1 | 2 | 3;
+  return Math.min(3, (STARTERS.has(c.district) ? 1 : 2) + (long ? 1 : 0)) as 1 | 2 | 3;
 }
 
 /** Race definitions from a list of courses; what the game cannot run is left out. */
@@ -52,7 +55,8 @@ export function racesFrom(courses: readonly Course[]): RaceDef[] {
   const out: RaceDef[] = [];
   const names = new Map<string, number>();
   const usable = courses.filter((c) => !HELD.has(c.id) && (KINDS as readonly string[]).includes(c.kind) && c.via.length >= 2 && c.via.every((p) => p.length >= 2) && (!FAR.has(c.district) || c.reach === true));
-  for (const c of usable) {
+  // the ★ races first, so that they keep the plain name
+  for (const c of [...usable].sort((a, b) => Number(b.star === true) - Number(a.star === true))) {
     const type = c.kind as RaceType;
     const tier = c.first || c.solo ? 1 : tierOf(c); // the Rhine run is open to the first car
     const street = c.title ?? (c.rhine ? 'Rheinlauf' : (c.streets?.[0] ?? c.district));
@@ -65,6 +69,7 @@ export function racesFrom(courses: readonly Course[]): RaceDef[] {
       ...(narrowOf(c) ? { narrow: true } : {}),
       via: c.via.map((p) => [p[0]!, p[1]!] as [number, number]),
       ...(c.first ? { rivals: 1, first: true } : type === 'duel' ? { rivals: 1 } : type === 'drift' || type === 'checkpoint' ? {} : { rivals: (c.free ?? 9) < NARROW ? 1 : (c.free ?? 9) < 7 ? 2 : 3 }), // a full field only where two cars fit beside each other with room to spare; a narrow street takes one rival
+      ...(c.star || c.solo ? { star: true } : {}), // the solo showpieces carry one too
       ...(c.solo && type !== 'checkpoint' ? { rivals: 0 } : {}),
       ...(type === 'circuit' || type === 'drift' ? { laps: 2 } : {}),
       ...(type === 'drift' ? { drift: { bronze: Math.round(c.length * 2.5), silver: Math.round(c.length * 6), gold: Math.round(c.length * 11) } } : {}),

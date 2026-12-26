@@ -169,7 +169,7 @@ What the search reads, all in `regions/de-0211-duesseldorf/tools/races/`:
 | `places.json`, `tours` | runs over named places: the way to ask for a certain race |
 | `places.json`, `granted` | courses allowed although they miss one rule, with the reason |
 | `places.json`, `wanted` | streets that should get a race |
-| `places.json`, `seed` | `streets` the search prefers while no course runs along them; those in `must` until they have two. `make.mjs … --seed-only` searches only for these |
+| `places.json`, `featured` | The featured streets. The search prefers `streets` while no course runs along them; those in `must` until they have two. A course with at least 100 m on one gets `star` in `candidates.json`: a ★ before its name, first in the lists. `make.mjs … --featured-only` searches only for these |
 | `places.json`, `avoid` | spots no course may touch: `x`, `z`, `r`, `why` |
 | `places.json`, `titles` | course id → name, where the street does not say it |
 | `retired.json` | ids that are gone and never come back |

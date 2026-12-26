@@ -161,7 +161,8 @@ export interface GameEvents {
   'route.changed': { id: 'goal' | 'way'; route: RouteResult | null; track: RouteTrack | null; use: Movement };
   /** Short message at the top of the screen. */
   /** `context` = whose buttons the {action} marks mean; default: on foot. */
-  toast: { text: string; seconds?: number; context?: PadContext };
+  /** `onFoot`: only for somebody on foot; it goes when he gets into a vehicle. */
+  toast: { text: string; seconds?: number; context?: PadContext; onFoot?: boolean };
 
   // ---- maps
   /** Game: people and shops the maps show; raised again when that changes. `type` = kind of business (src/core/names.ts). */

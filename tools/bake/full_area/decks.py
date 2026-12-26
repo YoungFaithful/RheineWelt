@@ -5,7 +5,7 @@
 """Bridge decks for the whole area, by one rule for all of them: every mapped road, path and railway bridge gets its surface at the
 height the state measured (terrain model + normalised surface model), carried on until the ground meets it, with side walls where the
 ground was cut away, a slab with abutments and piers where it is open below, railings, markings and collision.
-Same files as tools/bake/bridges.py (docs/research/bridges/README.md); its four tiles are taken over from --near and only extended.
+Same files as tools/bake/bridges.py (docs/contracts/world.md, "Bridges, flyover, underpasses and passages"); its four tiles are taken over from --near and only extended.
 
   uv run tools/bake/full_area/decks.py --out $GAME_DATA/full/bridges [--plots DIR]
 then: facade_gen.py --landmarks ... <out>, bake.py --bridges <out>

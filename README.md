@@ -45,7 +45,7 @@ The map starts covered and opens up as you get around.</td>
 </tr>
 </table>
 
-The pictures were taken in the game with the whole city installed. Only the places in the first two, the palace and the race, are in the start set you can download today; [the whole city follows](#quick-start).
+The pictures were taken in the game with the whole city installed. The places in the first two, the palace and the race, are in the start set; the others need [the whole city](#quick-start).
 
 ## Quick start
 
@@ -65,7 +65,7 @@ pnpm dev            # then open http://127.0.0.1:5174/
 
 **The start set** is one square kilometre around Schloss Benrath, plus a distant view of the city. Many jobs and races lie outside it; how they behave without the full city has not been tested.
 
-**The whole city follows.** It takes about 7 GB on disk and is not released as a pack yet. Until it is, `pnpm world:get --full` stops with "this pack has no whole city".
+**The whole city** is `pnpm world:get --full`: about 3.4 GB to download in 26 parts, 7.4 GB on disk. It is the city of the game's version 110; data for parts that came later, such as further motorways, follows with the next pack. Each part was unpacked and compared with its source; the whole download in one go was not tried before the release.
 
 | Key | Does |
 |---|---|

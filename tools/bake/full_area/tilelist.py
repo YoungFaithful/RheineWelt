@@ -4,7 +4,7 @@
 # ///
 """Stage 0: the 500 m tiles that touch one of the four districts, their order, the raw files they need.
 
-    uv run tools/bake/full_area/tilelist.py --full $GAME_DATA/full --picture docs/research/full-area/tiles.png
+    uv run tools/bake/full_area/tilelist.py --full $GAME_DATA/full --picture test-results/tiles.png
 
 Reads the district outlines (OpenStreetMap relations), the OpenStreetMap cut and the state's file
 listings (<full>/listings/*.json). Writes <full>/tiles.json. Data (c) OpenStreetMap contributors, ODbL 1.0.

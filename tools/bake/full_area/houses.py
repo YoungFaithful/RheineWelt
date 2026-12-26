@@ -6,7 +6,6 @@ folder that bake.py --houses expects: <full>/buildings-detail/. The four live ti
 import json
 import os
 import shutil
-import subprocess
 from pathlib import Path
 
 import common as c
@@ -26,7 +25,7 @@ def main():
         for d in (WORLD if src == LIVE else src).iterdir():
             if (d / "index.json").exists():
                 shutil.rmtree(out / d.name, ignore_errors=True)
-                subprocess.run(["cp", "-Rc", d, out / d.name], check=True)  # -c: takes no extra space
+                c.clone(d, out / d.name)
                 tiles.append(d.name)
     if not (out / "kit").exists():
         shutil.copytree(LIVE / "kit", out / "kit")

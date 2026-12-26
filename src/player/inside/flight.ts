@@ -18,10 +18,14 @@ const SIZE = { wide: 0.44, high: 0.24 };
 const R = 0.046;
 const [LEFT, MID, RIGHT, UPPER, LOWER] = [-0.125, 0, 0.125, 0.056, -0.05];
 const CLIMB = 10;
+/** Radians the plane's nose goes up at most (`PLANE.up` in src/vehicles/air/plane.ts). */
+const STEEP = 0.4;
 
 interface Build {
   eye: readonly [number, number, number];
   down: number;
+  /** Nose up, the pilot looks over it: the share of the climb his eyes take back, and metres he sits up at full climb. */
+  over: { share: number; up: number };
   panel: { at: readonly [number, number, number]; tilt: number; size: number };
   screen: readonly (readonly [number, number, number])[];
   /** What of the model makes way: its own panel and stick. */
@@ -31,17 +35,20 @@ interface Build {
 const HELI: Build = {
   eye: [-0.33, 1.52, -0.66],
   down: 0.14,
+  over: { share: 0, up: 0 },
   // higher and smaller than the model's own, so that all six dials are in the picture
   panel: { at: [-0.09, 1.18, -1.42], tilt: -0.36, size: 0.85 },
   screen: [[-0.68, 0.92, -1.5], [0.68, 0.92, -1.5], [0.6, 1.75, -0.95], [-0.6, 1.75, -0.95]],
   gone: (p) => p.z < -1.05 && p.z > -1.6 && p.y > 0.77 && p.y < 1.3 && Math.abs(p.x) < 0.5,
 };
 const PLANE: Build = {
-  eye: [-0.25, 1.67, -0.4],
-  down: 0.1,
+  eye: [-0.2, 1.71, -0.44],
+  down: 0.16,
+  over: { share: 0.5, up: 0.08 },
   panel: { at: [-0.13, 1.37, -1.04], tilt: -0.22, size: 0.78 },
   screen: [[-0.5, 1.42, -1.28], [0.5, 1.42, -1.28], [0.47, 1.9, -0.74], [-0.47, 1.9, -0.74]],
-  gone: (p) => p.z < -0.8 && p.z > -1.25 && p.x < 0.46 && p.x > -0.48 && p.y > 1.15 && p.y < 1.53,
+  // not farther out or ahead: there the windscreen's rubber edge begins
+  gone: (p) => p.z < -0.8 && p.z > -1.125 && Math.abs(p.x) < 0.435 && p.y > 1.15 && p.y < 1.53,
 };
 
 export class FlightDeck implements Place {
@@ -50,6 +57,7 @@ export class FlightDeck implements Place {
   readonly down: number;
   readonly screen: readonly THREE.Vector3[];
   readonly deep = true;
+  readonly over = { down: 0, up: 0 };
   private of: THREE.Object3D | undefined;
   private panel: Panel;
   private horizon = new Horizon(R);
@@ -137,6 +145,9 @@ export class FlightDeck implements Place {
     const t = this.tilt.setFromQuaternion(this.view.root.quaternion);
     to('roll', t.z);
     to('pitch', t.x);
+    const { share, up } = (this.heli ? HELI : PLANE).over;
+    this.over.down = Math.max(0, now.pitch) * share;
+    this.over.up = Math.min(1, Math.max(0, now.pitch) / STEEP) * up;
     needles.speed.rotation.z = angleAt(to('speed', gauge.kmh) / this.scale);
     needles.height.rotation.z = angleAt(to('height', c.height) / 500);
     needles.climb.rotation.z = angleAt(0.5 + Math.max(-1, Math.min(1, to('climb', c.airborne() ? c.body.linvel().y : 0) / CLIMB)) / 2);
