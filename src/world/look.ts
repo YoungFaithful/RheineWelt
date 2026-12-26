@@ -20,6 +20,8 @@ import { Sky } from 'three/examples/jsm/objects/Sky.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { N8AOPass } from 'n8ao';
+import { isOn } from '../core/switches';
+import { GLOW_MIX, GLOW_PARS, GLOW_SHARE, Glow } from './glow';
 import { surfaceClock } from './surfaces';
 import { FOG_FRAGMENT } from './weather/shading';
 import { NIGHT_EXPOSURE, dark } from './night/dark';
@@ -75,6 +77,13 @@ const SUN_COLOUR = new THREE.Color(1.0, 0.955, 0.87);
 const EXPOSURE = 1.15;
 const GRADE_SATURATION = 1.22;
 const GRADE_CONTRAST = 0.18;
+/**
+ * The grade with `clearView`: more contrast than before, since no milk has to be fought through any more, by day and by night;
+ * and what counts as black: the tone curve never comes down to it by itself. The curve turns at a quarter of white
+ * (old: at half), so that shadows get deeper and the road in the middle stays as bright as it was.
+ */
+const CLEAR_CONTRAST = { day: 0.45, night: 0.2 } as const;
+const CLEAR_BLACK = { day: 0.0015, night: 0.0008 } as const;
 /** Haze: share of the far colour after 1 km is 1 − exp(−1000 · HAZE). */
 const HAZE = 0.00022;
 /** Colour of the sky right on the horizon as a share of the haze colour (2.5° above it): the far view ends in it. */
@@ -449,6 +458,13 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene): L
   let aoPass: InstanceType<typeof N8AOPass> | null = null;
   let aoCamera: THREE.Camera | null = null;
   let bloomPass: UnrealBloomPass | null = null;
+  /** Clear air instead of a veil: glow only round bright lights, mixed in; deeper blacks (glow.ts). */
+  const clearView = isOn('clearView');
+  const glow = clearView ? new Glow() : null;
+  const glowMap = { value: null as THREE.Texture | null };
+  const glowNow = { value: new THREE.Vector2(GLOW_SHARE.day, 1) };
+  /** Contrast and black point of the grade. */
+  const grade = { value: new THREE.Vector2(CLEAR_CONTRAST.day, CLEAR_BLACK.day) };
   const outputPass = new OutputPass();
   outputPass.renderToScreen = true;
   // a light grade after tone mapping: AgX alone comes out a little pale
@@ -458,11 +474,21 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene): L
 				vec3 c = clamp( gl_FragColor.rgb, 0.0, 1.0 );
 				float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
 				c = mix( vec3( l ), c, ${GRADE_SATURATION.toFixed(3)} );
-				c = mix( c, c * c * ( 3.0 - 2.0 * c ), ${GRADE_CONTRAST.toFixed(3)} );
+				${
+      clearView
+        ? 'c = sqrt( clamp( ( c - gradeNow.y ) / ( 1.0 - gradeNow.y ), 0.0, 1.0 ) );\n\t\t\t\tc = mix( c, c * c * ( 3.0 - 2.0 * c ), gradeNow.x );\n\t\t\t\tc *= c;'
+        : `c = mix( c, c * c * ( 3.0 - 2.0 * c ), ${GRADE_CONTRAST.toFixed(3)} );`
+    }
 				gl_FragColor.rgb = c;
 			}
 			// color space`,
   );
+  if (clearView) {
+    outputPass.material.fragmentShader = outputPass.material.fragmentShader
+      .replace('uniform sampler2D tDiffuse;', `uniform sampler2D tDiffuse;\nuniform vec2 gradeNow;\n${GLOW_PARS}`)
+      .replace('// tone mapping', GLOW_MIX);
+    Object.assign(outputPass.material.uniforms, { glowMap, glowNow, gradeNow: grade });
+  }
 
   const pixelRatio = (): number => (ratioOverride > 0 ? ratioOverride : Math.min(window.devicePixelRatio || 1, spec.pixelRatio));
 
@@ -486,7 +512,8 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene): L
     aoPass = null;
     aoCamera = null;
     bloomPass?.dispose();
-    bloomPass = spec.bloom ? new UnrealBloomPass(new THREE.Vector2(w, h), 0.16, 0.55, 1.05) : null;
+    glow?.setSize(w, h);
+    bloomPass = spec.bloom && !clearView ? new UnrealBloomPass(new THREE.Vector2(w, h), 0.16, 0.55, 1.05) : null;
   }
 
   function ensureAo(sc: THREE.Scene, camera: THREE.Camera): void {
@@ -870,6 +897,12 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene): L
       picturesOf = workTarget;
     }
     if (bloomPass && picture === workTarget) bloomPass.render(renderer, workTarget!, workTarget!, 0, false);
+    if (glow) {
+      glowMap.value = glow.render(renderer, picture.texture);
+      const open = Math.min(1, Math.max(0, dark.open));
+      glowNow.value.set(GLOW_SHARE.day + (GLOW_SHARE.night - GLOW_SHARE.day) * open, renderer.toneMappingExposure);
+      grade.value.set(CLEAR_CONTRAST.day + (CLEAR_CONTRAST.night - CLEAR_CONTRAST.day) * open, CLEAR_BLACK.day + (CLEAR_BLACK.night - CLEAR_BLACK.day) * open);
+    }
     outputPass.render(renderer, null as unknown as THREE.WebGLRenderTarget, picture, 0, false);
     renderer.setRenderTarget(null);
   }
@@ -956,7 +989,7 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene): L
         shadowCascades: spec.cascades.length,
         shadowDistance: spec.cascades[spec.cascades.length - 1]!,
         ao: spec.ao,
-        bloom: spec.bloom,
+        bloom: clearView || spec.bloom,
         adoptedMaterials: adopted.size,
         measured: { ...measured },
         sky: skyInfo,
