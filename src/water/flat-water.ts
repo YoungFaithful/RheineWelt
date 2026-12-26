@@ -372,6 +372,35 @@ export function waterLevels(shapes: readonly WaterShape[], tile: Grid, groundAt:
   return any ? { over, level, edge, flow } : null;
 }
 
+/** The sheets that are drawn now: per tile the level at its height samples, only where there is water. */
+const laid = new Map<string, { tile: Grid; level: Map<number, number> }>();
+
+/** Notes a tile's sheet for `sheetAt`; the answer forgets it again. */
+export function noteSheet(w: WaterLevels, tile: Grid): () => void {
+  const level = new Map<number, number>();
+  w.level.forEach((y, k) => {
+    if (!Number.isNaN(y) && w.edge[k]! < BEYOND) level.set(k, y);
+  });
+  const key = `${tile.x0}_${tile.z0}`;
+  const { x0, z0, size, samples } = tile;
+  const own = { tile: { x0, z0, size, samples }, level };
+  laid.set(key, own);
+  return () => void (laid.get(key) === own && laid.delete(key));
+}
+
+/** Height of the drawn sheet of water at or right beside a point, null without one. For what is drawn on top of it, such as lamp light. */
+export function sheetAt(x: number, z: number): number | null {
+  for (const { tile, level } of laid.values()) {
+    const step = tile.size / (tile.samples - 1);
+    const [i, j] = [Math.floor((x - tile.x0) / step), Math.floor((z - tile.z0) / step)];
+    if (i < 0 || j < 0 || i >= tile.samples - 1 || j >= tile.samples - 1) continue;
+    const k = j * tile.samples + i;
+    const y = Math.max(...[k, k + 1, k + tile.samples, k + tile.samples + 1].map((c) => level.get(c) ?? -Infinity));
+    return y === -Infinity ? null : y;
+  }
+  return null;
+}
+
 /**
  * The flat sheet of water: the ground's own triangles laid at the level, as far as `BEYOND` over the mapped edge, without those
  * that lie wholly under the ground. So where it meets the ground is exactly where the ground reaches the level.

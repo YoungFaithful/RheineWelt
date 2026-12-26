@@ -22,6 +22,7 @@ import { withSignModels } from './place-signs';
 import { loadSigns, SIGNS, type SignBook } from './sign-facts';
 import { plateItems, postItems, signIds, signLook } from './sign-layer';
 import type { KeepFree, SiteTile, readDecks } from './site';
+import { sheetAt } from '../../water/flat-water';
 import { SurfaceMap } from './surface-map';
 import { dressingParts } from './switches';
 import { WeedLayer } from './weed-layer';
@@ -781,9 +782,11 @@ export class Dressing {
         for (let q = 0; q < STEPS; q++) {
           const d = (reach * r) / RINGS;
           const [x, z] = [cx + Math.cos((q / STEPS) * 2 * Math.PI) * d, cz + Math.sin((q / STEPS) * 2 * Math.PI) * d];
-          cell.p.push(x, (this.standAt(x, z) ?? o.y) + 0.1, z);
+          const [ground, water] = [this.standAt(x, z) ?? o.y, sheetAt(x, z) ?? -Infinity];
+          const wet = water > ground; // the patch lies on the water, not on its bed, and water is not brightened: it only mirrors
+          cell.p.push(x, Math.max(ground, water) + 0.1, z);
           cell.seed.push(seed * 255);
-          cell.fall.push(this.felled.has(o.id) ? 0 : 1 - r / RINGS);
+          cell.fall.push(wet || this.felled.has(o.id) ? 0 : 1 - r / RINGS);
           if (r === RINGS) continue;
           const [a, b] = [base + r * STEPS + q, base + r * STEPS + ((q + 1) % STEPS)];
           cell.index.push(a, b, a + STEPS, b, b + STEPS, a + STEPS);

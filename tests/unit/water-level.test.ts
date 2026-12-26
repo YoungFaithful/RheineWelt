@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from 'vitest';
 import type { WaterShape } from '../../src/core/types';
-import { BEYOND, forgetLevels, streamCuts, waterLevels, waterSheet } from '../../src/water/flat-water';
+import { BEYOND, forgetLevels, noteSheet, sheetAt, streamCuts, waterLevels, waterSheet } from '../../src/water/flat-water';
 
 const TILE = { x0: 0, z0: 0, size: 100, samples: 51 };
 /** A channel along z round x = 50: falls to the south by 1 cm per metre, its bed uneven, one bank higher than the other. */
@@ -60,6 +60,16 @@ test('a wall along the edge holds the water', () => {
   const reach = (walls: number[][]): number => Math.max(...waterSheet(waterLevels([stream], TILE, low, walls)!, TILE)!.position.filter((_, i) => i % 3 === 0));
   expect(reach([wall])).toBeLessThan(52.7);
   expect(reach([])).toBeGreaterThan(53);
+});
+
+test('the drawn sheet tells its height until its tile goes', () => {
+  const w = waterLevels([stream], TILE, channel)!;
+  const forget = noteSheet(w, TILE);
+  expect(sheetAt(50, 50)).toBeCloseTo(w.level[25 * 51 + 25]!, 1);
+  expect(sheetAt(50, 50)!).toBeGreaterThan(channel(50, 50));
+  expect(sheetAt(70, 50)).toBeNull();
+  forget();
+  expect(sheetAt(50, 50)).toBeNull();
 });
 
 test('big rivers and land without water are left alone', () => {

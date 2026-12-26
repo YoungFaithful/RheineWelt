@@ -209,8 +209,8 @@ const DEFAULTS = {
   waterBanks: PLAYER,
   /** Every pond and stream has a level: a flat sheet with small waves fills its bed up to it (src/water/flat-water.ts, src/world/ground.ts, src/world/surfaces.ts); needs `waterBanks`. */
   waterLevel: PLAYER,
-  /** Puddles grow over minutes of rain, from the low spots and gutters outwards, and shrink slowly afterwards (src/world/weather/sim.ts). */
-  puddlesGrow: PLAYER,
+  /** Puddles grow over minutes of rain, from the low spots and gutters outwards, and shrink slowly afterwards (src/world/weather/sim.ts). Off: in rain the wet gutters look as if snow lay in them. */
+  puddlesGrow: false,
   riverLevel: false, // the Rhine rises and falls by the calendar: floods, dry gravel (src/water/level/), docs/dev/river-level.md
   /** The dark under every vehicle worked out from its body and tyres instead of a painted patch (src/vehicles/shade.ts). */
   carShade: PLAYER,
