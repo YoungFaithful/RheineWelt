@@ -18,16 +18,19 @@ here **before** the asset or library is used.
 | Motorway roadside (`roadside/` and parts of `bridges/` in the baked world), made by `tools/bake/motorway/roadside/`: guard rails, posts, kilometre boards (values from the mapped kilometre stones), beacons, blue and brown signs with their pictures, gantries, noise walls. The words on the signs come from the mapped destinations, junctions and tourist boards; brown boards without a mapped place are from general knowledge and marked so in `brown.json`; all faces and drawings are our own | © OpenStreetMap contributors, https://www.openstreetmap.org/copyright; Geobasis NRW (terrain) | ODbL 1.0; Datenlizenz Deutschland – Zero – Version 2.0 |
 | Place names and coordinates in `regions/de-0211-duesseldorf/docs/places.md` | © OpenStreetMap contributors, https://www.openstreetmap.org/copyright | ODbL 1.0 |
 | Bus lines of 2005 for the bus job (`regions/de-0211-duesseldorf/content/jobs/lines.json`), made by `tools/jobs/lines.py` | © OpenStreetMap contributors, https://www.openstreetmap.org/copyright | ODbL 1.0 |
+| Lane arrows before junctions (`regions/de-0211-duesseldorf/content/traffic/lane-arrows.json`), made by `tools/traffic/lane_arrows.py` from `turn:lanes`, lanes, signals, one-way streets and turn bans | © OpenStreetMap contributors, extract by Geofabrik, https://download.geofabrik.de | ODbL 1.0 |
 | Tram lines of the north (`regions/de-0211-duesseldorf/content/traffic/tram-lines.json`), made by `tools/traffic/rails.py`: today's lines 704 to 709, heights from the ground and the built bridges | © OpenStreetMap contributors, https://www.openstreetmap.org/copyright; Geobasis NRW (heights) | ODbL 1.0; Datenlizenz Deutschland – Zero – Version 2.0 |
 | Bus lines for the traffic of the whole city (`regions/de-0211-duesseldorf/content/traffic/city-lines.json`), made by `tools/traffic/city_lines.py` (the south: lines of 2005) and `tools/traffic/north_lines.py` (north of it: today's lines) | © OpenStreetMap contributors, https://www.openstreetmap.org/copyright | ODbL 1.0 |
 | Places the special delivery keeps away from (`regions/de-0211-duesseldorf/content/jobs/avoid.json`), made by `tools/jobs/avoid.py` | © OpenStreetMap contributors, https://www.openstreetmap.org/copyright | ODbL 1.0 |
 | Kitchens that offer deliveries (`regions/de-0211-duesseldorf/content/jobs/places.json`), made by `tools/jobs/places.py`; the names in `invented` are made up; the kitchens marked `special` carry only that one | © OpenStreetMap contributors, https://www.openstreetmap.org/copyright | ODbL 1.0 |
 | Race courses (`regions/de-0211-duesseldorf/content/races/`): `candidates.json` and `carriageway.json`, made by `tools/races/` from the baked road data; `hand.json`, set by hand on the same streets | © OpenStreetMap contributors, https://www.openstreetmap.org/copyright; Geobasis NRW (heights) | ODbL 1.0; Datenlizenz Deutschland – Zero – Version 2.0 |
 | Two baked tiles for the unit tests (`tests/fixtures/world/`), cut from the baked world by `tools/fixture/make.mjs` | © OpenStreetMap contributors, https://www.openstreetmap.org/copyright; Geobasis NRW (terrain, buildings, trees) | ODbL 1.0; Datenlizenz Deutschland – Zero – Version 2.0 |
-| Places of the Christmas markets (`regions/de-0211-duesseldorf/content/market/places.json`): set by hand on squares, clear of houses, lamps and trees; huts, tree, carousel, signs and their picture are made in code (`src/world/market/`) | © OpenStreetMap contributors, extract by Geofabrik, https://download.geofabrik.de | ODbL 1.0 |
+| Places of the Christmas markets (`regions/de-0211-duesseldorf/content/market/places.json`): set by hand on squares, clear of houses, lamps and trees; huts, tree, wooden pyramid, big wheel, carousel, goods, signs with invented names, winter clothes and their picture are made in code (`src/world/market/`); the people are the figures credited elsewhere in this list | © OpenStreetMap contributors, extract by Geofabrik, https://download.geofabrik.de | ODbL 1.0 |
+| River wall, casemates, steps and promenade (`regions/de-0211-duesseldorf/content/riverside/`): lines set by hand along the mapped walls and steps and the surveyed ground; walls, furniture, ship and their pictures are made in code (`src/world/riverside/`) | © OpenStreetMap contributors, extract by Geofabrik, https://download.geofabrik.de; ground: Land NRW | ODbL 1.0; dl-de/zero-2-0 |
 | Names and outlines of districts, quarters, parks, woods and neighbouring towns (`regions/de-0211-duesseldorf/content/districts.json`, made by `tools/districts/bake.py`; quarters marked `real: false` have an outline derived from mapped points) | © OpenStreetMap contributors, extract by Geofabrik, https://download.geofabrik.de | ODbL 1.0 |
 | Levels of the Rhine (`regions/de-0211-duesseldorf/content/water/levels.json`, `docs/rhine-levels.md`): gauge zero and characteristic values of the gauge Düsseldorf; the days of flood and low water are invented | Wasserstraßen- und Schifffahrtsverwaltung des Bundes, PEGELONLINE, https://www.pegelonline.wsv.de; list of extremes: https://www.duesseldorf.de/rheinpegel.html (facts) | Datenlizenz Deutschland – Zero – Version 2.0 |
 | Where the river gets to, its bed, roads under water and barriers (`regions/de-0211-duesseldorf/content/water/river.json`, `roads.json`), made by `tools/water/river.py` from the baked world; the bed is a rule, not a sounding | Geobasis NRW (terrain); © OpenStreetMap contributors, https://www.openstreetmap.org/copyright (roads, water) | Datenlizenz Deutschland – Zero – Version 2.0; ODbL 1.0 |
+| Way of the ships on the Rhine (`regions/de-0211-duesseldorf/content/ships/fairway.json`), made by `regions/de-0211-duesseldorf/tools/ships/fairway.py` from the outline of the river and the terrain of the baked world; ships, landing stages, their lettering, foam, horn, engine and music are made in code (`src/water/ships/`), names of ships are invented | © OpenStreetMap contributors, https://www.openstreetmap.org/copyright; terrain: Geobasis NRW | ODbL 1.0; Datenlizenz Deutschland – Zero – Version 2.0 |
 
 ## Libraries in the game
 
@@ -114,6 +117,8 @@ here **before** the asset or library is used.
 | Bus and tram lines with stops (`regions/de-0211-duesseldorf/content/traffic/lines.json`, cut from the 2005 timetable lines by `tools/traffic/lines.py`) | © OpenStreetMap contributors (https://www.openstreetmap.org/copyright) | ODbL 1.0 |
 | Tracks, stops and speeds of tram 701 and S-Bahn S6 (`regions/de-0211-duesseldorf/content/traffic/rails/lines.json`, by `tools/traffic/rails.py`) | © OpenStreetMap contributors (https://www.openstreetmap.org/copyright); heights from Geobasis NRW | ODbL 1.0; Datenlizenz Deutschland Zero 2.0 |
 | Platforms of the S-Bahn stations (`regions/de-0211-duesseldorf/content/traffic/rails/stations.json`, by `tools/traffic/stations.py`): mapped outlines and heights, furniture placed by rule; shapes and pictures are drawn in code (`src/world/stations/`) | © OpenStreetMap contributors (https://www.openstreetmap.org/copyright); heights from Geobasis NRW | ODbL 1.0; Datenlizenz Deutschland Zero 2.0 |
+| Ways into the S-Bahn stations (`regions/de-0211-duesseldorf/content/traffic/rails/ways-in.json`, by `tools/traffic/ways_in.py`): mapped underpasses, stairs and lifts, heights worked out from the ground and the platforms; shapes are drawn in code (`src/world/stations/`) | © OpenStreetMap contributors (https://www.openstreetmap.org/copyright); heights from Geobasis NRW | ODbL 1.0; Datenlizenz Deutschland Zero 2.0 |
+| Beside the tracks (`regions/de-0211-duesseldorf/content/traffic/rails/trackside.json`, by `tools/traffic/trackside.py`): mapped signals and kilometre boards; cable troughs, bushes and birches placed by rule; shapes and pictures are drawn in code (`src/world/trackside/`) | © OpenStreetMap contributors (https://www.openstreetmap.org/copyright); heights from Geobasis NRW | ODbL 1.0; Datenlizenz Deutschland Zero 2.0 |
 | Tracks behind the last stops of the trams: loops and track ends (`regions/de-0211-duesseldorf/content/traffic/rails/ends.json`, by `tools/traffic/rail_ends.mjs`) | © OpenStreetMap contributors (https://www.openstreetmap.org/copyright); heights from Geobasis NRW | ODbL 1.0; Datenlizenz Deutschland Zero 2.0 |
 | Trams, S-Bahn and buses that drive (`src/traffic/stock/`) | made by code for this game after free reference photographs that are not part of it | own work |
 | Doorbells, buzzer and door of the Klingelstreich (`src/game/street/streich/sound.ts`), its lit hallway and windows (`view.ts`) | generated for this game | own work |
@@ -202,9 +207,20 @@ moped's buzzer, the bicycle bell and the train's horn still come from the pack a
 Both machines are own designs made in code, without marks of any maker. The propeller engine is own synthesis in code
 (`src/vehicles/air/sound.ts`), and so is the slap of the rotor blades; the rotor itself is `helicopter_loop` of the pack above, its source and licence stand in `licences.json`.
 
+## Japan day (`src/game/events/japan-day`)
+
+Drums, rim clicks, shouts, cheering and the blows of the firework are own synthesis in code, no recordings. The three drum pieces are
+composed for the game. Stage, stalls, lanterns, clothes and firework are own work made in code; the figures are those of the people pack.
+Sources of the facts: `regions/de-0211-duesseldorf/docs/japan-day.md`.
+
 ## Word mark and favicon (`public/brand`)
 
 The word mark "RheineWelt" and the favicon are own drawings of the project, made in code, under the project's licence.
+
+## Carnival (`src/game/events/carnival`, `src/game/events/shared`)
+
+Stage, mustard pot, grandstands, wagons, tractors, costumes, hats and confetti are own designs made in code, without marks
+of any maker or society. The people are figures of the pack named under "Models, sounds, fonts", dressed in code.
 
 The crowds of the town's feasts (`src/game/events/shared/`): bodies from the people pack named above; costumes, hats, wigs, confetti and all movements are own designs made in code, under the project's licence.
 

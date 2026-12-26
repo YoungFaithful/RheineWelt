@@ -25,27 +25,67 @@ export interface PlacedArrow {
   word: string;
 }
 
-/** The size of the painted picture on the road, as in the bake. */
-const [WIDE, LONG] = [1, 5];
+/** Length of an arrow, and how much longer than wide it is drawn: a driver sees it at a flat angle. */
+const LONG = 5;
+const STRETCH = 3;
 /** Metres a row may move back, and then forward, to get clear of another marking. */
 const MOVES = [0, 1, 2, 3, 4, 5, 6, 8, 10, -1, -2, -3, -4];
 /** Clear of a stop line by so much. */
 const CLEAR = 1;
-/** The built edge counts if it is this near to where the map's width puts it: in a mouth or beside another street it is not. */
+/** The built street may lie this far to the side of the map's middle line … */
+const ASIDE = 3;
+/** … if it is as wide as the map says, but for this. Else one edge counts alone if it is within EDGE of its place: in a mouth or beside another street it is not. */
+const AS_WIDE = 1.6;
 const EDGE = 1.3;
+/** Metres before and behind a row where a painted lane line is looked for: longer than the gap between two dashes. */
+const LOOK = 5;
+/** A painted lane is this wide; a double line or the strip beside an edge line is none. */
+const LANE = [1.9, 5.2] as const;
 const CELL = 4;
 const ABOVE = 0.005;
 
-/** Pictures (mirrored or not) that make up an arrow. The kit has four; the others are put together from them. */
-const PICTURES: Record<string, [kind: string, mirrored: boolean][]> = {
-  l: [['arrow_left', false]],
-  s: [['arrow_straight', false]],
-  r: [['arrow_right', false]],
-  sr: [['arrow_straightright', false]],
-  ls: [['arrow_straightright', true]],
-  lr: [['arrow_left', false], ['arrow_right', false]],
-  lsr: [['arrow_straightright', false], ['arrow_straightright', true]],
-};
+type Point = [right: number, forward: number];
+const WORDS = ['l', 's', 'r', 'ls', 'lr', 'sr', 'lsr'];
+
+/** The outline of an arrow as triangles, in metres from its middle. Drawn in a space squeezed by STRETCH, so that shaft, arms and heads all lengthen alike. */
+function shapeOf(word: string): [Point, Point, Point][] {
+  const out: [Point, Point, Point][] = [];
+  const top = LONG / STRETCH;
+  const [thin, head, tip] = [0.085, 0.24, 0.4]; // half the shaft, half a head, length of a turning head
+  const quad = (a: Point, b: Point, c: Point, d: Point): void => void out.push([a, b, c], [a, c, d]);
+  const shaft = (to: number): void => {
+    for (let k = 0; k < 8; k++) quad([-thin, (to * k) / 8], [thin, (to * k) / 8], [thin, (to * (k + 1)) / 8], [-thin, (to * (k + 1)) / 8]);
+  };
+  const pointed = ([x, y]: Point, [dx, dy]: Point, half: number, long: number): void => {
+    const at = (f: number, side: number): Point => [x + dx * long * f + dy * side * half * (1 - f), y + dy * long * f - dx * side * half * (1 - f)];
+    for (let k = 0; k < 4; k++) quad(at(k / 4, -1), at(k / 4, 1), at((k + 1) / 4, 1), at((k + 1) / 4, -1));
+  };
+  /** leaves the shaft at `from` and bends to the side */
+  const arm = (side: number, from: number, to: number): void => {
+    const [bx, by] = [side * 0.27, to + 0.05];
+    const at = (t: number): { p: Point; d: Point } => {
+      const [dx, dy] = [2 * t * bx, 2 * (1 - t) * (to - from) + 2 * t * (by - to)];
+      const l = Math.hypot(dx, dy);
+      return { p: [t * t * bx, (1 - t) ** 2 * from + 2 * t * (1 - t) * to + t * t * by], d: [dx / l, dy / l] };
+    };
+    for (let k = 0; k < 8; k++) {
+      const [a, b] = [at(k / 8), at((k + 1) / 8)];
+      const beside = ({ p, d }: typeof a, s: number): Point => [p[0] + d[1] * thin * s, p[1] - d[0] * thin * s];
+      quad(beside(a, -1), beside(a, 1), beside(b, 1), beside(b, -1));
+    }
+    const end = at(1);
+    pointed(end.p, end.d, head, tip);
+  };
+  const on = word.includes('s');
+  const high = top - head - 0.08;
+  shaft(on ? top - 0.6 : high - 0.33);
+  if (on) pointed([0, top - 0.6], [0, 1], head, 0.6);
+  for (const [k, side] of [['l', -1], ['r', 1]] as const) if (word.includes(k)) arm(side, on ? 0.33 : high - 0.33, on ? 0.68 : high);
+  const wide = out.flat().map((q) => q[0]);
+  const mid = (Math.min(...wide) + Math.max(...wide)) / 2;
+  return out.map((t) => t.map(([x, y]) => [x - mid, y * STRETCH - LONG / 2]) as [Point, Point, Point]);
+}
+const SHAPES = new Map(WORDS.map((w) => [w, shapeOf(w)]));
 
 /** Height of the uppermost of some triangles at a point; looks only near the given places. */
 class Sheet {
@@ -97,17 +137,39 @@ class Sheet {
 const isRoad = (kind: string): boolean => (kind.startsWith('road_') || kind.startsWith('drive_') || kind === 'tram_bed') && !kind.endsWith('_edge');
 const isInTheWay = (kind: string): boolean => kind === 'mark_area' || kind === 'mark_thirty' || kind === 'mark_bicycle';
 
+/** Middles of the lanes of a row, from the lane lines and edges that are there; null = the lines do not tell. */
+function paintedLanes(lines: Sheet, x: number, z: number, dx: number, dz: number, [left, right]: readonly [number, number], n: number, both: number, lane: number): number[] | null {
+  const bounds = [-left];
+  let from: number | null = null;
+  for (let o = -left; o <= right; o += 0.1) {
+    let hit = false;
+    for (let a = -LOOK; a <= LOOK && !hit; a += 0.5) hit = lines.at(x + dx * a - dz * o, z + dz * a + dx * o) !== null;
+    if (hit) from ??= o;
+    else if (from !== null) {
+      bounds.push((from + o - 0.1) / 2);
+      from = null;
+    }
+  }
+  bounds.push(right);
+  const found = bounds.slice(1).flatMap((b, i) => (b - bounds[i]! >= LANE[0] && b - bounds[i]! <= LANE[1] ? [[bounds[i]!, b] as const] : []));
+  if (both ? found.length < n : found.length !== n) return null;
+  const own = found.slice(-n); // ours are the ones at the right-hand kerb
+  if (own.at(-1)![1] - own[0]![0] > lane * n * 1.35) return null; // no line in the middle of the street
+  return own.map(([a, b]) => (a + b) / 2);
+}
+
 /** Lays the rows on the streets of one square. `surfaces`: everything in its roads.glb and markings.glb. */
 export function layArrows(rows: readonly ArrowRow[], surfaces: readonly Surface[]): { arrows: PlacedArrow[]; pieces: Surface[] } {
   const arrows: PlacedArrow[] = [];
   const pieces: Surface[] = [];
   if (!rows.length) return { arrows, pieces };
-  const [road, paint] = [new Sheet(rows, 24), new Sheet(rows, 24)];
+  const [road, paint, lines] = [new Sheet(rows, 24), new Sheet(rows, 24), new Sheet(rows, 24)];
   for (const s of surfaces) {
     if (isRoad(s.kind)) road.add(s.geometry);
     else if (isInTheWay(s.kind)) paint.add(s.geometry);
+    else if (s.kind === 'mark_line') lines.add(s.geometry);
   }
-  const shapes = new Map<string, { position: number[]; normal: number[]; uv: number[]; uv1: number[]; index: number[] }>();
+  const s = { position: [] as number[], normal: [] as number[], uv: [] as number[], uv1: [] as number[], index: [] as number[] };
 
   for (const [x, z, deg, width, both, words] of rows) {
     const lanes = words.split('|');
@@ -119,16 +181,19 @@ export function layArrows(rows: readonly ArrowRow[], surfaces: readonly Surface[
       if (road.at(mx, mz) === null) continue;
       const edge = (side: number): number => {
         let e = 0;
-        while (e < width / 2 + EDGE && road.at(mx - dz * side * (e + 0.2), mz + dx * side * (e + 0.2)) !== null) e += 0.2;
-        return Math.abs(e - width / 2) < EDGE ? e : width / 2;
+        while (e < width / 2 + ASIDE && road.at(mx - dz * side * (e + 0.2), mz + dx * side * (e + 0.2)) !== null) e += 0.2;
+        return e;
       };
-      const [left, right] = [edge(-1), edge(1)];
+      let [left, right] = [edge(-1), edge(1)];
+      const built = [left, right] as const;
+      if (Math.abs(left + right - width) > AS_WIDE) [left, right] = [left, right].map((e) => (Math.abs(e - width / 2) < EDGE ? e : width / 2)) as [number, number];
       const lane = (left + right) / (both || lanes.length);
       const first = both ? right - lane * lanes.length : -left;
+      const painted = paintedLanes(lines, mx, mz, dx, dz, built, lanes.length, both, lane);
       const row: typeof best = [];
       lanes.forEach((word, i) => {
-        if (!PICTURES[word]) return;
-        const off = first + lane * (i + 0.5);
+        if (!SHAPES.has(word)) return;
+        const off = painted?.[i] ?? first + lane * (i + 0.5);
         const [cx, cz] = [mx - dz * off, mz + dx * off];
         for (let a = -LONG / 2 - CLEAR; a <= LONG / 2 + CLEAR; a += 0.25) {
           for (const r of [-0.42, 0, 0.42]) {
@@ -146,32 +211,23 @@ export function layArrows(rows: readonly ArrowRow[], surfaces: readonly Surface[
       if (arrows.some((o) => Math.hypot(o.x - a.x, o.z - a.z) < LONG + 1 && Math.abs((o.x - a.x) * dz - (o.z - a.z) * dx) < 1.2)) continue;
       arrows.push({ ...a, deg });
       const opacity = 0.8 + 0.15 * Math.abs(Math.sin(a.x * 12.9898 + a.z * 78.233)); // no two alike
-      for (const [kind, mirrored] of PICTURES[a.word]!) {
-        let s = shapes.get(kind);
-        if (!s) shapes.set(kind, (s = { position: [], normal: [], uv: [], uv1: [], index: [] }));
-        const STEPS = 10;
-        const n = s.position.length / 3;
-        for (let k = 0; k <= STEPS; k++) {
-          for (let c = 0; c <= 2; c++) {
-            const [f, r] = [(k / STEPS - 0.5) * LONG, (c / 2 - 0.5) * WIDE];
-            const [px, pz] = [a.x + dx * f - dz * r, a.z + dz * f + dx * r];
-            const y = road.at(px, pz) ?? road.at(a.x + dx * f, a.z + dz * f)!;
-            s.position.push(px, y + ABOVE, pz);
-            s.normal.push(0, 1, 0);
-            s.uv.push(mirrored ? 1 - c / 2 : c / 2, k / STEPS);
-            s.uv1.push(0, opacity);
-            if (k < STEPS && c < 2) {
-              const v = n + k * 3 + c;
-              s.index.push(v, v + 1, v + 3, v + 1, v + 4, v + 3);
-            }
-          }
+      const middle = road.at(a.x, a.z)!;
+      for (const corners of SHAPES.get(a.word)!) {
+        // on the far side of the outline the corners run the other way round
+        const [[ar, af], [br, bf], [cr, cf]] = corners;
+        const turned = (br - ar) * (cf - af) - (bf - af) * (cr - ar) < 0;
+        for (const [r, f] of turned ? [corners[0], corners[2], corners[1]] : corners) {
+          const [px, pz] = [a.x + dx * f - dz * r, a.z + dz * f + dx * r];
+          s.index.push(s.position.length / 3);
+          s.position.push(px, (road.at(px, pz) ?? middle) + ABOVE, pz);
+          s.normal.push(0, 1, 0);
+          s.uv.push(px, pz); // metres, as the other painted areas: the wear differs from arrow to arrow
+          s.uv1.push(0, opacity);
         }
       }
     }
   }
-  for (const [kind, s] of shapes) {
-    pieces.push({ kind: `mark_${kind}`, geometry: geometryOf({ position: [s.position, 3], normal: [s.normal, 3], uv: [s.uv, 2], uv1: [s.uv1, 2] }, s.index) });
-  }
+  if (s.index.length) pieces.push({ kind: 'mark_area', geometry: geometryOf({ position: [s.position, 3], normal: [s.normal, 3], uv: [s.uv, 2], uv1: [s.uv1, 2] }, s.index) });
   return { arrows, pieces };
 }
 

@@ -239,8 +239,8 @@ class Net:
             L = total()
             backs = [q for q in ((14, 34) if sig else (12, 32)) if q <= L - 3]
             if not backs:
-                if L < 6:
-                    continue
+                if L < 6 or w.want is None and any(o.want and any(o.want) and o.t.get("name") == w.t.get("name") for o in self.into[w.nodes[0]]):
+                    continue  # too short, or a stub right behind a street whose own arrows have just been passed
                 backs = [min(L - 3, max(L / 2, 7.0))]
             for q in backs:
                 out.append((*along(pts, L - q), lanes))
@@ -267,6 +267,7 @@ def plan(net):
     out, near = defaultdict(list), defaultdict(list)
     for w in sorted(net.ways, key=lambda w: (w.want is None, w.id, w.back)):  # the map's own arrows first
         for x, z, deg, lanes in net.rows(w):
+            x, z = round(x, 1), round(z, 1)  # the square is that of the place as written
             if not (x0 <= x < x1 and z0 <= z < z1):
                 continue
             # one street mapped in pieces, or two streets that part on the same asphalt: one row
@@ -275,7 +276,7 @@ def plan(net):
             if any(math.dist(q[:2], (x, z)) < 6 or (math.dist(q[:2], (x, z)) < 13 and abs(turned(q[2], math.degrees(math.atan2(x - q[0], q[1] - z))) % 180 - 90) > 75) for q in others):
                 continue
             near[i, j].append((x, z, deg))
-            out[f"{math.floor(x / SQUARE)}_{math.floor(z / SQUARE)}"].append([round(x, 1), round(z, 1), round(deg), round(w.width, 1), 0 if w.oneway else w.total, "|".join(map(word, lanes))])
+            out[f"{math.floor(x / SQUARE)}_{math.floor(z / SQUARE)}"].append([x, z, round(deg), round(w.width, 1), 0 if w.oneway else w.total, "|".join(map(word, lanes))])
     return dict(sorted(out.items()))
 
 

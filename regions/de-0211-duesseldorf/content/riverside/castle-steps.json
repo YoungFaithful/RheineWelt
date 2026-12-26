@@ -1,0 +1,39 @@
+{
+ "id": "castle-steps",
+ "paving": "setts",
+ "tile": "-14_-17",
+ "water": 28.5,
+ "quayWall": false,
+ "trees": [],
+ "flights": [],
+ "bars": [],
+ "ships": [],
+ "bollards": [],
+ "about": "The wide open steps from the castle square down to the quay; the line is their upper edge.",
+ "line": [
+  [-6647.6, -8500.5, 35.9, 21.66],
+  [-6648.2, -8490, 35.9, 21.66],
+  [-6648.9, -8479, 35.9, 21.96],
+  [-6649.6, -8468, 35.9, 22.95],
+  [-6650.3, -8458.2, 35.9, 23.25]
+ ],
+ "foot": 32.86,
+ "edge": 32.74,
+ "reach": 19,
+ "deck": 13,
+ "fall": 0.13,
+ "seams": [false, false],
+ "wings": [true, true],
+ "cheeks": 0.95,
+ "wing": 12,
+ "steps": { "depth": 10.4, "groups": 6, "each": 3, "run": 0.34  },
+ "rail": true,
+ "stages": [[10.55, 13.15]],
+ "rocks": 9,
+ "cut": [
+  [-6653.5, -8509],
+  [-6646, -8509],
+  [-6646, -8495],
+  [-6653.5, -8495]
+ ]
+}

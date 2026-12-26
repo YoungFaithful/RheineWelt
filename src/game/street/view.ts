@@ -9,7 +9,10 @@ import { CarLamps } from '../../world/night/car-lamps';
 import { lampOn } from '../../world/night/dark';
 import { unlit } from '../../world/night/unlit';
 import type { Smoke } from './damage';
-import type { Bend } from './races/line';
+import { BOARD, type Bend } from './races/line';
+import { isFromFile, type RivalLook } from './races/lineup';
+import { plateLook } from '../../vehicles/sketch';
+import { wear } from '../../vehicles/street';
 
 export const COLOURS = { tuner: 0xff8a2a, race: 0xffd23e, drift: 0xff6fd0, duel: 0xff5a46, garage: 0x58d68d, dealer: 0x7fc8ff, gate: 0xffe14a, finish: 0xffffff } as const;
 
@@ -71,6 +74,7 @@ export class Mark {
 export interface RivalPose {
   id: string;
   kind: string;
+  look: RivalLook;
   x: number;
   z: number;
   y: number | null;
@@ -82,7 +86,7 @@ export interface RivalPose {
 
 /** The rivals' cars: the same models the player drives, moved by the race. */
 export class RivalCars {
-  private shown = new Map<string, { view: VehicleView; kind: string }>();
+  private shown = new Map<string, { view: VehicleView; kind: string; look: RivalLook; dressed: boolean }>();
   private lamps: CarLamps;
 
   constructor(
@@ -104,12 +108,13 @@ export class RivalCars {
     this.lamps.begin();
     for (const r of list) {
       let s = this.shown.get(r.id);
-      if (!s || s.kind !== r.kind) {
+      if (!s || s.kind !== r.kind || s.look.colour !== r.look.colour || s.look.plate !== r.look.plate) {
         s?.view.root.removeFromParent();
-        s = { view: kindOf(r.kind).view(this.models), kind: r.kind };
+        s = { view: kindOf(r.kind).view(this.models), kind: r.kind, look: r.look, dressed: false };
         this.shown.set(r.id, s);
         this.scene.add(s.view.root);
       }
+      if (!s.dressed) s.dressed = dress(s.view, r.look, isFromFile(r.kind));
       const { profile } = kindOf(r.kind);
       const { root, wheels } = s.view;
       root.visible = true;
@@ -131,6 +136,8 @@ export class RivalCars {
 
   /** "#rrggbb" of its paint; null = not drawn yet, or the paint is a picture. */
   paintOf(id: string): string | null {
+    const own = this.shown.get(id)?.look.colour;
+    if (own) return own;
     let most: { hex: string; points: number } | null = null;
     this.shown.get(id)?.view.body.traverse((o) => {
       const mesh = o as THREE.Mesh;
@@ -150,6 +157,21 @@ export class RivalCars {
   clear(): void {
     this.update([], { x: 0, z: 0 });
   }
+}
+
+/** Paint and plate of one rival. False = its model is not there yet, ask again. */
+function dress(view: VehicleView, look: RivalLook, file: boolean): boolean {
+  if (file) {
+    if (!view.fromFile) return false;
+    wear(view, { ...(look.colour && { colour: look.colour }), plate: look.plate });
+    return true;
+  }
+  if (look.colour) repaint(view.root, look.colour);
+  view.root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (mesh.isMesh && !Array.isArray(mesh.material) && mesh.material.name === 'plate') mesh.material = plateLook(look.sign);
+  });
+  return true;
 }
 
 /** Gives one vehicle a body colour of its own: models from files name their paint, the ones built in code mark it. */
@@ -249,11 +271,11 @@ const WHITE = new THREE.Color(1, 1, 1);
 /** The most boards that stand at a time. */
 const BOARDS = 48;
 
-/** A board of 2.6 × 1.95 m on a post, the foot at 0; the post takes its colour from the dark corner of the picture. */
+/** A board on a post, the foot at 0; the post takes its colour from the dark corner of the picture. */
 function boardOnPost(): THREE.BufferGeometry {
   const quad = (x0: number, x1: number, y0: number, y1: number, z: number): number[] => [x0, y0, z, x1, y0, z, x1, y1, z, x0, y1, z];
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute([...quad(-1.3, 1.3, 1.05, 3, 0), ...quad(-0.06, 0.06, 0, 1.05, 0)], 3));
+  g.setAttribute('position', new THREE.Float32BufferAttribute([...quad(-BOARD.width / 2, BOARD.width / 2, 1.05, 1.05 + BOARD.height, 0), ...quad(-0.05, 0.05, 0, 1.05, 0)], 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1, ...Array<number>(8).fill(0.02)], 2));
   g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
   return g;
@@ -306,7 +328,7 @@ export class Chevrons {
         if (n >= BOARDS) break;
         // the board looks at the one who comes; the arrow on it points right, mirrored for a left-hand bend
         q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(-p.ux, -p.uz));
-        const size = p.ahead ? 1.4 : 1;
+        const size = p.ahead ? BOARD.ahead : p.inner ? BOARD.inner : 1;
         m.compose(new THREE.Vector3(p.x, p.y ?? this.groundAt(p.x, p.z) ?? 0, p.z), q, new THREE.Vector3(b.to === 'left' ? -size : size, size, size));
         this.mesh.setMatrixAt(n++, m);
       }

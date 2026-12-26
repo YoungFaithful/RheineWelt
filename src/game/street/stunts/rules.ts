@@ -46,6 +46,18 @@ export interface Jump {
   clean: boolean;
 }
 
+/**
+ * The surface the wheels would meet below a height: the floor of a tunnel, the deck of a bridge, the road. The terrain
+ * alone will not do, a tunnel is dug metres deeper than its floor. `down`: metres straight down to the first thing a wheel
+ * stands on, null where there is none; there `stand` answers.
+ */
+export const floorUnder = (down: (x: number, y: number, z: number) => number | null, stand: GroundAt): GroundAt => (x, z, from) => {
+  if (from === undefined) return stand(x, z);
+  const top = from + 1; // above a car that sinks into the road within a step, below the ceiling of a tunnel
+  const d = down(x, top, z);
+  return d === null ? stand(x, z, from) : top - d;
+};
+
 /** Where a thrown car comes down: seconds from now, its greatest height above the ground, and the place. */
 export function flight(s: Step, groundAt: GroundAt): { time: number; height: number; x: number; y: number; z: number } {
   const dt = 0.05;

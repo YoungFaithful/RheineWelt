@@ -3,7 +3,7 @@
 import type { GroundAt } from '../core/types';
 import { gapBetween } from './bodies';
 import { streetColour } from '../vehicles/palette';
-import { FREE, accelerate, mustWait, slowFor, type Ahead, type AtJunction } from './drive';
+import { FREE, HARD, accelerate, mustWait, slowFor, type Ahead, type AtJunction } from './drive';
 import { CORNER, Path, type PathPoint, type Clear, type Crossing, type Edge, type Lanes } from './lanes';
 
 export interface Kind {
@@ -223,6 +223,8 @@ const AGAIN = 20;
 /** Turning round: how far the bend swings out ahead, metres, and its points. */
 const SWING = 4;
 const TURN_STEPS = 12;
+/** Seconds until the brakes grip fully: the next look, and the pedal. */
+const REACTS = 0.3;
 
 type Spot = { x: number; z: number; y: number | null };
 const spot = (): Spot => ({ x: 0, z: 0, y: null });
@@ -1696,10 +1698,21 @@ export class TrafficSim {
     }
   }
 
-  /** Out of a street that has just been closed: whoever is in it is gone, except on rails. */
+  /** Out of a street that has just been closed: whoever is in it with any part, or can no longer stop before it, is gone, except on rails. */
   clearClosed(): void {
     const { closed } = this;
-    if (closed) for (const v of [...this.vehicles]) if (!v.kind.rail && !v.guided && v.boxes().some((b) => closed(b.x, b.z, v.y))) this.leave(v);
+    if (!closed) return;
+    const p = spot();
+    const reaches = (v: Vehicle): boolean => {
+      // `before` lets a nose that is over the edge drive on, so none may be left there
+      const to = v.s + v.nose + v.v * REACTS + (v.v * v.v) / (2 * HARD);
+      for (let s = v.s - v.tail; s < to + 1; s += 1) {
+        v.path.at(Math.min(s, to), p);
+        if (closed(p.x, p.z, p.y)) return true;
+      }
+      return false;
+    };
+    for (const v of [...this.vehicles]) if (!v.kind.rail && !v.guided && (v.boxes().some((b) => closed(b.x, b.z, v.y)) || reaches(v))) this.leave(v);
   }
 
   /** Takes one away. */

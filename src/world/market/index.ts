@@ -27,6 +27,8 @@ const WHEEL_MORE = 280;
 const WHEEL_TURNS = 1 / 150;
 /** … and up to which its people and its steam are seen. */
 const PEOPLE = 110;
+/** … and their breath. */
+const BREATH = 14;
 /** Milliseconds per picture for putting one up. */
 const BUILD_MS = 3;
 const CASTER = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
@@ -41,7 +43,7 @@ function groundLight(night: { value: number }): THREE.Material {
     s.uniforms.uNight = night;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aFall; varying float vFall;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFall = aFall;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFall; uniform float uNight;')
-      .replace('#include <opaque_fragment>', 'float lit = clamp( vFall, 0.0, 1.0 ) * min( 1.0, uNight * 1.5 );\ngl_FragColor = vec4( vec3( 4.8, 2.5, .55 ) * lit, 1.0 - .1 * lit );');
+      .replace('#include <opaque_fragment>', 'float lit = clamp( vFall, 0.0, 1.0 ) * min( 1.0, uNight * 1.5 );\ngl_FragColor = vec4( vec3( 5.2, 2.3, .35 ) * lit, 1.0 - .25 * lit );');
   };
   m.customProgramCacheKey = () => 'market-light';
   return m;
@@ -56,6 +58,8 @@ interface Standing {
   /** Where steam rises: x, y, z, how much, in turn. */
   steam: number[];
   lot: Lot | null;
+  /** The mouths of those who stand: x, y, z in the world, and which way they look. */
+  mouths: { x: number; y: number; z: number; dx: number; dz: number }[];
   /** Only in the dark. */
   lights: THREE.Object3D[];
   tables: Map<string, Built['tables'][number]>;
@@ -72,7 +76,7 @@ export class Markets {
   private back = new THREE.Matrix4();
   private v = new THREE.Vector3();
   private people: MarketPeople | null = null;
-  private steam = new Puffs(150, new THREE.Color(1.05, 1, 0.95));
+  private steam = new Puffs(300, new THREE.Color(1.05, 1, 0.95));
 
   constructor(
     scene: THREE.Scene,
@@ -101,6 +105,17 @@ export class Markets {
     }).catch((e: unknown) => console.warn('markets: nobody comes,', e));
   }
 
+  private photo = false;
+  /** For pictures only: puts the markets up again with far more detail (photo.ts), or as they are played. */
+  forPhoto(on: boolean): void {
+    if (on === this.photo) return;
+    this.photo = on;
+    for (const o of this.list) {
+      if (o.here) this.strike(o.place, o.here);
+      o.here = o.coming = null;
+    }
+  }
+
   private entry(place: MarketPlace, open: () => boolean) {
     return { place, open, ...extent(place), here: null as Standing | null, coming: null as ReturnType<Markets['raise']> | null };
   }
@@ -126,6 +141,9 @@ export class Markets {
     let built = false;
     const step = Math.min(dt, 0.1);
     this.steam.update(step);
+    // in the dark the lamps of the stalls shine through it
+    const night = this.world.night.value;
+    (this.steam.mesh.material.uniforms.tint!.value as THREE.Color).setRGB(1.05 + 6 * night, 1 + 4.4 * night, 0.95 + 3 * night);
     const me = this.me();
     for (const o of this.list) {
       const open = o.open();
@@ -167,17 +185,24 @@ export class Markets {
         o.here.lot.root.visible = near;
         if (near) o.here.lot.update(step, (this.world.detail as { people?: number }).people ?? 1, me, eye);
       }
-      if (near) this.smoke(o.here, step);
+      if (near) this.smoke(o.here, step, eye);
     }
   }
 
   /** A little cloud now and then from every pot. */
-  private smoke(here: Standing, dt: number): void {
+  private smoke(here: Standing, dt: number, eye: { x: number; z: number }): void {
+    const night = this.world.night.value;
+    // breath in the cold, only of those close by: a fortieth of them is asked per picture
+    for (let i = Math.floor(Math.random() * 40); i < here.mouths.length; i += 40) {
+      const p = here.mouths[i]!;
+      if (Math.hypot(p.x - eye.x, p.z - eye.z) > BREATH || Math.random() > dt * 14) continue;
+      this.steam.add(this.v.set(p.x + p.dx * 0.14, p.y, p.z + p.dz * 0.14), [p.dx * 0.35, 0.08, p.dz * 0.35], 1.3, 0.05, 0.34, 0.1);
+    }
     const { steam, origin } = here;
     for (let i = 0; i < steam.length; i += 4) {
-      if (Math.random() > dt * 1.6 * steam[i + 3]!) continue;
+      if (Math.random() > dt * 2.6 * steam[i + 3]!) continue;
       this.v.set(origin.x + steam[i]!, origin.y + steam[i + 1]!, origin.z + steam[i + 2]!);
-      this.steam.add(this.v, [(Math.random() - 0.5) * 0.12, 0.55 + Math.random() * 0.25, (Math.random() - 0.5) * 0.12], 2.6 + Math.random(), 0.12, 0.8, 0.2);
+      this.steam.add(this.v, [(Math.random() - 0.5) * 0.12, 0.7 + Math.random() * 0.3, (Math.random() - 0.5) * 0.12], 3.6 + Math.random(), 0.14, 1.1, 0.15 + 0.3 * night);
     }
   }
 
@@ -207,7 +232,7 @@ export class Markets {
   private *raise(place: MarketPlace, at: { x: number; z: number }): Generator<void, Standing> {
     const { world, physics } = this;
     const origin = { x: at.x, y: world.standAt(at.x, at.z) ?? 0, z: at.z };
-    const built = yield* buildMarket(place, origin, world.standAt);
+    const built = yield* buildMarket(place, origin, world.standAt, this.photo);
     yield;
     const root = new THREE.Group();
     root.name = `market ${place.id}`;
@@ -233,7 +258,7 @@ export class Markets {
     const roll = built.wheel ? this.wheel(built.wheel, root, material) : null;
     const heads = lampHeads(built.halos, built.halos.filter((_, i) => i % 3 === 0).map(() => true), built.halos.filter((_, i) => i % 3 === 0).map((_, i) => 0.2 + 0.4 * seedOf(i)));
     heads.material = this.halo(heads.material as THREE.PointsMaterial);
-    const pools = mesh(yield* this.pools(built.pools, origin), this.light, 'none', 0);
+    const pools = mesh(yield* this.pools(built.pools, origin, place.fronts), this.light, 'none', 0);
     root.add(heads);
     root.updateMatrixWorld(true);
     yield;
@@ -245,7 +270,7 @@ export class Markets {
     const a = built.body.getAttribute('position').array as Float32Array;
     const n = built.body.getAttribute('normal').array as Int8Array;
     const here: Standing = {
-      root, body, rotors, roll, lights: [heads, pools], origin, steam: built.steam, lot: null,
+      root, body, rotors, roll, lights: [heads, pools], origin, steam: built.steam, lot: null, mouths: [],
       tables: new Map(built.tables.map((t) => [t.id, t])),
       rest: { p: a.slice(), n: Int8Array.from(n) },
     };
@@ -288,7 +313,9 @@ export class Markets {
       const a = compassToHeading(h.to);
       return { x: h.x - Math.sin(a) * HUT.half, z: h.z - Math.cos(a) * HUT.half };
     });
-    here.lot = this.people!.lot(folk(place, this.world.standAt, lights), here.origin);
+    const all = folk(place, this.world.standAt, lights);
+    here.mouths = all.filter((p) => !p.path).map((p) => ({ x: p.x, y: p.y + 1.56 * p.size, z: p.z, dx: -Math.sin(p.heading), dz: -Math.cos(p.heading) }));
+    here.lot = this.people!.lot(all, here.origin);
     here.root.add(here.lot.root);
     here.root.updateMatrixWorld(true);
   }
@@ -314,7 +341,7 @@ export class Markets {
   }
 
   /** Warm light on the ground round everything that shines: one sheet, so that nothing is lit twice. */
-  private *pools(list: Built['pools'], origin: { x: number; y: number; z: number }): Generator<void, THREE.BufferGeometry> {
+  private *pools(list: Built['pools'], origin: { x: number; y: number; z: number }, fronts: MarketPlace['fronts'] = []): Generator<void, THREE.BufferGeometry> {
     const at = new Map<string, number>();
     const [p, fall, index]: [number[], number[], number[]] = [[], [], []];
     const box = [Math.min(...list.map((c) => c.x - c.r)), Math.min(...list.map((c) => c.z - c.r)), Math.max(...list.map((c) => c.x + c.r)), Math.max(...list.map((c) => c.z + c.r))] as const;
@@ -336,6 +363,28 @@ export class Markets {
         index.push(q[0], q[1], q[2], q[0], q[2], q[3]);
       }
       if (k % 4 === 3) yield;
+    }
+    // the same light upright before the houses round the square: strongest at the foot, in soft cones
+    const rows = [0.1, 1.5, 3, 5, 7.5, 10.5, 14];
+    for (const [ax, az, bx, bz] of fronts) {
+      const long = Math.hypot(bx - ax, bz - az);
+      const [ux, uz] = [(bx - ax) / long, (bz - az) / long];
+      const n = Math.max(1, Math.round(long / 0.8));
+      const first = fall.length;
+      for (let i = 0; i <= n; i++) {
+        const [x, z] = [ax + ux * ((i * long) / n) - uz * 0.14, az + uz * ((i * long) / n) + ux * 0.14];
+        const foot = this.world.standAt(x - uz * 0.8, z + ux * 0.8) ?? origin.y;
+        const cone = 0.62 + 0.38 * Math.cos((i / n) * Math.round(long / 4) * 2 * Math.PI);
+        for (const [q, y] of rows.entries()) {
+          p.push(x - origin.x, foot + y - origin.y, z - origin.z);
+          const end = Math.min(1, i, n - i) ? 1 : 0.5;
+          fall.push(0.46 * (1 - q / (rows.length - 1)) ** 1.3 * (cone + (1 - cone) * (q / 6)) * end);
+        }
+      }
+      for (let i = 0; i < n; i++) for (let q = 0; q + 1 < rows.length; q++) {
+        const [a, b] = [first + i * rows.length + q, first + (i + 1) * rows.length + q];
+        index.push(a, b, b + 1, a, b + 1, a + 1);
+      }
     }
     const g = geometryOf({ position: [p, 3], aFall: [fall, 1] }, index);
     g.computeBoundingSphere();

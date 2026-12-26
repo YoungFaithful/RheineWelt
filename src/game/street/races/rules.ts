@@ -91,7 +91,21 @@ export interface Result {
   /** One line for the result. */
   text: string;
   medal?: 'bronze' | 'silver' | 'gold' | null;
+  /** The police stopped him. */
+  caught?: boolean;
 }
+
+/**
+ * After an arrest in a race he wants to start it anew, on foot: why he cannot, in German, or null = his vehicle comes to the start.
+ * `freed` = asks the police for a towed one; they also say no when nothing was towed, then it stands where he left it.
+ */
+export function startAnewBar(o: { arresting: boolean; own: boolean; freed: () => boolean }): string | null {
+  if (o.arresting) return 'Erst ist die Polizei mit dir fertig.';
+  return o.freed() || o.own ? null : 'Der Wagen war geklaut, den bekommst du nicht wieder. Komm mit einem eigenen zum Start.';
+}
+
+/** What the police overlook while a race runs (keys of `DEEDS`): bumps into things and wheels on the grass belong to it. People who are run into, speeding past a patrol and a blow against a police car count as always. */
+export const OVERLOOKED: readonly string[] = ['blech', 'rasen'];
 
 export interface Board {
   /** "2 / 4", or ''. */
@@ -109,7 +123,7 @@ const AWAY = 25;
 /** Metres: a longer step was no driving but a putting back. */
 const JUMP = 30;
 /** Metres of the course behind a gate on which somebody is told that he left it out. */
-const MISSED = { from: 15, to: 400 };
+const MISSED = { from: 15, speed: 2 };
 const SHARES = [1, 0.5, 0.25];
 const OFF_LIMIT = 12; // seconds without a vehicle
 export const DUEL = { start: 5000, near: 12, far: 110, perSecond: 140, lead: 8, lost: 10, lostGap: 170 } as const;
@@ -283,12 +297,20 @@ export class Race {
       if (Math.abs(this.s - s) > JUMP) this.s = s; // he came by another way
       const then = this.gate();
       this.armed = !then || Math.hypot(me.x - then.x, me.z - then.z) > AWAY;
-    } else if (was && step < JUMP && !this.missed && me.speed > 5) {
+    } else if (was && step < JUMP && !this.missed && me.speed > MISSED.speed && this.awayFromLeg(me, s, reach)) {
       // on the course behind the gate, and driving on along it (not towards the gate on a road the course comes back on)
-      const on = this.line.project(me.x, me.z, s, 0, MISSED.to);
+      // however far along: up to the finish, on a lap up to where the way to this gate begins again
+      const rest = this.line.closed ? this.line.length - (s - (this.gates[this.next - 1] ?? 0)) : this.total - s;
+      const on = this.line.project(me.x, me.z, s, 0, rest);
       const way = this.line.at(on.s);
       this.missed = on.off < reach && on.s > s + MISSED.from && (me.x - was.x) * way.ux + (me.z - was.z) * way.uz > 0.7 * step;
     }
+  }
+
+  /** He is not on the stretch that leads to the next gate, at `s`. */
+  private awayFromLeg(me: Me, s: number, reach: number): boolean {
+    const from = this.gates[this.next - 1] ?? 0;
+    return this.line.project(me.x, me.z, from, 0, s - from).off >= Math.min(reach, NEAR);
   }
 
   /** The course from the last gate (or the start) to the next one, in the shape of a way. */
@@ -455,8 +477,8 @@ export class Race {
   }
 
   /** Given up, or thrown out. */
-  abandon(text = 'Aufgegeben.'): Result {
-    return this.end({ place: null, won: false, share: 0, score: 0, text });
+  abandon(text = 'Aufgegeben.', caught = false): Result {
+    return this.end({ place: null, won: false, share: 0, score: 0, text, ...(caught && { caught }) });
   }
 
   private end(r: Omit<Result, 'of'> & { of?: number }): Result {

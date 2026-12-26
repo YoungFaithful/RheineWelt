@@ -190,6 +190,9 @@ export class Line {
   }
 }
 
+/** The size of a board in metres; the one where one has to brake is `ahead` times that. */
+export const BOARD = { width: 2, height: 1.5, ahead: 1.25, inner: 0.45 };
+
 export interface Board {
   x: number;
   z: number;
@@ -200,6 +203,8 @@ export interface Board {
   uz: number;
   /** Stands ahead of the bend, where one has to brake: larger. */
   ahead?: boolean;
+  /** A low one inside, where a tight bend begins: what stands there (a tree, a post) is not to be cut into. */
+  inner?: boolean;
 }
 
 export interface Bend {
@@ -221,6 +226,14 @@ const SLOWER = 0.8;
 /** Somebody has to turn by this much, radians: in a tight bend, in a wide one. */
 const TURN = { tight: 0.6, wide: 0.35 };
 const MOST = 8;
+/** Metres between the boards of a bend at least, and between the one where one brakes and the bend. */
+const GAP = { board: 9, ahead: 25 };
+/** No board stands in the first metres after the start, where the field still stands and looks at its back. */
+const START = 45;
+/** Metres between the edge of the carriageway and a board, and from the middle of the course to its middle at least. */
+const ASIDE = { edge: 0.9, middle: 5 };
+/** From this far before a board the next one must not be covered by it, metres. */
+const SEEN_FROM = [40, 15];
 /** A curve tightens little by little: what one arrives with is the most of this many metres before it. */
 const APPROACH = 150;
 
@@ -253,27 +266,53 @@ export function bendsOf(line: Line, top = 40): Bend[] {
     if (Math.abs(turned) > (least < TIGHT ? TURN.tight : TURN.wide)) {
       const side = turned > 0 ? -1 : 1; // the outside: left of a right-hand bend
       const long = (j - i) * SPACING;
-      const boardAt = (k: number, back: number): Board => {
+      const boardAt = (k: number, back: number, size = 1): Board => {
         const p = pts[k]!;
         // in a tunnel and on a bridge there is no room beside the carriageway
-        const d = (p.half + (p.y === null ? 1.4 : 0.2)) * side;
+        const d = (p.y === null ? Math.max(ASIDE.middle, p.half + ASIDE.edge + (BOARD.width * size) / 2) : p.half + 0.2) * side;
         const [x, z] = [p.x - p.uz * d, p.z + p.ux * d];
         const from = pts[Math.max(0, k - Math.round(back / SPACING))]!;
         const far = Math.hypot(x - from.x, z - from.z) || 1;
         return { x, z, y: p.y, ux: (x - from.x) / far, uz: (z - from.z) / far };
       };
-      const count = Math.min(MOST, Math.max(3, Math.round(long / 6)));
-      const boards = Array.from({ length: count }, (_, k) => boardAt(Math.round(i + ((j - i) * (k + 0.5)) / count), 30));
+      const early = (k: number): boolean => k * SPACING < START || (line.closed && line.length - k * SPACING < 15);
+      // one after the other as near as they may stand without covering each other for the one who comes
+      const boards: Board[] = [];
+      let last = -Infinity;
+      for (let k = i; k <= j && boards.length < MOST; k++) {
+        if (early(k) || (k - last) * SPACING < Math.max(GAP.board, long / MOST)) continue;
+        const b = boardAt(k, 30);
+        // the outside of this bend can be the carriageway of the next one
+        if (b.y === null && pts.some((p) => Math.hypot(p.x - b.x, p.z - b.z) < ASIDE.middle - 0.5)) continue;
+        const prior = boards[boards.length - 1];
+        const covered = prior && SEEN_FROM.some((m) => {
+          const eye = pts[Math.max(0, last - Math.round(m / SPACING))]!;
+          const [ax, az, bx, bz] = [prior.x - eye.x, prior.z - eye.z, b.x - eye.x, b.z - eye.z];
+          return Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz)) < (BOARD.width / 2) * (1 / Math.hypot(ax, az) + 1 / Math.hypot(bx, bz));
+        });
+        if (covered) continue;
+        boards.push(b);
+        last = k;
+      }
+      // the low one inside, where one turns in and is tempted to cut
+      if (least < TIGHT / 2) {
+        const p = pts[i]!;
+        const d = (p.half + 0.6) * -side;
+        const [x, z] = [p.x - p.uz * d, p.z + p.ux * d];
+        const from = pts[Math.max(0, i - 10)]!;
+        const far = Math.hypot(x - from.x, z - from.z) || 1;
+        if (p.y === null && !early(i) && !pts.some((q) => Math.hypot(q.x - x, q.z - z) < q.half)) boards.push({ x, z, y: null, ux: (x - from.x) / far, uz: (z - from.z) / far, inner: true });
+      }
       // the first one where one has to brake, if there is a straight to brake on
       const need = Math.min(...Array.from({ length: j - i + 1 }, (_, k) => allowed(i + k)));
       const brake = (arrive ** 2 - need ** 2) / (2 * CAN.brake) + arrive * 0.6;
-      const first = Math.round(i - brake / SPACING);
+      const first = Math.max(Math.round(i - brake / SPACING), START / SPACING);
       let s = i * SPACING;
-      if (need < SLOWER * arrive && brake > 20 && first > 0 && first * SPACING > before + 5) {
-        boards.unshift({ ...boardAt(first, 40), ahead: true });
+      if (need < SLOWER * arrive && brake > 20 && (i - first) * SPACING >= GAP.ahead && first * SPACING > before + 5) {
+        boards.unshift({ ...boardAt(first, 40, BOARD.ahead), ahead: true });
         s = first * SPACING;
       }
-      out.push({ s, end: j * SPACING, to: turned > 0 ? 'right' : 'left', boards });
+      if (boards.length) out.push({ s, end: j * SPACING, to: turned > 0 ? 'right' : 'left', boards });
       before = j * SPACING;
     }
     i = j;

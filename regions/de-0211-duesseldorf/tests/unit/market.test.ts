@@ -8,7 +8,9 @@ import { initPhysics, Physics } from '../../../../src/player/physics';
 import type { BarrierFile } from '../../../../src/world/barriers/plan';
 import { insideRing } from '../../../../src/world/lines';
 import { parseTrees } from '../../../../src/world/layers';
-import { buildMarket } from '../../../../src/world/market/build';
+import { buildMarket, type Built } from '../../../../src/world/market/build';
+import { folk } from '../../../../src/world/market/folk';
+import { SIGNS, SIGNS_MOST } from '../../../../src/world/market/look';
 import { extent, HUT, KINDS, MARKETS, parts, solids, tables, type Hut, type MarketPlace } from '../../../../src/world/market/plan';
 import { PROFILES } from '../../../../src/world/routing/profiles';
 
@@ -103,6 +105,32 @@ describe('christmas markets', () => {
     for (const m of MARKETS) for (const h of m.huts) for (const [x, z] of [...races, ...stops]) expect(Math.hypot(h.x - x, h.z - z), `${m.id} ${h.kind}`).toBeGreaterThan(4);
   });
 
+  it('has room in the picture for every sign', () => {
+    expect(SIGNS.length).toBeLessThanOrEqual(SIGNS_MOST);
+  });
+
+  it('puts people where they can stand, the same ones every time', () => {
+    let [everybody, inCaps] = [0, 0];
+    for (const m of MARKETS) {
+      const lights = m.huts.map(({ x, z }) => ({ x, z }));
+      const all = folk(m, () => 40, lights);
+      expect(all.length, m.id).toBeGreaterThan(m.huts.length);
+      expect(folk(m, () => 40, lights)).toEqual(all);
+      const caps = all.filter((p) => p.wear.includes('cap') || p.wear.includes('bobble')).length;
+      [everybody, inCaps] = [everybody + all.length, inCaps + caps];
+      // a share says something only about a crowd
+      if (all.length >= 40) expect(caps / all.length, m.id).toBeLessThan(0.45);
+      for (const p of all.filter((o) => !o.wear.includes('apron') && !o.path)) {
+        for (const h of m.huts) {
+          const a = compassToHeading(h.to);
+          const [dx, dz] = [p.x - h.x, p.z - h.z];
+          expect(Math.abs(Math.cos(a) * dx - Math.sin(a) * dz) < h.w / 2 && Math.abs(Math.sin(a) * dx + Math.cos(a) * dz) < HUT.half, `${m.id} ${p.x} ${p.z}`).toBe(false);
+        }
+      }
+    }
+    expect(inCaps / everybody).toBeLessThan(0.4);
+  });
+
   it('is a few meshes of modest size, tables last', () => {
     for (const m of MARKETS) {
       const work = buildMarket(m, { ...extent(m), y: 40 }, () => 40);
@@ -117,6 +145,24 @@ describe('christmas markets', () => {
       expect(b.tables.reduce((n, t) => n + t.count, 0) + (b.tables[0]?.from ?? points)).toBe(points);
       for (const h of m.huts) expect(h.kind in KINDS).toBe(true);
     }
+  });
+
+  it('has its detail for pictures only when asked, and the tables still last', () => {
+    const whole = MARKETS.find((o) => o.id === 'altstadt-marktplatz')!;
+    // a few stalls are enough: all of them are two million triangles
+    const m = { ...whole, huts: whole.huts.slice(0, 4), strings: [] };
+    const built = (photo: boolean): Built => {
+      const work = buildMarket(m, { ...extent(m), y: 40 }, () => 40, photo);
+      let step = work.next();
+      while (!step.done) step = work.next();
+      return step.value;
+    };
+    const [played, photo] = [built(false), built(true)];
+    const size = (b: Built): number => (b.body.getAttribute('position').count + b.sparkle.getAttribute('position').count) / 3;
+    console.info(`pictures: ${size(photo)} triangles instead of ${size(played)}`);
+    expect(size(photo)).toBeGreaterThan(2 * size(played));
+    for (const g of [photo.body, photo.sparkle]) expect((g.getAttribute('position').array as Float32Array).every(Number.isFinite)).toBe(true);
+    expect(photo.tables.reduce((n, t) => n + t.count, 0) + photo.tables[0]!.from).toBe(photo.body.getAttribute('position').count);
   });
 
   it('comes near, goes far, and not without ground; a table can fall', async () => {

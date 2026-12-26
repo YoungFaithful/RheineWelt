@@ -43,14 +43,14 @@ function clapping(aim: Aim, apart: number): void {
 
 export const MOVES: Record<MoveName, Move> = {
   idle: { clip: 'idle', seconds: 3, there: true },
-  // both arms up, elbows out and bent, hands beside and above the head
+  // both fists beside the chin, elbows low: as high as the shoulders they would look like straight arms from behind (`seenBent`)
   cheer: {
     clip: 'idle', seconds: 1.6,
     arms: (aim, t) => {
       for (const k of [-1, 1]) {
         const side = k < 0 ? 'L' : 'R';
-        aim(`${side}_UpperArm`, k * 0.92, 0.1 + 0.12 * s(t, 2), -0.3);
-        aim(`${side}_Forearm`, k * (-0.12 + 0.2 * s(t, 2, 0.1)), 1, -0.15);
+        aim(`${side}_UpperArm`, k * 0.66, -0.6 + 0.1 * s(t, 2), -0.32);
+        aim(`${side}_Forearm`, k * (-0.02 + 0.14 * s(t, 2, 0.1)), 1, -0.08);
       }
     },
     up: (t) => 0.05 * Math.abs(s(t, 1)),
@@ -97,8 +97,9 @@ export const MOVES: Record<MoveName, Move> = {
       }
     },
   },
+  // for the band only: hands at the instrument, elbows before the chest
   horn: {
-    clip: 'walk', seconds: 'clip',
+    clip: 'walk', seconds: 'clip', stage: true,
     arms: (aim) => {
       for (const k of [-1, 1]) {
         const side = k < 0 ? 'L' : 'R';
@@ -136,10 +137,10 @@ export const MOVES: Record<MoveName, Move> = {
   speak: {
     clip: 'idle', seconds: 3.2,
     arms: (aim, t) => {
-      aim('R_UpperArm', 0.72, -0.6 + 0.1 * s(t, 2), -0.3);
-      aim('R_Forearm', 0.55 + 0.25 * s(t, 2, 0.1), 0.75 + 0.2 * s(t, 1), -0.45);
-      aim('L_UpperArm', -0.72, -0.6 + 0.1 * s(t, 1, 0.3), -0.3);
-      aim('L_Forearm', -0.5 - 0.25 * s(t, 1, 0.4), 0.75 + 0.2 * s(t, 2, 0.2), -0.45);
+      aim('R_UpperArm', 0.6, -0.8 + 0.06 * s(t, 2), -0.3);
+      aim('R_Forearm', 0.35 + 0.25 * s(t, 2, 0.1), 0.65 + 0.2 * s(t, 1), -0.45);
+      aim('L_UpperArm', -0.6, -0.8 + 0.06 * s(t, 1, 0.3), -0.3);
+      aim('L_Forearm', -0.35 - 0.25 * s(t, 1, 0.4), 0.65 + 0.2 * s(t, 2, 0.2), -0.45);
     },
   },
   // hands at the mouth, to be heard over the square
@@ -196,6 +197,44 @@ export function wrongMoments(move: Move, steps = 240): number[] {
   return wrong;
 }
 
+/** Metres of upper arm and forearm, near enough for every figure of the pack. */
+const [UPPER, FORE] = [0.29, 0.26];
+/** Degrees an arm must be seen bent by, wherever it is seen from. */
+export const SEEN_BENT = 60;
+/**
+ * How an arm looks in a picture: the smallest bend at the elbow, in degrees, seen from every side and from eye level up to 35 degrees
+ * above, while the hand is over the shoulder and the arm is not much foreshortened. `stretched` measures the bend in space; with the
+ * elbow as high as the shoulder even a right angle is one straight raised arm to whoever stands behind or beside it. 180 = never raised.
+ */
+export function seenBent(upper: Way, fore: Way): number {
+  const own = (w: Way, long: number): Way => w.map((v) => (v * long) / Math.hypot(...w)) as unknown as Way;
+  const [u, f] = [own(upper, UPPER), own(fore, FORE)];
+  let least = 180;
+  for (let pitch = 0; pitch <= 35; pitch += 5) for (let turn = 0; turn < 360; turn += 5) {
+    const [a, p] = [(turn * Math.PI) / 180, (pitch * Math.PI) / 180];
+    const flat = ([x, y, z]: Way): [number, number] => [x * Math.cos(a) + z * Math.sin(a), y * Math.cos(p) - (z * Math.cos(a) - x * Math.sin(a)) * Math.sin(p)];
+    const [q, r] = [flat(u), flat(f)];
+    if (q[1] + r[1] < 0.05 || Math.hypot(q[0] + r[0], q[1] + r[1]) < 0.3) continue;
+    const cos = (q[0] * r[0] + q[1] * r[1]) / (Math.hypot(...q) * Math.hypot(...r));
+    least = Math.min(least, (Math.acos(Math.max(-1, Math.min(1, cos))) * 180) / Math.PI);
+  }
+  return least;
+}
+/** The moments at which an arm looks straight in a picture (`seenBent`). For every movement of a crowd, beside `wrongMoments`; not for `stage`. */
+export function straightViews(move: Pick<Move, 'arms' | 'stage'>, steps = 60): number[] {
+  const wrong: number[] = [];
+  if (move.stage) return wrong;
+  for (let i = 0; i < steps; i++) {
+    const ways = new Map<string, Way>();
+    move.arms?.((joint, x, y, z) => void ways.set(joint, [x, y, z]), i / steps);
+    if (['L', 'R'].some((k) => {
+      const [u, f] = [ways.get(`${k}_UpperArm`), ways.get(`${k}_Forearm`)];
+      return u && f && seenBent(u, f) <= SEEN_BENT;
+    })) wrong.push(i / steps);
+  }
+  return wrong;
+}
+
 export interface Row {
   first: number;
   count: number;
@@ -221,12 +260,12 @@ export function checkRows(rows: number, kinds: number, moves: number): void {
 }
 
 /** The table for all kinds together, and the bodies. `extra` = movements of the caller, beside those above. */
-export async function learn(library: FigureLibrary, ids: readonly string[], extra: Readonly<Record<string, Move>> = {}): Promise<{ kinds: Kind[]; table: THREE.DataTexture }> {
+export async function learn(library: FigureLibrary, ids: readonly string[], extra: Readonly<Record<string, Move>> = {}, only?: readonly MoveName[]): Promise<{ kinds: Kind[]; table: THREE.DataTexture }> {
   const kinds: Kind[] = [];
   const rows: number[][] = [];
   for (const id of ids) {
     const info = library.list().find((f) => f.id === id);
-    const kind = info && (await learnOne(library, info, rows, { ...MOVES, ...extra }));
+    const kind = info && (await learnOne(library, info, rows, { ...(only ? Object.fromEntries(only.map((n) => [n, MOVES[n]])) : MOVES), ...extra }));
     if (kind) kinds.push(kind);
   }
   checkRows(rows.length, kinds.length, Object.keys({ ...MOVES, ...extra }).length);
@@ -327,9 +366,10 @@ async function learnOne(library: FigureLibrary, info: FigureInfo, rows: number[]
 
 /**
  * Parts of the body, for the clothes: what stays as it is, what is dyed as top and as trousers. The numbers run on
- * across a triangle, so that a hem is a straight line; `neck` therefore lies between the two it borders on.
+ * across a triangle, so that a hem is a straight line; `neck` therefore lies between the two it borders on, and the
+ * shoes beyond the trousers: from 2 down to 0 the numbers would pass the 1 of the top, and its colour ran round the ankles.
  */
-export const PART = { keep: 0, neck: 0.8, top: 1, legs: 2 } as const;
+export const PART = { keep: 0, neck: 0.8, top: 1, legs: 2, shoes: 3 } as const;
 
 /** Position, normal, picture and `aJoint` = first joint, second joint, share of the first, part of the body. */
 function bodyOf(mesh: THREE.SkinnedMesh, rest: THREE.Vector3[], byName: Map<string, number>): THREE.BufferGeometry {
@@ -355,7 +395,8 @@ function bodyOf(mesh: THREE.SkinnedMesh, rest: THREE.Vector3[], byName: Map<stri
     const bone = name[one[0]]!;
     let part: number = PART.top;
     if (/Hand/.test(bone)) part = hand.set(Math.abs(p.x) * Math.sign(wrist.x), p.y, p.z).sub(wrist).dot(along) > 0.015 ? PART.keep : PART.top;
-    else if (/Head|Neck|Foot|Toe/.test(bone)) part = PART.keep;
+    else if (/Foot|Toe/.test(bone)) part = PART.shoes;
+    else if (/Head|Neck/.test(bone)) part = PART.keep;
     else if (/Thigh|Calf/.test(bone) || y < hip - 0.02) part = PART.legs;
     else if (y > neck - 0.13 && x < 0.075 && position[i * 3 + 2]! < -0.03) part = PART.neck;
     joints.set([one[0], two[0], one[1] / Math.max(1e-6, one[1] + two[1]), part], i * 4);

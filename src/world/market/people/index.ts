@@ -7,8 +7,8 @@ import { LAYER_DETAIL } from '../../look';
 import { warmUp } from '../../night/dark';
 import { KINDS, type Person } from './person';
 import { clock, PeopleMaterials } from './material';
-import { learn, RATE, type Kind } from './moves';
-import { CAPS, wear, type WearName } from './wear';
+import { learn, PART, RATE, type Kind } from './moves';
+import { CAPS, OVER, wear, type WearName } from './wear';
 
 export { KINDS, type Person } from './person';
 export { lathe, Sewing } from './wear';
@@ -17,6 +17,8 @@ export { lathe, Sewing } from './wear';
 const SHAPES = [{ to: 9, cell: 0, shadow: true }, { to: 26, cell: 0.055, shadow: true }, { to: Infinity, cell: 0.1, shadow: false }] as const;
 /** The places are dealt out anew when the eye has moved this far. */
 const MOVED = 2;
+/** Everybody strolls equally fast, m/s: so nobody walks through the one before him. */
+const STROLL = 0.75;
 
 const LISTS = ['aTop', 'aLegs', 'aScarf', 'aMove', 'aWarm'] as const;
 type Lists = Record<(typeof LISTS)[number], Uint8Array | Float32Array>;
@@ -148,7 +150,7 @@ export class MarketPeople {
           let moved = false;
           if (p.path && dt > 0) {
             const { points, length, side } = p.path;
-            a.s += dt * p.pace * (this.kinds.get(p.kind)?.rows[p.move].speed ?? 0) * p.size;
+            a.s += dt * STROLL;
             if (a.s >= length) [a.s, a.back] = [0, !a.back];
             // out along one side, back along the other
             const s = a.back ? length - a.s : a.s;
@@ -193,9 +195,9 @@ export class MarketPeople {
       lists.aTop.set([...bytes(p.top), p.top ? 255 : 0], k * 4);
       lists.aLegs.set([...bytes(p.legs), p.legs ? 255 : 0], k * 4);
       // the last one: what presses on the body (material.ts)
-      lists.aScarf.set([...bytes(p.scarf), (p.wear.some((w) => CAPS.includes(w)) ? 85 : 0) + (p.wear.includes('coat') ? 170 : 0)], k * 4);
+      lists.aScarf.set([...bytes(p.scarf), (p.wear.some((w) => CAPS.includes(w)) ? 85 : 0) + (p.wear.some((w) => OVER.includes(w)) ? 170 : 0)], k * 4);
       const row = this.kinds.get(p.kind)!.rows[p.move];
-      lists.aMove.set([row.first, row.count, p.phase * row.count, p.pace], k * 4);
+      lists.aMove.set([row.first, row.count, p.phase * row.count, p.path && row.speed ? STROLL / (row.speed * p.size) : p.pace], k * 4);
       lists.aWarm.set(p.warm, k * 4);
     });
     const mesh = (index: THREE.BufferAttribute | null, shadow: boolean): THREE.InstancedMesh => {
@@ -221,7 +223,7 @@ export class MarketPeople {
     const [p, j] = [g.getAttribute('position'), g.getAttribute('aJoint')];
     const cells = new Map<string, number>();
     const first = Array.from({ length: p.count }, (_, i) => {
-      const key = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => Math.round(v / cell)).join() + `,${j.getX(i)},${j.getW(i)}`;
+      const key = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => Math.round(v / (j.getW(i) === PART.hair ? cell * 0.4 : cell))).join() + `,${j.getX(i)},${j.getW(i)}`;
       if (!cells.has(key)) cells.set(key, i);
       return cells.get(key)!;
     });

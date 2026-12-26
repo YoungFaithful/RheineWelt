@@ -34,6 +34,8 @@ export interface KitPlan {
   stats: KitStats;
 }
 
+/** Metres within which a shelter at a stop and a canopy of its size are the same thing: the two sources are of different years. */
+const SAME_STOP = 25;
 /** Outline of the state's building data that is really a bus shelter: function "canopy", at a mapped shelter. */
 export function shelterOutlines(site: { points: PointObject[]; buildings: { fn?: string; ring: number[] }[] }[]): Map<string, number[]> {
   const SQUARE = 8;
@@ -45,14 +47,15 @@ export function shelterOutlines(site: { points: PointObject[]; buildings: { fn?:
   }
   const out = new Map<string, number[]>();
   const used = new Set<number[]>();
-  for (const p of site.flatMap((t) => t.points)) {
-    if (p.kind !== 'shelter') continue;
+  const all = site.flatMap((t) => t.points.filter((p) => p.kind === 'shelter'));
+  const find = (p: PointObject, reach: number, fits: (o: { ring: number[]; length: number }) => boolean): void => {
+    const n = Math.ceil(reach / SQUARE);
     let best: { ring: number[]; d: number } | null = null;
-    for (let i = -1; i <= 1; i++) {
-      for (let j = -1; j <= 1; j++) {
+    for (let i = -n; i <= n; i++) {
+      for (let j = -n; j <= n; j++) {
         for (const o of canopies.get(`${Math.floor(p.x / SQUARE) + i}_${Math.floor(p.z / SQUARE) + j}`) ?? []) {
           const d = Math.hypot(o.x - p.x, o.z - p.z);
-          if (d < 6 && o.length < 9 && !used.has(o.ring) && (!best || d < best.d)) best = { ring: o.ring, d };
+          if (d < reach && !used.has(o.ring) && fits(o) && (!best || d < best.d)) best = { ring: o.ring, d };
         }
       }
     }
@@ -60,8 +63,17 @@ export function shelterOutlines(site: { points: PointObject[]; buildings: { fn?:
       out.set(p.id, best.ring);
       used.add(best.ring);
     }
-  }
+  };
+  for (const p of all) find(p, 6, (o) => o.length < 9);
+  // else the canopy stays as a bare slab on posts and a second shelter stands beside it
+  for (const p of all) if (!out.has(p.id) && p.type === 'public_transport') find(p, SAME_STOP, (o) => o.length >= 3 && o.length <= 6 && areaOf(o.ring) >= o.length && areaOf(o.ring) <= 2.2 * o.length);
   return out;
+}
+
+function areaOf(ring: readonly number[]): number {
+  let twice = 0;
+  for (let i = 0, n = ring.length; i < n; i += 2) twice += ring[i]! * ring[(i + 3) % n]! - ring[(i + 2) % n]! * ring[i + 1]!;
+  return Math.abs(twice) / 2;
 }
 
 /** Middle, long side and direction of a small outline. */
