@@ -55,30 +55,31 @@ export const HUD_CSS = `
 #dialogue .text { font-size: 20px; margin: 6px 0 10px; min-height: 2.7em; }
 #dialogue .keys { display: flex; gap: 26px; justify-content: flex-end; }
 
-/* ---- bottom right: speed, and the state of the car beside it; the car radio's display sits above (src/audio/panel.ts) */
-#dial { position: absolute; right: 22px; bottom: 16px; width: 274px; height: 152px; box-sizing: border-box; padding: 13px 16px; pointer-events: none; ${PLATE} }
+/* ---- bottom right: the instruments of the car (dial.ts), beside them speed and gear in figures and the state of the car; the car radio's display sits above (src/audio/panel.ts) */
+#dial { position: absolute; right: 22px; bottom: 16px; pointer-events: none; }
 #hud.arcade:not(.in-world):not(.with-dial) #dial { display: none; }
-#dial .ladder { display: flex; align-items: flex-end; gap: 3px; height: 38px; }
-#dial .ladder i { flex: 1; border-radius: 2px; background: ${LAND}; opacity: .25; }
-#dial .ladder i.on { opacity: 1; }
-#dial .ladder i.hot { background: ${ACCENT}; opacity: .4; }
-#dial .ladder i.hot.on { opacity: 1; }
-#dial .read { position: absolute; left: 16px; right: 16px; bottom: 14px; display: flex; align-items: baseline; justify-content: flex-end; ${NUMBER} }
-#dial .kmh { font-size: 96px; line-height: .8; font-weight: 600; }
-#dial small { font-size: 20px; margin-left: 8px; }
-#dial .reverse, #dial .handbrake { position: absolute; left: 16px; bottom: 8px; font-size: 34px; opacity: 0; }
-#dial .handbrake { left: 20px; color: ${ALARM}; }
-#dial :is(.reverse, .handbrake).on { opacity: 1; }
+#dial .panel-of-car { position: relative; }
+#dial canvas { position: absolute; }
+#dial .still { filter: drop-shadow(0 3px 9px ${ink(0.7)}); }
+#dial .needle { will-change: transform; }
+#dial .lamp { opacity: .13; filter: grayscale(1); }
+#dial .lamp.on { opacity: 1; filter: none; }
+#dial .read { position: absolute; right: calc(100% + 8px); bottom: 62px; display: flex; align-items: baseline; justify-content: flex-end; gap: 7px; white-space: nowrap; ${NUMBER} ${PILL_PLATE} padding: 7px 16px 8px; }
+#dial .kmh { font-size: 34px; font-weight: 600; }
+#dial small { font-size: 16px; }
+#dial .gear { font-size: 22px; min-width: 14px; margin-right: 5px; text-align: center; color: ${land(0.85)}; }
+#dial .handbrake { display: none; align-self: center; width: 20px; height: 20px; border-radius: 50%; background: ${ALARM}; color: ${INK}; font-size: 15px; line-height: 20px; text-align: center; }
+#dial .handbrake.on { display: block; }
 #dial .reverse { display: none; }
-#dial .gear { position: absolute; left: 16px; bottom: 46px; font-size: 38px; min-width: 26px; text-align: center; color: ${LAND}; }
 #hud:has(#wear:not([hidden])) #damage { display: none !important; } /* the free-roam game shows the state of the car in its own bar */
-#ui #wear { position: absolute; z-index: 1; right: 304px; bottom: 16px; width: 190px; box-sizing: border-box; padding: 9px 14px 12px; font-size: 17px; line-height: 1.1; }
+#ui #wear { position: absolute; z-index: 1; right: calc(var(--dial, 270px) + 30px); bottom: 16px; min-width: 190px; white-space: nowrap; box-sizing: border-box; padding: 9px 14px 12px; font-size: 17px; line-height: 1.1; }
 #ui #hud.arcade:not(.in-world):not(.with-dial) #wear { display: none; }
 #wear .name { display: block; text-align: right; }
 #wear .bar { display: block; height: 9px; margin-top: 6px; background: ${land(0.28)}; border-radius: 99px; overflow: hidden; }
 #wear .bar i { display: block; height: 100%; background: ${SHEET}; transform-origin: 0 0; transition: transform .2s; }
 #wear.low .bar i { background: ${WARN}; }
 #wear.dead .bar i { background: ${ALARM}; }
+#ui #wear:has(.nitro:not([hidden])) + #dial .read { bottom: 78px; }
 #wear .bar.nitro i { background: ${NITRO}; }
 #wear.blowing .bar.nitro { box-shadow: 0 0 14px ${NITRO}; }
 #wear.blowing .bar.nitro i { background: #d8f4ff; }
@@ -180,6 +181,7 @@ body:has(#menu:not([hidden])) #radio :is(.station, .bars, .foot), body:has(#arca
 #arcade-bars [data-bar="place"] small { font-size: 36px; }
 
 #ui #arcade-keys:empty { display: none; }
-@media (max-width: 1180px) { #hud.in-world #arcade-keys { bottom: 92px; } #hud:not(.in-world) #arcade-keys { bottom: 170px; } }
+@media (max-width: 1400px) { #hud.in-world #arcade-keys { bottom: 92px; } }
+@media (max-width: 1180px) { #hud.in-world #arcade-keys, #hint { bottom: 136px; } #hud:not(.in-world) #arcade-keys { bottom: 170px; } }
 @media (prefers-reduced-motion: reduce) { #hud *, #hud *::before { animation-duration: .01s !important; } }
 `;

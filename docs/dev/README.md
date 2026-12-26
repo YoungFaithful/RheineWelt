@@ -10,6 +10,7 @@ One page per part, for whoever works on it. Where a page and the code differ, th
 | [pursuit.md](pursuit.md) | want the police to react to something, or build a job they should excuse |
 | [crash.md](crash.md) | need the health of a vehicle, repair it, take a parked car, or change what a hit costs |
 | [cheats.md](cheats.md) | need a vehicle or a place quickly in a play test, or add a kind of vehicle |
+| [pubs.md](pubs.md) | work on the breweries, ordering there, or the round through them |
 | [hud.md](hud.md) | draw something on the screen while the game runs |
 | [menu.md](menu.md) | change the start screen or the pause menu |
 | [perf.md](perf.md) | want to know what a part costs per frame, or make it cheaper |

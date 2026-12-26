@@ -1,0 +1,12 @@
+{
+  "id": "niedrigwasser",
+  "title": "Niedrigwasser am Rhein",
+  "text": "Der Pegel fällt auf vierzig Zentimeter. Vor den Oberkasseler Rheinwiesen liegen breite Kiesbänke frei.",
+  "note": "The days are invented, the height is that of 28 September 2003: docs/rhine-levels.md. The level is in content/water/levels.json.",
+  "days": ["09-29", "09-30", "10-01", "10-02"],
+  "hours": [8, 18],
+  "place": [-7085, -8300],
+  "radius": 300,
+  "minutes": 12,
+  "part": "river"
+}

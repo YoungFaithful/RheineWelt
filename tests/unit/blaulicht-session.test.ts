@@ -82,7 +82,7 @@ function game(events: Events = createEvents(), more: { grip?: number; on?: Pick<
     s.suspend();
     physics.step();
   };
-  return { s, me, wallet, dialogue, view, lamps, toasts, events, run, talk, patrol, end };
+  return { s, me, player, wallet, dialogue, view, lamps, toasts, events, run, talk, patrol, end };
 }
 
 describe('Blaulicht in the real streets', () => {
@@ -436,5 +436,50 @@ describe('Blaulicht in the real streets', () => {
     expect(h.s.save()).toEqual(g.s.save());
     for (const bad of [null, 7, { akte: 3, towed: 'x', note: 1 }]) expect(() => game().s.restore(bad)).not.toThrow();
     g.end();
+  });
+
+  describe('for a race that he starts again', () => {
+    const held = (impound: { id: string; own: boolean } | null, towed: number | null) => {
+      const g = game();
+      g.s.restore({ ...(g.s.save() as object), impound, towed });
+      return g;
+    };
+    it('freeVehicle gives back his own from the pound and the yard, for nothing, and only once', () => {
+      for (const g of [held({ id: 'mine', own: true }, null), held(null, 300)]) {
+        expect(g.s.freeVehicle()).toBe(true);
+        expect([g.s.impound, g.s.towed, g.s.pound(), g.wallet.get('money')]).toEqual([null, null, null, 10000]);
+        expect(g.s.freeVehicle()).toBe(false);
+        g.end();
+      }
+      // a stolen one goes to its owner
+      const g = held({ id: 'theirs', own: false }, null);
+      expect(g.s.freeVehicle()).toBe(false);
+      expect(g.s.impound).not.toBeNull();
+      g.end();
+    });
+    it('arresting lasts from the hands on the roof until he stands outside, also between the talks', () => {
+      setSwitch('arrest', true);
+      try {
+        const g = game();
+        Object.assign(g.me, { mode: 'car' });
+        Object.assign(g.player, { stage: () => {}, setCamera: () => {}, vehicleNow: () => ({ id: 'mine' }) });
+        expect(g.s.arresting()).toBe(false);
+        g.s.test.caught(3);
+        expect(g.run(2, () => g.s.arresting())).toBeGreaterThanOrEqual(0);
+        expect(g.s.freeVehicle()).toBe(false);
+        expect(g.run(30, () => g.dialogue.open)).toBeGreaterThanOrEqual(0);
+        expect(g.s.arresting()).toBe(true);
+        g.talk();
+        g.run(0.1);
+        expect([g.dialogue.open, g.s.arresting()]).toEqual([false, true]);
+        expect(g.run(30, () => !g.s.arresting())).toBeGreaterThanOrEqual(0);
+        expect(g.s.impound).toEqual({ id: 'mine', own: true });
+        const money = g.wallet.get('money');
+        expect([g.s.freeVehicle(), g.s.impound, g.wallet.get('money')]).toEqual([true, null, money]);
+        g.end();
+      } finally {
+        setSwitch('arrest', false);
+      }
+    });
   });
 });

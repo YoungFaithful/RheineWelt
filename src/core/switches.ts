@@ -50,6 +50,8 @@ const DEFAULTS = {
   unkraut: PLAYER,
   /** Tags and throw-ups at underpasses, railway walls, garages, works and cabinets (src/world/dressing/place-graffiti.ts); needs streetKit. */
   graffiti: PLAYER,
+  /** Posters on advertising pillars, shelters, lamp posts, garages and walls (src/world/dressing/posters/); needs streetKit. */
+  posters: PLAYER,
   /** Gardens designed plot by plot: lawns, beds, terraces, paths, fences and hedges between neighbours, sheds, things
    *  (src/world/dressing/gardens/); needs streetKit. */
   gaerten: PLAYER,
@@ -94,10 +96,36 @@ const DEFAULTS = {
   worldSounds: true,
   /** Christmas markets: Benrath, later the old town (content/market/places.json of the region). */
   xmas: PLAYER,
+  /** The Japan day on the Rhine promenade: tents, drums, fireworks (src/game/events/japan-day/); needs `calendar`. Off until the owner has seen it. */
+  japanDay: false,
+  /** Carnival: the opening on the market square on 11 November and the Monday parade (src/game/events/carnival/). */
+  carnival: PLAYER,
+  /** The casemates: the river wall below the promenade with its vaulted bars, stairs, quay and ship (src/world/riverside/). */
+  riverside: PLAYER,
+  /** The children's cartwheel contest on the quay in June (src/game/events/cartwheel/); needs `riverside`. */
+  cartwheel: false, // not approved yet
+  /** The fish market below the concert hall on eight Sundays a year (src/game/events/fishmarket/). */
+  fishmarket: false, // not approved yet
+  /** The white lady of the castle tower, on two nights a year (src/game/events/ghost/). */
+  ghost: false, // not approved yet
+  /** Breweries, serving windows and pub lanes of the old town, ordering there, and the round through all of them (src/game/events/pubs/). */
+  pubs: false,
+  /** The rock concert in the arena (src/game/events/concert/). Off until the owner has seen it and the way in is there. */
+  concert: false,
+  /** Raised platforms of the railway stations with boards, clocks, benches and lamps (src/world/stations/). */
+  stations: PLAYER,
+  /** Beside the railway tracks: signals, kilometre boards, cable troughs, litter, bushes and young birches (src/world/trackside/). */
+  trackside: PLAYER,
+  /** Ships on the Rhine: barges, white day-trip ships, party boats and their landing stages (src/water/ships/). Off: nobody has approved them yet. */
+  ships: false,
   /** Weather that changes by itself, wet and snowy ground, rain, snow, fog (src/world/weather/). `?weather=<state>` starts with one. */
   weather: PLAYER,
   /** Police and pursuit (docs/dev/pursuit.md). */
   blaulicht: PLAYER,
+  /** From three stars on being caught is an arrest: out of the car, hands on the roof, and hours later out of the nearest station on foot, the car on the pound (src/game/blaulicht/arrest.ts); needs `blaulicht`. */
+  arrest: PLAYER,
+  /** From four stars on the police shoot at tyres, never at people (src/game/blaulicht/shots.ts); needs `blaulicht`, and `crash` for the flat tyre. */
+  tyreShots: PLAYER,
   /**
    * The free-roam game (src/game/street/): money, garage, dealers, races started at their place, stars. With it
    * police, traffic, weather and the larger world are on unless the address turns them off. Without it there is the plain world:
@@ -154,6 +182,8 @@ const DEFAULTS = {
   current: PLAYER,
   /** On foot: ring a doorbell and be gone before somebody looks (src/game/street/streich/); needs `street` and the detailed houses. */
   klingelstreich: PLAYER,
+  /** The downhill trail for bicycles in the wood above Gerresheim (src/game/trail/); needs `street`. Off until the owner has seen it. */
+  trail: false,
   /** The paint shop "Zweiter Anstrich"; needs `blaulicht` too. */
   paintShop: PLAYER,
   /** The plate with the name of the district and quarter one comes into (src/ui/district/). */
@@ -175,6 +205,7 @@ const DEFAULTS = {
   kerbs: PLAYER,
   /** The water near the eye shows its current, shallow edges, a line of foam and the banks mirrored in it (src/water/river-map.ts, src/world/surfaces.ts). */
   riverLook: PLAYER,
+  riverLevel: false, // the Rhine rises and falls by the calendar: floods, dry gravel (src/water/level/), docs/dev/river-level.md
   /** The dark under every vehicle worked out from its body and tyres instead of a painted patch (src/vehicles/shade.ts). */
   carShade: PLAYER,
   /** Paint and glass near the player's car mirror the real street, from a small picture drawn now and then (src/vehicles/surroundings.ts). Off: at dusk the car mirrors its own tail lights, and the frame time is not measured. */
@@ -199,6 +230,8 @@ const DEFAULTS = {
    *  places, and the key "again" (G) that puts the car back before the ramp (src/game/street/stunts/); needs `street`.
    *  Slow motion and side view are off by themselves where the computer asks for reduced motion. */
   stuntJumps: PLAYER,
+  /** Pictures of the town behind the start screen while it loads (src/ui/loading/). */
+  loadingPictures: PLAYER,
   /** The key "again" also before a missed drift and to the start of a race. Off: nobody has seen it in the game yet. Needs `stuntJumps`. */
   againKey: false,
   /** Shows and measures what each picture costs, by system (docs/dev/perf.md). */
@@ -212,7 +245,7 @@ function fromAddress(key: 'on' | 'off' | 'only'): string[] {
 }
 
 /** A part that cannot work without another: turning the other off turns it off too, unless the address asks for it by name. */
-const NEEDS: Partial<Record<SwitchName, SwitchName>> = { signs: 'streetKit', signals: 'streetKit', parkedCars: 'streetKit', graves: 'streetKit', unkraut: 'streetKit', graffiti: 'streetKit', gaerten: 'streetKit', paintShop: 'blaulicht', skyline: 'overview', dentPlace: 'clearDents', crashGlass: 'dentPlace', looseBumper: 'dentPlace', stuntJumps: 'street', againKey: 'stuntJumps', winch: 'fliegen', airCockpits: 'airModels', railRide: 'rails', calendar: 'clock' };
+const NEEDS: Partial<Record<SwitchName, SwitchName>> = { signs: 'streetKit', signals: 'streetKit', parkedCars: 'streetKit', graves: 'streetKit', unkraut: 'streetKit', graffiti: 'streetKit', posters: 'streetKit', gaerten: 'streetKit', paintShop: 'blaulicht', arrest: 'blaulicht', tyreShots: 'blaulicht', skyline: 'overview', dentPlace: 'clearDents', crashGlass: 'dentPlace', looseBumper: 'dentPlace', stuntJumps: 'street', trail: 'street', againKey: 'stuntJumps', winch: 'fliegen', airCockpits: 'airModels', railRide: 'rails', calendar: 'clock', japanDay: 'calendar' };
 
 const state: Record<string, boolean> = { ...DEFAULTS };
 if (search?.has('only')) for (const name of Object.keys(state)) state[name] = fromAddress('only').includes(name);

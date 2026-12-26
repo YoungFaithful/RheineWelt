@@ -1,0 +1,141 @@
+{
+ "about": "The white lady of the castle tower: openings by angle round the tower (degrees, 0 east, 90 south), height of her middle, metres from its axis, metres beside its middle; right behind the panes' frames, as tools/bake/landmarks/schlossturm.py builds them.",
+ "event": "weisse-frau",
+ "name": "Die weiße Frau",
+ "start": [
+  -6646.6,
+  -8468
+ ],
+ "tower": [
+  -6628.1,
+  -8473.05
+ ],
+ "openings": [
+  {
+   "deg": -145,
+   "y": 43.85,
+   "r": 6.758,
+   "kind": "window",
+   "side": -0.36
+  },
+  {
+   "deg": -65,
+   "y": 43.85,
+   "r": 6.758,
+   "kind": "window",
+   "side": 0.36
+  },
+  {
+   "deg": 170,
+   "y": 43.85,
+   "r": 6.758,
+   "kind": "window",
+   "side": -0.36
+  },
+  {
+   "deg": -145,
+   "y": 49.35,
+   "r": 6.758,
+   "kind": "window",
+   "side": 0.36
+  },
+  {
+   "deg": -65,
+   "y": 49.35,
+   "r": 6.758,
+   "kind": "window",
+   "side": -0.36
+  },
+  {
+   "deg": 170,
+   "y": 49.35,
+   "r": 6.758,
+   "kind": "window",
+   "side": 0.36
+  },
+  {
+   "deg": -130,
+   "y": 55.12,
+   "r": 6.248,
+   "kind": "window",
+   "side": -0.36
+  },
+  {
+   "deg": -50,
+   "y": 55.12,
+   "r": 6.248,
+   "kind": "window",
+   "side": 0.36
+  },
+  {
+   "deg": 190,
+   "y": 55.12,
+   "r": 6.248,
+   "kind": "window",
+   "side": -0.36
+  },
+  {
+   "deg": 110,
+   "y": 61.08,
+   "r": 5.82,
+   "kind": "gallery",
+   "side": 0
+  },
+  {
+   "deg": 150,
+   "y": 61.08,
+   "r": 5.82,
+   "kind": "gallery",
+   "side": 0
+  },
+  {
+   "deg": 190,
+   "y": 61.08,
+   "r": 5.82,
+   "kind": "gallery",
+   "side": 0
+  },
+  {
+   "deg": 230,
+   "y": 61.08,
+   "r": 5.82,
+   "kind": "gallery",
+   "side": 0
+  },
+  {
+   "deg": 270,
+   "y": 61.08,
+   "r": 5.82,
+   "kind": "gallery",
+   "side": 0
+  },
+  {
+   "deg": 310,
+   "y": 61.08,
+   "r": 5.82,
+   "kind": "gallery",
+   "side": 0
+  },
+  {
+   "deg": 350,
+   "y": 61.08,
+   "r": 5.82,
+   "kind": "gallery",
+   "side": 0
+  },
+  {
+   "deg": 30,
+   "y": 61.08,
+   "r": 5.82,
+   "kind": "gallery",
+   "side": 0
+  },
+  {
+   "deg": 70,
+   "y": 61.08,
+   "r": 5.82,
+   "kind": "gallery",
+   "side": 0
+  }
+ ]
+}

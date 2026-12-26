@@ -10,6 +10,8 @@ Usage: rails.py <transit folder> <full world> <out.json> <bridge folder> [<bridg
        REFS=704,705,… rails.py …   today's trams of the city instead, from that folder's lines.json
        (tools/bake/transit.py for the whole city), into regions/de-0211-duesseldorf/content/traffic/tram-lines.json
        SHORT=705,707,709 …   these lines end at the last stop that has ground; `to` stays what the tram has on its sign
+       RAILWAYS=S6 rails.py …      these railway lines over the whole built area, from the folder of
+       `tools/bake/transit.py --area … --rails-only`; in <out.json> they take the place of the same lines, the others stay
 """
 import json
 import math
@@ -23,6 +25,13 @@ WANTED = {"701": "tram", "S6": "sbahn"}
 REFS = os.environ.get("REFS", "")
 if REFS:
     WANTED = {r: "tram" for r in REFS.split(",")}
+RAILWAYS = [r for r in os.environ.get("RAILWAYS", "").split(",") if r]
+if RAILWAYS:
+    WANTED = {r: "sbahn" for r in RAILWAYS}
+# where the line went in 2005, by its end today
+ENDS_2005 = {"S6": {"Köln Worringen": "Köln", "Essen Hbf": "Essen", "Essen Hbf.": "Essen"}}
+BESIDE = 2.7  # a platform is looked for so many metres from the middle of the track
+NO_GROUND = 600.0  # a railway goes on over a hole in the built ground up to so many metres
 SHORT = os.environ.get("SHORT", "").split(",")
 RAIL = {"tram": 0.03, "sbahn": 0.20}  # top of the rail over the ground (tools/bake/roads_geom.py)
 DECK = {"tram": 0.03, "sbahn": 0.17}  # over the ballast on a bridge (tools/bake/bridges.py)
@@ -170,6 +179,15 @@ def laid(ss, x, z):
     return np.array(out[::-1])
 
 
+def spot(line, s):
+    for a, b in zip(line, line[1:]):
+        n = math.dist(a, b)
+        if s <= n and n:
+            return a[0] + (b[0] - a[0]) * s / n, a[1] + (b[1] - a[1]) * s / n
+        s -= n
+    return line[-1]
+
+
 def built(line, margin=400):
     """From where to where a railway line is kept: the part with ground, and enough beyond it for a train to
     leave the world without braking for the end of its line."""
@@ -177,6 +195,10 @@ def built(line, margin=400):
     s = np.arange(0, n[-1], 5.0)
     p = np.array(line)
     on = [v for v, x, z in zip(s, np.interp(s, n, p[:, 0]), np.interp(s, n, p[:, 1])) if ground(x, z) is not None]
+    if RAILWAYS:
+        # the world has long arms along the motorways: only the longest stretch in one piece counts
+        cuts = [0, *(i + 1 for i in range(len(on) - 1) if on[i + 1] - on[i] > NO_GROUND), len(on)]
+        on = max((on[i:j] for i, j in zip(cuts, cuts[1:])), key=len)
     a, b = max(0, on[0] - margin), min(n[-1], on[-1] + margin)
     inside = [q for q, v in zip(line, n) if a < v < b]
     at = lambda v: (float(np.interp(v, n, p[:, 0])), float(np.interp(v, n, p[:, 1])))
@@ -192,7 +214,7 @@ def way(line, kind, tracks):
     x, z = np.interp(ss, s, p[:, 0]), np.interp(ss, s, p[:, 1])
     ss = np.array(ss)
     y = np.array([g if (g := ground(*q)) is not None else np.nan for q in zip(x, z)]) + RAIL[kind]
-    if REFS:
+    if REFS or RAILWAYS:
         y = laid(ss, x, z) + RAIL[kind]
     known = np.flatnonzero(~np.isnan(y))
     y = np.interp(ss, ss[known], y[known])
@@ -228,7 +250,7 @@ def way(line, kind, tracks):
         on = (ss >= lo) & (ss <= hi)
         if str(t.get("maxspeed", "")).isdigit():
             limit[on] = np.minimum(limit[on], int(t["maxspeed"]))
-        if t.get("bridge") and not REFS:
+        if t.get("bridge") and not REFS and not RAILWAYS:
             spans.append((lo, hi))
     for lo, hi in sorted(spans):
         # the 2 m grid of the ground already dips a little before the bridge begins
@@ -285,15 +307,62 @@ def on_ground(line):
     return [at(a), *(q for q, v in zip(line, n) if a < v < b), at(b)], a, (a + 10 if a else 0, b - 40 if b < n[-1] else math.inf)
 
 
-data = json.load(open(f"{transit}/{'lines' if REFS else 'lines-2005'}.json"))
+def mapped_platforms():
+    """Outlines of the mapped platforms, with their boxes."""
+    found = {}
+    for t in json.load(open(f"{world}/manifest.json"))["tiles"]:
+        file = Path(f"{world}/tiles/{t['id']}/data.json")
+        for a in json.load(open(file)).get("areas", []) if file.exists() else []:
+            if a["kind"] == "platform":
+                ring = pts(a["rings"][0])
+                found[t["id"], a["id"]] = ring
+    # the world leaves some out, the list of stops has them
+    for q in platforms.values():
+        if len(q.get("outline") or []) >= 6:
+            found[q["id"]] = pts(q["outline"])
+    return [(r, min(p[0] for p in r), min(p[1] for p in r), max(p[0] for p in r), max(p[1] for p in r)) for r in found.values()]
+
+
+def inside(x, z, ring):
+    c = False
+    for (a, b), (e, f) in zip(ring, ring[-1:] + ring[:-1]):
+        if (b > z) != (f > z) and x < (e - a) * (z - b) / (f - b) + a:
+            c = not c
+    return c
+
+
+def platform_side(line, s):
+    """'left' or 'right' of a train whose middle stands at s: where most of a mapped platform lies; None where the map has none."""
+    count = {"right": 0, "left": 0}
+    for d in range(-60, 61, 5):
+        (ax, az), (bx, bz) = spot(line, max(0, s + d - 1)), spot(line, max(0, s + d + 1))
+        n = math.dist((ax, az), (bx, bz))
+        if not n:
+            continue
+        for side, k in (("right", 1), ("left", -1)):
+            x, z = (ax + bx) / 2 - (bz - az) / n * BESIDE * k, (az + bz) / 2 + (bx - ax) / n * BESIDE * k
+            count[side] += any(x0 <= x <= x1 and z0 <= z <= z1 and inside(x, z, ring) for ring, x0, z0, x1, z1 in PLATFORMS)
+    best = max(count, key=count.get)
+    return best if count[best] >= 5 and count[best] > 2 * min(count.values()) else None
+
+
+data = json.load(open(f"{transit}/{'lines' if REFS or RAILWAYS else 'lines-2005'}.json"))
 tracks = [{**t, "pts": pts(t["line"])} for t in json.load(open(f"{transit}/tracks.json"))["tracks"] if len(t["line"]) >= 4]
 for t in tracks:
     t["len"] = sum(math.dist(a, b) for a, b in zip(t["pts"], t["pts"][1:]))
 platforms = {q["id"]: q for st in json.load(open(f"{transit}/stops.json"))["stops"] for q in st["platforms"]}
+PLATFORMS = mapped_platforms() if RAILWAYS else []
 lines = []
 for l in data["lines"]:
     kind = WANTED.get(l["ref"])
     ways = l["directions"] if kind else []
+    if RAILWAYS:
+        ways = [d for d in ways if d["main"]]
+        for d in ways:
+            # it may leave the area and come back: the piece with the most of it
+            run = max(range(len(d["runs"])), key=lambda i: d["runs"][i]["length"])
+            d["runs"], d["stops"] = [d["runs"][run]], [s for s in d["stops"] if s["run"] == run]
+            d["to"] = ENDS_2005.get(l["ref"], {}).get(d["to"], d["to"])
     if REFS and ways:
         # the longest there and the longest back; the others only drive a part of them
         ways = sorted(ways, key=lambda d: -d["runs"][0]["length"])
@@ -318,9 +387,17 @@ for l in data["lines"]:
                 along = [near(q, line)[1] + cut for q in pts(ring)] if ring else []
                 # beside a long platform the tram stands in its middle; else the map's point is where its front stands
                 s = (min(along) + max(along)) / 2 if along and max(along) - min(along) > 35 else s - 18
-            if not first < s < last:
+            if not first < s < last or (RAILWAYS and ground(*spot(line, s - cut)) is None):
                 print("    left out, no ground there:", st["name"])
                 continue
             stops.append({"name": st.get("name2005", st["name"]), "s": round(s - cut, 1)})
+            side = platform_side(line, s - cut) if RAILWAYS else None
+            if side:
+                stops[-1]["side"] = side
         lines.append({"ref": l["ref"], "kind": kind, "to": d["to"].removeprefix("Düsseldorf "), "stops": stops, "line": xyz, "speed": speed})
+if RAILWAYS:
+    old = json.load(open(out))["lines"]
+    order = [(l["ref"], l["to"]) for l in old]
+    lines = [l for l in old if l["ref"] not in RAILWAYS] + lines
+    lines.sort(key=lambda l: order.index((l["ref"], l["to"])) if (l["ref"], l["to"]) in order else len(order))
 json.dump({"credit": data["credit"] + "; heights: Geobasis NRW, dl-de/zero-2-0", "lines": lines}, open(out, "w"), ensure_ascii=False, separators=(",", ":"))

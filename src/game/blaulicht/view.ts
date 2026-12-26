@@ -3,10 +3,14 @@
 // helicopter are made in code; there is no coat of arms and no real lettering style.
 import * as THREE from 'three';
 import type { XZ } from '../../core/coords';
-import type { Models, PersonModel, VehicleModel } from '../../core/models';
+import type { Models, VehicleModel } from '../../core/models';
 import { builder, painted, softDisc } from '../../core/shapes';
 import { CarLamps } from '../../world/night/car-lamps';
+import { handsTo } from '../../vehicles/rider';
 import type { Unit } from './crew';
+import { policeMotorbike } from './motorbike';
+import type { Shot } from './shots';
+import { dress } from './uniform';
 
 const GREEN = '#0d5c36';
 const WHITE = '#e6e9e6';
@@ -17,7 +21,12 @@ const WHEEL_RADIUS = 0.33;
 interface Shown {
   root: THREE.Object3D;
   update(u: Unit, dt: number, time: number): void;
+  dispose?(): void;
 }
+
+const PISTOL = new THREE.MeshStandardMaterial({ color: '#15171a', roughness: 0.5 });
+/** Seconds the fire of a shot and the dust of where it went are seen. */
+const FLASH = { fire: 0.06, dust: 0.45 } as const;
 
 export class PoliceView {
   private shown = new Map<string, Shown>();
@@ -30,14 +39,47 @@ export class PoliceView {
     private standAt: (x: number, z: number) => number | null,
   ) {
     this.lamps = new CarLamps(scene, 10);
+    this.flame = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), new THREE.MeshBasicMaterial({ color: '#ffd98a' }));
+    this.dust = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), new THREE.MeshBasicMaterial({ color: '#a8a296', transparent: true, opacity: 0 }));
+    // far below the ground until the first shot, so that their shaders are made while the game loads
+    for (const m of [this.flame, this.dust]) {
+      m.position.set(0, -500, 0);
+      m.frustumCulled = false;
+      m.name = 'police shot';
+      scene.add(m);
+    }
+  }
+
+  private flame: THREE.Mesh;
+  private dust: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private fired = Infinity;
+
+  /** Fire at the muzzle, dust or bits of rubber where it went. */
+  fire(s: Shot): void {
+    this.fired = 0;
+    this.flame.position.set(s.from.x, s.from.y, s.from.z);
+    this.dust.position.set(s.to.x, s.to.y + 0.1, s.to.z);
+    this.dust.material.color.set(s.wheel === null ? '#a8a296' : '#2c2c2e');
+  }
+
+  private showShot(dt: number): void {
+    if (this.fired > FLASH.dust) return;
+    this.fired += dt;
+    if (this.fired > FLASH.fire) this.flame.position.y = -500;
+    const k = Math.min(1, this.fired / FLASH.dust);
+    this.dust.scale.setScalar(0.5 + k * 2.5);
+    this.dust.material.opacity = 0.7 * (1 - k);
+    if (k >= 1) this.dust.position.y = -500;
   }
 
   update(units: readonly Unit[], dt: number, eye: XZ): void {
     this.time += dt;
+    this.showShot(dt);
     this.lamps.begin();
     const now = new Set(units.map((u) => u.id));
     for (const [id, s] of this.shown) {
       if (now.has(id)) continue;
+      s.dispose?.();
       this.scene.remove(s.root);
       this.shown.delete(id);
     }
@@ -87,51 +129,46 @@ export class PoliceView {
   }
 
   private officer(u: Unit): Shown {
-    const model = this.models.person(u.look === 'young' ? 'polizist-jung' : 'polizist-aelter', GREEN);
-    let dressed = false;
+    const { models } = this;
+    const model = models.person(u.look === 'young' ? 'polizist-jung' : 'polizist-aelter', GREEN);
+    let now: Unit = u;
+    const gun = new THREE.Group();
+    const { box } = builder(gun);
+    box(0.024, 0.032, 0.17, 0, 0, -0.02, PISTOL);
+    box(0.024, 0.09, 0.038, 0, -0.05, 0.045, PISTOL).rotation.x = 0.2;
+    gun.visible = false;
+    model.root.add(gun);
+    const goal = new THREE.Vector3();
+    if (model.figure) {
+      model.figure.over = () => {
+        dress(model, 'patrol');
+        if (now.aim) {
+          const [s, c] = [Math.sin(now.heading), Math.cos(now.heading)];
+          const at = (x: number): THREE.Vector3 => goal.set(now.x + c * x - s * 0.5, now.y + 1.42, now.z - s * x - c * 0.5).clone();
+          handsTo(model.root, at(0.02), at(0.08));
+        } else if (now.reach) handsTo(model.root, null, goal.set(now.reach.x, now.reach.y, now.reach.z));
+      };
+    }
     return {
       root: model.root,
-      update(now, dt) {
-        dressed ||= dress(model);
+      update(next, dt) {
+        now = next;
+        gun.visible = !!now.aim;
+        gun.position.set(0.05, 1.46, -0.65);
         model.setMotion(now.speed < 0.2 ? 'idle' : now.speed < 2.4 ? 'walk' : now.speed < 4.8 ? 'run' : 'sprint', now.speed);
         model.update(dt);
+        if (!model.figure) dress(model, 'patrol');
+      },
+      dispose() {
+        if (!model.figure) return;
+        model.figure.over = null;
+        models.figures.remove(model.figure);
       },
     };
   }
 
   private bike(): Shown {
-    const root = new THREE.Group();
-    const lean = new THREE.Group();
-    root.add(lean);
-    const { add, box } = builder(lean);
-    const [white, green, dark, beige, skin] = [paint(WHITE), paint(GREEN), paint('#15171a', 0.8), paint('#b7a582', 0.9), paint('#c98f6c', 0.8)];
-    const tyre = new THREE.TorusGeometry(0.27, 0.07, 10, 26).rotateY(Math.PI / 2);
-    const wheels = [add(tyre, dark, 0, 0.33, -0.72), add(tyre, dark, 0, 0.33, 0.7)];
-    box(0.3, 0.34, 0.8, 0, 0.5, 0, dark);
-    add(new THREE.CapsuleGeometry(0.19, 0.42, 6, 12).rotateX(Math.PI / 2), white, 0, 0.87, -0.2);
-    box(0.42, 0.5, 0.16, 0, 1.0, -0.62, white).rotation.x = -0.35;
-    box(0.28, 0.1, 0.75, 0, 0.84, 0.35, dark);
-    for (const s of [-1, 1]) {
-      box(0.18, 0.32, 0.45, s * 0.33, 0.68, 0.62, green);
-      add(new THREE.CapsuleGeometry(0.085, 0.42, 4, 8), beige, s * 0.21, 0.78, 0.03, 1.25);
-      add(new THREE.CapsuleGeometry(0.07, 0.4, 4, 8), dark, s * 0.24, 0.45, -0.1, -0.2);
-      add(new THREE.CapsuleGeometry(0.06, 0.45, 4, 8), green, s * 0.26, 1.2, -0.17, 1.0);
-    }
-    add(new THREE.CapsuleGeometry(0.19, 0.42, 6, 12), green, 0, 1.2, 0.18, -0.18);
-    add(new THREE.SphereGeometry(0.1, 12, 10), skin, 0, 1.6, 0.02);
-    add(new THREE.SphereGeometry(0.155, 18, 14), white, 0, 1.66, 0.06);
-    for (const o of lean.children) o.castShadow = true;
-    const bar = lightBar(0.35);
-    bar.group.position.set(0, 1.0, 0.8);
-    lean.add(bar.group);
-    return {
-      root,
-      update(u, _dt, time) {
-        lean.rotation.z = -Math.max(-0.45, Math.min(0.45, u.steer * u.speed * 0.09)) * -1;
-        for (const w of wheels) w.rotation.x = -u.rolled / WHEEL_RADIUS;
-        bar.blink(u.blue, time);
-      },
-    };
+    return policeMotorbike(this.scene, this.models, lightBar);
   }
 
   private helicopter(): Shown {
@@ -320,69 +357,4 @@ function livery(box: THREE.Box3): THREE.CanvasTexture {
     g.fillRect(0, 1024, at(-0.95), 1024);
     g.fillRect(at(1.75), 1024, 2048, 1024);
   }));
-}
-
-const recoloured = new Map<string, THREE.CanvasTexture>();
-/** A copy of a picture with every pixel changed; one copy per name. */
-export function recolour(name: string, map: THREE.Texture, change: (r: number, g: number, b: number) => [number, number, number]): THREE.CanvasTexture {
-  const have = recoloured.get(name);
-  if (have) return have;
-  const image = map.image as CanvasImageSource & { width: number; height: number };
-  const c = document.createElement('canvas');
-  c.width = image.width;
-  c.height = image.height;
-  const g = c.getContext('2d', { willReadFrequently: true })!;
-  g.drawImage(image, 0, 0);
-  const d = g.getImageData(0, 0, c.width, c.height);
-  for (let i = 0; i < d.data.length; i += 4) [d.data[i], d.data[i + 1], d.data[i + 2]] = change(d.data[i]!, d.data[i + 1]!, d.data[i + 2]!);
-  g.putImageData(d, 0, 0);
-  const out = new THREE.CanvasTexture(c);
-  out.colorSpace = map.colorSpace;
-  out.flipY = map.flipY;
-  out.wrapS = map.wrapS;
-  out.wrapT = map.wrapT;
-  out.anisotropy = map.anisotropy;
-  recoloured.set(name, out);
-  return out;
-}
-
-export function bodyMaterials(root: THREE.Object3D, set: (mesh: THREE.Mesh, material: THREE.MeshStandardMaterial) => void): void {
-  root.traverse((o) => {
-    const m = o as THREE.Mesh;
-    if (m.isMesh && !Array.isArray(m.material) && /_body$/.test(m.material.name)) set(m, m.material as THREE.MeshStandardMaterial);
-  });
-}
-
-/** Trousers beige, jacket or shirt green, skin as it is; and a cap. */
-function dress(model: PersonModel): boolean {
-  if (!model.fromFile) return false;
-  bodyMaterials(model.root, (mesh, material) => {
-    if (!material.map) return;
-    const copy = material.clone();
-    copy.map = recolour(`uniform ${material.name}`, material.map, (r, g, b) => {
-      const light = (r * 0.3 + g * 0.59 + b * 0.11) / 255;
-      if (r > b * 1.25 && r > 70) return [r, g, b]; // skin and leather
-      if (b > r * 1.12) return [60 + light * 330, 52 + light * 300, 36 + light * 235].map((v) => Math.min(205, v)) as [number, number, number]; // jeans
-      return [18 + light * 60, 42 + light * 105, 26 + light * 72]; // grey and white cloth
-    });
-    mesh.material = copy;
-  });
-  const head = model.root.getObjectByName('Head');
-  if (head) {
-    const cap = new THREE.Group();
-    const { add } = builder(cap);
-    add(new THREE.CylinderGeometry(0.135, 0.105, 0.07, 22), paint('#14452c', 0.9), 0, 0.06);
-    add(new THREE.CylinderGeometry(0.106, 0.106, 0.05, 22), paint('#0c1a13', 0.8));
-    add(new THREE.CylinderGeometry(0.1, 0.1, 0.012, 22, 1, false, Math.PI * 0.6, Math.PI * 0.8).scale(1, 1, 1.35), paint('#0a0d0b', 0.35), 0, -0.02, -0.03, -0.15);
-    // upright on the head in the rest pose, whatever way the joint is turned
-    model.root.updateWorldMatrix(true, true);
-    const at = head.getWorldPosition(new THREE.Vector3());
-    const rootTurn = model.root.getWorldQuaternion(new THREE.Quaternion());
-    at.y += 0.165;
-    cap.position.copy(at.add(new THREE.Vector3(0, 0, -0.02).applyQuaternion(rootTurn)));
-    cap.quaternion.copy(rootTurn);
-    cap.updateMatrixWorld(true);
-    head.attach(cap);
-  }
-  return true;
 }

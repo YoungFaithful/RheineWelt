@@ -8,7 +8,7 @@ export type PadAction =
   | 'sprint' | 'jump' | 'interact' | 'decline' | 'accelerate' | 'brake' | 'handbrake' | 'lookBehind' | 'aim' | 'fire' | 'holdBreath'
   | 'toolNext' | 'toolPrev' | 'radioNext' | 'radioPrev' | 'map' | 'bag' | 'pause'
   | 'menuUp' | 'menuDown' | 'menuLeft' | 'menuRight' | 'menuConfirm' | 'menuBack' | 'recover' | 'camera'
-  | 'horn' | 'mapSize' | 'mapJump' | 'radioTape' | 'radioPower' | 'volumeUp' | 'volumeDown' | 'lift' | 'sink' | 'phone' | 'again' | 'tabPrev' | 'tabNext';
+  | 'horn' | 'mapSize' | 'mapJump' | 'radioTape' | 'radioPower' | 'volumeUp' | 'volumeDown' | 'lift' | 'sink' | 'phone' | 'again' | 'tabPrev' | 'tabNext' | 'drumLeft';
 
 export type InputDevice = 'keyboard' | 'pad';
 
@@ -103,6 +103,7 @@ export const PAD_BINDINGS: Record<PadContext, PadBinding[]> = {
     { action: 'fire', buttons: ['R2', 'cross'] },
     { action: 'handbrake', buttons: ['square', 'R1'] }, // mini-games with a car
     { action: 'holdBreath', buttons: ['L2'] },
+    { action: 'drumLeft', buttons: ['L1'] }, // drums and firing desk; their other three are L2, R1 and R2 as above
     { action: 'decline', buttons: ['circle'] },
     { action: 'bag', buttons: ['up'] },
     { action: 'pause', buttons: ['options'] },

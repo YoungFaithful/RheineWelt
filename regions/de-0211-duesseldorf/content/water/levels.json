@@ -1,0 +1,9 @@
+{
+  "about": "How high the Rhine stands, in centimetres on the Düsseldorf gauge. Sources and what is invented: docs/rhine-levels.md.",
+  "gauge": { "name": "Pegel Düsseldorf", "zero": 24.529, "normal": 397 },
+  "levels": { "normal": 397, "high": 917, "low": 40 },
+  "waves": [
+    { "id": "winterhochwasser", "points": [["01-08", 397], ["01-12", 700], ["01-15", 917], ["01-18", 917], ["01-23", 620], ["01-29", 397]] },
+    { "id": "spaetsommer-niedrigwasser", "points": [["08-10", 397], ["09-20", 60], ["09-28", 40], ["10-03", 40], ["10-25", 397]] }
+  ]
+}

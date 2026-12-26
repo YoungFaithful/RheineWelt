@@ -79,7 +79,7 @@ async function open(page: Page): Promise<string[]> {
   page.on('console', (m) => (m.type() === 'error' || /THREE.WebGLProgram|shader/i.test(m.text())) && problems.push(m.text().slice(0, 600)));
   await page.routeWebSocket(/.*/, () => {});
   await page.addInitScript(() => localStorage.clear());
-  await page.goto(`/?as=player&weather=clear&off=blaulicht,cyclists${process.env.OFF ? `,${process.env.OFF}` : ''}`);
+  await page.goto(`/?start=schloss&as=player&weather=clear&off=blaulicht,cyclists${process.env.OFF ? `,${process.env.OFF}` : ''}`);
   await page.waitForFunction(() => (window as any).__game?.isReady(), null, { timeout: 300_000 });
   await page.evaluate((night) => {
     const g = (window as any).__game;

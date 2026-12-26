@@ -1,0 +1,17 @@
+[
+  { "id": "circus", "picture": "tent", "title": "CIRCUS/BOMBASTO", "lines": ["23. Dezember bis 8. Januar", "Rheinwiesen Oberkassel", "Mit Heinz, dem müden Löwen"], "colours": ["#b3202c", "#f6d34b", "#f7efe0"] },
+  { "id": "fair", "picture": "wheel", "title": "WINTER-/KIRMES", "lines": ["26.12. bis 6.1. am Rheinufer", "Mittwoch halbe Preise", "Mandeln leider nicht"], "colours": ["#17244f", "#f2a531", "#f4f0e4"] },
+  { "id": "flea", "picture": "blocks", "title": "TRÖDEL-/MARKT", "lines": ["Sa 7.1. · ab 7 Uhr", "Großmarkt, Halle 4", "Alles muss mit"], "colours": ["#f0d23c", "#c4322b", "#1d1b18"] },
+  { "id": "band-loud", "picture": "bolt", "title": "SCHMIRGEL", "lines": ["live · Fr 13.1. · 21 Uhr", "Kesselhaus", "Vorgruppe: Ohrstöpsel"], "colours": ["#141414", "#e2452c", "#f1efe8"] },
+  { "id": "band-kerb", "picture": "rings", "title": "DIE BORDSTEIN-/KANTEN", "lines": ["Sa 21.1. · 20 Uhr", "Zentralkeller", "Tief gelegt, laut gestellt"], "colours": ["#2f6b5e", "#f0c75a", "#f5f0e2"] },
+  { "id": "choir", "picture": "star", "title": "NEUJAHRS-/SINGEN", "lines": ["So 1.1. · 17 Uhr", "Chor der Spätaufsteher", "Eintritt frei, Töne auch"], "colours": ["#23395d", "#e8d9a0", "#ffffff"] },
+  { "id": "carnival", "picture": "confetti", "title": "PRUNK-/SITZUNG", "lines": ["KG Blaue Funzel 1899", "Sa 14.1. · 19.11 Uhr", "Helau!"], "colours": ["#f3ead2", "#cf2030", "#1f3f8f"] },
+  { "id": "match", "picture": "ball", "title": "HEIM-/SPIEL", "lines": ["Flora 95 – SV Grützkopf", "So 29.1. · 14.30 Uhr", "Schal nicht vergessen"], "colours": ["#c8202c", "#ffffff", "#ffffff"] },
+  { "id": "ice", "picture": "star", "title": "EIS-/DISCO", "lines": ["jeden Samstag ab 19 Uhr", "Eishalle", "Hinfallen inklusive"], "colours": ["#bfe0ee", "#d63f8c", "#142c4c"] },
+  { "id": "play", "picture": "blocks", "title": "PFAND", "lines": ["Eine Tragödie in 24 Flaschen", "Theater am Büdchen", "bis Ende Januar"], "colours": ["#e9e2d0", "#3a6b46", "#26221e"] },
+  { "id": "newyear", "picture": "bolt", "title": "SILVESTER-/SAUSE", "lines": ["31.12. · Hafenhalle", "2005 raus, 2006 rein", "Sekt solange er lauwarm ist"], "colours": ["#2a1440", "#f3c83a", "#f7e9ff"] },
+  { "id": "trains", "picture": "rings", "title": "LANGE NACHT DER/MODELLBAHN", "lines": ["Sa 28.1. · 18 bis 2 Uhr", "Garantiert pünktlich"], "colours": ["#f2efe6", "#1f5f8b", "#1c1c1c"] },
+  { "id": "puppets", "picture": "tent", "title": "KASPER UND/DAS HANDYNETZ", "lines": ["Puppentheater", "So 15.1. · 15 Uhr", "Bürgerhaus"], "colours": ["#7ab648", "#d8322a", "#1e2a14"] },
+  { "id": "cat", "picture": "cat", "title": "KATER WEG", "lines": ["Hört auf Herr Müller", "grau, dick, beleidigt", "Finderlohn: ein Kuchen"], "colours": ["#f6f4ec", "#3a3a3a", "#1a1a1a"] },
+  { "id": "sale", "picture": "blocks", "title": "WINTER-/SCHLUSS-/VERKAUF", "lines": ["Alles muss raus", "außer Günther"], "colours": ["#ffe600", "#d9001b", "#d9001b"] }
+]

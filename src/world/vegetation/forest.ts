@@ -225,33 +225,44 @@ export class Forest extends THREE.Group {
     }) - 1;
   }
 
-  /** Other clothes for the same plants (bare or in leaf): the meshes, their lists and all places stay. */
+  /** Changes of clothes still to come, one per picture. */
+  private undressed: (() => void)[] = [];
+
+  /**
+   * Other clothes for the same plants (bare or in leaf): the meshes, their lists and all places stay.
+   * One kind per picture: each brings geometry and leaf pictures to the graphics card, and all at once stopped the picture.
+   */
   dress(species: Map<string, Species>, atlas: Atlas): void {
+    const old = this.species;
     this.species = species;
-    for (const [key, n] of this.index) {
-      const [id, vi] = key.split('/') as [string, string];
-      const v = species.get(id)!.variants[+vi]!;
-      const k = this.kinds[n]!;
-      const put = (m: THREE.InstancedMesh, p: { geometry: THREE.BufferGeometry; material: THREE.Material }): void => {
-        m.geometry.dispose();
-        m.geometry = p.geometry.clone();
-        m.material = p.material;
-      };
-      k.levels.forEach((b, level) => b.meshes.forEach((m, i) => (put(m, v.lods[level]![i]!), lists(m, b.matrix, b.tree, b.stem))));
-      const c = k.caster;
-      const none = ones(c.matrix.count);
-      c.meshes.forEach((m, i) => {
-        const p = v.lods[v.impostor ? 1 : 2]![i]!;
-        put(m, p);
-        lists(m, c.matrix, none, c.stem);
-        if (p.material.userData.foliage) Object.assign(m.customDepthMaterial!, { map: p.material.map, alphaTest: p.material.userData.shadowCut ?? LEAF_CUT });
-      });
-    }
     // the same materials with other pictures: new ones would be compiled anew
     const far = this.far.material as THREE.MeshLambertMaterial;
-    far.map = atlas.color;
-    (far.userData.normals as { value: THREE.Texture }).value = atlas.normal;
-    this.refresh();
+    this.undressed = [
+      () => (far.map = atlas.color),
+      () => ((far.userData.normals as { value: THREE.Texture }).value = atlas.normal),
+      // evergreens stay as they are
+      ...[...this.index].flatMap(([key, n]) => (old.get(key.split('/')[0]!) === species.get(key.split('/')[0]!) ? [] : [() => this.dressKind(key, this.kinds[n]!)])),
+      () => this.refresh(),
+    ];
+  }
+
+  private dressKind(key: string, k: Kind): void {
+    const [id, vi] = key.split('/') as [string, string];
+    const v = this.species.get(id)!.variants[+vi]!;
+    const put = (m: THREE.InstancedMesh, p: { geometry: THREE.BufferGeometry; material: THREE.Material }): void => {
+      m.geometry.dispose();
+      m.geometry = p.geometry.clone();
+      m.material = p.material;
+    };
+    k.levels.forEach((b, level) => b.meshes.forEach((m, i) => (put(m, v.lods[level]![i]!), lists(m, b.matrix, b.tree, b.stem))));
+    const c = k.caster;
+    const none = ones(c.matrix.count);
+    c.meshes.forEach((m, i) => {
+      const p = v.lods[v.impostor ? 1 : 2]![i]!;
+      put(m, p);
+      lists(m, c.matrix, none, c.stem);
+      if (p.material.userData.foliage) Object.assign(m.customDepthMaterial!, { map: p.material.map, alphaTest: p.material.userData.shadowCut ?? LEAF_CUT });
+    });
   }
 
   /** Longer lists for one level. The meshes stay; what they had on the graphics card is given back. */
@@ -430,6 +441,7 @@ export class Forest extends THREE.Group {
 
   /** Call once per picture; true if it did work. The lists are only filled anew after the camera moved or turned noticeably. */
   update(camera: THREE.PerspectiveCamera): boolean {
+    this.undressed.shift()?.();
     this.tip();
     const dir = camera.getWorldDirection(this.dir);
     const cam = this.last;
