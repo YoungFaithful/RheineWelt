@@ -8,7 +8,8 @@ import { Dents, crackLines, pushOf } from '../../src/crash/dents';
 import { breakThrough, slow, snapTrees, snapsAt, yields } from '../../src/crash/gives';
 import { createCrash } from '../../src/crash';
 import { PushedCars, carBody } from '../../src/crash/pushed';
-import { CRASH, LAST_STAGE, type Damage, ZONES, bandOf, cutGap, deadLamp, hurt, isDead, limped, noDamage, patched, readDamage, repairEuros, sideTo, stageOf, strengthOf, totalOf, whatIs, worn, zoneOf } from '../../src/crash/rules';
+import { withMark } from '../../src/crash/look';
+import { CRASH, DENT, LAST_STAGE, type Damage, type Mark, ZONES, bandOf, cutGap, deadLamp, hurt, isDead, limped, noDamage, patched, readDamage, repairEuros, sideTo, stageOf, strengthOf, totalOf, whatIs, worn, zoneOf } from '../../src/crash/rules';
 import { DEFAULTS, options } from '../../src/crash/options';
 import { Sense, type Blow } from '../../src/crash/sense';
 import { Stored } from '../../src/crash/stored';
@@ -117,6 +118,22 @@ describe('the drive', () => {
     expect(steer(nose(0))).toBeCloseTo(0, 6);
     expect(steer(nose(0.3, -0.3))).toBeCloseTo(0, 6);
     expect(steer({ ...nose(0.3), left: 5 }), 'a scrape on the other side does not turn it round').toBeLessThan(0);
+  });
+  it('blows at several places: the later ones count as well, not only where the first one was', () => {
+    const steer = (xs: number[], wide: number): number => {
+      const marks = xs.reduce<Mark[]>((list, x) => withMark(list, { x, z: -2, nx: 0, nz: 1, deep: 0.2, wide }, DENT.limit), []);
+      return worn(wish, { ...damage({ front: 60 }), marks }, 20).steer;
+    };
+    for (const side of [1, -1]) {
+      const most = (xs: number[], wide: number): number => -side * steer(xs.map((x) => side * x), wide);
+      expect(most([0.67, ...Array<number>(8).fill(-0.67)], 0), 'a lorry against walls, one right, eight left').toBeLessThan(-0.005);
+      expect(most([0.22, -0.22, -0.22, -0.22, -0.22], 0.55), 'close to the middle, one right, four left').toBeLessThan(-0.005);
+      expect(most([0, 0.67, 0.67, 0.67], 0), 'the middle, then three right').toBeGreaterThan(0.005);
+      expect(most([0.67, 0.67, 0.67, -0.67], 0), 'three right, one left').toBeGreaterThan(0);
+    }
+    expect(steer([0.67, -0.67], 0), 'one on each side').toBeCloseTo(0, 3);
+    const door: Mark = { x: 0.9, z: 0.6, nx: -1, nz: 0, deep: 0.1, wide: 0 };
+    expect(withMark([door], { ...door, z: -0.6 }, DENT.side)[0]!.z, 'the window that broke stays the broken one').toBe(0.6);
   });
   it('a dead engine pulls no more, the brakes and the wheel still work', () => {
     const d = damage({ front: 100, rear: 50 });
