@@ -1,7 +1,7 @@
 // The one material and the one picture all Christmas markets share. The picture is painted here: boards, plaster, shingles,
 // striped cloth, signs in plain lettering, shelves with goods. No light sources: what shines, shines by itself (`aGlow`).
 import * as THREE from 'three';
-import { KINDS, MARKETS, type Goods, type Hut } from './plan';
+import { KINDS, MARKETS, type Goods, type Hut, type Kind } from './plan';
 import { GLOW_MOST, type Rect } from './shape';
 
 const SIZE = 2048;
@@ -16,10 +16,21 @@ const signAt = (i: number): [number, number] => {
 /** So many different signs have room. */
 export const SIGNS_MOST = 68;
 export const signOf = (h: Hut): string => h.name ?? KINDS[h.kind].sign;
-export const SIGNS = [...new Set(MARKETS.flatMap((m) => m.huts.map(signOf)))];
+/** In lights over the way in. */
+export const ARCH = 'Weihnachtsmarkt';
+export const SIGNS = [...new Set([...MARKETS.flatMap((m) => m.huts.map(signOf)), ARCH])];
 const SIGN_AT = { y: 896, rows: 14, w: 512, h: 64 };
 const GOODS: readonly Goods[] = ['drink', 'food', 'nuts', 'sweet', 'honey', 'toys', 'pots', 'balls', 'candles', 'knit'];
 const goodsAt = (i: number): [number, number] => [(i % 5) * 400, 384 + Math.floor(i / 5) * 240];
+/** Chalked on the board of each stall: prices of the time, invented. */
+const PRICES: Record<Kind, readonly string[]> = {
+  gluehwein: ['Glühwein 2,-', 'mit Schuss 3,-', 'Pfand 2,-'], kakao: ['Kakao 1,80', 'Punsch 2,-', 'Pfand 2,-'], bratwurst: ['Bratwurst 2,30', 'Krakauer 2,50', 'Brötchen -,40'],
+  reibekuchen: ['3 Stück 2,50', 'Apfelmus -,50', 'Rübenkraut -,50'], champignons: ['Portion 3,-', 'groß 4,-', 'Knoblauchsoße'], crepes: ['Zucker 1,80', 'Apfelmus 2,-', 'Kirschen 2,50'],
+  waffeln: ['Waffel 1,50', 'Sahne 2,-', 'Kirschen 2,50'], maronen: ['100 g 2,-', '200 g 3,50', 'heiß!'], mandeln: ['100 g 2,-', '200 g 3,50', 'Nüsse 2,20'], lebkuchen: ['Herz ab 2,50', 'Printen 3,-', '3 Tüten 8,-'],
+  stollen: ['Stollen 7,50', 'Printen 3,-', 'halb 4,-'], honig: ['Glas 4,50', 'Met 6,-', 'Propolis 5,-'], holz: ['Baum ab 6,-', 'Pferd 9,-', 'Handarbeit'], krippen: ['Schaf 3,50', 'Hirte 12,-', 'Handarbeit'],
+  keramik: ['Becher 8,-', 'Schale 14,-', 'Handarbeit'], glas: ['Kugel 6,-', 'Vogel 9,-', 'mundgeblasen'], schmuck: ['Kugel 2,-', '6 Stück 10,-', 'Stern 3,50'], kerzen: ['klein 2,50', 'groß 6,-', 'Bienenwachs'],
+  strick: ['Mütze 9,-', 'Schal 12,-', 'reine Wolle'], leder: ['Gürtel 15,-', 'Börse 18,-', 'Handarbeit'],
+};
 export const PICTURE = {
   white: rect(0, 0, 48, 48),
   /** Needles, from the twig (left) outwards. */
@@ -36,11 +47,16 @@ export const PICTURE = {
   goods: Object.fromEntries(GOODS.map((g, i) => [g, rect(...goodsAt(i), 400, 240)])) as Record<Goods, Rect>,
   /** Stone setts, a metre and a half each way; it goes on without a seam. */
   setts: rect(0, 1792, 256, 256),
-  sign: (h: Hut): Rect => {
-    const i = SIGNS.indexOf(signOf(h));
+  price: (k: Kind): Rect => PRICE[k],
+  sign: (h: Hut): Rect => PICTURE.named(signOf(h)),
+  named: (text: string): Rect => {
+    const i = SIGNS.indexOf(text);
     return i < 0 || i >= SIGNS_MOST ? PICTURE.white : rect(...signAt(i), SIGN_AT.w, SIGN_AT.h);
   },
 };
+
+const priceAt = (i: number): number => 336 + i * 84;
+const PRICE = Object.fromEntries((Object.keys(PRICES) as Kind[]).map((k, i) => [k, rect(priceAt(i), 0, 84, 60)])) as Record<Kind, Rect>;
 
 function paint(): HTMLCanvasElement {
   const c = document.createElement('canvas');
@@ -125,12 +141,30 @@ function paint(): HTMLCanvasElement {
     const x = i * 16 + (r % 2) * 8;
     for (const at of x + 16 > 256 ? [x, x - 256] : [x]) {
       p.beginPath();
-      p.roundRect(Math.max(0, at + 1), 1792 + r * 16 + 1 + rnd(), Math.min(256, at + 15) - Math.max(0, at + 1), 13.4, 3.5);
+      const [from, wide, y] = [Math.max(0, at + 1), Math.min(256, at + 15) - Math.max(0, at + 1), 1792 + r * 16 + 1 + rnd()];
+      p.roundRect(from, y, wide, 13.4, 4.5);
       p.fill();
+      // worn round: light on the crown, dark towards the joints
+      const round = p.createRadialGradient(at + 7, y + 5.5, 1, at + 8, y + 6.7, 9);
+      round.addColorStop(0, `rgba(255,244,226,${0.2 + rnd() * 0.22})`);
+      round.addColorStop(0.55, 'rgba(120,110,100,0)');
+      round.addColorStop(1, 'rgba(18,14,10,.6)');
+      p.fillStyle = round;
+      p.fill();
+      p.fillStyle = `rgb(${tone + 7},${tone + 1},${tone - 8})`;
     }
   }
   p.textAlign = 'center';
   p.textBaseline = 'middle';
+  Object.values(PRICES).forEach((lines, i) => {
+    p.fillStyle = '#20262a';
+    p.fillRect(priceAt(i), 0, 84, 60);
+    lines.forEach((text, k) => {
+      p.fillStyle = k ? '#f1ead6' : '#ffd98a';
+      p.font = '700 13px "Chalkboard SE", "Comic Sans MS", sans-serif';
+      p.fillText(text, priceAt(i) + 42, 12 + k * 18, 76);
+    });
+  });
   SIGNS.forEach((text, i) => {
     if (i >= SIGNS_MOST) return;
     const { w, h } = SIGN_AT;

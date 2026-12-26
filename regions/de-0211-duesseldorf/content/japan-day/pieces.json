@@ -1,0 +1,23 @@
+{
+  "about": "Three pieces for the big drums, composed for the game. One text is one bar of 16 steps: R L = skin with the right or left stick, r l = rim, [RL] = both at once, . = rest. `group`: O = the big drum at the back, d = the row, k = rims.",
+  "pieces": [
+    {
+      "id": "am-fluss", "name": "Am Fluss", "bpm": 84,
+      "line": "Ruhig. Nur das Fell, eine Hand nach der anderen.",
+      "beats": ["................", "R.......L.......", "R.......L.......", "R...L...R...L...", "R...L...R...L...", "R.......L.......", "R...R.L.R...L...", "R...L...R...L...", "R.......[RL].......", "R...L...R...L...", "R...R.L.R...L...", "R...L...R...L...", "R...R.L.R...L...", "R.L.R...L.R.L...", "R...L...R...L...", "R.L.R...L.R.L...", "R.......[RL]......."],
+      "group": ["O...d...d...d...", "O.......d.......", "O.......d.......", "O...d...d...d...", "O...d...d...d...", "O.......d.......", "O...d...d...d...", "O...d...d...d...", "O.......[Od].......", "O...d...d...d...", "O..d..d.O...d...", "O...d...d...d...", "O..d..d.O...d...", "O..d..d.O...d...", "O...d...d...d...", "O..d..d.O...d...", "O.......[Od]......."]
+    },
+    {
+      "id": "kirschregen", "name": "Kirschregen", "bpm": 104,
+      "line": "Schneller, und der Rand klackert mit.",
+      "beats": ["................", "R...L...R...L...", "R...L...R...L...", "R...L...r...l...", "R...L...r...l...", "R...R.L.R...L...", "R...L...r...l...", "R..LR...r.l.r...", "R...L...R...L...", "R..LR...r.l.r...", "R.L.r.l.R.L.r...", "r.l.r.l.R...L...", "r.l.r.l.R...L...", "R..LR...r.l.r...", "R.L.r.l.R.L.r...", "R..L..R.L...[RL]...", "R.L.r.l.R.L.r...", "r.l.r.l.R...L...", "R..LR...r.l.r...", "R..L..R.L...[RL]...", "R.L.R...L.R.L...", "R.L.r.l.R.L.r...", "R..L..R.L...[RL]...", "[RL]...R.L.[RL]......."],
+      "group": ["O...d...d...d...", "O...d...d...d...", "O...d...d...d...", "O...d...d...d...", "O...d...d...d...", "O..d..d.O...d...", "O...d...d...d...", "O..d..d.O...d...", "O...d...d...d...", "O..d..d.O...d...", "O..d..d.O...d...", "[Ok].k.k.k.O.k.k.k.", "[Ok].k.k.k.O.k.k.k.", "O..d..d.O...d...", "O..d..d.O...d...", "O..d..d.O...d...", "O..d..d.O...d...", "[Ok].k.k.k.O.k.k.k.", "O..d..d.O...d...", "O..d..d.O...d...", "O.d.d.d.O.d.d.d.", "O.d.d.d.O.d.d.d.", "O..d..d.O...d...", "O.......[Od]......."]
+    },
+    {
+      "id": "donnertor", "name": "Donnertor", "bpm": 126,
+      "line": "Für Leute mit zwei flinken Händen.",
+      "beats": ["................", "R...R.L.R...L...", "R.LRL.R.R.LRL...", "R...R.L.R...L...", "R.LRL.R.R.LRL...", "R.L.r.l.R.L.r...", "r.lrl.r.R..L..R.", "R.L.r.l.R.L.r...", "r.lrl.r.R..L..R.", "RLR.LRL.R.L.R...", "R.LRL.R.R.LRL...", "RLR.LRL.R.L.R...", "RLRLR.L.RLRLR...", "................", "R..R..R.r.l.[RL]...", "r.lrl.r.R..L..R.", "R..R..R.r.l.[RL]...", "r.lrl.r.R..L..R.", "RLR.LRL.R.L.R...", "RLRLR.L.RLRLR...", "RLR.LRL.R.L.R...", "RLRLR.L.RLRLR...", "R.LRL.R.R.LRL...", "RLRLR.L.RLRLR...", "R..R..R.r.l.[RL]...", "[RL]...R.L.[RL]......."],
+      "group": ["O.d.d.d.O.d.d.d.", "O..d..d.O...d...", "O..d..d.O...d...", "O..d..d.O...d...", "O..d..d.O...d...", "[Ok].k.k.k.O.k.k.k.", "[Ok].k.k.k.O.k.k.k.", "[Ok].k.k.k.O.k.k.k.", "[Ok].k.k.k.O.k.k.k.", "O.d.d.d.O.d.d.d.", "O..dO..dO..dO.d.", "O.d.d.d.O.d.d.d.", "O..dO..dO..dO.d.", "O.d.d.d.O.d.d.d.", "O..d..d.O...d...", "[Ok].k.k.k.O.k.k.k.", "O..d..d.O...d...", "[Ok].k.k.k.O.k.k.k.", "O..dO..dO..dO.d.", "O..dO..dO..dO.d.", "O..dO..dO..dO.d.", "O..dO..dO..dO.d.", "O..dO..dO..dO.d.", "O..dO..dO..dO.d.", "O.d.d.d.O.d.d.d.", "O.......[Od]......."]
+    }
+  ]
+}

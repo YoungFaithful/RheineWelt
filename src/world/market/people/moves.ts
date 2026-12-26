@@ -24,7 +24,7 @@ interface Move {
 }
 const wave = (t: number, n = 1, off = 0): number => Math.sin((t * n + off) * 2 * Math.PI);
 
-const MOVES: Record<MoveName, Move> = {
+export const MOVES: Record<MoveName, Move> = {
   idle: { clip: 'idle', seconds: 4, there: true },
   talk: { clip: 'talk', seconds: 5, there: true, from: 3 },
   listen: { clip: 'listen', seconds: 'clip' },
@@ -159,7 +159,7 @@ async function learnOne(library: FigureLibrary, info: FigureInfo, rows: number[]
 /** Parts of the body: what keeps its picture, and what is dyed as jacket or as trousers. */
 export const PART = { hair: 0, body: 1, arm: 2, neck: 3 } as const;
 /** Hair above this height over the head's joint is pressed in under a cap: by how much. */
-const HAIR = { from: 0.09, in: 0.24 };
+const HAIR = { from: 0.09, in: 0.3 };
 
 /** Position, normal, picture, `aJoint` = first joint, second joint, share of the first, part of the body; `aWear` = for the head the way
  * under a cap, for the rest how far a point lies above the waist and how far inside the dyed cloth, metres: edges are lines so. */
@@ -172,6 +172,10 @@ function bodyOf(mesh: THREE.SkinnedMesh, rest: THREE.Vector3[], name: string[]):
   const head = rest[name.indexOf('Head')]!;
   const spot = (n: string): THREE.Vector3 => rest[name.indexOf(n)]!;
   const [hip, neck] = [spot('Pelvis').y, spot('Neck').y];
+  // a child's head is smaller: the same share of it goes under the cap
+  let crown = 0;
+  for (let i = 0; i < n; i++) crown = Math.max(crown, p.fromBufferAttribute(from.getAttribute('position'), i).applyMatrix4(mesh.bindMatrix).y - head.y);
+  const tall = crown / 0.24;
   const clamp = (v: number): number => Math.min(0.5, Math.max(-0.5, v));
   for (let i = 0; i < n; i++) {
     p.fromBufferAttribute(from.getAttribute('position'), i).applyMatrix4(mesh.bindMatrix).toArray(position, i * 3);
@@ -191,7 +195,9 @@ function bodyOf(mesh: THREE.SkinnedMesh, rest: THREE.Vector3[], name: string[]):
     }
     if (bone === 'Head') {
       part = PART.hair;
-      const k = Math.min(1, Math.max(0, (p.y - head.y - HAIR.from + 0.05) / 0.05)) * HAIR.in;
+      // at the back the cap reaches lower than on the brow
+      const start = HAIR.from - 0.05 * Math.min(1, Math.max(-0.3, (p.z - head.z) / 0.08));
+      const k = Math.min(1, Math.max(0, ((p.y - head.y) / tall - start + 0.04) / 0.04)) * HAIR.in;
       under.set([(head.x - p.x) * k, (head.y + 0.1 - p.y) * k, (head.z - p.z) * k], i * 3);
     }
     joints.set([one[0], two[0], one[1] / Math.max(1e-6, one[1] + two[1]), part], i * 4);

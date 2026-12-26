@@ -1,6 +1,8 @@
 // The dated events of a region: regions/<id>/content/events/<id>.json (docs/contracts/calendar.md). Pure.
 import { spoken } from '../../core/names';
 import { wrongClosed, type ClosedStreets } from '../../traffic/closure';
+import type { DatedSky } from '../../world/weather/forecast';
+import { STATES, type WeatherState } from '../../world/weather/states';
 import { dayMatches, nextDay, numberOf } from './dates';
 
 /** One event of the town, as its file says it. */
@@ -31,10 +33,12 @@ export interface TownEvent {
   part: string;
   /** Streets that are closed to vehicles from when it is set up until it is taken down (docs/contracts/closed-streets.md). */
   closed?: ClosedStreets;
+  /** The weather of its days, from midnight until it is taken down. Without it the day has the weather that comes. */
+  weather?: WeatherState;
 }
 
 /** Defaults filled in. */
-export type Dated = Required<Omit<TownEvent, 'titleReal' | 'note' | 'closed'>> & Pick<TownEvent, 'closed'>;
+export type Dated = Required<Omit<TownEvent, 'titleReal' | 'note' | 'closed' | 'weather'>> & Pick<TownEvent, 'closed' | 'weather'>;
 
 /** What does not fit in the files; empty = all is well. */
 export function problemsOf(file: string, e: Partial<TownEvent>): string[] {
@@ -48,12 +52,13 @@ export function problemsOf(file: string, e: Partial<TownEvent>): string[] {
   if (!Array.isArray(e.place) || e.place.length !== 2 || !e.place.every(Number.isFinite)) say('place', 'must be [x, z]');
   for (const f of ['ahead', 'after', 'radius', 'minutes'] as const) if (e[f] !== undefined && !(typeof e[f] === 'number' && e[f] >= 0)) say(f, 'must be a number from 0 on');
   if (e.closed !== undefined) for (const w of wrongClosed(e.closed)) say('closed', w);
+  if (e.weather !== undefined && !Object.hasOwn(STATES, e.weather)) say('weather', `must be one of ${Object.keys(STATES).join(', ')}`);
   return out;
 }
 
 export const filled = (e: TownEvent): Dated => ({
   id: e.id, title: spoken(e.titleReal ?? e.title, e.title), text: e.text, days: e.days, hours: e.hours, ahead: e.ahead ?? 2, after: e.after ?? 1,
-  place: e.place, radius: e.radius ?? 300, minutes: e.minutes ?? 10, part: e.part, ...(e.closed && { closed: e.closed }),
+  place: e.place, radius: e.radius ?? 300, minutes: e.minutes ?? 10, part: e.part, ...(e.closed && { closed: e.closed }), ...(e.weather && { weather: e.weather }),
 });
 
 /** All events of the region; throws one error that lists everything wrong. A region without the folder has none. */
@@ -77,6 +82,12 @@ export function runAt(e: Dated, day: number, hour: number): { day: number; hour:
     return { day: d, hour: h, phase: h < e.hours[0] ? 'before' : h < e.hours[1] ? 'on' : 'after' };
   }
   return null;
+}
+
+/** The weather that the events of a day ask for; null = none does. Of several the first in the list decides, and the last to end says until when. */
+export function skyOf(list: readonly Dated[], day: number): DatedSky | null {
+  const asking = list.filter((e) => e.weather && e.days.some((p) => dayMatches(p, day)));
+  return asking.length ? { state: asking[0]!.weather!, until: Math.max(24, ...asking.map((e) => e.hours[1] + e.after)) } : null;
 }
 
 /** The day to jump to: the next one from today on, else the first one from `first` on. */

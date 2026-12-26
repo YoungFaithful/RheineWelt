@@ -15,6 +15,7 @@ export interface Person {
   kind: string;
   move: MoveName;
   size: number;
+  /** How fast he moves; whoever strolls takes the pace of all the others. */
   pace: number;
   /** 0..1, where in the movement he begins. */
   phase: number;

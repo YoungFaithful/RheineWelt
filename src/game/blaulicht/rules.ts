@@ -1,6 +1,7 @@
 // Blaulicht: the rules of being chased (interface: docs/dev/pursuit.md). Pure: no drawing,
 // no world, no clock of its own. What the police can see comes in as `Senses`, what happened goes
-// out as `PursuitEvent`s. Nobody ever shoots, rams or hits: the worst that can happen is `caught`.
+// out as `PursuitEvent`s. Nobody ever rams, hits or
+// shoots at people (only at tyres, shots.ts): the worst that can happen is `caught`.
 
 import { apart, type XZ } from '../../core/coords';
 

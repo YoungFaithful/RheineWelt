@@ -290,7 +290,7 @@ export function createJobs(c: JobsContext): Jobs {
       verb: 'wählen',
       back: 'weiterfahren',
       rows: () => [
-        row('go-on', 'Weiterfahren', 'die Fahrt geht weiter', true, () => {}),
+        row('go-on', 'Weiterfahren', 'die Fahrt steht, solange diese Karte offen ist', true, () => {}),
         row('job-restart', 'Neustart', `${r.site.moving ? 'von hier' : `zurück zu ${place.name}`}, von vorn; was schon bezahlt ist, bleibt dir`, player.mode === 'car' || kind.onFoot === null, () => {
           clear();
           goBack(r.site);

@@ -1,7 +1,7 @@
 // Two-tone horn and rotor, made in code. Loudness follows the distance; nothing plays before the
 // first key press, and nothing at all when the browser has no sound.
 import { effectsOut } from '../../audio/mixer';
-import { apart, headingTo, type Pose } from '../../core/coords';
+import { apart, headingTo, type Pose, type XZ } from '../../core/coords';
 import type { Unit } from './crew';
 
 export class PoliceSound {
@@ -74,6 +74,30 @@ export class PoliceSound {
     } catch {
       this.dead = true;
     }
+  }
+
+  /** A pistol in the street: a short dry crack, a dull thump under it, and a hiss when a tyre was hit. */
+  shot(s: { from: XZ; wheel: number | null }, ear: Pose): void {
+    const a = this.audio;
+    if (this.dead || !a) return; // whoever fires has the horn on: the sound is there by now
+    const out = (this.out ??= effectsOut(a));
+    const now = a.currentTime;
+    const loud = Math.min(1, 14 / Math.max(14, apart(s.from, ear)));
+    const burst = (at: number, seconds: number, gain: number, type: BiquadFilterType, hz: number): void => {
+      const b = a.createBuffer(1, Math.ceil(a.sampleRate * seconds), a.sampleRate);
+      const d = b.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 4;
+      const [src, filter, g] = [a.createBufferSource(), a.createBiquadFilter(), a.createGain()];
+      src.buffer = b;
+      filter.type = type;
+      filter.frequency.value = hz;
+      g.gain.value = gain;
+      src.connect(filter).connect(g).connect(out);
+      src.start(now + at);
+    };
+    burst(0, 0.09, 0.55 * loud, 'highpass', 900);
+    burst(0, 0.16, 0.5 * loud, 'lowpass', 220);
+    if (s.wheel !== null) burst(0.05, 0.9, 0.12, 'bandpass', 3200);
   }
 
   silence(): void {

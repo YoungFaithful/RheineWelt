@@ -124,18 +124,152 @@ test('a point left out is said, and has to be driven back to', async ({ page }) 
   expect([back.next, back.missed]).toEqual([1, false]);
 });
 
+test('while the card of a race is open everything stands, and the car goes on as fast as it was', async ({ page }) => {
+  test.setTimeout(900_000);
+  await page.goto('/?start=schloss&as=player');
+  await page.waitForFunction(() => (window as any).__game?.isReady(), null, { timeout: 400_000 });
+  await page.evaluate(() => {
+    const g = (window as any).__game;
+    g.start(true);
+    g.holdTime(true);
+    if (g.player.mode === 'foot') g.player.enterVehicle(true);
+    g.advance(0.5);
+    g.game.street.test.start('sprint-allee');
+  });
+  await driveTo(page, 150);
+  const now = (): Promise<any> => page.evaluate(() => { const g = (window as any).__game; const s = g.state().game; return { kmh: g.player.getSpeed() * 3.6, s: s.street.race.s, t: s.street.race.time ?? null, rivals: s.street.race.rivals.map((r: any) => r.s), card: s.menu?.id ?? null }; });
+  await page.evaluate(() => (window as any).__game.holdTime(false)); // in running time, as a player has it
+  await page.keyboard.press('Tab');
+  await expect.poll(async () => (await now()).card).toBe('race-menu');
+  const opened = await now();
+  await page.waitForTimeout(3000);
+  const later = await now();
+  await page.screenshot({ path: `${OUT}/card.jpg`, type: 'jpeg', quality: 88 });
+  await page.keyboard.press('Tab');
+  await expect.poll(async () => (await now()).card).toBe(null);
+  const on = await now();
+  await page.waitForTimeout(1500);
+  const after = await now();
+  console.log(`card: ${JSON.stringify({ opened, later, on, after })}`);
+  expect(opened.kmh).toBeGreaterThan(30);
+  expect(later).toEqual(opened);
+  expect(on.kmh).toBeGreaterThan(opened.kmh * 0.7);
+  expect(after.s).toBeGreaterThan(opened.s + 3);
+});
+
+test('an arrest ends the race with a card of its own; bumps before it bring no star', async ({ page }) => {
+  test.setTimeout(900_000);
+  await page.goto('/?start=schloss&as=player');
+  await page.waitForFunction(() => (window as any).__game?.isReady(), null, { timeout: 400_000 });
+  const began = await page.evaluate(() => {
+    const g = (window as any).__game;
+    g.start(true);
+    g.holdTime(true);
+    if (g.player.mode === 'foot') g.player.enterVehicle(true);
+    g.advance(0.5);
+    return g.game.street.test.start('sprint-allee');
+  });
+  expect(began).toBe(true);
+  await driveTo(page, 150);
+  const stage = (deed: string): Promise<number> => page.evaluate((deed) => {
+    const g = (window as any).__game;
+    g.setInput({ forward: 0, right: 0 });
+    const p = g.player.getPosition();
+    g.game.police.test.patrol(p.x, p.z - 30, Math.PI);
+    g.advance(0.5);
+    g.events.emit('deed.done', { deed });
+    g.advance(0.3);
+    return g.state().game.blaulicht.stage;
+  }, deed);
+  const [bump, person] = [await stage('blech'), await stage('mensch')];
+  console.log(`stars: after a bump ${bump}, after a person ${person}`);
+  expect(bump).toBe(0);
+  expect(person).toBeGreaterThanOrEqual(3);
+  const talks = await page.evaluate(() => {
+    const g = (window as any).__game;
+    let said = 0;
+    // stands still until they have him, then listens to everybody
+    for (let t = 0; t < 120; t += 0.1) {
+      const s = g.state().game;
+      if (s.menu?.id === 'race-result') return { t, said, race: s.street.race ?? null, mode: g.player.mode };
+      if (s.dialogueOpen) { said++; g.press('interact'); }
+      g.advance(0.1);
+    }
+    return { t: -1, said, race: g.state().game.street.race ?? null, mode: g.player.mode };
+  });
+  console.log(`arrest: ${JSON.stringify(talks)}`);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/arrest.jpg`, type: 'jpeg', quality: 88 });
+  expect(talks.said).toBeGreaterThan(0);
+  expect(talks.t).toBeGreaterThan(0);
+  await expect(page.locator('body')).toContainText('Rennen vorbei: Die Polizei hat dich');
+  await expect(page.locator('body')).toContainText('Neustart');
+  // and it starts anew, in the car, at the start; greyed out as long as the police do not hand out a towed car
+  const again = await page.evaluate(() => {
+    const g = (window as any).__game;
+    const rows = g.state().game.menu.rows;
+    const index = rows.findIndex((r: any) => r.id === 'again');
+    if (!rows[index].enabled) return null;
+    if (rows[index].reason) return { reason: rows[index].reason };
+    g.events.emit('input.menu_pick', { index });
+    g.advance(0.3);
+    const p = g.player.getPosition();
+    return { mode: g.player.mode, race: g.state().game.street.race && { phase: g.state().game.street.race.phase, s: g.state().game.street.race.s }, at: [Math.round(p.x), Math.round(p.z)], toast: document.querySelector('#toasts')?.textContent };
+  });
+  console.log(`again: ${JSON.stringify(again)}`);
+  await page.waitForTimeout(3000);
+  await page.screenshot({ path: `${OUT}/arrest-again.jpg`, type: 'jpeg', quality: 88 });
+  if (again) expect(again).toMatchObject({ mode: 'car', race: { phase: 'count' } });
+});
+
+test('the three rivals of an easy race look different', async ({ page }) => {
+  test.setTimeout(900_000);
+  await page.goto('/?start=schloss&as=player');
+  await page.waitForFunction(() => (window as any).__game?.isReady(), null, { timeout: 400_000 });
+  const id = process.env.TWINS ?? 'sprint-allee';
+  const field = await page.evaluate((id) => {
+    const g = (window as any).__game;
+    g.start(true);
+    if (g.player.mode === 'foot') g.player.enterVehicle(true);
+    const at = g.game.street.test.races().find((r: any) => r.id === id);
+    g.player.placeCar(at.x, at.z, 0);
+    return at;
+  }, id);
+  await page.waitForTimeout(12_000);
+  await page.evaluate((id) => { const g = (window as any).__game; g.holdTime(true); g.setPreset('day'); if (g.player.mode === 'foot') g.player.enterVehicle(true); g.advance(0.5); g.game.street.test.level(id, 2); g.game.street.test.start(id); g.advance(0.3); }, id); // on leicht the third stays away
+  await page.waitForTimeout(8000); // the models come from files
+  const dots = await page.evaluate(() => { const g = (window as any).__game; g.player.setView('chase'); g.advance(0.3); return g.map().radar.rivals.map((r: any) => r.color); });
+  console.log(`field of ${id}: ${JSON.stringify({ name: field.name, dots })}`);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/field.png` });
+  expect(dots).toHaveLength(3);
+  expect(new Set(dots).size).toBe(dots.length);
+});
+
 test('races with a star carry it on both maps, and the legend says what it means', async ({ page }) => {
   test.setTimeout(900_000);
   await page.goto('/?as=player');
   await page.waitForFunction(() => (window as any).__game?.isReady(), null, { timeout: 400_000 });
-  await page.evaluate(() => { const g = (window as any).__game; g.start(true); if (g.player.mode === 'foot') g.player.enterVehicle(true); });
-  await page.waitForTimeout(3000);
+  await page.evaluate(() => { const g = (window as any).__game; g.start(true); if (g.player.mode === 'foot') g.player.enterVehicle(true); g.player.placeCar(1125, -1379, 0); }); // Am Wald, a race with a star
+  await page.waitForTimeout(12_000);
   const stars = await page.evaluate(() => (window as any).__game.map().radar.marks.filter((m: any) => m.star).map((m: any) => m.kind));
   console.log(`stars on the small map: ${JSON.stringify(stars)}`);
   await page.screenshot({ path: `${OUT}/stars-small.jpg`, type: 'jpeg', quality: 88 });
   test.skip(!stars.length, 'no race with a star in this world'); // the four first tiles have none
   await page.keyboard.press('m');
   await expect(page.locator('#map-legend .row.star')).toContainText('Besondere Strecke');
+  // on a small window too, without scrolling
+  await page.setViewportSize({ width: 1440, height: 810 });
+  await page.waitForTimeout(500);
+  const legend = await page.evaluate(() => {
+    const rows = document.querySelector('#map-legend .rows')!;
+    const [a, b] = [rows.getBoundingClientRect(), rows.querySelector('.star')!.getBoundingClientRect()];
+    return { star: b.top >= a.top && b.bottom <= a.bottom, more: rows.scrollHeight - rows.clientHeight, rows: rows.children.length };
+  });
+  console.log(`legend at 1440 x 810: ${JSON.stringify(legend)}`);
+  await page.screenshot({ path: `${OUT}/legend-810.jpg`, type: 'jpeg', quality: 90 });
+  expect(legend.star).toBe(true);
+  await page.setViewportSize({ width: 1600, height: 900 });
   await page.locator('#map-legend .row[data-kind="circuit"]').click(); // jumps to the nearest one
   await page.waitForTimeout(4000);
   await page.screenshot({ path: `${OUT}/stars-big.jpg`, type: 'jpeg', quality: 90 });

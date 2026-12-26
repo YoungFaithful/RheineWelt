@@ -8,7 +8,7 @@ import { dayNumber } from '../../world/sun';
 import type { MenuSpec } from '../menu';
 import type { Clock } from '../street/clock';
 import { FIRST_DAY, SEASON_DAY, dayOf, lastDay, longDay, nextDay, numberOf, seasonOfDay } from './dates';
-import { dayFor, loadEvents, runAt, type Dated } from './events';
+import { dayFor, loadEvents, runAt, skyOf, type Dated } from './events';
 import type { Calendar, EventPart, EventRun } from './index';
 
 /** Hours before the start at which a jump arrives, and minutes of play the clock waits for the player at most. */
@@ -51,6 +51,7 @@ export function createCalendar(c: CalendarContext): CalendarControl | null {
   const { clock } = street;
   if (!isOn('calendar') || !clock) return null;
   const all = c.list ?? loadEvents();
+  const asking = all.filter((e) => e.weather);
   const parts = new Map<string, EventPart>();
   /** By part: it shows one event at a time. */
   const going = new Map<string, Going>();
@@ -168,6 +169,8 @@ export function createCalendar(c: CalendarContext): CalendarControl | null {
       const { day } = now();
       return !!e && nextDay(e.days, day) === day;
     },
+    // an event that cannot be shown changes no weather
+    sky: (n) => skyOf(asking.filter((e) => parts.has(e.part)), clock.first + n),
     goTo(day, hour) {
       const n = numberOf(day);
       if (n === null || n < first || n > lastDay(now().day)) return 'Diesen Tag kennt der Kalender nicht.';
