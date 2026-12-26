@@ -22,6 +22,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { N8AOPass } from 'n8ao';
 import { surfaceClock } from './surfaces';
 import { FOG_FRAGMENT } from './weather/shading';
+import { overThePatches } from './night/beams';
 import { NIGHT_EXPOSURE, dark } from './night/dark';
 import { fireShader } from './night/fire-light';
 import { headlightShader } from './night/headlight';
@@ -475,9 +476,9 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene): L
 
     sceneTarget?.depthTexture?.dispose();
     sceneTarget?.dispose();
-    sceneTarget = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: spec.samples, depthBuffer: true });
-    sceneTarget.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
-    sceneTarget.depthTexture.format = THREE.DepthFormat;
+    sceneTarget = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: spec.samples, depthBuffer: true, stencilBuffer: true });
+    sceneTarget.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedInt248Type);
+    sceneTarget.depthTexture.format = THREE.DepthStencilFormat; // the stencil: night/beams.ts
 
     workTarget?.dispose();
     workTarget = spec.ao !== 'off' || spec.bloom ? new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false }) : null;
@@ -603,6 +604,7 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene): L
       seen.set(o, material);
       if (!mesh.isMesh) return;
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      overThePatches(mesh, mats);
       const wish = mesh.userData.shadow as string | undefined;
       let lit = false;
       for (const m of mats) {
