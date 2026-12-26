@@ -249,6 +249,8 @@ const WATER_FOOT = 0.03;
 /** Rise per metre from which the limit goes down, and where it has come down. */
 const BANK_FROM = 0.2;
 const BANK_STEEP = 0.4;
+/** Steps in the bed, as at a weir: a triangle this steep is stone even where it lies in the water. */
+const BANK_STEP = [0.4, 0.55] as const;
 const BANK_PARS = `
         varying vec2 vWaterOver; // metres over the water's level; rise per metre, smooth over the triangles
         float bankK = 0.0, bankWet = 0.0; // 1 = bank instead of water; 1 = shallow, just before the bank
@@ -263,9 +265,10 @@ const BANK_LOOK = `
           vec2 bankX = dFdx( vGroundXZ ), bankZ = dFdy( vGroundXZ );
           vec3 bankN = cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) * mat3( viewMatrix );
           float bankPx = fwidth( vWaterOver.x );
-          if ( vWaterOver.x > 0.0 ) {
-            float steep = 0.5 * ( vWaterOver.y + min( length( bankN.xz ) / max( abs( bankN.y ), 1e-9 ), 2.0 ) );
-            float up = vWaterOver.x - mix( ${WATER_UP.toFixed(2)}, ${WATER_FOOT.toFixed(2)}, smoothstep( ${BANK_FROM.toFixed(2)}, ${BANK_STEEP.toFixed(2)}, steep ) );
+          if ( vWaterOver.x != 0.0 ) {
+            float face = min( length( bankN.xz ) / max( abs( bankN.y ), 1e-9 ), 2.0 );
+            float steep = 0.5 * ( vWaterOver.y + face );
+            float up = vWaterOver.x - mix( ${WATER_UP.toFixed(2)}, ${WATER_FOOT.toFixed(2)}, smoothstep( ${BANK_FROM.toFixed(2)}, ${BANK_STEEP.toFixed(2)}, steep ) ) + 0.2 * smoothstep( ${BANK_STEP[0].toFixed(2)}, ${BANK_STEP[1].toFixed(2)}, face );
             up += ( d2.a - 0.5 ) * 0.05 * midK + ( d1.a - 0.5 ) * 0.03 * fineK;
             bankWet = smoothstep( -0.2, 0.0, up );
             float soft = 0.015 + 0.5 * bankPx;
