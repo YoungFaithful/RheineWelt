@@ -1,12 +1,13 @@
 // Pictures of the town behind the start screen while the world loads (switch `loadingPictures`). The first one is fetched
 // alone, each further one only while its forerunner is seen. The browser decodes them beside the main thread, and only
 // opacity and transform move, so the loading pays nothing for them. No list, no picture: the plain screen stays.
+import { dataUrl } from '../../core/base';
 import { REGION } from '../../core/region';
 import { h } from '../dom';
 import { INK, LABEL, SHEET, ink } from '../look';
 import { pictureList, startAt, type LoadingPicture } from './list';
 
-const FOLDER = `loading/${REGION.id}/`; // relative to the page, as all files under public/
+const FOLDER = dataUrl(`/loading/${REGION.id}/`);
 /** File name of the last picture shown: the next start goes on after it, so that all of them get seen. */
 const KEY = 'rheinewelt.loadingPicture';
 /** Milliseconds: how long one is seen, how long two of them melt into each other, how long the last one takes to go. */

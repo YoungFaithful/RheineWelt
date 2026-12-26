@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { isOn } from '../core/switches';
 import type { BarrierLine, GroundAt, WaterShape } from '../core/types';
-import { waterLevels, waterSheet, type WaterLevels } from '../water/level';
+import { waterLevels, waterSheet, type WaterLevels } from '../water/flat-water';
 import { overWater } from '../water/over-level';
 import { boundsOfTiles, type HeightTile } from './heightgrid';
 import { geometryOf, still } from './meshes';

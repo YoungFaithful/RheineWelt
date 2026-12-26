@@ -1,0 +1,80 @@
+{
+  "_help": "Breweries, serving windows and pub lanes: docs/altstadt-pubs.md of this region. front = foot of the wall [x, z, x, z] from the left end to the right end, seen by somebody who stands before the house; tables, benches, barrels, board = metres along the front, metres before it. The first table is the player's. name = invented, shown by the public build; nameReal only in a private build.",
+  "breweries": [
+    {
+      "id": "brauerei-berger-strasse", "name": "Zum Knurrigen", "nameReal": "Zum Uerige",
+      "front": [-6555.35, -8209.17, -6580.15, -8202.17],
+      "look": { "awning": "#4a3226", "board": "#e9dfc6", "letters": "#8c1f1a", "reach": 1.9, "high": 3.3, "sign": 4.0, "lanterns": 6, "name": 5.4, "door": 10.0, "wall": "#4a2a1a", "frame": "#24130a" },
+      "tables": [[5.2, 2.5], [2.4, 2.7], [8.4, 2.9], [11.6, 2.4], [14.8, 2.9], [18.2, 2.5], [21.6, 2.8]],
+      "benches": [], "barrels": [[0.9, 0.95], [12.9, 0.8], [13.6, 0.8], [7.0, 4.9], [16.4, 5.1], [21.0, 4.9]], "aisle": 3.95, "crowd": [4.7, 7.6], "guests": 92, "board": [6.8, 3.3],
+      "chalk": ["Alt vom Fass", "0,25 l  1,60", "Halve Hahn", "Blootwoosch"]
+    },
+    {
+      "id": "brauerei-bolkerstrasse", "name": "Zum Riegel", "nameReal": "Zum Schlüssel",
+      "front": [-6380.5, -8331.5, -6389.3, -8330.5],
+      "look": { "awning": "#8b8780", "board": "#efe6cf", "letters": "#5a3a12", "reach": 1.7, "high": 3.2, "sign": 3.85, "lanterns": 3, "door": 4.43, "wall": "#57504a", "frame": "#241b15" },
+      "tables": [[2.0, 2.3], [4.3, 2.5], [6.6, 2.3]],
+      "benches": [], "barrels": [[0.6, 0.8], [8.3, 0.8], [2.6, 5.2]], "aisle": 3.9, "crowd": [4.7, 7.4], "guests": 48, "board": [5.4, 3.3],
+      "chalk": ["Hausbräu", "0,25 l  1,60", "Haxe m. Kraut", "Röggelchen"]
+    },
+    {
+      "id": "brauerei-ratinger-strasse", "name": "Im Dächschen", "nameReal": "Im Füchschen",
+      "front": [-6339.5, -8702.9, -6321.2, -8708.4],
+      "look": { "awning": "#5b5a57", "board": "#d9d4c7", "letters": "#7a2417", "reach": 1.5, "high": 3.4, "sign": 4.0, "lanterns": 5, "name": 11.9, "door": 12.4, "wall": "#6f675d", "frame": "#ded9cd" },
+      "tables": [[9.4, 2.2], [3.0, 2.1], [5.2, 2.2], [11.7, 2.2], [13.9, 2.1], [16.1, 2.2]],
+      "benches": [[4.2, 4.3], [14.6, 4.3]], "barrels": [[7.3, 0.8], [18.6, 0.8]], "aisle": 3.25, "crowd": [5.45, 6.2], "guests": 56, "board": [9.4, 4.4],
+      "chalk": ["Frisch gezapft", "0,25 l  1,60", "Ähzezupp", "Schweinshaxe"]
+    },
+    {
+      "id": "brauerei-wielandstrasse", "name": "Sachsenheim", "nameReal": "Frankenheim",
+      "front": [-5113.6, -8627.9, -5104.7, -8637.5],
+      "look": { "awning": "#1f3566", "board": "#e8e4d8", "letters": "#1f3566", "reach": 1.6, "high": 3.2, "sign": 3.9, "lanterns": 4, "door": 1.6, "wall": "#35261b", "frame": "#20150d" },
+      "tables": [[3.6, 2.0], [6.4, 2.1], [9.6, 2.0]],
+      "benches": [], "barrels": [[4.6, 0.7], [12.3, 0.7]], "aisle": 3.7, "crowd": [4.4, 5.8], "guests": 26, "board": [8.0, 3.0],
+      "chalk": ["Ausschank", "0,25 l  1,60", "Soleier", "Biergarten offen"]
+    }
+  ],
+  "hatches": [
+    {
+      "id": "fenster-kraeuter", "name": "Et Kämmerke", "nameReal": "Et Kabüffke",
+      "drink": "Kribbelpitter", "drinkReal": "Killepitsch",
+      "front": [-6528.4, -8213.3, -6540.0, -8213.5], "at": 8.4, "letters": "#d9b45c",
+      "no": [
+        "Zweiundvierzig Umdrehungen, Jung. Und du bist sechzehn. Rechne selbst.",
+        "Dat is Medizin. Für Große. Komm wieder, wenn der Bart nich mehr abfärbt.",
+        "Ausweis? … Dacht ich mir. Fenster zu, et zieht."
+      ]
+    },
+    {
+      "id": "fenster-kirsch", "name": "Schräge Brennerei", "nameReal": "Krumme",
+      "drink": "Schräge", "drinkReal": "Krumme",
+      "front": [-6528.4, -8213.3, -6540.0, -8213.5], "at": 4.3, "letters": "#e06a5a",
+      "no": [
+        "Is Kirsche drin, ja. Is auch Wodka drin. Also: nein.",
+        "Schmeckt wie Saft, is aber keiner. In zwei Jahren, Jung.",
+        "Netter Versuch. Kirschen gibt et aufm Markt."
+      ]
+    }
+  ],
+  "lanes": [
+    { "id": "bolkerstrasse", "line": [-6533, -8318.5, -6500, -8321.7, -6481.5, -8323.6, -6460.5, -8326.2, -6444.9, -8329.3, -6396, -8336.4], "chains": 14,
+      "pubs": [[8, 1, 0], [15, -1, 5], [24, 1, 6], [33, -1, 1], [44, 1, 2], [53, -1, 4], [63, 1, 7], [72, -1, 0], [82, 1, 5], [98, 1, 3], [112, -1, 6]] },
+    { "id": "kurze-strasse", "line": [-6545.7, -8407.9, -6500, -8413.5, -6479.5, -8416, -6455.3, -8419.7], "chains": 11,
+      "pubs": [[9, 1, 7], [17, -1, 0], [26, 1, 4], [34, -1, 6], [43, 1, 1], [52, -1, 5], [61, 1, 0], [70, -1, 2], [79, 1, 6], [8, -1, 3], [17.5, 1, 5], [25.5, -1, 1], [34.5, 1, 0], [43, -1, 7], [52, 1, 4], [61, -1, 6], [70, 1, 7]] },
+    { "id": "mertensgasse", "line": [-6445.8, -8337, -6455.3, -8419.7], "chains": 14,
+      "pubs": [[14, 1, 1], [30, -1, 7], [47, 1, 0], [64, -1, 4]] }
+  ],
+  "words": ["Kneipe", "Altstadtbar", "Tanzlokal", "Imbiss", "Cocktails", "Braustube", "Pilsstube", "Musikkeller"],
+  "talk": {
+    "greet": ["Wat willste? Et gibt vier Sachen, und drei davon sind falsch.", "Na, Jung. Alt?", "Setzen kannste dich zu Hause. Wat darf et sein?"],
+    "serve": ["Ein Alt. Bitte, danke, bitte.", "Hier. Nich kleckern.", "Lecker Dröppke. Prost."],
+    "next": ["Noch eins? Deckel aufs Glas, wenn Schluss is.", "Strich is drauf. Weiter geht et."],
+    "ignore": ["Der Köbes guckt durch dich durch und bedient den Nachbartisch.", "Keine Reaktion. Als hättest du nichts gesagt.", "Er poliert ein Glas. Sehr gründlich. Nicht deins."],
+    "koelsch": ["WAT haste gesagt?!", "Sach dat noch mal. Nee. Sach et nich noch mal.", "Kölsch?! In MEINEM Haus?!"],
+    "chase": ["Bleib stehen, du Imi!", "Ich geb dir Kölsch!", "Lauf nur! Bis zum Dom sind et vierzig Kilometer!", "Haltet den!"],
+    "grabbed": ["So. Sitz. Und jetzt überlegste, wat du bestellst.", "Dat war nur der Anfang vom Schubsen. Alt oder nix.", "Nächstes Mal schrubbste die Fässer."],
+    "lost": ["Lass dich hier nich mehr blicken! … Bis morgen.", "Puh … ich hab et am Knie, Jung. Glück gehabt.", "Die Schürze is zu eng für sowat."],
+    "guests": ["Der hat Kölsch bestellt!", "Lauf, Jung, lauf!", "Dat wird teuer!", "Hahaha! Kölsch!"]
+  },
+  "round": { "event": "laengste-theke", "start": [-6388.6, -8337.2, 0], "seconds": 900, "prize": 1000, "chalk": ["Längste Theke", "der Welt", "4 Häuser", "15 Minuten"] }
+}

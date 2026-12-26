@@ -6,10 +6,10 @@ import { prompt } from '../../../core/actions';
 import type { Events, GameEvents } from '../../../core/events';
 import type { SaveService } from '../../../core/save';
 import { isOn } from '../../../core/switches';
-import type { WorldApi } from '../../../core/types';
+import type { GroundAt, WorldApi } from '../../../core/types';
 import type { Damage } from '../../../crash/rules';
 import type { CarMoment } from '../../../player/car';
-import { G_BARRIER, G_BUILDING, G_OBJECT, G_WALL } from '../../../player/physics';
+import { G_BARRIER, G_BUILDING, G_GROUND, G_KERB, G_OBJECT, G_WALL } from '../../../player/physics';
 import type { Player } from '../../../player/player';
 import type { Prompts } from '../../../ui/prompts';
 import { kindOf } from '../../../vehicles/kinds';
@@ -18,7 +18,7 @@ import type { Street } from '..';
 import { Lane } from './lane';
 import { PLACES } from './places';
 import { StuntPlate } from './plate';
-import { enter, goesBack, JumpWatch, keyFor, placeOf, readRecords, SlideWatch, SlowMotion, STUNT, Trail, type Jump, type JumpEvent, type Place, type Records, type Step } from './rules';
+import { enter, floorUnder, goesBack, JumpWatch, keyFor, placeOf, readRecords, SlideWatch, SlowMotion, STUNT, Trail, type Jump, type JumpEvent, type Place, type Records, type Step } from './rules';
 
 interface Moment {
   car: CarMoment;
@@ -59,6 +59,7 @@ export class Stunts {
   private slides = new SlideWatch();
   private trail = new Trail<Moment>();
   private slow: SlowMotion;
+  private floorAt: GroundAt;
   private plate: StuntPlate;
   private lane: Lane;
   private records: Records = {};
@@ -83,6 +84,7 @@ export class Stunts {
   constructor(private c: StuntsContext) {
     const { events, player } = c;
     this.slow = new SlowMotion(!this.calm);
+    this.floorAt = floorUnder((x, y, z) => player.physics.castRay(x, y, z, 0, -1, 0, 500, G_GROUND | G_BUILDING | G_KERB), c.world.standAt);
     this.plate = new StuntPlate(c.root, c.prompts, events);
     this.lane = new Lane(c.scene, c.world.standAt);
     if (!this.calm) player.shot = (camera, car) => this.shoot(camera, car);
@@ -101,7 +103,7 @@ export class Stunts {
 
   /** After every physics step. */
   step(dt: number): void {
-    const { player, world, street } = this.c;
+    const { player, street } = this.c;
     const mine = player.mode === 'car' ? player.cars()[0] : null;
     const group = mine && kindOf(mine.kind).group;
     const racing = street.racing;
@@ -131,7 +133,7 @@ export class Stunts {
       this.hit = false;
     }
     this.trail.step(dt, () => (wheels >= 3 && !player.frozen ? { car: car.moment(), damage: car.damage, race: street.keep() } : null));
-    const e = this.jumps.step(dt, s, world.standAt);
+    const e = this.jumps.step(dt, s, this.floorAt);
     if (e) this.tell(e, s);
     // an arcade racer: a jump is lost by the driver's line, not because the nose drops in the air
     if (this.jumps.phase === 'jump' && group !== 'cycle' && group !== 'motorbike') car.square(this.jumps.square, dt);

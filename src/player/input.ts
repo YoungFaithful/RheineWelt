@@ -71,6 +71,10 @@ export const ACTIONS: Record<ActionName, Binding> = {
   tabNext: { keys: [] },
   lookLeft: { keys: ['Comma'], in: ['world'] }, // from the driver's seat, held
   lookRight: { keys: ['Period'], in: ['world'] },
+  rimLeft: { keys: ['KeyD'], in: ['arcade'] }, // drums and firing desk of the Japan day
+  drumLeft: { keys: ['KeyF'], in: ['arcade'] },
+  drumRight: { keys: ['KeyJ'], in: ['arcade'] },
+  rimRight: { keys: ['KeyK'], in: ['arcade'] },
 };
 
 const NAMES = Object.keys(ACTIONS) as ActionName[];
@@ -238,6 +242,11 @@ export class Input {
     const k = this.keyboard();
     const throttle = v?.forward ?? (k.forward || f.throttle);
     return { throttle, brake: Math.max(0, -throttle), steer: 0 - (v?.right ?? (k.right || f.steer)), handbrake: v?.handbrake ?? (k.handbrake || f.handbrake) };
+  }
+
+  /** On a bicycle with the pad: how far the left stick is pushed ahead, −1 .. 1; null while keys are used. */
+  weight(): number | null {
+    return this.device === 'pad' && this.padContext() === 'cycle' ? 0 - this.frame.move.y : null;
   }
 
   controls(): Controls {

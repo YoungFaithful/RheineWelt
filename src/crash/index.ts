@@ -93,6 +93,14 @@ const axesOf = (p: { x: number; z: number; heading: number; hw: number; hl: numb
   const [dx, dz, s, c] = [at.x - p.x, at.z - p.z, Math.sin(p.heading), Math.cos(p.heading)];
   return { at: { x: dx * c - dz * s, z: dx * s + dz * c }, way: { x: way.x * c - way.z * s, z: way.x * s + way.z * c }, half: { x: p.hw, z: p.hl } };
 };
+/** A wheel that runs on its rim because the tyre is flat: where it touches the road. */
+function rolling(car: Car): { at: { x: number; y: number; z: number }; way: { x: number; z: number }; speed: number } | null {
+  const speed = car.speed();
+  const wheel = speed > 4 ? car.damage?.flat?.find((i) => car.vehicle.wheelIsInContact(i)) : undefined;
+  const at = wheel === undefined ? null : car.vehicle.wheelContactPoint(wheel);
+  const v = car.body.linvel();
+  return at && { at, way: { x: v.x * 0.6, z: v.z * 0.6 }, speed };
+}
 const GREY = new THREE.Color(0.35, 0.36, 0.38);
 
 /** Vehicles whose engine can die: neither pedals nor oars, and nobody is left out on the water. */
@@ -309,9 +317,11 @@ export function createCrash(c: { scene: THREE.Scene; camera: THREE.PerspectiveCa
       if (rubbing && (rubbing.left -= dt) < -dt) rubbing = null;
       const driven = player.mode === 'car' ? player.car : null;
       if (rubbing && driven) burst?.scrape(dt, rubbing.at, rubbing.way, driven.body.linvel(), rubbing.speed, rubbing.what, driven.position().y - driven.rideHeight);
+      const rim = driven && rubbing === null ? rolling(driven) : null;
+      if (rim) burst?.scrape(dt, rim.at, { x: 0, z: 0 }, rim.way, rim.speed * 0.45, 'rail', rim.at.y);
       burst?.update(dt);
       leaning?.update(dt);
-      noise?.update(dt, driven ? rubbing : null);
+      noise?.update(dt, driven ? (rubbing ?? (rim && { what: 'fence', speed: rim.speed * 0.4 })) : null);
       const at = player.getPosition();
       pushed?.update(dt, at);
       dents.update();

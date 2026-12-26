@@ -123,6 +123,26 @@ describe('a mild winter on the lower Rhine', () => {
   it('leaves the roads wet more often than dry', () => expect(wet / all).toBeGreaterThan(0.52));
 });
 
+describe('puddles that grow (switch `puddlesGrow`)', () => {
+  const after = (s: WeatherSim, seconds: number): number => {
+    for (let i = 0; i < seconds * 2; i++) s.step(0.5);
+    return s.now.puddles;
+  };
+  it('rise over minutes of rain and shrink slowly afterwards', () => {
+    const s = settled('overcast');
+    s.grows = true;
+    s.set('rain');
+    const [three, six, twelve] = [after(s, 180), after(s, 180), after(s, 360)];
+    expect(three).toBeGreaterThan(0.1);
+    expect(three).toBeLessThan(0.45);
+    expect(six).toBeGreaterThan(three + 0.2);
+    expect(twelve).toBe(1);
+    s.set('overcast');
+    expect(after(s, 300)).toBeGreaterThan(0.5);
+    expect(after(s, 1500)).toBe(0);
+  });
+});
+
 describe('change of weather', () => {
   it('goes wind, cloud, light, drops, wet ground, puddles', () => {
     const s = settled('clear');

@@ -26,7 +26,7 @@ test('covered at the start, uncovered by driving, kept', async ({ page }) => {
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(String(e)));
   await page.routeWebSocket(/.*/, () => {});
-  await page.goto('/?on=street,mapFog&off=traffic');
+  await page.goto('/?start=schloss&on=street,mapFog&off=traffic');
   await ready(page);
   await page.evaluate(() => (window as any).__game.start(true));
   await page.waitForTimeout(3000);

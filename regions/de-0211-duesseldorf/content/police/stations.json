@@ -1,0 +1,8 @@
+[
+  {"id": "wersten", "name": "Polizeiwache Wersten", "x": -3806.8, "z": -4940.5, "facing": 251},
+  {"id": "oberbilk", "name": "Polizeiwache Oberbilk", "x": -4506.8, "z": -7183.6, "facing": 21},
+  {"id": "mitte", "name": "Polizeiinspektion Mitte", "x": -6238.3, "z": -8705.3, "facing": 3},
+  {"id": "oberkassel", "name": "Polizeiwache Oberkassel", "x": -7844, "z": -8930.1, "facing": 1},
+  {"id": "eller", "name": "Polizei Eller", "x": -1525.6, "z": -5187.2, "facing": 140},
+  {"id": "gerresheim", "name": "Polizei Gerresheim", "x": -1065.9, "z": -9423, "facing": 115}
+]

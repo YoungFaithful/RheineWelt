@@ -2,9 +2,10 @@
 // project's site: the list lies on the river, the page is a light card beside it, buttons are round-ended, and only
 // the highlight is orange. Nothing leans here; that is kept for driving. Only transform and opacity are animated.
 import { ACCENT, ALARM, FONT, HEADING, INK, LABEL, LAND, LOSS, LOSS_ON_SHEET, QUIET, RIVER, SHEET, WARN, ink, land } from './look';
+import { dataUrl } from '../core/base';
 
 /** The two menus; ALL: with the pages that lie over them. */
-const BRAND = 'brand/logo.svg'; // relative to the page, as all files under public/
+const BRAND = dataUrl('/brand/logo.svg');
 const M = '#ui :is(#start, #pause)';
 const ALL = '#ui :is(#start, #pause, #controls, #remap)';
 /** The bank of the river: the right edge of the list, stretched to the height of the window. */

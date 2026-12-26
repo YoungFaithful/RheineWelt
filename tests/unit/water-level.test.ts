@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from 'vitest';
 import type { WaterShape } from '../../src/core/types';
-import { BEYOND, forgetLevels, streamCuts, waterLevels, waterSheet } from '../../src/water/level';
+import { BEYOND, forgetLevels, streamCuts, waterLevels, waterSheet } from '../../src/water/flat-water';
 
 const TILE = { x0: 0, z0: 0, size: 100, samples: 51 };
 /** A channel along z round x = 50: falls to the south by 1 cm per metre, its bed uneven, one bank higher than the other. */
