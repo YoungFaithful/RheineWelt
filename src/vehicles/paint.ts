@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { isOn } from '../core/switches';
 import { cutLamps } from './file-lamps';
+import { GRIME, grimeShader } from './grime';
 import { isPlain } from './palette';
 import { shadeFile } from './shade';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -212,6 +213,7 @@ function paintHook(this: THREE.Material, s: Shader): void {
       material.specularF90 *= 1.0 - 0.85 * deepDark; // along the flank a low sun would lay a brown haze over it; the lacquer above mirrors enough
       if ( ! gl_FrontFacing ) { material.clearcoat = 0.0; material.roughness = 0.9; }\n#endif`);
   if (DUSTY) dust(s, num(this, 'dirt', DUST));
+  if (GRIME) grimeShader(s, false);
 }
 
 /** Clear-coated body paint. */
@@ -244,6 +246,10 @@ function layers(m: CarPaint): void {
 
 const shineHook = function (this: THREE.Material, s: Shader): void {
   reflectStreet(s, num(this, 'shine', 1));
+  if (GRIME) {
+    ownPlace(s);
+    grimeShader(s, true);
+  }
 };
 /** Makes a paint the cheap one, a single shiny layer: for traffic, of which many cars are in the picture. The few near ones (`near`) keep the player's. */
 export function forTraffic(m: THREE.Material, near = false): boolean {

@@ -17,6 +17,8 @@ import { river } from '../../water/river-map';
 import type { Vec3, WorldApi } from '../../core/types';
 import type { FollowCamera } from '../../player/camera';
 import type { CarProfile } from '../../player/profiles';
+import { showGrime } from '../../vehicles/grime';
+import { GrimeState } from '../../vehicles/grime/state';
 import type { Look, LookParts, Quality } from '../look';
 import { SURFACE_CLASSES, detailTexture, type SurfaceClass } from '../surfaces';
 import { vegetationUniforms } from '../vegetation/foliage';
@@ -184,6 +186,8 @@ const gripTable = (v: WeatherValues): Record<SurfaceClass, number> =>
 class LiveWeather implements Weather {
   readonly enabled = true;
   private sim = new WeatherSim();
+  /** What this weather leaves on the vehicles (switch `vehicleGrime`). */
+  private grime = new GrimeState();
   private cast: Forecast;
   /** Hours since midnight of the first day. */
   private hours = FIRST_HOUR;
@@ -343,6 +347,8 @@ class LiveWeather implements Weather {
     }
     this.arrived = false;
     for (let left = dt; left > 0; left -= 0.5) this.sim.step(Math.min(0.5, left));
+    this.grime.step(dt, this.sim.now);
+    showGrime(this.grime.now);
   }
 
   // ---------------------------------------------------------------- what others read
@@ -425,16 +431,17 @@ class LiveWeather implements Weather {
     this.sinceSave += dt;
     if (this.sinceSave > SAVE_EVERY) {
       this.sinceSave = 0;
-      this.o.save?.set('weather', { seed: this.cast.seed, hours: this.hours, byHand: this.byHand, sim: this.sim.save() });
+      this.o.save?.set('weather', { seed: this.cast.seed, hours: this.hours, byHand: this.byHand, sim: this.sim.save(), grime: this.grime.now });
     }
   }
 
   private load(): void {
-    const d = this.o.save?.get('weather') as { seed?: number; hours?: number; byHand?: boolean; sim?: unknown } | null | undefined;
+    const d = this.o.save?.get('weather') as { seed?: number; hours?: number; byHand?: boolean; sim?: unknown; grime?: unknown } | null | undefined;
     if (!d || typeof d.seed !== 'number' || typeof d.hours !== 'number' || !Number.isFinite(d.hours) || !this.sim.load(d.sim)) return;
     this.cast = this.draws(d.seed);
     this.hours = Math.max(0, d.hours);
     this.byHand = d.byHand === true;
+    this.grime.load(d.grime);
     this.jump = true;
   }
 
@@ -596,7 +603,7 @@ class LiveWeather implements Weather {
 
   debugState(): object {
     return {
-      ...this.getWeather(), flash: this.sim.flash, thunders: this.thunders.length,
+      ...this.getWeather(), grime: { ...this.grime.now }, flash: this.sim.flash, thunders: this.thunders.length,
       shelter: this.shelter.stats, hollowsMs: this.hollows?.ms ?? 0, bakes: this.light.bakes, lens: this.toRoof, today: dateOf(this.start, Math.floor(this.hours / 24)),
     };
   }

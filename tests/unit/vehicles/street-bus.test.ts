@@ -25,7 +25,7 @@ describe('buses in the street', () => {
     const camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 2000);
     const drawn = (away: number): number => {
       const p = Object.assign(part('bus'), { x: 0, y: 0, z: -away, heading: 0 });
-      view.update([{ parts: [p], braking: false, display: '730' }], camera);
+      view.update([{ id: 1, parts: [p], braking: false, display: '730' }], camera);
       return view.group.children.reduce((n, o) => n + (o.visible ? ((o as THREE.InstancedMesh).geometry.getAttribute('position').count / 3) * (o as THREE.InstancedMesh).count : 0), 0);
     };
     // the full shape is built over several pictures; until then the simple one stands there

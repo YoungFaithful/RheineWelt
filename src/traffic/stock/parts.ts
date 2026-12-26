@@ -33,6 +33,7 @@ export const part = (id: PartId, back = false, shown = true): Part => ({ id, bac
 
 /** What `StockView` needs of a vehicle. */
 export interface Stock {
+  readonly id: number;
   readonly parts: readonly Part[];
   readonly braking: boolean;
   /** What its display says. */

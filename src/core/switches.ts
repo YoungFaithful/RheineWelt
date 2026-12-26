@@ -224,6 +224,8 @@ const DEFAULTS = {
   carGlass: PLAYER,
   /** A film of road dust on the paint, thick below and behind the wheels; among the traffic every car has its own share (src/vehicles/paint.ts). Off: it greys dark paint. */
   carDirt: false,
+  /** Buses and trams get dirty with the weather: spray from wet roads, dried mud and drip lines, dust; each its own share (src/vehicles/grime/); needs `weather`. */
+  vehicleGrime: PLAYER,
   /** The near cars of the traffic have the player's clear coat (src/traffic/view.ts). Off until its frame time is measured. */
   trafficCoat: false,
   /** Real jumps: a moment of slow motion, a side view, a plate with distance, air time and height, the best one per place, ten marked
