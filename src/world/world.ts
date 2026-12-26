@@ -375,7 +375,7 @@ export class World implements WorldApi {
       this.stats.groundTriangles += (manifest.samples - 1) ** 2 * 2;
       if (streets && f.road) {
         const shore = shoreGeometry((f.data?.water ?? []).filter((w) => !w.modelled), this.groundAt, { x0: f.t.x0, z0: f.t.z0, size: manifest.tileSize });
-        await streets.loadTile({ id: f.t.id, x0: f.t.x0, z0: f.t.z0, size: manifest.tileSize, photo: f.photo, ground, hide: f.road.hide }, shore ? [{ geometry: shore, kind: 'path_gravel_edge' }] : [], bridges?.edit(f.t.id) ?? null);
+        await streets.loadTile({ id: f.t.id, x0: f.t.x0, z0: f.t.z0, size: manifest.tileSize, photo: f.photo, ground, hide: f.road.hide }, shore ? [{ geometry: shore, kind: 'path_gravel_edge' }] : [], bridges?.edit(f.t.id) ?? null, this.groundAt);
         progress(manifest.roads!.bytes / manifest.roads!.tiles.length, 'Straßen');
       }
       // in pieces, so that ground outside the picture is not drawn (after the streets cut their part out)

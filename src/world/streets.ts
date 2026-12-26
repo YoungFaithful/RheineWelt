@@ -10,12 +10,14 @@
 //
 // Light and shadows come from look.ts. Physics gets `collision.bin` through World.
 import * as THREE from 'three';
+import { isOn } from '../core/switches';
 import { settleStreets, type BridgeEdit } from './bridges';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { WaterShape } from '../core/types';
 import { LAYER_DETAIL } from './look';
 import { pushTo } from './lines';
 import { geometryOf, still } from './meshes';
+import { seams } from './seams';
 import { breathe } from './tiles/pace';
 import { DELIGHT_FN, SURFACE_LOOK, detailTexture, loadStack, type GroundKit, type SurfaceClass } from './surfaces';
 
@@ -471,8 +473,8 @@ export class Streets {
       parts[part].length ? [partMesh(part, order, parts[part], makeMaterial(part, t.photo, rect, this.kit, this.marks, ALWAYS), `structure ${part} ${t.id}`)] : []);
   }
 
-  /** `edit`: what bridges change in this tile's streets (dropped triangles, corners lowered with the ground). */
-  async loadTile(t: StreetTileInput, extra: { geometry: THREE.BufferGeometry; kind: string }[] = [], edit: BridgeEdit | null = null): Promise<void> {
+  /** `heightAt`: the open ground, for the seams beside the paving. `edit`: what bridges change in this tile's streets (dropped triangles, corners lowered with the ground). */
+  async loadTile(t: StreetTileInput, extra: { geometry: THREE.BufferGeometry; kind: string }[] = [], edit: BridgeEdit | null = null, heightAt: ((x: number, z: number) => number | null) | null = null): Promise<void> {
     const leaveOut = edit?.hideRoads ?? [];
     const dir = `${this.base}/${t.id}`;
     const [roads, marks] = await Promise.all([this.loader.loadAsync(`${dir}/roads.glb`), this.loader.loadAsync(`${dir}/markings.glb`)]);
@@ -502,6 +504,10 @@ export class Streets {
         if (edit) settleStreets(o.geometry, edit.settle);
         sort(o.geometry, String(o.userData.kind));
       }
+    }
+    if (heightAt && isOn('cleanGround')) {
+      const surfaces = (roads.scene.children as THREE.Mesh[]).map((o) => ({ geometry: o.geometry, kind: String(o.userData.kind) }));
+      extra = [...extra, ...(await seams(surfaces, heightAt, t))];
     }
     for (const e of extra) sort(e.geometry, e.kind);
     await breathe();
