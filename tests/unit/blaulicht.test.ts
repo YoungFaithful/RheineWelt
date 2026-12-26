@@ -32,6 +32,29 @@ describe('deeds and witnesses', () => {
     expect(['house', 'wall', 'lamp', 'car', 'tree'].every((what) => hitSomething({ band: 'crash', what }))).toBe(true);
     expect(hitSomething({ band: 'bump', what: 'car' })).toBe(false);
   });
+  it('running into somebody: three stars at once, four before a patrol; a dented car brings none yet', () => {
+    const victim: Witness = { kind: 'passerby', id: 'betroffen', x: 0, z: 0 };
+    const [a, b, c] = [new Pursuit(), new Pursuit(), new Pursuit()];
+    a.deed('mensch', nobody, victim);
+    expect([a.phase, a.stage]).toEqual(['jagd', 3]);
+    b.deed('mensch', nobody, cop);
+    expect([b.phase, b.stage]).toEqual(['jagd', 4]);
+    c.deed('blech', nobody, victim);
+    expect(c.hud().stage).toBe(1);
+  });
+  it('running into somebody while they are after him: two more stars, five at most; another dent unseen adds none', () => {
+    const victim: Witness = { kind: 'passerby', id: 'betroffen', x: 0, z: 0 };
+    const p = chased(3);
+    p.deed('blech', nobody, victim);
+    expect(p.stage).toBe(3);
+    p.deed('mensch', nobody, victim);
+    expect(p.stage).toBe(5);
+    p.deed('mensch', nobody, victim);
+    expect(p.stage).toBe(5);
+    const q = new Pursuit(3); // an arranged chase keeps its own limit
+    q.deed('mensch', nobody, cop);
+    expect(q.stage).toBe(3);
+  });
   it('nobody saw it: nothing happens', () => {
     const p = new Pursuit();
     expect(p.deed('fahrzeugklau', nobody, null)).toBe(false);

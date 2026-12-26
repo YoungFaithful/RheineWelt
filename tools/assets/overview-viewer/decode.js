@@ -1,4 +1,4 @@
-// Reference reader for the overview tier. Plain JavaScript, no imports; formats in FORMAT.md.
+// Reference reader for the overview tier. Plain JavaScript, no imports; formats in tools/bake/full_area/overview_format.md.
 // Every function returns plain arrays in WORLD metres, ready for a three.js BufferGeometry.
 
 /** Splits one {tile}.bin. x0, z0: the tile's corner from manifest.json. */

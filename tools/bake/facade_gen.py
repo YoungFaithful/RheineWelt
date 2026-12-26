@@ -11,7 +11,7 @@ Writes per 500 m game tile, into --out/{tile id}/:
   instances.bin  windows, doors, balconies, gutters, chimneys ... (32 bytes each)
   index.json     chunks, counts, ranges into instances.bin
 and once, into --out/kit/: kit.glb (the instanced parts, facade_kit.py) and kit.json.
-Formats and rules: docs/research/assets/buildings/README.md.
+How the game uses them: docs/contracts/world.md, "Detailed houses".
 
     uv run tools/bake/facade_gen.py --raw data/raw --out $GAME_DATA/buildings-detail
 """
@@ -1411,8 +1411,7 @@ class Facade:
 
     # OBSERVED FACADES ------------------------------------------------------------------------
     def observation(self):
-        """What a photograph showed on this wall (tools/observe/README in docs/research/facade-observation),
-        or None. Hand-written `walls` in facade_overrides.json win; `"observed": false` there switches it off."""
+        """What a photograph showed on this wall, or None. Hand-written `walls` in facade_overrides.json win; `"observed": false` there switches it off."""
         b, i = self.b, str(self.b.facades.index(self))
         hand = b.over.get("walls", {}).get(i)
         o = hand or (self.gen.observed.get(b.id, {}).get("walls", {}).get(i) if b.over.get("observed", True) else None)

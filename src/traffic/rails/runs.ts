@@ -211,7 +211,7 @@ export class RailRuns {
   /** Takes a train out of the simulation where it is no longer needed; true = the run is over. */
   private leaves(r: Run, env: Surroundings): boolean {
     const train = r.train!;
-    if (train.hand) return false; // the player's
+    if (train.hand || train.carries) return false; // the player's
     const away = train.away(env.x, env.z);
     if (away > LEAVE || !this.touches(train)) {
       this.drop(r);

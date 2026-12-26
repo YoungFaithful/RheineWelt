@@ -47,6 +47,8 @@ export interface RaceDef {
   prize: number;
   /** Drift: points for the medals. */
   drift?: { bronze: number; silver: number; gold: number };
+  /** Carries a ★ (one of the region's featured streets, or a solo showpiece): first in lists. */
+  star?: boolean;
   /** The race a new game's arrows lead to. */
   first?: boolean;
   /** The level it is driven at (levels.ts); left out = its own. */
@@ -100,8 +102,14 @@ export interface Board {
 }
 
 const GATE_EVERY = 280;
-/** Off the line by more than this nobody passes a gate. */
+/** Farther than this beside a gate nobody passes it. */
 const NEAR = 22;
+/** Metres: so far one has to have been from a gate before it can be passed (on a short lap the next one stands where the last one stood). */
+const AWAY = 25;
+/** Metres: a longer step was no driving but a putting back. */
+const JUMP = 30;
+/** Metres of the course behind a gate on which somebody is told that he left it out. */
+const MISSED = { from: 15, to: 400 };
 const SHARES = [1, 0.5, 0.25];
 const OFF_LIMIT = 12; // seconds without a vehicle
 export const DUEL = { start: 5000, near: 12, far: 110, perSecond: 140, lead: 8, lost: 10, lostGap: 170 } as const;
@@ -139,6 +147,11 @@ export class Race {
   private ahead = 0;
   private lost = 0;
   private walking = 0;
+  /** He drives on behind a gate that he has not passed: it has to be driven back to. */
+  missed = false;
+  /** Where he was a step ago, and whether he has been away from the next gate. */
+  private was: { x: number; z: number } | null = null;
+  private armed = false;
   /** Duel: the first run is through; the session puts both back to the start and calls `secondLeg`. */
   legOver = false;
   /** Something for the screen that happened in the last step: a gate, a trap, a series banked. */
@@ -217,14 +230,12 @@ export class Race {
 
     // ---- the player on the line
     const at = line.project(me.x, me.z, this.s);
-    if (at.off < 60) this.s = Math.max(this.s - 4, at.s);
+    // … but on the course nobody comes farther than the gate he still has to pass
+    if (at.off < 60) this.s = Math.min(Math.max(this.s - 4, at.s), (this.gates[this.next] ?? Infinity) + 6);
     this.top = Math.max(this.top, kmh(me.speed));
     this.walking = me.riding ? 0 : this.walking + dt;
     if (this.walking > OFF_LIMIT) return this.end({ place: null, won: false, share: 0, score: 0, text: 'Zu Fuß gewinnt man kein Rennen.' });
-    while (this.next < this.gates.length && this.s >= this.gates[this.next]! - 2 && at.off < this.reach()) {
-      this.passed(me);
-      this.next++;
-    }
+    this.gateStep(me);
 
     switch (def.type) {
       case 'drift':
@@ -244,7 +255,51 @@ export class Race {
     return this.next >= this.gates.length ? this.finish() : null;
   }
 
-  /** How far off the line the next gate still counts: on the motorway anywhere on the carriageway and its hard shoulder, not on the other one. */
+  /** The gates count in their order only, and only when driven through, from either side: whoever cuts the course has to come back to the one he left out. */
+  private gateStep(me: Me): void {
+    const { was } = this;
+    this.was = { x: me.x, z: me.z };
+    const g = this.gate();
+    if (!g) return;
+    const s = this.gates[this.next]!;
+    const { ux, uz } = this.line.at(s);
+    const along = (p: { x: number; z: number }): number => (p.x - g.x) * ux + (p.z - g.z) * uz;
+    const beside = (p: { x: number; z: number }): number => (p.x - g.x) * -uz + (p.z - g.z) * ux;
+    this.armed ||= Math.hypot(me.x - g.x, me.z - g.z) > AWAY;
+    const [now, side, reach] = [along(me), beside(me), this.reach()];
+    const step = was ? Math.hypot(me.x - was.x, me.z - was.z) : Infinity;
+    let through = Math.abs(side) < reach && now >= -2 && now < 4;
+    if (!through && was && step < JUMP && along(was) * now < 0) {
+      const t = along(was) / (along(was) - now);
+      through = Math.abs(beside(was) + (side - beside(was)) * t) < reach;
+    }
+    if (through && this.armed) {
+      this.passed(me);
+      this.next++;
+      this.missed = false;
+      if (Math.abs(this.s - s) > JUMP) this.s = s; // he came by another way
+      const then = this.gate();
+      this.armed = !then || Math.hypot(me.x - then.x, me.z - then.z) > AWAY;
+    } else if (was && step < JUMP && !this.missed && me.speed > 5) {
+      // on the course behind the gate, and driving on along it (not towards the gate on a road the course comes back on)
+      const on = this.line.project(me.x, me.z, s, 0, MISSED.to);
+      const way = this.line.at(on.s);
+      this.missed = on.off < reach && on.s > s + MISSED.from && (me.x - was.x) * way.ux + (me.z - was.z) * way.uz > 0.7 * step;
+    }
+  }
+
+  /** The course from the next gate on, gate by gate: what the small map shows beyond the way there. */
+  legs(count: number): { x: number; z: number }[][] {
+    const out: { x: number; z: number }[][] = [];
+    for (let i = this.next; i < this.next + count && i + 1 < this.gates.length; i++) {
+      const [from, to] = [this.gates[i]!, this.gates[i + 1]!];
+      const n = Math.max(1, Math.ceil((to - from) / 12));
+      out.push(Array.from({ length: n + 1 }, (_, k) => (({ x, z }) => ({ x, z }))(this.line.at(from + ((to - from) * k) / n))));
+    }
+    return out;
+  }
+
+  /** How far beside the next gate it still counts: on the motorway anywhere on the carriageway and its hard shoulder, not on the other one. */
   private reach(): number {
     const wide = this.def.motorway?.gates[this.next];
     return wide ? wide.half + 5 : NEAR;
@@ -347,6 +402,8 @@ export class Race {
     this.s = 0;
     this.next = 0;
     this.ahead = this.lost = 0;
+    this.missed = this.armed = false;
+    this.was = null;
   }
 
   // ---------------------------------------------------------------- the end
@@ -426,6 +483,6 @@ export class Race {
       default:
         bars.push({ id: 'time', label: 'Zeit', value: 0, text: clock(this.time) });
     }
-    return { place, bars, note: this.flash ?? note };
+    return { place, bars, note: this.flash ?? (this.missed ? 'Punkt ausgelassen! Umdrehen, die Pfeile führen zurück.' : note) };
   }
 }

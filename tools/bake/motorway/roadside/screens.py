@@ -90,6 +90,18 @@ def build(R):
     metres = {"mapped": 0.0, "generated": 0.0}
 
     def put(q, base, h, look, sort, glass=False, solid=True, tapers=(True, True)):
+        """A wall, open wherever it would stand in a road: also in one that runs under this one."""
+        hit = np.zeros(len(q) - 1, bool)
+        for f in np.linspace(0, 1, 9):
+            y = base[:-1] * (1 - f) + base[1:] * f
+            hit |= W.taken(q[:-1] * (1 - f) + q[1:] * f, y - 0.9, y + h + 0.5)
+        if hit.any():
+            R.notes.append(f"noise wall open over {float(np.hypot(*np.diff(q, axis=0).T)[hit].sum()):.0f} m for a road at {q[int(hit.argmax())].round().astype(int).tolist()}")
+        for u, v in ra.runs_of(~hit):
+            if v - u > 2:
+                stand(q[u:v + 1], base[u:v + 1], h, look, sort, glass, solid, (tapers[0] or u > 0, tapers[1] or v < len(hit)))
+
+    def stand(q, base, h, look, sort, glass, solid, tapers):
         near = fast[int(tree.nearest(shapely.Point(*q[len(q) // 2])))]
         face_to = shapely.get_coordinates(shapely.line_interpolate_point(near.geom, shapely.line_locate_point(near.geom, shapely.points((q[:-1] + q[1:]) / 2))))
         inside = np.array([W.square(p) is not None for p in q])

@@ -33,5 +33,5 @@ export function soundOf(k: VehicleKind, c: Car): VehicleSound {
     }
   }
   else if (c instanceof Plane && loop) loops.push({ id: loop, gain: c.prop * (0.45 + 0.55 * c.lever), rate: c.prop * (0.6 + 0.5 * c.lever + 0.1 * share(speed / 60)) });
-  return { engine: engine ?? null, pitch: pitch ?? 1, whistle, horn: horn ?? 'horn_mid', loops, rolls: k.group !== 'boat' && k.group !== 'air' };
+  return { engine: engine ?? null, pitch: pitch ?? 1, whistle, horn: horn ?? 'horn_twin', loops, rolls: k.group !== 'boat' && k.group !== 'air' };
 }

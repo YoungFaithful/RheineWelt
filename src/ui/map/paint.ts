@@ -1,4 +1,4 @@
-// The ground of both maps: dark land, water, green, blocks, streets as light bands. Painted from
+// The ground of both maps: dark land in the tone of ../look.ts, water, green, blocks, streets as light bands. Painted from
 // `MapData` into off-screen pictures, never per frame. Features are sorted into squares of 500 m,
 // so that painting a part of a large area touches only that part.
 import type { Bounds } from '../../core/types';
@@ -7,14 +7,14 @@ import type { AreaLook, MapData, Tier } from './data';
 const CELL = 500;
 /** Metres a house may reach out of its square. */
 const LONGEST = 250;
-const LAND = '#232a34';
-const HATCH_LAND = '#161b22';
-const HATCH_LINE = '#262e39';
+const LAND = '#1b2f35';
+const HATCH_LAND = '#0f2025';
+const HATCH_LINE = '#1d343a';
 const WATER = '#2c78b8';
-const AREA: Record<AreaLook, string> = { built: '#272f3a', park: '#2c4638', grass: '#33513f', forest: '#263f33', paved: '#39424e', sport: '#3b5446' };
-const BLOCK = '#141920';
-const BLOCK_EDGE = '#323c49';
-const RAIL = '#0e1217';
+const AREA: Record<AreaLook, string> = { built: '#20363c', park: '#3a6549', grass: '#437350', forest: '#2f5941', paved: '#31484e', sport: '#4c7859' };
+const BLOCK = '#0f1d21';
+const BLOCK_EDGE = '#2a4147';
+const RAIL = '#0b1417';
 const RAIL_TIES = '#8792a0';
 
 interface Band {

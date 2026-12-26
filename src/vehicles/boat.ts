@@ -15,6 +15,7 @@ const STROKE = { calm: 2.3, hard: 1.65, pull: 0.45 };
 const UNEVEN = 0.08;
 
 export class Boat extends Car {
+  protected override unhooks = false;
   traits: BoatTraits = { oars: true };
   water: Water = new Water([]);
   /** 0..1 through the stroke; below STROKE.pull the blades are in the water. */

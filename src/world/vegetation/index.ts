@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import type { GroundAt } from '../../core/types';
 import { paintedAt } from '../dressing/gardens/ground';
-import { winter } from '../season';
+import { DECIDUOUS, winter } from '../season';
 import { bareSpecies } from './bare';
 import { loadManifest, loadSpecies, vegetationUniforms, type Species } from './foliage';
 import { Forest, LEVELS, type Atlas, type TreePlacement } from './forest';
@@ -40,7 +40,8 @@ export async function loadVegetation(base = VEGETATION_BASE): Promise<Vegetation
     const atlas = async (bare: boolean): Promise<Atlas> => {
       const file = (f: string): string => (bare ? f.replace('impostors', 'impostors_bare') : f);
       const [color, normal] = await Promise.all([texture(file(manifest.impostors.color), true), texture(file(manifest.impostors.normal), false)]);
-      return { color, normal, views: manifest.impostors.views, rows: manifest.impostors.rows };
+      const evergreen = Object.entries(manifest.species).flatMap(([id, s]) => (DECIDUOUS.has(id) ? [] : s.variants.map((v) => v.impostor?.row ?? -1))).reduce((bits, row) => (row < 0 ? bits : bits | (1 << row)), 0);
+      return { color, normal, views: manifest.impostors.views, rows: manifest.impostors.rows, evergreen };
     };
     const [first, ...species] = await Promise.all([atlas(winter.value > 0), ...Object.keys(manifest.species).map((id) => loadSpecies(base, id, manifest))]);
     const looks = new Map<boolean, { species: Map<string, Species>; atlas: Atlas }>();

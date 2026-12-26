@@ -2,7 +2,7 @@
 # requires-python = ">=3.12,<3.13"
 # dependencies = ["numpy", "scipy", "scikit-image", "rasterio", "shapely>=2", "lxml"]
 # ///
-"""Trees and shrubs -> trees.json per game tile (format: docs/research/layers/README.md).
+"""Trees and shrubs -> trees.json per game tile (bake.py packs it into trees.bin and shrubs.bin: docs/contracts/world.md).
 
     uv run tools/bake/trees.py --tiles 351_5669        (after osm_layer.py)
 

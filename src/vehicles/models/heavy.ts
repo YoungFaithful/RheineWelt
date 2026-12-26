@@ -57,7 +57,7 @@ function cab(s: Sketch, c: Cab): THREE.Group | null {
   return null;
 }
 
-const CLOTH = roomLight(new THREE.MeshStandardMaterial({ color: 0x3d4a5c, roughness: 0.9 }));
+const CLOTH = roomLight(new THREE.MeshStandardMaterial({ color: 0x3d4a5c, roughness: 0.9 }), 'weave');
 
 /** The cabin of the cars at the measures of a lorry, and what only a lorry has: a shelf over the screen, a lined back wall with a net of straps, grips to climb in. */
 function furnish(s: Sketch, c: Cab, sill: number): THREE.Group {

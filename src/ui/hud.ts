@@ -39,8 +39,10 @@ export function createHud(events: Events, prompts: Prompts): HTMLElement {
   };
   prompts.follow(drawOptions);
   events.on('dialogue.hide', () => show(dialogue, false));
+  let driving = false;
   events.on('toast', (t) => {
-    const el = h('div', { class: 'panel toast' });
+    if (t.onFoot && driving) return;
+    const el = h('div', { class: t.onFoot ? 'panel toast on-foot' : 'panel toast' });
     prompts.write(el, t.text, t.context ?? 'foot');
     el.style.setProperty('--stay', `${t.seconds ?? 4}s`); // slides out just before it goes
     toasts.append(el);
@@ -55,5 +57,10 @@ export function createHud(events: Events, prompts: Prompts): HTMLElement {
   events.on('arcade.gauge', ({ gauge }) => hud.classList.toggle('with-dial', gauge !== null));
   events.on('arcade.close', () => hud.classList.remove('arcade', 'in-world'));
   events.on('hud.quiet', ({ on }) => hud.classList.toggle('quiet', on));
+  events.on('vehicle.gauge', ({ gauge }) => {
+    hud.classList.toggle('from-seat', !!gauge?.dash); // the dashboard in the picture has the middle
+    if (!driving && gauge) toasts.querySelectorAll('.on-foot').forEach((el) => el.remove());
+    driving = gauge !== null;
+  });
   return hud;
 }

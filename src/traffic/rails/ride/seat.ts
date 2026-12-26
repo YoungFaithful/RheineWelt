@@ -1,0 +1,119 @@
+// The rules of riding along as a passenger: which train takes him, what comes next, when he may get out and where.
+// The train knows nothing of him: it keeps to its timetable. No three.js in here.
+import type { Vec3 } from '../../../core/types';
+import { boxDistance } from '../../sim';
+import type { Train } from '../train';
+
+/** Metres from the train's side at which one can get in, and metres its floor may be above or below him. */
+const REACH = 4;
+const LEVEL = 3;
+const STILL = 0.3;
+/** Not in the last moment before it leaves, seconds. */
+const SHUTS = 1;
+/** The front may be so far from its mark at a stop, metres. */
+const MARK = 8;
+/** Metres beside the train where he gets out. */
+const ASIDE = 1.1;
+
+export interface SeatWorld {
+  /** Trains near the player that are vehicles now. */
+  trains(): readonly Train[];
+  /** Height of what one stands on, null where there is nothing. */
+  ground(x: number, z: number, nearY?: number): number | null;
+}
+
+export interface Halt {
+  name: string;
+  /** Metres to go; 0 while the train stands there. */
+  metres: number;
+  here: boolean;
+  last: boolean;
+}
+
+export class Seat {
+  train: Train | null = null;
+  /** The body he sits in. */
+  body = 0;
+
+  constructor(private world: SeatWorld) {}
+
+  /** The train at a stop beside him, and the body nearest to him. At the front of a tram the driver's cab comes first (cab.ts). */
+  offer(at: Vec3): { train: Train; body: number } | null {
+    if (this.train) return null;
+    let best: { train: Train; body: number } | null = null;
+    let least = REACH;
+    for (const train of this.world.trains()) {
+      if (train.hand || train.v > STILL || train.staying <= SHUTS || this.haltOf(train)?.last) continue;
+      train.boxes().forEach((b, body) => {
+        const d = boxDistance(b, at.x, at.z);
+        if (d >= least || !b.solid || Math.abs((b.y ?? at.y) - at.y) > LEVEL) return;
+        [best, least] = [{ train, body }, d];
+      });
+    }
+    const found = best as { train: Train; body: number } | null;
+    return found && found.body === 0 && found.train.line.kind === 'tram' ? null : found;
+  }
+
+  board(train: Train, body: number): void {
+    this.train = train;
+    this.body = body;
+    train.carries = true;
+  }
+
+  private haltOf(t: Train): Halt | null {
+    const marks = t.path.marks(t.kind.length);
+    const stands = t.v <= STILL && t.staying > 0;
+    // a stop is struck off its list when it leaves there, not when its front comes to the mark
+    const due = t.service?.stops[0]?.s ?? Infinity;
+    const i = marks.findIndex((m) => m.s > due - MARK);
+    if (i < 0) return null;
+    const metres = Math.max(0, marks[i]!.s - t.end);
+    const here = stands && metres <= MARK;
+    return { name: marks[i]!.name, metres: here ? 0 : metres, here, last: i === marks.length - 1 };
+  }
+
+  /** The stop it stands at, or the next one; null = none is left. */
+  halt(): Halt | null {
+    return this.train && this.haltOf(this.train);
+  }
+
+  mayLeave(): boolean {
+    return !!this.halt()?.here;
+  }
+
+  /** At the last stop everybody gets out, before the train goes on to turn; also when it is gone from the street. */
+  mustLeave(): boolean {
+    if (!this.train) return false;
+    if (!this.world.trains().includes(this.train)) return true;
+    const h = this.halt();
+    return !h || (h.here && h.last && this.train.staying <= SHUTS);
+  }
+
+  /** Where he sits: the middle of his body, y = top of the rail. */
+  place(): { x: number; y: number; z: number; heading: number; halfWidth: number } | null {
+    const p = this.train?.parts[this.body];
+    // a body that is turned round looks the other way: the direction of travel is the same for all
+    return p ? { x: p.x, y: p.y, z: p.z, heading: p.heading, halfWidth: this.train!.kind.width / 2 } : null;
+  }
+
+  /** Beside his body, on the side of the platform: the higher ground; on the right where both are alike. */
+  beside(): Vec3 | null {
+    const b = this.place();
+    if (!b) return null;
+    const side = (k: number): Vec3 | null => {
+      const [x, z] = [b.x + Math.cos(b.heading) * (b.halfWidth + ASIDE) * k, b.z - Math.sin(b.heading) * (b.halfWidth + ASIDE) * k];
+      const y = this.world.ground(x, z, b.y + 1);
+      return y === null ? null : { x, y, z };
+    };
+    const [right, left] = [side(1), side(-1)];
+    if (!right || !left) return right ?? left ?? { x: b.x, y: b.y, z: b.z };
+    return left.y > right.y + 0.15 ? left : right;
+  }
+
+  leave(): Vec3 | null {
+    const out = this.beside();
+    if (this.train) this.train.carries = false;
+    this.train = null;
+    return out;
+  }
+}

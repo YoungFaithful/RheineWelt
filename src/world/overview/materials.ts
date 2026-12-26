@@ -3,7 +3,7 @@
 // the far view, so that no edge of the data shows.
 import * as THREE from 'three';
 import { LAND, skyEdge } from '../look';
-import { winter } from '../season';
+import { LEAF_YEAR, leaf, winter } from '../season';
 import { SURFACE_LOOK, detailTexture, makePhotoMaterial, surfaceClock } from '../surfaces';
 
 type Shader = THREE.WebGLProgramParametersWithUniforms;
@@ -96,11 +96,13 @@ export function farTrees(): THREE.MeshStandardMaterial {
   return finish(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), 'far-trees', (s) => {
     s.uniforms.uTreeEnd = treeEnd;
     s.uniforms.uWinter = winter;
+    s.uniforms.uYear = leaf;
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uTreeEnd;\nvarying float vCrown; varying vec3 vCrownAt;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCrown = position.y; vCrownAt = position + instanceMatrix[ 3 ].xyz * 7.31;\ntransformed *= 1.0 - smoothstep( 0.7, 1.0, distance( instanceMatrix[ 3 ].xz, cameraPosition.xz ) / uTreeEnd );');
+      .replace('#include <common>', '#include <common>\nuniform float uTreeEnd;\nvarying float vOwn; varying float vCrown; varying vec3 vCrownAt;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCrown = position.y; vOwn = fract( dot( instanceMatrix[ 3 ].xz, vec2( 0.137, 0.291 ) ) ); vCrownAt = position + instanceMatrix[ 3 ].xyz * 7.31;\ntransformed *= 1.0 - smoothstep( 0.7, 1.0, distance( instanceMatrix[ 3 ].xz, cameraPosition.xz ) / uTreeEnd );');
     // the lower crown lies in its own shade
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uWinter; varying float vCrown; varying vec3 vCrownAt;').replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb *= mix( 0.35, 1.1, smoothstep( 0.05, 0.85, vCrown ) );
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uWinter; uniform vec3 uYear; varying float vOwn; varying float vCrown; varying vec3 vCrownAt; ${LEAF_YEAR}`).replace('#include <color_fragment>', `#include <color_fragment>\ndiffuseColor.rgb *= mix( 0.35, 1.1, smoothstep( 0.05, 0.85, vCrown ) );
+        if ( uWinter < 0.5 ) diffuseColor.rgb = leafYear( diffuseColor.rgb, vOwn, uYear );
         if ( uWinter > 0.5 ) { // bare: grey-brown twigs with gaps, wider ones towards the outline
           vec3 q = fract( floor( vCrownAt * 6.0 ) * vec3( 0.1031, 0.103, 0.0973 ) );
           q += dot( q, q.yzx + 33.33 );

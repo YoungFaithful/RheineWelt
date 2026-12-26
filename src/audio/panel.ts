@@ -1,5 +1,6 @@
 // What the radio shows: the display of the car stereo while driving, and a section in the pause menu.
 import type { InputDevice } from '../core/controller';
+import { ACCENT, FONT } from '../ui/look';
 import type { TrackEntry } from './library';
 import type { RadioSettings } from './settings';
 
@@ -14,9 +15,9 @@ const CSS = `
 #radio .bars { display: flex; gap: 3px; margin-top: 4px; align-items: center; font-size: 10px; }
 #radio .bars i { width: 14px; height: 5px; background: #6fd0ff; opacity: .16; }
 #radio .bars i.lit { opacity: 1; box-shadow: 0 0 6px rgba(80,180,255,.8); }
-#radio .foot { display: flex; justify-content: space-between; color: #aeb4bd; font: 600 10px/1 system-ui, sans-serif; letter-spacing: .05em; margin-top: 7px; }
+#radio .foot { display: flex; justify-content: space-between; color: #aeb4bd; font: 600 11px/1 ${FONT}; letter-spacing: .05em; margin-top: 7px; }
 #radio-menu label { display: inline-flex; align-items: center; gap: 7px; margin: 4px 10px; font-size: 15px; pointer-events: auto; }
-#radio-menu input { accent-color: #ff7a1a; pointer-events: auto; }
+#radio-menu input { accent-color: ${ACCENT}; pointer-events: auto; }
 #radio-menu details { font-size: 13px; opacity: .85; pointer-events: auto; }
 #radio-menu summary { cursor: pointer; }
 #radio-menu a { color: inherit; }

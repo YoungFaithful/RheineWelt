@@ -14,7 +14,7 @@ import numpy as np
 import scipy.sparse as sp
 import scipy.sparse.linalg as spl
 import shapely
-from scipy.ndimage import gaussian_filter1d
+from scipy.ndimage import gaussian_filter1d, maximum_filter1d
 from scipy.spatial import cKDTree
 
 STEP = 5.0
@@ -22,7 +22,7 @@ STREETS = ["trunk", "trunk_link", "primary", "primary_link", "secondary", "secon
 LANE = {"trunk": 3.5, "primary": 3.4, "secondary": 3.3, "tertiary": 3.2}
 #: metres of room under a deck, and thickness of the deck, by kind
 ROOM = 4.65
-THICK = {"main": 1.15, "link": 1.05, "road": 0.95, "path": 0.5, "rail": 1.2}
+THICK = {"main": 1.15, "link": 1.05, "road": 0.95, "path": 0.9, "rail": 1.2}
 
 
 def num(v, default=None):
@@ -110,6 +110,9 @@ class Chain:
         wide = 25 / self.ds
         self.wl, self.wr, self.la = (gaussian_filter1d(sec[self.way, c], wide, mode="nearest") for c in (2, 3, 4))
         self.lb = gaussian_filter1d(self.lanes * self.lw, wide, mode="nearest") - self.la  # to the right edge of the lanes
+        # where a lane is added the paving is wide enough before the lane counts, not half of it
+        early = gaussian_filter1d(maximum_filter1d(self.lanes * self.lw, 2 * int(np.ceil(16 / self.ds)) + 1), 8 / self.ds, mode="nearest")
+        self.wr = np.maximum(self.wr, early - self.la + 0.2)
         self.median = np.full(n, np.nan)  # metres between the paving of this and the opposite carriageway
         self.meets = []
         bridge = np.array([w[1].get("bridge") not in (None, "no") for w in ways])
@@ -166,7 +169,8 @@ class Chain:
     def inside(self, q, margin=0.0):
         """How far points lie inside the paved width (positive), minus `margin`."""
         s, lat, off = self.local(q)
-        return np.where(off > 0.01, -off, np.minimum(self.val("wl", s) + lat, self.val("wr", s) - lat)) - margin
+        beside = np.minimum(self.val("wl", s) + lat, self.val("wr", s) - lat)
+        return np.where(off > 0.01, np.minimum(-off, beside), beside) - margin  # past the end a point can lie far to the side as well
 
     def line(self):
         return shapely.LineString(self.p)
@@ -422,7 +426,6 @@ def medians(chains, least=2.4):
         need = np.zeros(len(c.s))
         for o, s, d in facing(c):
             need = np.fmax(need, (least - (d - c.la - o.val("la", s))) / 2)
-        from scipy.ndimage import maximum_filter1d
         push[c.i] = gaussian_filter1d(maximum_filter1d(np.maximum(need, 0), int(120 / c.ds) | 1), 30 / c.ds, mode="nearest")
     for c in mains:
         move(c, -push[c.i])
@@ -498,6 +501,9 @@ def relate(chains):
                 else:
                     x = run[np.argmin(np.abs(lat[run]))]
                     da, db = (int(level(c, [v])[0]) for c, v in ((a, s[x]), (b, b.s[x])))
+                    if da == db and not shared:  # one number for both: then the one on a bridge is above, the one in a tunnel below
+                        stand = lambda c, v: int(c.flag("bridge", [v])[0]) - int(c.flag("tunnel", [v])[0])
+                        da, db = stand(a, s[x]), stand(b, b.s[x])
                     if da == db:
                         if {a.kind, b.kind} <= {"main", "link"} and not (a.flag("bridge", s[run]) | a.flag("tunnel", s[run]) | b.bridge[run] | b.tunnel[run]).any():
                             ties.append((b.i, run, a.i, s[run]))
@@ -610,6 +616,9 @@ def solve(chains, ties, over, ground, fixed, log=print, beside=()):
                 add([(o + i - 1, 1), (o + i, -2), (o + i + 1, 1)], 0, bendw)
         if c.kind == "path":  # a footbridge begins and ends on the ground, unless the map ends it over the road
             for i in (0, len(c.s) - 1):
+                near = abs(c.s - c.s[i]) < 15
+                if any(u == c.i and near[k] for u, k, *_ in over):  # no room to come down before the end: the bridge ends up there
+                    continue
                 if not any(k.kind != "path" and shapely.distance(k.line(), shapely.Point(c.p[i])) < 25 and k.inside(c.p[i:i + 1] if i == 0 else c.p[-1:])[0] > -2.5 for k in chains):
                     add([(o + i, 1)], g[i], 30)
         if c.after is not None:  # the other half of one line

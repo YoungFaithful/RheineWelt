@@ -40,6 +40,8 @@ export class Train extends Vehicle implements Stock {
   declare path: RailPath;
   readonly parts: Part[];
   readonly display: string;
+  /** The player rides in it: it stays a vehicle, also where the ground is not loaded yet. */
+  carries = false;
 
   constructor(
     readonly line: RailLine,

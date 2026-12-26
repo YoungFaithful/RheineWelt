@@ -18,6 +18,7 @@ import { DAMAGE, Health, impactLoss, powerAt, smokeAt } from './damage';
 import type { Door, Loot, Spot } from './door';
 import { hitSomething } from '../blaulicht/rules';
 import { createCamping, type CampSave } from './camp';
+import { createCamper } from './camper';
 import { createFlucht } from './flucht';
 import { uncovered } from '../../core/explored';
 import type { Mixer } from '../../audio/mixer';
@@ -30,12 +31,14 @@ import { RACES as ALL_RACES } from './races/defs';
 import { frameOf } from '../../player/car';
 import { CLOCK, KEEN, LEVEL_NAMES, TOP, levelMarks, levelOf, prizeFactor, recordKey, type Level } from './races/levels';
 import { APART, between, shareOf } from './races/contact';
+import { dotColours } from './races/colours';
 import { lanesAt, laneSide } from './races/lanes';
 import { Line, bendsOf, overlap, type Bend, type Corner } from './races/line';
 import { Rival, type Obstacle, type Pace } from './races/rival';
 import { Race, TYPE_NAMES, TYPE_RULES, type Me, type RaceDef, type Result } from './races/rules';
 import { showTime } from '../../world/light-clock';
-import { Clock, FIRST, type GameDate } from './clock';
+import { dateOfDay } from '../../world/sun';
+import { Clock, type GameDate } from './clock';
 import { Duty } from './jobs/duty';
 import { DARING, Daring, type Deed } from './daring';
 import { NITRO, PAINTS, PAINT_PRICE, PARTS, PART_ORDER, STOCK, bottle, brakeFactor, engineFactor, figures, gripFactor, nitroStep, paintHex, readTunes, stagePrice, tunable, type Tune } from './tuning';
@@ -70,6 +73,8 @@ export interface StreetSave {
   guided?: boolean;
   /** Seconds of play on the game's clock since 25 December 2005, 14:00. (`clock` in older saves had no date: they begin on that day.) */
   calendar?: number;
+  /** Whole days the calendar was moved by choosing a date (src/game/calendar/). */
+  shift?: number;
   /** Deliveries and other jobs (jobs/). */
   jobs?: JobsSave;
   /** The career's level (career/). */
@@ -90,7 +95,7 @@ export interface StreetOverview {
   /** `here` = out in the world, else in the garage. */
   vehicles: { id: string; name: string; health: number; parts: string; here: boolean }[];
   /** `prize` in euros, as it is paid now; `best` = null until it was won. */
-  races: { id: string; kind: string; name: string; prize: number; best: string | null; x: number; z: number; /** One to three: leicht, mittel, schwer. */ level: number; /** A narrow street. */ narrow?: boolean; /** On the motorway. */ motorway?: boolean }[];
+  races: { id: string; kind: string; name: string; prize: number; best: string | null; x: number; z: number; /** One to three: leicht, mittel, schwer. */ level: number; /** Carries a ★. */ star?: boolean; /** A narrow street. */ narrow?: boolean; /** On the motorway. */ motorway?: boolean }[];
 }
 
 export interface Street {
@@ -121,6 +126,12 @@ export interface Street {
   raceMenu(): void;
   /** Day, month, year, hour and minute of the game's calendar (switch `clock`); null without it. */
   date(): GameDate | null;
+  /** The clock itself, for the calendar (src/game/calendar/); null without the switch. */
+  readonly clock: Clock | null;
+  /** Goes to a day (its number) and hour: the clock, the sky and the ground under it. */
+  goTo(day: number, hour: number): void;
+  /** Why the date cannot be changed just now, in German; null = it can. */
+  bound(): string | null;
   save(): StreetSave;
   restore(raw: unknown, fresh: boolean): void;
   debugState(): Record<string, unknown>;
@@ -162,6 +173,10 @@ interface Running {
   asBefore: (() => void) | null;
   /** Where the player was before the start of the duel's second run, to tell a put-back from a crash. */
   moved: boolean;
+  /** The rivals' colours on the small map, from the moment their cars are drawn. */
+  dots?: string[];
+  /** The point (and run) the legs on the small map were last sent for. */
+  toldLegs?: number;
 }
 
 const REACH = 7;
@@ -300,7 +315,12 @@ export function createStreet(c: StreetContext): Street | null {
     ...c, door: () => door, clock, state: () => ({ racing: running !== null, job: jobs.running, chased: c.pursuit().state().stage > 0 }),
     refresh: () => void (nitro.id = ''), earn: (cents, label) => earn(cents, label),
   }) : null;
+  const camper = isOn('camperTent') ? createCamper({ events: c.events, player: c.player, world: c.world, door: () => door, busy: () => running !== null || c.menu.open || (camp?.seated ?? false) }) : null;
   let sunTold = { bearing: 0, elevation: 0 };
+  /** The weather runs on the calendar, from the day that is its first now. */
+  const tellSky = (): void => {
+    if (clock) door?.setCalendar(() => clock.hours(), dateOfDay(clock.first));
+  };
   let nitro = { id: '', left: 0, on: false };
   /** Above 0 from a fetch until the player has left the garage's place. */
   let fetched = 0;
@@ -852,6 +872,8 @@ export function createStreet(c: StreetContext): Street | null {
     events.emit('input.freeze', { frozen: false, reason: 'race' });
     events.emit('arcade.close', {});
     events.emit('map.course', { points: null });
+    events.emit('race.field', { rivals: null });
+    events.emit('map.legs', { legs: null });
     openStart();
     door?.setCourse(null);
     if (r.def.motorway) door?.setMotorway?.(null);
@@ -987,14 +1009,21 @@ export function createStreet(c: StreetContext): Street | null {
       touch(v, sizeOf(r.rivalKinds[race.rivals.indexOf(v)]!), dt);
     }
     rivalCars.update(race.rivals.map((v, i) => ({ id: v.id, kind: r.rivalKinds[i]!, x: v.x, z: v.z, y: v.y, heading: v.heading, steer: v.steer, rolled: v.rolled, speed: v.speed })), player.getPosition());
+    if (r.toldLegs !== race.leg * 1000 + race.next) {
+      r.toldLegs = race.leg * 1000 + race.next;
+      events.emit('map.legs', { legs: race.legs(3) });
+    }
+    r.dots ??= dotColours(race.rivals.map((v) => rivalCars.paintOf(v.id)));
+    events.emit('race.field', { rivals: race.rivals.map((v, i) => ({ x: v.x, z: v.z, color: r.dots![i]! })) });
     const next = race.gate();
-    const after = race.gate(1);
+    // while he has to go back to a point he left out, that one alone is lit
+    const after = race.missed ? null : race.gate(1);
     const ground = (g: NonNullable<typeof next>): Vec3 => ({ x: g.x, y: g.y ?? floorAt(g.x, g.z) ?? 0, z: g.z });
     if (next && (!gate.target || gate.target.x !== next.x || gate.target.z !== next.z)) gate.set(ground(next), next.across ? next.half : Math.max(next.last ? 6 : 4.5, Math.min(11, next.half + 0.5)), false, next.across); // as wide as the road
     if (!next) gate.set(null);
     if (after && (!gateAfter.target || gateAfter.target.x !== after.x || gateAfter.target.z !== after.z)) gateAfter.set(ground(after), after.across ? after.half : Math.max(3, Math.min(8, after.half * 0.7)), false, after.across);
     if (!after) gateAfter.set(null);
-    const third = race.gate(2);
+    const third = race.missed ? null : race.gate(2);
     if (third && (!gateThird.target || gateThird.target.x !== third.x || gateThird.target.z !== third.z)) gateThird.set(ground(third), third.across ? third.half : 2.5, false, third.across);
     if (!third) gateThird.set(null);
     // boards with arrows at the bends of the next 400 m
@@ -1161,7 +1190,7 @@ export function createStreet(c: StreetContext): Street | null {
     if (camp?.seated) return camp.action(e);
     if (cab?.driven()) return (jobs.running ? jobs.action(e) : null) ?? cab.action(e);
     const site = jobs.running ? null : siteNear(player.getPosition());
-    if (!site) return jobs.action(e) ?? camp?.action(e) ?? camp?.roofAction(e) ?? (player.mode === 'foot' && player.vehicleInReach() ? null : cab?.action(e)) ?? (jobs.running || player.vehicleInReach() ? null : streich?.action(e)) ?? lootAction(e);
+    if (!site) return jobs.action(e) ?? camp?.action(e) ?? camper?.action(e) ?? camp?.roofAction(e) ?? (player.mode === 'foot' && player.vehicleInReach() ? null : cab?.action(e)) ?? (jobs.running || player.vehicleInReach() ? null : streich?.action(e)) ?? lootAction(e);
     // at the door of a vehicle, getting in comes first
     if (player.mode === 'foot' && player.vehicleInReach()) return null;
     const slow = player.getSpeed() < 3;
@@ -1178,7 +1207,7 @@ export function createStreet(c: StreetContext): Street | null {
     inCab: () => cab?.driven() ?? false,
     connect(d) {
       door = d;
-      if (clock) d.setCalendar(() => clock.hours(), FIRST);
+      tellSky();
     },
     goal() {
       if (camp?.seated) return null; // no arrows across the fire
@@ -1264,10 +1293,11 @@ export function createStreet(c: StreetContext): Street | null {
             }
           }
           if (car && player.mode === 'foot') player.teleport(car.x + Math.cos(car.heading) * 2, car.z - Math.sin(car.heading) * 2, car.heading);
-          if (!running) toast(`Dein Kombi, 500 € in der Tasche. ${prompt('interact')} – einsteigen. Die Pfeile auf der Straße führen zum ersten Rennen; gewinn Geld für schnellere Wagen.`, 8);
+          if (!running) events.emit('toast', { text: `Dein Kombi, 500 € in der Tasche. ${prompt('interact')} – einsteigen. Die Pfeile auf der Straße führen zum ersten Rennen; gewinn Geld für schnellere Wagen.`, seconds: 8, onFoot: true });
         }
         if (!quiet) pick(dt);
         camp?.update(dt, quiet);
+        camper?.update(dt, quiet);
         const hour = quiet ? null : (clock?.update(dt, running !== null) ?? null);
         if (clock) showTime((clock.hours() % 24) * 3600, clock.seconds);
         if (hour) {
@@ -1328,16 +1358,31 @@ export function createStreet(c: StreetContext): Street | null {
     get stamp() {
       return (sites ? 1 : 0) + (running ? 1 : 0) + ended * 2 + settled * 1000 + jobs.stamp * 1e6 + ((career?.stamp ?? 0) + (stevie?.stamp ?? 0)) * 1e10;
     },
-    marks: () => guard(() => (running || jobs.running ? [] : [...jobs.marks(), ...(stevie?.marks() ?? []), ...(camp?.marks() ?? []), ...(sites ?? []).filter(shown).map((s) => ({ id: s.id, kind: s.kind, name: s.kind === 'race' ? `${TYPE_NAMES[s.race!.type]}: ${s.name} ${levelMarks(taken(s.race!))} · ${formatEuro(prizeOf(s.race!))}` : s.name, x: s.x, z: s.z, ...(s.kind === 'race' && s.race!.type !== 'sprint' && { type: s.race!.type }) }))]), []),
+    marks: () => guard(() => (running || jobs.running ? [] : [...jobs.marks(), ...(stevie?.marks() ?? []), ...(camp?.marks() ?? []), ...(sites ?? []).filter(shown).map((s) => ({ id: s.id, kind: s.kind, name: s.kind === 'race' ? `${s.race!.star ? '★ ' : ''}${TYPE_NAMES[s.race!.type]}: ${s.name} ${levelMarks(taken(s.race!))} · ${formatEuro(prizeOf(s.race!))}` : s.name, x: s.x, z: s.z, ...(s.kind === 'race' && s.race!.type !== 'sprint' && { type: s.race!.type }) }))]), []),
     date: () => clock?.date() ?? null,
-    save: () => ({ owned: [...owned], health: health.toJSON(), races: results, tune: Object.fromEntries(tunes), guided, ...(clock && { calendar: Math.round(clock.seconds) }), jobs: jobs.save(), ...(career && { career: career.save() }), ...(stevie && { stevie: stevie.save() }), ...(streich && { streich: streich.save() }), ...(camp && { camp: camp.save() }) }),
+    clock,
+    goTo(day, hour) {
+      if (!clock) return;
+      clock.goTo(day, hour);
+      tellSky();
+      door?.freeSky();
+      door?.passHours?.(24); // the ground is as that day leaves it: no snow of January in July
+    },
+    bound: () =>
+      running ? 'Erst das Rennen zu Ende fahren.' : stevie?.riding ? 'Erst die Schicht zu Ende fahren.' : jobs.running ? 'Erst den Auftrag zu Ende bringen.' : camp?.seated ? 'Erst aufstehen.' : c.pursuit().state().stage > 0 ? 'Nicht, solange die Polizei hinter dir her ist.' : null,
+    save: () => ({ owned: [...owned], health: health.toJSON(), races: results, tune: Object.fromEntries(tunes), guided, ...(clock && { calendar: Math.round(clock.seconds), ...(clock.shift && { shift: clock.shift }) }), jobs: jobs.save(), ...(career && { career: career.save() }), ...(stevie && { stevie: stevie.save() }), ...(streich && { streich: streich.save() }), ...(camp && { camp: camp.save() }) }),
     restore(raw, fresh) {
       const s = (!fresh && raw && typeof raw === 'object' ? raw : {}) as Partial<StreetSave>;
       owned.length = 0;
       owned.push(...new Set([START.vehicle, ...(Array.isArray(s.owned) ? s.owned.filter((k) => KINDS.has(k) && priceOf(kindOf(k)) !== null) : [])]));
       health.restore(s.health);
       guided = s.guided === true;
-      if (clock) clock.seconds = typeof s.calendar === 'number' && s.calendar >= 0 ? s.calendar : 0;
+      if (clock) {
+        clock.seconds = typeof s.calendar === 'number' && s.calendar >= 0 ? s.calendar : 0;
+        clock.shift = Number.isInteger(s.shift) ? s.shift! : 0;
+        clock.rate = 1;
+        tellSky();
+      }
       arrive = fresh;
       for (const id of Object.keys(results)) delete results[id];
       for (const [id, r] of Object.entries(s.races ?? {})) if (RACES.some((d) => d.id === id.split('@')[0]) && r && typeof r.wins === 'number') results[id] = { wins: r.wins, best: typeof r.best === 'number' ? r.best : null };
@@ -1362,7 +1407,7 @@ export function createStreet(c: StreetContext): Street | null {
       streich: streich?.debugState() ?? null,
       camp: camp?.debugState() ?? null,
       race: running && {
-        id: running.def.id, phase: running.phase, count: running.count, time: running.race.time, s: running.race.s, total: running.race.total, next: running.race.next, gates: running.race.gates.length, place: running.race.place(),
+        id: running.def.id, phase: running.phase, count: running.count, time: running.race.time, s: running.race.s, total: running.race.total, next: running.race.next, missed: running.race.missed, gates: running.race.gates.length, place: running.race.place(),
         points: running.race.points, series: running.race.series, trapped: running.race.trapped, camera: running.race.camera, top: running.race.top, left: running.race.left, leg: running.race.leg,
         aim: (({ x, z }) => ({ x, z }))(running.line.at(running.race.s + 14 + player.getSpeed() * 0.9)),
         /** The tightest bend within the next seconds, metres of radius: a test pilot brakes for it. */
@@ -1403,7 +1448,7 @@ export function createStreet(c: StreetContext): Street | null {
         return {
           ...(running && { race: { name: running.def.name, restart, quit: () => void (running?.race && finish(running.race.abandon())) } }),
           vehicles: owned.map((kind) => ({ id: ownedId(kind), name: nameOf(kind), health: healthOf(ownedId(kind)), parts: parts(tuneOf(ownedId(kind), kind)), here: door?.has(ownedId(kind)) ?? false })),
-          races: (sites ?? []).filter(shown).flatMap(({ race: d, x, z }) => (d ? [{ id: d.id, kind: TYPE_NAMES[d.type], name: d.name, prize: prizeOf(d) / 100, best: results[d.id]?.best == null ? null : best(d, results[d.id]!.best!), x, z, level: taken(d), ...(d.narrow && { narrow: true }), ...(d.motorway && { motorway: true }) }] : [])),
+          races: (sites ?? []).filter(shown).flatMap(({ race: d, x, z }) => (d ? [{ id: d.id, kind: TYPE_NAMES[d.type], name: d.name, prize: prizeOf(d) / 100, best: results[d.id]?.best == null ? null : best(d, results[d.id]!.best!), x, z, level: taken(d), ...(d.star && { star: true }), ...(d.narrow && { narrow: true }), ...(d.motorway && { motorway: true }) }] : [])),
         };
       }, { vehicles: [], races: [] }),
   };

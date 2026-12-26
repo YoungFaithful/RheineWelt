@@ -561,6 +561,22 @@ export class RoadNetwork implements RoadApi {
     return best;
   }
 
+  /** The road for cars whose carriageway is under the wheels at this height: on a bridge the bridge, in a tunnel the tunnel. */
+  roadAt(x: number, y: number, z: number): RoadLine | null {
+    let best: RoadLine | null = null;
+    let bestD = 15;
+    this.around(x, z, () => bestD, (s) => {
+      const d = distanceTo(s, x, z);
+      if (d > bestD || d > s.road.width / 2 + 4 || !isCarRoad(s.road)) return; // 4: the hard shoulder is not in the width
+      const t = along(s, x, z);
+      const floor = deckAt(s, t) ?? this.groundAt(s.ax + (s.bx - s.ax) * t, s.az + (s.bz - s.az) * t);
+      if (floor !== null && Math.abs(floor - y) > LEVEL) return;
+      bestD = d;
+      best = s.road;
+    });
+    return best;
+  }
+
   route(from: { x: number; z: number; y?: number }, to: { x: number; z: number }, o: { for: RoadUse }): RouteResult {
     try {
       return this.findRoute(from, to, o);
@@ -1132,13 +1148,18 @@ class Heap {
   }
 }
 
+/** On the ground, not in the paving. */
+const openAir = (r: RailLine): boolean => !r.embedded && !r.bridge && !r.tunnel;
+/** The railway's running lines: no car gets onto them. Sidings are marked `service`. */
+const mainLine = (r: RailLine): boolean => r.class === 'rail' && !r.service;
+
 /** For `RoadNetwork`: the buildings, water and tracks of these tiles. */
 export function makeBlocked(tiles: readonly TileData[]): { obstacles: Obstacles } {
   const obstacles = new Obstacles();
   for (const t of tiles) {
     for (const b of t.buildings) obstacles.area([b.ring]);
     for (const w of t.water) if (w.rings?.[0] && !w.tunnel) obstacles.area(w.rings);
-    for (const r of t.rails ?? []) if (!r.embedded && !r.bridge && !r.tunnel) obstacles.polyline(r.line, TRACK);
+    for (const r of t.rails ?? []) if (openAir(r) && mainLine(r)) obstacles.polyline(r.line, TRACK);
   }
   return { obstacles };
 }
@@ -1156,15 +1177,44 @@ const BUS_CLEAR = 8; // metres from a bus line to the middle of a barrier: the n
 const RAIL_STEP = 1;
 const MAX_BOX = 25; // longest straight barrier piece, so that it follows the ground
 const MIN_RUN = 4;
+/** Level with its surroundings: within so many metres on both sides the ground differs by no more than `most` from the straight line across. */
+const FLAT = { beside: [2, 3.5, 5], most: 0.3, slope: 0.12 };
+/** Metres in which a mapped fence keeps a track closed where no road is near. */
+const FENCED = 6;
+const ROAD_NEAR = 25;
+
+/** What the ground along a track is like; without it all of it is level and open. */
+export interface TrackLand {
+  groundAt: GroundAt;
+  /** Mapped fences and walls: x, z in a row. */
+  fences: Iterable<readonly number[]>;
+}
+type Across = { x: number; z: number; dx: number; dz: number };
+
+/** Pieces of fence near a track: ax, az, bx, bz. */
+function fencesBy(line: readonly number[], fences: Iterable<readonly number[]>): [number, number, number, number][] {
+  const [xs, zs] = [line.filter((_, i) => i % 2 === 0), line.filter((_, i) => i % 2 === 1)];
+  const [x0, x1, z0, z1] = [Math.min(...xs) - ROAD_NEAR, Math.max(...xs) + ROAD_NEAR, Math.min(...zs) - ROAD_NEAR, Math.max(...zs) + ROAD_NEAR];
+  const out: [number, number, number, number][] = [];
+  for (const f of fences) {
+    for (let i = 0; i + 3 < f.length; i += 2) {
+      const [ax, az, bx, bz] = [f[i]!, f[i + 1]!, f[i + 2]!, f[i + 3]!];
+      if (Math.max(ax, bx) > x0 && Math.min(ax, bx) < x1 && Math.max(az, bz) > z0 && Math.min(az, bz) < z1) out.push([ax, az, bx, bz]);
+    }
+  }
+  return out;
+}
 
 /**
  * Car-only barriers for open tracks: a closed loop around every stretch of track, left open
  * where a car road of the same level crosses or carries it. Beside a lane the loop gets narrower
  * so that the whole road stays free. Embedded tracks, bridges and tunnels get none, nor does a track
  * over a road tunnel: the ground is dug out there, and the barrier would stand on the tunnel's floor.
+ * Of trams, light rail, disused tracks and sidings only what lies on a bank, in a cutting or behind a mapped fence is closed:
+ * trams are drawn flush in the paving, and a barrier nobody sees on flat ground is a fault.
  * `busNear`: a bus line runs within so many metres (line-ways.ts); along or across a tram track it stays free too.
  */
-export function railBarriers(rails: Iterable<RailLine>, roads: readonly RoadLine[], busNear?: (x: number, z: number, reach: number) => boolean): [number, number][][] {
+export function railBarriers(rails: Iterable<RailLine>, roads: readonly RoadLine[], busNear?: (x: number, z: number, reach: number) => boolean, land?: TrackLand): [number, number][][] {
   const streets = new Map<number, RoadNetwork>();
   /** Metres to the edge of the nearest car road, negative on the road. */
   const roadEdge = (x: number, z: number, layer: number): number => {
@@ -1178,9 +1228,29 @@ export function railBarriers(rails: Iterable<RailLine>, roads: readonly RoadLine
   };
   const tubes = new RoadNetwork(roads.filter((r) => r.tunnel && isCarRoad(r)).map((r) => ({ ...r, tunnel: undefined, access: undefined }) as RoadLine));
   const overTube = (x: number, z: number): boolean => tubes.roadSpots(x, z, { for: 'car', maxDistance: 15 }).some((p) => p.distance < p.width / 2 + RAIL_HALF + OVER_TUBE);
+  const isLevel = (p: Across): boolean => {
+    if (!land) return true;
+    const at = (o: number): number => land.groundAt(p.x - p.dz * o, p.z + p.dx * o) ?? NaN;
+    const middle = at(0);
+    return FLAT.beside.every((o) => {
+      const [l, r] = [at(-o), at(o)];
+      if (Number.isNaN(l + r + middle)) return true; // beyond the edge of what is loaded
+      return Math.abs((l + r) / 2 - middle) <= FLAT.most && Math.abs(l - r) <= 2 * o * FLAT.slope + FLAT.most;
+    });
+  };
+  /** A fence between the track and the road beside it; far from any road, a fence close by. */
+  const fenced = (p: Across, fences: readonly [number, number, number, number][]): boolean => {
+    if (!fences.length) return false;
+    if (!streets.has(0)) roadEdge(p.x, p.z, 0);
+    const road = streets.get(0)!.nearestRoad(p.x, p.z, { for: 'car', maxDistance: ROAD_NEAR });
+    const [a, b] = road ? [p, road] : [{ x: p.x - p.dz * FENCED, z: p.z + p.dx * FENCED }, { x: p.x + p.dz * FENCED, z: p.z - p.dx * FENCED }];
+    return fences.some(([ax, az, bx, bz]) => segmentsCross(a.x, a.z, b.x, b.z, ax, az, bx, bz));
+  };
   const loops: [number, number][][] = [];
   for (const rail of rails) {
-    if (rail.embedded || rail.bridge || rail.tunnel) continue;
+    if (!openAir(rail)) continue;
+    const main = mainLine(rail);
+    const beside = main ? [] : fencesBy(rail.line, land?.fences ?? []);
     let run: { x: number; z: number; dx: number; dz: number; half: number; corner: boolean }[] = [];
     let since = 0;
     const buses = busNear && /tram|light_rail/.test(rail.class) ? busNear : null;
@@ -1203,7 +1273,7 @@ export function railBarriers(rails: Iterable<RailLine>, roads: readonly RoadLine
     };
     for (const p of resample(rail.line, RAIL_STEP)) {
       const half = Math.min(RAIL_HALF, roadEdge(p.x, p.z, rail.layer ?? 0) - ROAD_CLEAR);
-      if (half < RAIL_HALF_MIN || overTube(p.x, p.z) || buses?.(p.x, p.z, BUS_CLEAR)) {
+      if (half < RAIL_HALF_MIN || (!main && isLevel(p) && !fenced(p, beside)) || overTube(p.x, p.z) || buses?.(p.x, p.z, BUS_CLEAR)) {
         flush();
         continue;
       }

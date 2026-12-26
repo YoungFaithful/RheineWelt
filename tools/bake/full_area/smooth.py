@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import drive_check as dc
 from add_drawn import add_drawn
+import own_folder
 
 SPOTS = [  # name, way, tile, x, z, metres of road each way that are looked at, fall of the plate if not --slope
     ("Rheinkniebruecke, ramp to town", "w151250775", "-15_-17", -7371, -8064, 24),
@@ -159,6 +160,9 @@ def view(doc, buf, k):
     return np.ndarray((q["count"], n), d, buf, v.get("byteOffset", 0) + q.get("byteOffset", 0), (v.get("byteStride") or d.itemsize * n, d.itemsize))
 
 
+if not a.dry:  # before the first change: a stop halfway would leave a copy that is neither old nor new
+    own_folder.no_links(a.world, [a.world / f for t in [h[0] for h in HANGING] for f in (f"bridges/{t}/bridges.glb", f"roads/{t}/roads.glb", f"tiles/{t}/buildings_col.bin", f"roads/{t}/collision.bin")]
+                        + [a.world / "tiles" / t / "data.json" for t, _ in ON_OWN_FLOOR] + [a.world / f for t in out for f in (f"tiles/{t}/buildings_col.bin", f"bridges/{t}/bridges.glb")])
 for t, (x0, z0, x1, z1), above in HANGING:
     gone = []
     for f in (a.world / "bridges" / t / "bridges.glb", a.world / "roads" / t / "roads.glb"):

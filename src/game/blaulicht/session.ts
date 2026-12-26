@@ -6,7 +6,7 @@ import type { Content } from '../../core/content';
 import { apart, type Pose, type XZ } from '../../core/coords';
 import type { Events } from '../../core/events';
 import { isOn } from '../../core/switches';
-import type { ChaseOptions, Hideout, JobHook, Place, PlayerApi, PursuitApi, WorldApi } from '../../core/types';
+import type { ChaseOptions, Hideout, JobHook, Place, PlayerApi, PursuitApi, Vec3, WorldApi } from '../../core/types';
 import type { Dialogue } from '../dialogue';
 import type { MenuItem } from '../menu';
 import type { Wallet } from '../wallet';
@@ -130,7 +130,11 @@ export class Session implements PursuitApi {
     const chokes = PLACES.chokes.map(at).filter(inside);
     this.hideouts = HIDEOUTS.filter((h) => inside(at(h.place)));
     this.crew = new Crew({ roads: world, body: c.player.body, bounds: b, standAt: world.standAt, random: c.random ?? Math.random }, entries, chokes);
-    c.events.on('deed.done', ({ deed, x, z }) => void this.report(deed, x === undefined || z === undefined ? undefined : { x, z }));
+    c.events.on('deed.done', ({ deed, x, z }) => {
+      // "far too fast" there is a fixed 97 km/h, meant for the town: out here the limit of the road decides (`deeds`)
+      if (deed === 'auffaellig' && c.player.getSpeed() > 27 && this.fastLimit(c.player.getPosition()) !== null) return;
+      this.report(deed, x === undefined || z === undefined ? undefined : { x, z });
+    });
     if (this.crashTold) c.events.on('vehicle.crash', (e) => void (e.band === 'heavy' && hitSomething(e) && this.racket(c.player.getPosition())));
     c.events.on('look.preset', ({ preset }) => (this.night = preset === 'night'));
     c.events.on('player.horn', () => {
@@ -152,9 +156,16 @@ export class Session implements PursuitApi {
   report(deed: string, at?: XZ): boolean {
     if (!isDeed(deed) || this.job?.excused?.(deed) || (this.pause.get(deed) ?? 0) > this.time) return false;
     const spot = at ?? this.c.player.getPosition();
-    const witness = this.witness(deed, spot);
+    const grave = deed === 'mensch';
+    // the one who was run into has seen it himself
+    const witness: Witness | null = grave ? { kind: this.report_.seen ? 'police' : 'passerby', id: 'betroffen', x: spot.x, z: spot.z } : this.witness(deed, spot);
     if (!this.rules.deed(deed, { x: spot.x, z: spot.z }, witness)) return false;
-    this.pause.set(deed, this.time + 12);
+    this.pause.set(deed, this.time + (grave ? 4 : 12));
+    if (grave) {
+      this.rules.note.see(this.look(), 20);
+      this.pause.set('blech', this.time + 3); // the bang of the same blow
+      this.say(SHOUTS.mensch, 4);
+    }
     if (!this.arranged) this.c.wallet.add('aerger', DEEDS[deed].aerger);
     return true;
   }
@@ -295,7 +306,8 @@ export class Session implements PursuitApi {
     const ground = w ? (this.c.world.standAt(w.x, w.z) ?? q.y) : 0;
     const running = !q.inVehicle && q.speed > 3;
     const allowed = q.inVehicle && !!this.job?.excused?.('auffaellig');
-    this.away = q.speed > (q.inVehicle ? 16 : 4) && r.seen && r.distance > this.lastDistance ? this.away + dt : Math.max(0, this.away - dt);
+    // as fast as the road allows is no flight; in town that is always below 16
+    this.away = r.seen && r.distance > this.lastDistance && q.speed > (q.inVehicle ? Math.max(16, (this.limit(q) + 5) / 3.6) : 4) ? this.away + dt : Math.max(0, this.away - dt);
     this.lastDistance = r.distance;
     return {
       x: q.x, z: q.z, inVehicle: q.inVehicle, aerger: this.c.wallet.get('aerger'),
@@ -312,13 +324,25 @@ export class Session implements PursuitApi {
     const g = this.c.player.vehicleGauge();
     const limit = this.limit(q);
     return [
-      { text: `höchstens ${limit} fahren`, ok: (g?.kmh ?? 0) <= limit + 5 },
+      { text: limit === Infinity ? 'hier gilt kein Tempolimit' : `höchstens ${limit} fahren`, ok: (g?.kmh ?? 0) <= limit + 5 },
       { text: 'keine Handbremse, keine Hupe', ok: !(g?.handbrake && q.speed > 3) && this.time - (this.horns[this.horns.length - 1] ?? -9) > 1 },
       { text: 'auf der Straße bleiben', ok: q.speed < 2 || this.c.world.gripAt(q.x, q.z) > 0.6 },
     ];
   }
 
-  private limit(q: XZ): number {
+  /**
+   * km/h on a motorway or expressway and their slip roads, null on every other road. The baked roads carry only limits that are
+   * a number: "none", "signals" and nothing mapped all arrive as missing, which on a motorway means no limit (Infinity).
+   */
+  private fastLimit(q: Vec3): number | null {
+    const road = this.c.world.roadAt(q.x, q.y, q.z);
+    if (!road || !/^(motorway|trunk)/.test(road.class)) return null;
+    return road.maxspeed ?? (road.class.startsWith('motorway') ? Infinity : 100);
+  }
+
+  private limit(q: Vec3): number {
+    const fast = this.fastLimit(q);
+    if (fast !== null) return fast;
     const road = this.c.world.nearestRoad(q.x, q.z, { for: 'car', maxDistance: 15 });
     if (!road) return 50; // up on the flyover, or beside the road
     return /residential|living|service/.test(road.class) ? 30 : 50;
@@ -639,6 +663,7 @@ const SHOUTS: Record<DeedId, string> = {
   klettern: '„Komm da runter!“',
   auffaellig: '„Wie fährst du denn?!“',
   fahrzeugklau: '„He! Das ist nicht deiner!“',
+  mensch: '„Sag mal, hast du keine Augen im Kopf?! Hier laufen Leute!“',
   bruch: '„Was machst du da?!“',
 };
 const CAUGHT = ['So, Feierabend. Schön stehen bleiben und durchatmen.', 'Du schon wieder. Wir sollten uns duzen.', 'Weißt du, was ich heute noch vorhatte? Nichts. Es war so schön ruhig.'];
