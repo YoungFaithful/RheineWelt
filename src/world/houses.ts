@@ -6,6 +6,10 @@
 import { LAMP_NOW, dark } from './night/dark';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { isOn } from '../core/switches';
+import { deepenFronts } from './house-depth';
+import { kitDepth, wallDepth } from './house-depth/look';
+import { depthKit } from './house-depth/parts';
 import { LAYER_DETAIL } from './look';
 import { farCaster, meshesOf, wallMaterial, type WallLook } from './meshes';
 import type { Passages } from './passages';
@@ -59,6 +63,7 @@ function weather(mat: THREE.MeshStandardMaterial, roof: boolean): void {
           diffuseColor.rgb *= 1. - .27 * smoothstep(.12, .55, run) * exp(-max(under, 0.) * .85) * step(under, 19.);`} }`)
       // plaster, brick and tiles are dusty: without this they glare white at flat angles
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= .3; material.specularColorBlended *= .3; material.specularF90 = .25;');
+    if (!roof && isOn('deepFronts')) wallDepth(s);
   };
   mat.customProgramCacheKey = () => `weather${roof}${!!mat.map}`;
 }
@@ -198,6 +203,7 @@ function kitMaterial(night: { value: number }, signs: THREE.Texture): THREE.Mate
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += kitGlow;')
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
         if (glass) { material.specularColor = vec3(.13); material.specularColorBlended = vec3(.13); } // two panes, four faces`);
+    if (isOn('deepFronts')) kitDepth(s);
   };
   return mat;
 }
@@ -257,9 +263,11 @@ export class Houses {
       m.geometry.deleteAttribute('color');
       this.kit.set(m.name, m.geometry);
     }
+    if (isOn('deepFronts')) for (const [name, g] of depthKit()) this.kit.set(name, g);
   }
 
-  async loadTile(id: string): Promise<void> {
+  /** `buildings`: the outlines of the tile's houses; without them the fronts stay as they were baked. */
+  async loadTile(id: string, buildings?: readonly { id: string; fn: string; h: number; ring: number[] }[]): Promise<void> {
     const dir = `${this.base}/${id}`;
     const [index, near, far, bin] = await Promise.all([
       fetch(`${dir}/index.json`).then((r) => r.json() as Promise<Index>),
@@ -306,6 +314,7 @@ export class Houses {
         }
       }
     }
+    if (buildings && isOn('deepFronts')) await deepenFronts([...map.values()], buildings, { parts: this.kit, material: this.kitMat, depth: this.depthMat });
   }
 
   /** Lets go of a tile's books; whoever set `into` frees its meshes. */

@@ -1004,7 +1004,7 @@ export class TileStream {
     }
     if (houses && m.houses?.tiles.includes(t.id)) {
       houses.into = root;
-      await houses.loadTile(t.id);
+      await houses.loadTile(t.id, t.data?.buildings);
       houses.into = null;
       const rings = this.goneIn(t);
       if (rings.length) {
