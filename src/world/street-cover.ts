@@ -10,6 +10,7 @@ export const enum Cover {
   green = 2,
 }
 
+/** The squares lie round the multiples of this, where grass.ts asks. */
 const CELL = 0.25;
 /** Squares along the edge of a block; blocks are made when something lies in them. Four squares to a byte. */
 const N = 256;
@@ -39,12 +40,12 @@ export class StreetCover {
       if (as === Cover.green) this.level(tile, [ax, P.getY(a), az, bx, P.getY(b), bz, cx, P.getY(c), cz]);
       const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
       if (Math.abs(d) < 1e-9) continue;
-      const [i0, i1] = [Math.ceil(Math.min(ax, bx, cx) / CELL - 0.5), Math.floor(Math.max(ax, bx, cx) / CELL - 0.5)];
-      const [j0, j1] = [Math.ceil(Math.min(az, bz, cz) / CELL - 0.5), Math.floor(Math.max(az, bz, cz) / CELL - 0.5)];
+      const [i0, i1] = [Math.ceil(Math.min(ax, bx, cx) / CELL), Math.floor(Math.max(ax, bx, cx) / CELL)];
+      const [j0, j1] = [Math.ceil(Math.min(az, bz, cz) / CELL), Math.floor(Math.max(az, bz, cz) / CELL)];
       for (let j = j0; j <= j1; j++) {
-        const z = (j + 0.5) * CELL;
+        const z = j * CELL;
         for (let i = i0; i <= i1; i++) {
-          const x = (i + 0.5) * CELL;
+          const x = i * CELL;
           const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d;
           const w = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d;
           if (u < -1e-6 || w < -1e-6 || u + w > 1 + 1e-6) continue;
@@ -101,7 +102,7 @@ export class StreetCover {
   }
 
   at(x: number, z: number): Cover {
-    const [i, j] = [Math.floor(x / CELL), Math.floor(z / CELL)];
+    const [i, j] = [Math.round(x / CELL), Math.round(z / CELL)];
     const key = `${Math.floor(i / N)},${Math.floor(j / N)}`;
     const n = (j & (N - 1)) * N + (i & (N - 1));
     let found = Cover.none;

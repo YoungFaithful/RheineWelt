@@ -136,7 +136,7 @@ function grassMaterial(w: GrassWorld) {
       uniform vec3 uSunDir; uniform vec3 uSunColor; varying vec3 vBase; varying float vT; varying float vDry; varying float vFar; varying float vAcross;`)
       .replace('#include <map_fragment>', /* glsl */ `
       // The root has the ground's colour, the tip is a little lighter; no two blades are quite alike. Far off all that is gone.
-      diffuseColor.rgb = vBase * mix(1.0, mix(1.22, 1.05, vFar), vT) * mix(vec3(1.0), mix(vec3(0.9, 0.95, 0.88), vec3(1.1, 1.05, 1.0), vDry), 1.0 - 0.7 * vFar);
+      diffuseColor.rgb = vBase * mix(1.0, mix(1.22, 1.05, vFar), vT) * mix(vec3(1.0), mix(vec3(0.76, 0.82, 0.74), vec3(1.2, 1.16, 1.1), vDry), vT * (1.0 - 0.75 * vFar));
       // Close up a blade has a pale midrib and one half turned from the light.
       diffuseColor.rgb *= 1.0 + (1.0 - smoothstep(0.0, 0.2, vFar)) * vT * (0.14 * smoothstep(0.25, 0.0, abs(vAcross)) - 0.1 * smoothstep(0.0, 0.5, vAcross));`)
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;'))
@@ -286,7 +286,7 @@ export class Grass extends THREE.Group {
     for (let i = 0; border.any && i < total * upTo; i++) {
       const u = R(), v = R(), dice = R(), h = R(), turn = R(), dry = R(), x = (cx + u) * S, z = (cz + v) * S
       const off = border.at(u, v), inside = Math.min(1, off / GRASS.edge)
-      if (off <= 0.04) continue
+      if (off <= 0.08) continue
       const kind = border.kinds[(Math.floor(v * SPAN + dry) + PAD) * SIDE + Math.floor(u * SPAN + h) + PAD]!, g = NAMES[kind]!
       if (g === 'none' || dice > GRASS.sowPerM2[g] * (0.45 + 0.55 * inside) * (g === 'lawn' ? 1 - 0.3 * wear(x, z) : 1)) continue
       const lump = 0.5 + 0.5 * Math.sin(x * 1.7 + Math.sin(z * 1.3) * 2) * Math.sin(z * 1.9 + Math.sin(x * 0.7))

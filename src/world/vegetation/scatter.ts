@@ -36,7 +36,7 @@ export class Scatter extends THREE.Group {
 
   constructor(parts: Map<string, Part[]>, private world: GrassWorld, private max = 4000) {
     super()
-    this.unread = new Unread(world, S)
+    this.unread = new Unread(world, S, 0.5) // a plant asks for the ground half a metre round it
     for (const [name, [p]] of parts) {
       const tree = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4), g = p.geometry
       g.setAttribute('aTree', tree)
