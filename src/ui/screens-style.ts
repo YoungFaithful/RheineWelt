@@ -35,14 +35,16 @@ ${M}.in-page .pm-bar { background: none; border: 2px solid ${LAND}; }
 ${M} #pause-note { position: absolute; z-index: 1; left: 48px; top: 126px; width: 330px; margin: 0; font-size: 17px; line-height: 1.15; }
 
 /* ---- the page: a card, as high as what stands on it */
-${M} .pm-page { position: absolute; left: 490px; right: 40px; top: 36px; max-width: 1000px; max-height: calc(100% - 116px); box-sizing: border-box; padding: 28px 18px 20px 32px; display: flex; flex-direction: column; background: ${SHEET}; border-radius: 6px; }
+${M} .pm-page { position: absolute; left: 490px; right: 40px; top: 36px; max-width: 1000px; max-height: calc(100% - 116px); box-sizing: border-box; padding: 28px 18px 0 32px; container: page / inline-size; display: flex; flex-direction: column; background: ${SHEET}; border-radius: 6px; }
 ${M} .pm-title { ${HEADING} font-size: 46px; margin: 0 0 20px; }
-${M} .pm-host { flex: 0 1 auto; min-height: 0; overflow: hidden auto; padding: 2px 14px 6px 0; }
+${M} .pm-host { flex: 0 1 auto; min-height: 0; overflow: hidden auto; padding: 2px 14px 0 0; scroll-padding-bottom: 44px; }
+/* what goes on below fades out; it sticks to the lower edge and lies under the last line once that is reached */
+${M} .pm-host::after { content: ''; position: sticky; bottom: 0; z-index: 1; display: block; height: 40px; background: linear-gradient(transparent, ${SHEET}); pointer-events: none; }
 ${ALL}::-webkit-scrollbar, ${ALL} ::-webkit-scrollbar { width: 8px; }
 ${ALL}::-webkit-scrollbar-track, ${ALL} ::-webkit-scrollbar-track { background: ${LAND}; border-radius: 99px; }
 ${ALL}::-webkit-scrollbar-thumb, ${ALL} ::-webkit-scrollbar-thumb { background: ${RIVER}; border-radius: 99px; }
 ${M} .pm-said { font-size: 19px; font-weight: 600; }
-${M} .pm-said:not(:empty) { padding-top: 12px; }
+${M} .pm-said:not(:empty) { padding-bottom: 18px; }
 ${M} .pm-text { max-width: 34em; font-size: 23px; line-height: 1.4; }
 ${ALL} p { margin: 0 0 16px; }
 ${M} .pm-text > p:last-child { margin-bottom: 4px; }
@@ -98,6 +100,14 @@ ${M} .pm-stand span { font-size: 20px; color: ${QUIET}; }
 ${M} .pm-mark :is(h3, #cheats-open) { display: none; }
 ${M} .pm-mark .note { margin: 0; }
 
+/* a narrow window: the name has the first line of a row to itself, the figures stand below it */
+@container page (max-width: 640px) {
+  ${M} .pm-list.two { grid-template-columns: minmax(0, 1fr); }
+  ${M} :is(.pm-race, .pm-car) { flex-wrap: wrap; row-gap: 5px; }
+  ${M} :is(.pm-race, .pm-car) .pm-main { flex: 1 0 100%; order: -1; }
+  ${M} .pm-kind, ${M} .pm-where { flex: 1; text-align: left; }
+}
+
 /* ---- car radio (src/audio/panel.ts) */
 ${M} #radio-menu label { display: inline-flex; align-items: center; gap: 14px; margin: 6px 34px 6px 0; font-size: 21px; }
 ${M} #radio-menu input[type=checkbox] { appearance: none; position: relative; width: 68px; height: 32px; margin: 0; border-radius: 99px; background: ${ink(0.18)}; cursor: pointer; }
@@ -124,9 +134,10 @@ ${M} .pm-credits summary { ${LABEL} font-size: 22px; margin: 24px 0 10px; list-s
 ${M} .pm-credits a { color: inherit; }
 
 /* ---- the keys that work now */
-${M} .pm-keys { position: absolute; right: 40px; bottom: 20px; display: flex; gap: 26px; padding: 8px 20px 9px; border-radius: 99px; background: ${INK}; color: ${LAND}; font-size: 18px; }
-${M} .pm-keys span { display: inline-flex; align-items: center; }
-${M} .pm-keys kbd { margin-right: 10px; background: ${LAND}; color: ${INK}; }
+${M} .pm-keys { position: absolute; right: 40px; bottom: 20px; }
+${ALL} .pm-keys { display: flex; gap: 26px; white-space: nowrap; padding: 8px 20px 9px; border-radius: 99px; background: ${INK}; color: ${LAND}; font-size: 18px; }
+${ALL} .pm-keys span { display: inline-flex; align-items: center; }
+${ALL} .pm-keys kbd { margin-right: 10px; background: ${LAND}; color: ${INK}; }
 
 /* ---- start screen: while it loads there is no game to see yet */
 #ui #start:not(.loading) .pm-back { background: ${ink(0.2)}; backdrop-filter: blur(2px); }
@@ -158,6 +169,9 @@ ${M} .pm-keys kbd { margin-right: 10px; background: ${LAND}; color: ${INK}; }
 #ui #controls .second { font-size: 18px; padding: 5px 15px 6px; margin: 2px 6px 2px 0; }
 #ui #controls #pad-remap { margin: 10px 0; }
 #ui #controls table { font-size: 17px; border-spacing: 0 3px; }
+/* the page scrolls as a whole; its foot fades the lines out above the keys that work */
+#ui #controls .pm-foot { position: sticky; bottom: 0; z-index: 1; display: flex; justify-content: flex-end; margin: 0 -56px 0 -64px; padding: 44px 60px 20px; background: linear-gradient(transparent, ${LAND} 55%); pointer-events: none; }
+#ui #controls { padding-bottom: 0; scroll-padding-bottom: 110px; }
 #ui #remap .ask { font-size: 38px; margin: 26px 0; }
 #ui #remap .second { margin: 10px 14px 0 0; }
 `;

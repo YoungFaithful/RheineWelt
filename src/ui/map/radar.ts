@@ -4,6 +4,7 @@
 import type { Events, PursuitView } from '../../core/events';
 import type { Bounds } from '../../core/types';
 import { h, show } from '../dom';
+import { FONT, INK, LAND } from '../look';
 import { stickToRim, toPicture, type MapView } from './geometry';
 import { Painter } from './paint';
 import { drawPursuit } from './pursuit';
@@ -176,12 +177,12 @@ export function createRadar(events: Events, state: MapState): Radar {
     // the rim, dark with a light line
     g.beginPath();
     g.arc(m, m, R + 1, 0, 7);
-    g.strokeStyle = '#0c1016';
+    g.strokeStyle = INK;
     g.lineWidth = 6;
     g.stroke();
     g.beginPath();
     g.arc(m, m, R + 1, 0, 7);
-    g.strokeStyle = '#aeb8c4';
+    g.strokeStyle = LAND;
     g.lineWidth = 1.6;
     g.stroke();
 
@@ -204,10 +205,10 @@ export function createRadar(events: Events, state: MapState): Radar {
     const n = toPicture({ ...view, cx: 0, cz: 0, scale: R }, 0, -1);
     g.beginPath();
     g.arc(n.x, n.y, 8.5, 0, 7);
-    g.fillStyle = '#0c1016';
+    g.fillStyle = INK;
     g.fill();
-    g.fillStyle = '#fff';
-    g.font = '700 11px system-ui, sans-serif';
+    g.fillStyle = LAND;
+    g.font = `600 13px ${FONT}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText('N', n.x, n.y + 0.5);

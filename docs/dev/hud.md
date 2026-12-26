@@ -1,12 +1,23 @@
 # The display while playing
 
 Everything inside `#hud`, except the radar (`src/ui/map/`) and the car radio (`src/audio/panel.ts`). The look is in
-`src/ui/hud-style.ts`; start screen, pause and big map are in `src/ui/style.ts`.
+`src/ui/hud-style.ts`; the big map is in `src/ui/style.ts`, start screen and pause in `src/ui/screens-style.ts`.
 
-**The look:** bare slanted type on a soft dark at the edges of the picture, slanted bars, no round boxes, no
-hand-drawn elements. White is the state, orange (`#ff7a1a`) is "here / now", icy blue is nitro, pale gold is money.
-One typeface, Barlow Semi Condensed 600 (OFL, `CREDITS.md`): upright for words; heavy and leaning for numbers and
-headings. The font face is declared as weight 400 on purpose: that makes the browser thicken it at weight 800.
+**The look:** `src/ui/look.ts` has the colours, the typeface and the shapes of every screen; take the names from there,
+write no colour of your own. Its two rules:
+
+- **One accent.** `ACCENT` (orange) is only the thing that is chosen or happens now: the row with the highlight, the
+  player's line in a result, the top of the rev ladder. Text on it is `INK`. Marks that merely decorate are `LAND`.
+- **Dark while driving, light to read.** What lies over the running picture stands on `ink(…)`, from .8 on where the text
+  is small, or it is lost over snow; its bars lean. A list and a talk are cards as on the project's site: `SHEET`, corners
+  of 6 px, `INK` text, dark key caps, nothing leans.
+
+Colours with a meaning are the same everywhere: `GAIN`, `LOSS`, `WARN`, `ALARM`, `NITRO`, `STAR`. The route and the way-point
+are in `src/core/guide-colours.ts`, because the arrows on the road use them too.
+
+Barlow Semi Condensed (OFL, `CREDITS.md`): 500 for words and headings (`HEADING`), 600 for buttons, labels and numbers
+(`LABEL`, `NUMBER`). Words stand upright; running numbers lean like the bars. The phone and the car radio are drawn as
+things of their time and keep their own displays.
 
 | Where | What | File |
 |---|---|---|

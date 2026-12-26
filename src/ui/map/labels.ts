@@ -1,10 +1,10 @@
 // Names on the full-screen map: street names bent along their streets, place names flat. Which
 // ones fit is decided per zoom, independent of the panning, so nothing jumps while moving.
 import type { MapPlace, MapStreet } from './data';
+import { FONT } from '../look';
 
-export const FONT = 'system-ui, sans-serif';
-export const STREET_FONT = 12.5;
-export const PLACE_FONT = 13.5;
+export const STREET_FONT = 14;
+export const PLACE_FONT = 15.5;
 const SAME_NAME = 420; // pixels between two labels of one street
 
 /** A road name bent along its road: letters with position (world metres) and angle. */
@@ -143,7 +143,7 @@ export function layoutLabels(g: CanvasRenderingContext2D, zoom: number, places: 
   const taken = new Taken(); // pixels, origin = world origin
 
   const shownPlaces: PlaceLabel[] = [];
-  g.font = `700 ${PLACE_FONT}px ${FONT}`;
+  g.font = `600 ${PLACE_FONT}px ${FONT}`;
   for (const p of places) {
     if (zoom < p.zoom) continue;
     const spots = p.lines.flatMap((text, i) => {

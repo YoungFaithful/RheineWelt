@@ -169,11 +169,13 @@ export function createShell(id: 'start' | 'pause', head: HTMLElement[], entries:
     keys.replaceChildren(
       ...(inside ? [e?.page.text ? item('↑ ↓', ['up', 'down'], 'blättern') : item('↑ ↓ ← →', ['up', 'down', 'left', 'right'], 'wählen')] : [item('↑ ↓', ['up', 'down'], 'wählen')]),
       ...(pad ? [item('', ['L1', 'R1'], tabsNow().length ? 'Reiter' : 'Seite')] : []),
+      ...(host.scrollHeight > host.clientHeight + 4 && !(inside && e?.page.text) ? [item('Mausrad', ['RS'], 'blättern')] : []),
       ...(inside && e?.page.text ? [] : [item('Enter', ['cross'], verb)]),
       ...(inside ? [item('Esc', ['circle'], 'zurück')] : leave ? [item('Esc', ['circle'], leave)] : []),
     );
   }
   prompts.follow(drawKeys);
+  window.addEventListener('resize', () => el.offsetParent !== null && drawKeys()); // a list may scroll in a smaller window
 
   return {
     el,

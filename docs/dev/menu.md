@@ -25,3 +25,6 @@ The game stays visible behind the pause menu (`.pm-back`, a CSS backdrop filter;
 - "Beenden" is left out: a browser game ends with its tab. "Neues Spiel" is on the start screen only, as before.
 
 Test: `tests/play/menu.spec.ts`.
+
+A page that is longer than its card fades out at the lower edge and has "blättern" in the line of keys (`drawKeys` measures it).
+In a narrow window (card under 640 px) the names of races and cars have a line of their own.

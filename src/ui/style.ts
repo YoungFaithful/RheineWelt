@@ -1,5 +1,6 @@
 // The screens around the game: start, pause, controls, map. What shows while playing is in hud-style.ts.
-import { ACCENT, FONT, HEADING, INK, LAND, SHEET, ink, land } from './look';
+import { GUIDE } from '../core/guide-colours';
+import { ACCENT, FONT, HEADING, INK, LABEL, LAND, SHEET, ink, land } from './look';
 
 export const CSS = `
 #ui { font: 500 17px/1.4 ${FONT}; color: ${SHEET}; user-select: none; }
@@ -37,25 +38,26 @@ export const CSS = `
 #controls .columns { display: flex; justify-content: center; align-items: flex-start; gap: 40px; flex-wrap: wrap; }
 #remap .ask { font-size: 22px; margin: 20px 0; }
 
-#map { background: #161b22; overflow: hidden; z-index: 4; } /* above the wallet */
+#map { background: ${INK}; overflow: hidden; z-index: 4; } /* above the wallet */
 #map > canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; }
 #map > canvas:active { cursor: grabbing; }
 .pad-in-use #map > canvas { cursor: none; }
 #map-help { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 22px; width: max-content; max-width: 94%; box-sizing: border-box; font-size: 14px; pointer-events: none; }
-#ui #map-help { background: rgba(12, 16, 22, .88); }
-#map-credit { position: absolute; right: 8px; bottom: 4px; font-size: 11px; color: #c4ccd6; background: rgba(12, 16, 22, .7); padding: 0 6px; border-radius: 4px; pointer-events: none; }
-#ui #map-legend { position: absolute; left: 18px; top: 18px; width: 236px; max-height: calc(100% - 130px); box-sizing: border-box; padding: 12px 8px; background: rgba(12, 16, 22, .88); display: flex; flex-direction: column; }
-#map-legend .title { font-weight: 700; padding: 0 8px 6px; }
-#map-legend .rows { overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: #5b6675 transparent; }
-#map-legend .row { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 7px; font-size: 14px; font-weight: 600; cursor: pointer; }
-#map-legend .row:hover { background: rgba(255,255,255,.08); }
-#map-legend .row.on { background: rgba(255,255,255,.2); }
+#ui #map-help { background: ${ink(0.93)}; }
+#map-credit { position: absolute; right: 8px; bottom: 4px; font-size: 11px; color: ${LAND}; background: ${ink(0.8)}; padding: 0 6px; border-radius: 4px; pointer-events: none; }
+#ui #map-legend { position: absolute; left: 18px; top: 18px; width: 236px; max-height: calc(100% - 130px); box-sizing: border-box; padding: 12px 8px; background: ${ink(0.93)}; display: flex; flex-direction: column; }
+#map-legend .title { ${HEADING} color: ${LAND}; font-size: 24px; padding: 2px 8px 9px; }
+#map-legend .rows { overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: ${LAND} transparent; scroll-padding-bottom: 26px; }
+#map-legend .rows::after { content: ''; position: sticky; bottom: 0; display: block; height: 24px; background: linear-gradient(transparent, ${INK}); pointer-events: none; }
+#map-legend .row { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 4px; ${LABEL} font-size: 16px; cursor: pointer; }
+#map-legend .row:hover { background: ${land(0.14)}; }
+#map-legend .row.on { background: ${ACCENT}; color: ${INK}; }
 #map-legend .row canvas { width: 24px; height: 24px; flex: none; }
 #map-legend .label { flex: 1; }
 #map-legend .count { opacity: .7; font-variant-numeric: tabular-nums; }
-#map-way { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); font-weight: 700; font-variant-numeric: tabular-nums; border: 2px solid #ff3fa0; pointer-events: none; }
+#map-way { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); font-weight: 600; font-variant-numeric: tabular-nums; border: 2px solid ${GUIDE.way}; pointer-events: none; }
 #map-note { position: absolute; left: 50%; top: 74px; transform: translateX(-50%); font-weight: 600; pointer-events: none; }
-#ui :is(#map-way, #map-note) { background: rgba(12, 16, 22, .92); }
+#ui :is(#map-way, #map-note) { background: ${ink(0.94)}; }
 
 #radar { position: absolute; left: 18px; bottom: 18px; width: 208px; height: 208px; pointer-events: none; }
 #radar canvas { width: 100%; height: 100%; display: block; }
