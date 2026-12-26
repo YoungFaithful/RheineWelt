@@ -13,6 +13,8 @@ import { facesOf, type Faces, type Graffito } from './place-graffiti';
 import type { Weeds } from './place-weeds';
 import type { GardenPart } from './gardens/design';
 import type { SignBook } from './sign-facts';
+import { lowered, stripsOf, type Drive } from '../drives/plan';
+import { Levels } from '../levels';
 import type { KeepFree, SiteTile, readDecks } from './site';
 import { SurfaceMap } from './surface-map';
 import type { DressingParts } from './switches';
@@ -34,6 +36,8 @@ export interface TileGround {
   raised: RaisedGround | null;
   surface: SurfaceMap;
   kerbs: KerbLine[];
+  /** Drives: nothing is put on them. */
+  driven: KeepFree[];
   parking: ParkingRow[];
   layer: SiteTile;
   /** Walls of bridges and underpasses. */
@@ -69,6 +73,9 @@ export interface TileFiles {
   heights: ArrayBuffer;
   solid: ArrayBuffer | null;
   edges: StreetEdges | null;
+  /** Streets are laid even (switch `levelStreets`). */
+  level?: boolean;
+  drives?: Drive[];
   /** `roads.glb` and `bridges.glb`. */
   streets: ArrayBuffer[];
 }
@@ -100,8 +107,16 @@ export class TilePlanner {
       const surface = new SurfaceMap(this.manifest.bounds);
       for (const s of f.streets) surface.add(s);
       let raised: RaisedGround | null = null;
-      if (f.solid) (raised = new RaisedGround()).add(parseBuildingCollision(f.solid));
-      return { heights: new Float32Array(f.heights), raised, surface, kerbs: f.edges?.kerbs ?? [], parking: f.edges?.parking ?? [], layer: f.layer, faces: f.streets.map(facesOf) };
+      let heights = new Float32Array(f.heights);
+      const solid = f.solid && parseBuildingCollision(f.solid);
+      if (f.level && solid) {
+        const levels = new Levels({ x0: t.x0, z0: t.z0, size: this.manifest.tileSize, heights, roads: f.layer.roads, kerbs: f.edges?.kerbs ?? [] });
+        heights = levels.heights as Float32Array<ArrayBuffer>;
+        solid.vertices = levels.lift(solid.vertices);
+      }
+      if (solid) (raised = new RaisedGround()).add(solid);
+      const drives = f.drives ?? [];
+      return { heights, raised, surface, driven: drives.flatMap(stripsOf), kerbs: lowered(f.edges?.kerbs ?? [], drives), parking: f.edges?.parking ?? [], layer: f.layer, faces: f.streets.map(facesOf) };
     });
     made.catch(() => this.grounds.delete(t.id)); // may be tried again
     this.grounds.set(t.id, made);
@@ -143,7 +158,7 @@ export class TilePlanner {
       tiles, standAt,
       edges: { kerbs: grounds.flatMap((g) => g.kerbs), parking: grounds.flatMap((g) => g.parking) },
       surface: SurfaceMap.join(grounds.map((g) => g.surface)),
-      keepFree: books.keepFree.filter((k) => near(k.ax, k.az)),
+      keepFree: [...books.keepFree.filter((k) => near(k.ax, k.az)), ...grounds.flatMap((g) => g.driven)],
       kit: books.kit, cars: books.cars, signs: books.signs,
       area: { x0: own.x0 - STRIP, z0: own.z0 - STRIP, x1: own.x0 + size + STRIP, z1: own.z0 + size + STRIP },
       faces: grounds.flatMap((g) => g.faces),

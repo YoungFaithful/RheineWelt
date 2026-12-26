@@ -14,16 +14,21 @@ import { isOn } from '../core/switches';
 import { lowerStreets, settleStreets, type BridgeEdit } from './bridges';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { dataUrl } from '../core/base';
-import type { RailLine, WaterShape } from '../core/types';
+import type { RailLine, StreetEdges, WaterShape } from '../core/types';
 import { LAYER_DETAIL } from './look';
 import { pushTo } from './lines';
 import { geometryOf, still } from './meshes';
+import { kerbstones } from './kerbstones';
 import { cutGeometry, type Outline } from './openings';
+import { Drives, PAVING, PAVING_PARS, Quiet, SLABS, STONES, WORKED } from './paving';
 import { seams } from './seams';
+import { driveMeshes } from './drives/mesh';
+import { lowered, type Drive } from './drives/plan';
+import type { Levels } from './levels';
 import { breathe } from './tiles/pace';
 import { DELIGHT_FN, SURFACE_LOOK, detailTexture, loadStack, type GroundKit, type SurfaceClass } from './surfaces';
 
-interface Look {
+export interface Look {
   /** Layer of the ground kit that gives the structure; null = plain colour. */
   tex: string | null;
   /** Real size of one texture tile. */
@@ -94,6 +99,11 @@ const LOOKS: Record<string, Look> = {
   sleeper: { tex: null, metres: 1, colour: [0.266, 0.254, 0.227], lo: 1, hi: 1, hue: 0, bump: 0, shine: 0.3, order: 2, blur: 5 },
   // u = metres from the left edge of the lanes, a lane counted as 3.75 m; second mask value = number of lanes (tools/bake/motorway/)
   road_motorway: hard('asphalt', 2.4, [0.112, 0.112, 0.113], { hue: 0.05, lo: 0.94, hi: 1.08 }),
+  // only with the switch `realPavements`
+  worn_earth: like('soil', { colour: [0.128, 0.084, 0.047], lo: 0.85, hi: 1.15, hue: 0.05 }),
+  pave_drive: hard('asphalt_new', 2.1, [0.15, 0.143, 0.13]),
+  drive_paving_grey: hard('asphalt_new', 2.1, [0.165, 0.163, 0.158], { order: 2, bump: 0.4 }),
+  drive_paving_red: hard('asphalt_new', 2.1, [0.19, 0.115, 0.085], { order: 2, bump: 0.4 }),
 };
 const KINDS = Object.keys(LOOKS);
 const BALLAST = KINDS.indexOf('ballast');
@@ -140,7 +150,8 @@ function makeMaterial(part: StreetPart, photo: THREE.Texture, rect: THREE.Vector
   m.userData.perTile = true; // goes with its tile (tiles/stream.ts)
   m.polygonOffset = true;
   m.polygonOffsetFactor = m.polygonOffsetUnits = part === 'mark' ? -4 : -1;
-  const L = KINDS.map((k) => LOOKS[k]!);
+  const real = isOn('realPavements') && part !== 'mark';
+  const L = KINDS.map((k) => (real && WORKED[k] ? { ...LOOKS[k]!, ...WORKED[k] } : LOOKS[k]!));
   const layer = L.map((l) => {
     if (!l.tex) return -1;
     const i = kit.layers.indexOf(l.tex);
@@ -176,6 +187,7 @@ function makeMaterial(part: StreetPart, photo: THREE.Texture, rect: THREE.Vector
       const vec4 S_MORE[ ${n} ] = vec4[ ${n} ]( ${L.map((l) => `vec4( ${f1([l.shine, l.joint ?? 0, l.metal ?? 0, l.blur])} )`).join(', ')} );
       float sLum( vec3 c ) { return dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); }
       ${NOISE}
+      ${real ? PAVING_PARS(KINDS.map((k) => STONES[k] ?? [0, 0, 0, 0])) : ''}
       ${DELIGHT_FN}`;
     const surface = /* glsl */ `
       float far = smoothstep( uRange * ${FADE_FROM.toFixed(2)}, uRange, length( vViewPosition ) );
@@ -196,6 +208,7 @@ function makeMaterial(part: StreetPart, photo: THREE.Texture, rect: THREE.Vector
         vec3 nn = texture( uKitN, uvw ).rgb;
         sBump = vec3( ( nn.xy * 2.0 - 1.0 ) * vec2( 1.0, -1.0 ) * tint.w, nn.z );
       }
+      ${real ? PAVING(KINDS.indexOf('kerb'), KINDS.indexOf('pave_slabs')) : ''}
       // slow changes of tone against tiling, dirt towards the gutter
       c *= 0.86 + 0.28 * ( sn( vXZ * 0.33 ) * 0.6 + sn( vXZ * 1.7 ) * 0.4 );
       float dirt = vMask.x * ( 0.55 + 0.9 * sn( vXZ * 5.0 ) * sn( vXZ * 1.3 + 7.0 ) );
@@ -204,7 +217,7 @@ function makeMaterial(part: StreetPart, photo: THREE.Texture, rect: THREE.Vector
         float rust = vMask.z * ( 0.55 + 0.6 * sn( vXZ * 1.1 + 3.0 ) );
         c = mix( vec3( sLum( c ) ) * vec3( 1.1, 1.09, 1.06 ), c * vec3( 1.22, 0.86, 0.62 ), clamp( rust, 0.0, 1.0 ) );
       }
-      if ( more.y > 0.0 ) { // joints between kerb stones or gutter slabs, every stone a little different
+      if ( more.y > 0.0${real ? ` && vKind != ${KINDS.indexOf('kerb')}` : ''} ) { // joints between kerb stones or gutter slabs, every stone a little different
         float w = fwidth( vUvM.y ), j = more.y * ( 0.5 - abs( fract( vUvM.y / more.y ) - 0.5 ) );
         c *= mix( 1.0, 0.45, ( 1.0 - smoothstep( 0.004, 0.004 + max( w, 0.004 ), j ) ) * clamp( 0.02 / max( w, 0.001 ), 0.0, 1.0 ) );
         c *= 0.88 + 0.24 * sh( vec2( floor( vUvM.y / more.y ), 3.0 ) );
@@ -407,6 +420,10 @@ export interface StreetTileInput {
   openings?: readonly Outline[];
   /** Tracks: the ballast is brown with rust near them. */
   rails?: readonly RailLine[];
+  /** How the ground was laid even: the streets go up and down with it. */
+  levels?: Levels;
+  /** Drives of garages, drawn with the streets. */
+  drives?: readonly Drive[];
 }
 
 /** Chunk of a triangle; whole 2 m terrain cells, so that street and terrain below it always go together. */
@@ -517,7 +534,14 @@ export class Streets {
   async loadTile(t: StreetTileInput, extra: { geometry: THREE.BufferGeometry; kind: string }[] = [], edit: BridgeEdit | null = null, heightAt: ((x: number, z: number) => number | null) | null = null): Promise<void> {
     const leaveOut = edit?.hideRoads ?? [];
     const dir = `${this.base}/${t.id}`;
-    const [roads, marks] = await Promise.all([this.loader.loadAsync(`${dir}/roads.glb`), this.loader.loadAsync(`${dir}/markings.glb`)]);
+    const real = heightAt !== null && isOn('realPavements');
+    const [roads, marks, edges] = await Promise.all([
+      this.loader.loadAsync(`${dir}/roads.glb`), this.loader.loadAsync(`${dir}/markings.glb`),
+      real ? fetch(`${dir}/edges.json`).then((r) => (r.ok ? (r.json() as Promise<StreetEdges>) : null), () => null) : null,
+    ]);
+    const kerbs = lowered(edges?.kerbs ?? [], t.drives ?? []);
+    const drives = kerbs.length ? new Drives(kerbs) : null;
+    let quiet: Quiet | null = null;
     const parts: Record<StreetPart, Piece[][]> = { solid: [], edge: [], mark: [] };
     for (const k of Object.keys(parts) as StreetPart[]) for (let i = 0; i < PER * PER; i++) parts[k].push([]);
     const sort = (geometry: THREE.BufferGeometry, name: string): void => {
@@ -535,24 +559,49 @@ export class Streets {
         const ch = chunkOf(P, a, b, c, t);
         pushTo(lists, ch, k);
       }
-      const rust = kind === BALLAST && t.rails?.length ? rustOf(P, t.rails) : null;
-      for (const [ch, tris] of lists) parts[part][ch]!.push({ geometry, kind, tris, rust });
+      const rust = kind === BALLAST && t.rails?.length ? rustOf(P, t.rails) : quiet && SLABS.test(name) ? quiet.of(geometry) : null;
+      for (const [ch, tris] of lists) {
+        const drive = new Set(drives && name.startsWith('pave_') ? tris.filter((k) => drives.has(P, I, k)) : []);
+        if (drive.size) parts[part][ch]!.push({ geometry, kind: KINDS.indexOf('pave_drive'), tris: [...drive], rust });
+        const rest = drive.size ? tris.filter((k) => !drive.has(k)) : tris;
+        if (rest.length) parts[part][ch]!.push({ geometry, kind, tris: rest, rust });
+      }
       this.triangles += I.count / 3;
     };
+    const settle = (g: THREE.BufferGeometry): void => {
+      if (edit) settleStreets(g, edit.settle);
+      if (edit?.lower) lowerStreets(g, edit.lower);
+    };
+    const onGround = /^(path_|drive_|ballast|rail$|sleeper)/;
+    const drawn = t.drives?.length && heightAt ? driveMeshes(t.drives, heightAt) : [];
     for (const gltf of [roads, marks]) {
       for (const o of gltf.scene.children as THREE.Mesh[]) {
         await breathe();
-        if (edit) settleStreets(o.geometry, edit.settle);
-        if (edit?.lower) lowerStreets(o.geometry, edit.lower);
+        if (t.levels) lowerStreets(o.geometry, onGround.test(String(o.userData.kind)) ? (x, z) => -t.levels!.open(x, z) : (x, z) => -t.levels!.paving(x, z));
+        settle(o.geometry);
         if (t.openings?.length) cutGeometry(o.geometry, t.openings);
-        sort(o.geometry, String(o.userData.kind));
+        if (!real) sort(o.geometry, String(o.userData.kind));
+      }
+    }
+    if (real) {
+      const baked = [...roads.scene.children, ...marks.scene.children].map((o) => ({ geometry: (o as THREE.Mesh).geometry, kind: String(o.userData.kind) }));
+      await breathe();
+      quiet = new Quiet(baked.filter((s) => SLABS.test(s.kind)).map((s) => s.geometry), kerbs);
+      await breathe();
+      const laid = kerbs.length ? kerbstones(kerbs, t.levels?.gutter ?? heightAt!) : [];
+      if (t.levels) for (const s of laid) settle(s.geometry);
+      for (const s of laid) if (t.openings?.length) cutGeometry(s.geometry, t.openings);
+      // the stones take the place of the baked kerb and gutter
+      for (const s of [...baked.filter((b) => !laid.length || !/^(kerb|gutter_)/.test(b.kind)), ...laid]) {
+        await breathe();
+        sort(s.geometry, s.kind);
       }
     }
     if (heightAt && isOn('cleanGround')) {
-      const surfaces = (roads.scene.children as THREE.Mesh[]).map((o) => ({ geometry: o.geometry, kind: String(o.userData.kind) }));
+      const surfaces = (roads.scene.children as THREE.Mesh[]).map((o) => ({ geometry: o.geometry, kind: String(o.userData.kind) })).concat(drawn);
       extra = [...extra, ...(await seams(surfaces, heightAt, t))];
     }
-    for (const e of extra) sort(e.geometry, e.kind);
+    for (const e of [...drawn, ...extra]) sort(e.geometry, e.kind);
     await breathe();
 
     const rect = new THREE.Vector3(t.x0, t.z0, 1 / t.size);

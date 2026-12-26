@@ -3,6 +3,7 @@
 // into the open ground. Worked out from the outlines of what `roads.glb` holds and drawn with the kinds and materials the
 // streets have already (streets.ts): nothing new for the graphics card but some triangles. Only for the eye, not for physics.
 import * as THREE from 'three';
+import { isOn } from '../core/switches';
 import { geometryOf } from './meshes';
 import { breathe } from './tiles/pace';
 
@@ -177,7 +178,7 @@ export async function seams(surfaces: readonly Surface[], heightAt: HeightAt, ti
     else if (kind === 'bank_grass') slopes!.push(geometry);
     await breathe();
   }
-  const [stone, worn, fringe] = [new Band('kerb'), new Band('path_earth_edge'), new Band('verge_grass_edge')];
+  const [stone, worn, fringe] = [new Band('kerb'), new Band(isOn('realPavements') ? 'worn_earth_edge' : 'path_earth_edge'), new Band('verge_grass_edge')];
   for (const [list, isHard] of [[hard!, true], [slopes!, false]] as const) {
     for (const line of outlines(list)) {
       await breathe();

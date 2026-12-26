@@ -21,6 +21,8 @@ export interface Door {
   nx: number;
   nz: number;
   garage: boolean;
+  /** Metres; not known where a door is made by hand. */
+  wide?: number;
 }
 
 export interface Home {

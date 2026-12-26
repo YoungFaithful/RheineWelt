@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { dataUrl } from '../../core/base';
 import type { GroundAt } from '../../core/types';
 import { paintedAt } from '../dressing/gardens/ground';
+import { isDriven } from '../drives/driven';
 import { DECIDUOUS, winter } from '../season';
 import { bareSpecies } from './bare';
 import { loadManifest, loadSpecies, vegetationUniforms, type Species } from './foliage';
@@ -82,7 +83,7 @@ export class Vegetation extends THREE.Group {
     const world: GrassWorld = {
       heightAt: (x, z) => groundAt(x, z) ?? 0,
       groundAt: (x, z) => {
-        if (isTrodden(x, z)) return 'none';
+        if (isTrodden(x, z) || isDriven(x, z)) return 'none';
         const garden = paintedAt(x, z); // 0 = no garden here
         return garden === 1 ? 'lawn' : garden ? 'none' : (kinds[ground.surfaceAt(x, z)] ?? 'none');
       },

@@ -276,7 +276,7 @@ const roughSeams = (level: boolean): string => `
  * weigh the same: an edging stone on the built side, a worn strip of earth on the other. Grown grounds run into each other
  * over half a metre, broken up by noise.
  */
-const cleanSeams = (level: boolean): string => `
+const cleanSeams = (level: boolean, earth = isOn('realPavements') ? 'vec3( 0.12, 0.079, 0.045 )' : 'mix( K_COLOUR[ 7 ], photoLow, 0.3 ) * 0.62'): string => `
             vec2 cellAt = floor( st + 0.5 ), off = st - cellAt;
             vec2 b0 = 0.5 * ( 0.5 - off ) * ( 0.5 - off ), b1 = 0.75 - off * off, b2 = 0.5 * ( 0.5 + off ) * ( 0.5 + off );
             float share[ 12 ] = float[ 12 ]( 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 );
@@ -322,7 +322,7 @@ const cleanSeams = (level: boolean): string => `
               kc *= 1.0 - 0.45 * clamp( joint, 0.0, 1.0 ) * real;
               // the worn strip: bare earth at the stone, thinning out into the green
               float worn = smoothstep( 0.02, 0.5, edge + ( broad.r - 0.5 ) * 0.35 + ( fine.a - 0.5 ) * 0.3 ) * ( 1.0 - builtK ) * ( 1.0 - wetK );
-              kc = mix( kc, mix( K_COLOUR[ 7 ], photoLow, 0.3 ) * 0.62 * ( 0.8 + 0.4 * fine.a ), worn * 0.7 );
+              kc = mix( kc, ${earth} * ( 0.8 + 0.4 * fine.a ), worn * 0.7 );
             }`;
 
 // ---- the level of the river (switch `riverLevel`, src/water/level/): vWater = metres of water, below 0 = dry bed, 0 = as the class says

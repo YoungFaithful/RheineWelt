@@ -5,6 +5,7 @@ import type { BoxCollision, GroundAt, KeepOut, KerbLine, PostCollision, TileData
 import { handOver, planBarriers, type BarrierPlan, type BarrierRun } from '../barriers/plan';
 import { placeFurniture } from '../furniture';
 import { isCleared } from '../clearings';
+import { isDriven } from '../drives/driven';
 import { busNear } from '../line-ways';
 import { railBarriers } from '../roads';
 import type { PropInstance } from '../props';
@@ -84,10 +85,10 @@ export function makeThings(id: string, round: readonly ThingsFrom[], o: ThingsRu
       roads: (d?.roads ?? []).filter((r) => mine || near(r.line)),
       buildings: (d?.buildings ?? []).filter((b) => mine || near(b.ring)),
       areas: (d?.areas ?? []).filter((a) => mine || (a.rings[0] && near(a.rings[0]))),
-      trees: (mine ? (t.near?.trees ?? []) : (t.near?.trees ?? []).filter(inside)).filter((p) => !isCleared(p)),
+      trees: (mine ? (t.near?.trees ?? []) : (t.near?.trees ?? []).filter(inside)).filter((p) => !isCleared(p) && !isDriven(p.x, p.z)),
       barriers: mine ? (d?.barriers ?? []) : [],
       points: mine ? (d?.points ?? []).filter((p) => !p.modelled) : [],
-      shrubs: mine ? (t.near?.shrubs ?? []).filter((p) => !isCleared(p)) : [],
+      shrubs: mine ? (t.near?.shrubs ?? []).filter((p) => !isCleared(p) && !isDriven(p.x, p.z)) : [],
       invented: mine ? (t.near?.invented ?? []) : [],
     };
     return mine && t.near?.fences ? handOver(layer, t.near.fences) : layer;

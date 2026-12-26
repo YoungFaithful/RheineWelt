@@ -6,12 +6,15 @@ import { handOver, type BarrierFile } from '../barriers/plan';
 import { parseShrubs, parseTrees } from '../layers';
 import { fetchOk, surfaceFiles } from './plan';
 import { doorsOf } from './gardens/doors';
+import { pointToSegment } from './geometry';
+import { stripsOf } from '../drives/plan';
+import { drivesOfTile } from '../drives/tile';
 import type { SiteTile } from './site';
 import { TilePlanner, neighbourhood, type Books, type Crossings, type TileFiles, type TilePart } from './tile-plan';
 
 export type PlanRequest =
   /** Which world; reading begins with the ground round the tiles in `first`. */
-  | { base: string; manifest: Manifest; first: string[]; fences: boolean; gardens?: boolean }
+  | { base: string; manifest: Manifest; first: string[]; fences: boolean; gardens?: boolean; level?: boolean; drives?: boolean }
   /** What everything is chosen from. */
   | { books: Books }
   | { plan: string };
@@ -66,7 +69,7 @@ async function classes(url: string): Promise<Uint8Array | undefined> {
 }
 let parts: Promise<{ parts: { id: number; name: string }[] }> | null = null;
 
-async function read(base: string, m: Manifest, t: Manifest['tiles'][number], fences: boolean, gardens: boolean): Promise<TileFiles> {
+async function read(base: string, m: Manifest, t: Manifest['tiles'][number], fences: boolean, gardens: boolean, level: boolean, drives: boolean): Promise<TileFiles> {
   if (reading >= AT_ONCE) await new Promise<void>((r) => queue.push(r));
   else reading++;
   try {
@@ -89,7 +92,14 @@ async function read(base: string, m: Manifest, t: Manifest['tiles'][number], fen
     const [doors, ground] = (await yards) ?? [];
     if (doors) map.doors = doors;
     if (ground) map.classes = ground;
-    return { layer: map, heights, solid, edges, streets };
+    const ways = drives ? await drivesOfTile(base, m, t, map, edges?.kerbs).catch(() => []) : [];
+    if (ways.length) {
+      const strips = ways.flatMap(stripsOf);
+      const free = (p: { x: number; z: number }): boolean => !strips.some((s) => pointToSegment(p.x, p.z, s.ax, s.az, s.bx, s.bz) < s.r + 0.1);
+      map.trees = map.trees.filter(free);
+      map.shrubs = map.shrubs.filter(free);
+    }
+    return { layer: map, heights, solid, edges, streets, level, drives: ways };
   } finally {
     const next = queue.shift();
     if (next) next();
@@ -105,10 +115,10 @@ const answer = (a: PlanAnswer): void => (self as unknown as { postMessage(m: Pla
 self.onmessage = (e: MessageEvent<PlanRequest>) => {
   const q = e.data;
   if ('base' in q) {
-    const { base, manifest: m, fences, gardens = false } = q;
+    const { base, manifest: m, fences, gardens = false, level = false, drives = false } = q;
     const crossings = m.bridges ? fetchOk(`${base}/${m.bridges.path}/crossings.json`).then((r) => r.json() as Promise<Crossings>) : Promise.resolve(null);
     crossings.catch(() => undefined); // told with the first plan
-    planner = new TilePlanner(m, (t) => read(base, m, t, fences, gardens), crossings, new Promise((r) => (books = r)));
+    planner = new TilePlanner(m, (t) => read(base, m, t, fences, gardens, level, drives), crossings, new Promise((r) => (books = r)));
     for (const t of m.tiles) if (q.first.includes(t.id)) for (const o of neighbourhood(m.tiles, t, m.tileSize)) planner.ground(o).catch(() => undefined);
   } else if ('books' in q) books(q.books);
   else {
