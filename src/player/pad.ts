@@ -198,8 +198,8 @@ export class PadReader {
       }
     }
     f.look = stick(rx, ry, PAD.lookCurve);
-    // 'arcade': a mini-game in a scene of its own reads the left stick as its `move`
-    if (context === 'foot' || context === 'menu' || context === 'air' || context === 'plane' || context === 'arcade') f.move = stick(lx, ly, PAD.moveCurve);
+    // 'arcade': a mini-game in a scene of its own reads the left stick as its `move`; on a bicycle it is his weight as well
+    if (context === 'foot' || context === 'menu' || context === 'air' || context === 'plane' || context === 'arcade' || context === 'cycle') f.move = stick(lx, ly, PAD.moveCurve);
     // 'arcade' as well: a mini-game with a car reads pedals and wheel as its `drive`
     if (context === 'car' || context === 'cycle' || context === 'arcade') {
       f.handbrake = HANDBRAKE.some((i) => this.down[i] && !this.spent[i]);

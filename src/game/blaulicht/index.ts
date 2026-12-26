@@ -12,7 +12,8 @@ import { gateOpen, mixed, newPlate, PaintShopView, paintPrice, PAINTS, paintVehi
 import { DAY } from './rules';
 import { Session, type Action, type SessionContext } from './session';
 import { PoliceSound } from './sound';
-import { bodyMaterials, PoliceView, recolour } from './view';
+import { bodyMaterials, recolour } from './cloth';
+import { PoliceView } from './view';
 
 interface BlaulichtContext extends Omit<SessionContext, 'closeAll' | 'random'> {
   scene: THREE.Scene;
@@ -28,6 +29,8 @@ export interface Blaulicht {
   update(dt: number): void;
   action(e: string): Action | null;
   bagRows(): MenuItem[];
+  /** Where his car waits to be bought out, or null. */
+  pound(): { x: number; z: number; name: string } | null;
   save(): unknown;
   restore(raw: unknown): void;
   debugState(): Record<string, unknown>;
@@ -178,6 +181,10 @@ export function createBlaulicht(c: BlaulichtContext): Blaulicht | null {
     const { session, view, shop } = parts();
     session.update(dt);
     view.update(session.units, dt, player.getPosition());
+    if (session.shot) {
+      view.fire(session.shot);
+      sound.shot(session.shot, { ...player.getPosition(), heading: player.getHeading() });
+    }
     const p = player.getPosition();
     sound.update(dt, session.units, { ...p, heading: player.getHeading() });
     shop?.setOpen(open());
@@ -224,6 +231,10 @@ export function createBlaulicht(c: BlaulichtContext): Blaulicht | null {
         return own;
       }, null),
     bagRows: () => guard(() => parts().session.bagRows(), []),
+    pound: () => {
+      const at = made?.session.pound();
+      return at ? { x: at.x, z: at.z, name: at.name } : null;
+    },
     save: () => guard(() => ({ ...parts().session.save(), paint, coats, coatsLeft: Math.round(coatsLeft) }), null),
     restore: (raw) =>
       guard(() => {

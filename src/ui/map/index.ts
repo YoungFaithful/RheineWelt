@@ -55,7 +55,7 @@ const SNAP = 15;
 const BUSINESS_ZOOM = 1.25;
 /** … and the many places of jobs from here on. */
 const JOBS_ZOOM = 0.35;
-const ALWAYS: SymbolKind[] = ['way', 'goal', 'car', 'race', 'circuit', 'checkpoint', 'speedtrap', 'duel', 'drift', 'garage', 'dealer', 'tuner', 'delivery', 'taxi', 'ambulance', 'line', 'flucht', 'air', 'camp', 'jump', 'event', 'shop', 'stop'];
+const ALWAYS: SymbolKind[] = ['way', 'goal', 'car', 'race', 'circuit', 'checkpoint', 'speedtrap', 'duel', 'drift', 'garage', 'dealer', 'tuner', 'delivery', 'taxi', 'ambulance', 'line', 'flucht', 'air', 'camp', 'jump', 'trail', 'event', 'shop', 'stop'];
 /** Beyond the world. With the cover "not explored" would promise that one can go there. */
 const BEYOND = isOn('mapFog') ? { edge: 'hier endet die Karte', click: 'Hier endet die Karte.' } : { edge: 'noch nicht erkundet', click: 'Dieses Gebiet ist noch nicht erkundet.' };
 
@@ -367,8 +367,9 @@ export function createMap(events: Events, world: WorldApi, onClose: () => void, 
     const racing = RACE_KINDS.some((k) => all(k).length > 0);
     shownKinds = (['me', ...KINDS] as LegendKind[]).filter((k) => all(k).length > 0 && !(racing && k !== 'me' && TOWN_KINDS.includes(k)));
     if (!shownKinds.includes(selected)) selected = 'me';
+    const lastRace = shownKinds.filter((k) => (RACE_KINDS as readonly LegendKind[]).includes(k)).pop();
     legendRows.replaceChildren(
-      ...shownKinds.map((k) => {
+      ...shownKinds.flatMap((k) => {
         const n = all(k).length;
         const row = h('div', { class: `row${k === selected ? ' on' : ''}` }, legendPicture(k), h('span', { class: 'label' }, k === 'me' ? 'Du' : SYMBOLS[k].title), h('span', { class: 'count' }, n > 1 ? String(n) : ''));
         row.dataset.kind = k;
@@ -376,10 +377,9 @@ export function createMap(events: Events, world: WorldApi, onClose: () => void, 
           select(k);
           jump(1);
         });
-        return row;
+        // what the star means, right below the races; nothing to choose
+        return k === lastRace && state.marks().some((m) => m.star) ? [row, h('div', { class: 'row star' }, starPicture(), h('span', { class: 'label' }, 'Besondere Strecke'))] : [row];
       }),
-      // what the star means; nothing to choose
-      ...(state.marks().some((m) => m.star) ? [h('div', { class: 'row star' }, starPicture(), h('span', { class: 'label' }, 'Besondere Strecke'))] : []),
     );
     legendRows.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
   }

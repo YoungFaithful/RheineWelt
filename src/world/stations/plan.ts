@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { BoxCollision, PostCollision } from '../../core/types';
 import data from '@region/content/traffic/rails/stations.json';
+import { arrives, cutsFree, inCut, lifted, wallFoot } from './ways';
 
 export type Kind = 'board' | 'clock' | 'case' | 'shelter' | 'bench' | 'bin' | 'lamp' | 'low';
 
@@ -102,6 +103,19 @@ export function sides(p: Platform, ring: readonly number[], hole = false): [t: n
   return out;
 }
 
+/** The sides of a hole that need a wall: not where a stair arrives, and none round a lift, which has a housing. */
+export function guarded(p: Platform, hole: readonly number[], inner: boolean): ReturnType<typeof sides> {
+  const n = hole.length / 2;
+  const [t, u] = [0, 1].map((k) => hole.reduce((s, v, i) => s + (i % 2 === k ? v : 0), 0) / n) as [number, number];
+  const middle = worldOf(p, t, u);
+  if (lifted(middle.x, middle.z)) return [];
+  return sides(p, hole, inner).filter(([a, b, c, d]) => {
+    const [from, to] = [worldOf(p, a, b), worldOf(p, c, d)];
+    const long = Math.hypot(to.x - from.x, to.z - from.z) || 1;
+    return !arrives((from.x + to.x) / 2, (from.z + to.z) / 2, (to.x - from.x) / long, (to.z - from.z) / long);
+  });
+}
+
 /** The walls under the edge, and those round the stairs. */
 export function walls(p: Platform): Tri[] {
   const out: Tri[] = [];
@@ -112,9 +126,26 @@ export function walls(p: Platform): Tri[] {
       out.push([c!, d!, e!], [c!, e!, f!]);
     }
   };
-  wall(sides(p, p.ring), 0, DOWN);
+  // down into the ground, but not into a tunnel or a stair
+  for (const [t, u, t2, u2] of sides(p, p.ring)) {
+    const n = Math.max(1, Math.round(Math.hypot(t2 - t, u2 - u) / 0.15));
+    const at = (k: number): [number, number] => [t + ((t2 - t) * k) / n, u + ((u2 - u) * k) / n];
+    const foot = (k: number): number => {
+      const [a, b] = at(k + 0.5);
+      const q = worldOf(p, a, b);
+      return wallFoot(q.x, q.z);
+    };
+    for (let k = 0; k < n; ) {
+      const low = foot(k);
+      let e = k + 1;
+      while (e < n && foot(e) === low) e++;
+      const down = Math.min(DOWN, topAt(p, at((k + e) / 2)[0]) - low);
+      if (down > 0.05) wall([[...at(k), ...at(e)]], 0, down);
+      k = e;
+    }
+  }
   // seen from the platform and from the stairs
-  for (const h of p.holes) for (const inner of [true, false]) wall(sides(p, h, inner), PARAPET, 0);
+  for (const h of p.holes) for (const inner of [true, false]) wall(guarded(p, h, inner), PARAPET, 0);
   return out;
 }
 
@@ -171,7 +202,10 @@ export function solids(p: Platform): { ground: Solid; walls: Solid; posts: PostC
     else if (kind === 'bench') box(0.9, 0.28, 0.46);
     else box(2.1, 0.05, 2.3, 0.72);
   }
-  return { ground: mesh([...surface(p), ...r.top]), walls: mesh([...walls(p), ...r.side]), posts, boxes };
+  // an edge as high as the paving would catch the foot of who walks there
+  const flush = ([t, y, u]: P3): P3 => [t, y > topAt(p, t) - 0.03 && y < topAt(p, t) + 0.03 ? y - 0.06 : y, u];
+  const stops = [...walls(p), ...r.side].map((q) => q.map(flush) as Tri);
+  return { ground: mesh([...surface(p), ...r.top]), walls: mesh(stops), posts, boxes };
 }
 
 /** Grass keeps off it: circles along the platform. */
@@ -182,25 +216,29 @@ export function paved(p: Platform): { x: number; z: number; r: number }[] {
   return Array.from({ length: n + 1 }, (_, i) => ({ ...worldOf(p, (lengthOf(p) * i) / n, 0), r: half + 0.3 }));
 }
 
-/** Does this place lie on a platform? No tree and no bush of the map stands there. */
-export function onPlatform(x: number, z: number): boolean {
-  return STATIONS.some((s) => Math.abs(s.x - x) < 400 && Math.abs(s.z - z) < 400 && s.platforms.some((p) => {
-    const [t, u] = [(x - p.x) * p.dx + (z - p.z) * p.dz, (z - p.z) * p.dx - (x - p.x) * p.dz];
-    let inside = false;
-    for (let i = 0, j = p.ring.length - 2; i < p.ring.length; j = i, i += 2) {
-      const [a, b, c, d] = [p.ring[i]!, p.ring[i + 1]!, p.ring[j]!, p.ring[j + 1]!];
-      if (b > u !== d > u && t < ((c - a) * (u - b)) / (d - b) + a) inside = !inside;
-    }
-    return inside;
-  }));
+function lies(p: Platform, x: number, z: number): boolean {
+  const [t, u] = [(x - p.x) * p.dx + (z - p.z) * p.dz, (z - p.z) * p.dx - (x - p.x) * p.dz];
+  let inside = false;
+  for (let i = 0, j = p.ring.length - 2; i < p.ring.length; j = i, i += 2) {
+    const [a, b, c, d] = [p.ring[i]!, p.ring[i + 1]!, p.ring[j]!, p.ring[j + 1]!];
+    if (b > u !== d > u && t < ((c - a) * (u - b)) / (d - b) + a) inside = !inside;
+  }
+  return inside;
 }
+const platformsNear = (x: number, z: number): Platform[] => STATIONS.filter((s) => Math.abs(s.x - x) < 400 && Math.abs(s.z - z) < 400).flatMap((s) => s.platforms);
 
-/** The street kit puts nothing of its own on a platform. */
+/** Does this place lie on a platform? No tree and no bush of the map stands there. */
+export const onPlatform = (x: number, z: number): boolean => inCut(x, z) || platformsNear(x, z).some((p) => lies(p, x, z));
+
+/** Do both places lie on the same platform? */
+export const samePlatform = (x: number, z: number, x2: number, z2: number): boolean => platformsNear(x, z).some((p) => lies(p, x, z) && lies(p, x2, z2));
+
+/** The street kit puts nothing of its own on a platform or into a way to it. */
 export function keepFree(): { ax: number; az: number; bx: number; bz: number; r: number }[] {
-  return STATIONS.flatMap((s) => s.platforms.map((p) => {
+  return [...cutsFree(), ...STATIONS.flatMap((s) => s.platforms.map((p) => {
     const [a, b] = [worldOf(p, 0, 0), worldOf(p, lengthOf(p), 0)];
     let half = 0;
     for (let i = 1; i < p.ring.length; i += 2) half = Math.max(half, Math.abs(p.ring[i]!));
     return { ax: a.x, az: a.z, bx: b.x, bz: b.z, r: half + 0.3 };
-  }));
+  }))];
 }

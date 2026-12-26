@@ -103,11 +103,11 @@ float tradeLit(vec4 who, bool service) {
   return z < shut || z > opens ? 1. : (service ? step(.6, who.z) * .12 : step(.35, who.z) * .3);
 }`;
 
-/** The simple walls farther away: a dot of light per window, by the same rule. `far`: a number of the wall's own. */
+/** The simple walls farther away: a dot of light per window, by the same rule (names from `farMaterial` in houses.ts). */
 export const FAR_GLOW = /* glsl */ `
-if (vWin.x > 0. && vWin.w < .25 && uEvening.x > 0.) {
-  vec2 no = floor(vCell), home = vec2(floor(no.x / 3.) + no.y * 37., vWall);
-  float t = fract(sin(dot(home + 41., vec2(12.9898, 78.233))) * 43758.5453), w = fract(sin(dot(no + vWall * 7., vec2(12.9898, 78.233))) * 43758.5453);
-  float f = fract(sin(dot(home, vec2(12.9898, 78.233))) * 43758.5453), tiny = clamp(max(fwidth(vCell.x), fwidth(vCell.y)) * 1.6 - .5, 0., 1.);
-  farGlow = farGlass * mix(homeLit(vec2(f, w)), uEvening.y, tiny) * homeTone(t) * (.35 + .5 * fract(w * 17.)) * lampNow(uEvening.x, fract(w * 71.3));
+if (vWin.x > 0. && vWin.w < .25 && uDark > 0.) {
+  vec2 no = floor(vCell), home = vec2(floor(no.x / 3.), no.y) + vWall * 2.3;
+  float t = farDice(home + 41.), w = farDice(no + vWall);
+  float shine = mix(homeLit(vec2(farDice(home), w)) * (.45 + .8 * fract(w * 17.)), uEvening.y * .8, farTiny) * lampNow(uDark, mix(fract(w * 71.3), .4, farTiny));
+  totalEmissiveRadiance += farGlass * shine * mix(homeTone(t), vec3(1., .66, .36), farTiny) * .85;
 }`;

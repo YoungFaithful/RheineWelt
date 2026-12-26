@@ -76,3 +76,59 @@ test('the club and slogans are sprayed among the tags', async ({ page }, info) =
   expect(total.club / total.all).toBeLessThan(0.4);
   expect(errors).toEqual([]);
 });
+
+test('a stop without bare slabs, large letters under the bridge, slogans to be read', async ({ page }, info) => {
+  test.skip(!full, 'needs the whole town');
+  test.setTimeout(600_000);
+  await page.routeWebSocket(/.*/, () => {});
+  await page.goto('/?on=streetKit,graffiti,posters,barriers,fullWorld');
+  await page.waitForFunction(() => (window as any).__game?.isReady(), null, { timeout: 240_000, polling: 500 });
+  await page.evaluate(() => (window as any).__game.start(true));
+  const go = async (x: number, z: number): Promise<void> => {
+    await page.evaluate(([x, z]) => (window as any).__game.teleport(x, z, 90), [x, z]);
+    await page.waitForFunction(([x, z]) => (window as any).__game.world.isLoaded(x, z), [x, z], { timeout: 120_000, polling: 500 });
+    await page.waitForTimeout(10_000);
+  };
+  const look = async (name: string, from: number[], to: number[]): Promise<void> => {
+    // never below the ground, and he himself stands well behind the lens
+    await page.evaluate(([from, to]) => {
+      const g = (window as any).__game;
+      const [x, y, z] = from as [number, number, number];
+      const [dx, dz] = [x - to![0]!, z - to![2]!];
+      const l = Math.hypot(dx, dz);
+      g.teleport(x + (dx / l) * 4, z + (dz / l) * 4);
+      g.freeCamera([x, Math.max(y, (g.world.standAt(x, z) ?? y) + 1.6), z], to);
+    }, [from, to]);
+    await page.waitForTimeout(3000);
+    await page.screenshot({ path: info.outputPath(`${name}.png`) });
+    await page.evaluate(() => (window as any).__game.freeCamera(null));
+  };
+  await go(384, -991);
+  const y = await page.evaluate(() => (window as any).__game.world.groundAt(386, -991) as number);
+  await look('stop-end', [383, y + 2, -991], [398, y + 1.3, -991]);
+  await look('stop-side', [391, y + 2.2, -980], [394, y + 1.2, -991]);
+  const near = await page.evaluate(() => {
+    const d = (window as any).__game.world.dressing;
+    const all = d.parts ? [...d.shown].flatMap((id: string) => d.parts.get(id).objects) : d.plan.objects;
+    return all.filter((o: any) => o.model === 'shelter' && Math.hypot(o.x - 395, o.z + 996) < 30).map((o: any) => [Math.round(o.x), Math.round(o.z)]);
+  });
+  console.log('shelters', JSON.stringify(near));
+  expect(near.some(([x, z]: number[]) => Math.abs(x! - 390) < 3 && Math.abs(z! + 991) < 3)).toBe(true);
+
+  await go(712, -846);
+  const paint = await page.evaluate(() => {
+    const d = (window as any).__game.world.dressing;
+    const all = (d.parts ? [...d.shown].flatMap((id: string) => d.parts.get(id).graffiti) : d.plan.graffiti).filter((g: any) => !g.id.endsWith('grey'));
+    const by = (f: (g: any) => boolean, x: number, z: number) => all.filter(f).sort((a: any, b: any) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
+    return { bridge: by(() => true, 712, -846).slice(0, 3), right: by((g) => g.cell === 31, 712, -846).slice(0, 4) };
+  });
+  console.log('paint', JSON.stringify(paint, (_, v) => (typeof v === 'number' ? +v.toFixed(1) : v)));
+  for (const [k, list] of Object.entries(paint)) {
+    for (const [i, s] of (list as any[]).entries()) {
+      const far = k === 'bridge' ? 11 : 7;
+      await go(s.x + Math.sin(s.r) * far, s.z + Math.cos(s.r) * far);
+      await look(`${k}-${i}`, [s.x + Math.sin(s.r) * far, s.y + 0.8, s.z + Math.cos(s.r) * far], [s.x, s.y, s.z]);
+    }
+  }
+  expect(paint.right.length).toBeGreaterThan(0);
+});

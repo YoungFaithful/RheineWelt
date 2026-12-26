@@ -27,6 +27,7 @@ import type { Roadside } from './motorway/roadside';
 import type { KeepFree } from './dressing/site';
 import { busNear } from './line-ways';
 import { insideRing } from './lines';
+import type { Openings } from './openings';
 import { RaisedGround } from './raised';
 import { Streets, shoreGeometry } from './streets';
 import { LAND, SUN_BEARING_DEG, SUN_ELEVATION_DEG, VIEW_DISTANCE } from './look';
@@ -121,6 +122,8 @@ export class World implements WorldApi {
   stream: TileStream | null = null;
   readonly streetEdges: StreetEdges = { kerbs: [], parking: [] };
   private raised = new RaisedGround();
+  /** Stairs and tunnels below the ground; set before `load`. */
+  openings: Openings | null = null;
   /** data.json of all tiles, for the map screen. */
   mapTiles: readonly TileData[] = [];
   private roads = new RoadNetwork([]);
@@ -155,14 +158,25 @@ export class World implements WorldApi {
   readonly groundAt: GroundAt = (x, z) => this.field.groundAt(x, z);
 
   readonly standAt: GroundAt = (x, z, from = Infinity) => {
-    const g = this.field.groundAt(x, z);
-    return g === null ? null : Math.max(g, this.raised.topAt(x, z, from + STOREY) ?? g);
+    return this.stand(this.field.groundAt(x, z), x, z, from);
   };
+
+  private stand(ground: number | null, x: number, z: number, from: number): number | null {
+    if (ground === null) return null;
+    const top = this.raised.topAt(x, z, from + STOREY);
+    const { openings } = this;
+    if (openings) {
+      // below the ground, or where there is none
+      const hole = openings.has(x, z);
+      const low = hole || from + STOREY < ground ? openings.floors.topAt(x, z, from + STOREY) : null;
+      if (low !== null) return hole ? Math.max(low, top ?? low) : low;
+    }
+    return Math.max(ground, top ?? ground);
+  }
 
   /** As `standAt`, for what has its place on the ground for good: the river does not lift it when it rises. */
   readonly builtAt: GroundAt = (x, z, from = Infinity) => {
-    const g = level.now?.groundAt(x, z) ?? this.field.groundAt(x, z);
-    return g === null ? null : Math.max(g, this.raised.topAt(x, z, from + STOREY) ?? g);
+    return this.stand(level.now?.groundAt(x, z) ?? this.field.groundAt(x, z), x, z, from);
   };
 
   /** Ground that a part of the game lays over the terrain (a platform); null takes it away. */
@@ -174,7 +188,7 @@ export class World implements WorldApi {
   /** As `standAt`, but never waits for a file: rough where the square is not read. For traffic that drives all over the city. */
   readonly roughStandAt: GroundAt = (x, z, from = Infinity) => {
     const g = this.stream ? this.stream.roughAt(x, z) : this.field.groundAt(x, z);
-    return g === null ? null : Math.max(g, this.raised.topAt(x, z, from + STOREY) ?? g);
+    return this.stand(g, x, z, from);
   };
 
   readonly gripAt = (x: number, z: number): number => SURFACE_LOOK[SURFACE_CLASSES[this.surfaceAt(x, z)] ?? 'unknown'].grip;
@@ -231,7 +245,7 @@ export class World implements WorldApi {
     const texLoader = new THREE.TextureLoader();
     const maxAniso = this.renderer?.capabilities.getMaxAnisotropy() ?? 1;
     const wallMaterial = makeWallMaterial();
-    const bridges = manifest.bridges ? await Bridges.create(`${base}/${manifest.bridges.path}`, manifest.bridges, dataUrl('/textures/buildings'), Math.min(8, maxAniso)) : null;
+    const bridges = manifest.bridges ? await Bridges.create(`${base}/${manifest.bridges.path}`, manifest.bridges, dataUrl('/textures/buildings'), Math.min(8, maxAniso), this.openings?.doors) : null;
     bridges?.passages.add(wallMaterial); // passages through houses
     const vegetationModels = manifest.tiles.some((t) => 'trees.bin' in t.files) ? loadVegetation() : Promise.resolve(null);
     // tiling ground materials for the ground near the camera; without them the photo alone shows
@@ -520,7 +534,7 @@ export class World implements WorldApi {
 
   private async loadByDistance(base: string, manifest: Manifest, sink: TileSink, t0: number): Promise<void> {
     const { group, view, field, raised, props, stats, night, renderer, events, builtAt } = this;
-    const stream = new TileStream(base, manifest, { group, view, followers: view.followers, field, raised, props, stats, night, renderer, events, standAt: builtAt, sun: sunlight(), keepFree: this.keepFree }, sink);
+    const stream = new TileStream(base, manifest, { group, view, followers: view.followers, field, raised, props, stats, night, renderer, events, standAt: builtAt, openings: this.openings, sun: sunlight(), keepFree: this.keepFree }, sink);
     this.stream = stream;
     const total = stream.startBytes();
     let loaded = 0;

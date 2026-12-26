@@ -1,0 +1,25 @@
+{
+  "about": "The cartwheel contest on the painted lanes of the quay: `bank` names the stretch in content/riverside whose `lanes` it uses. Children's names are invented; `figure` = id in the people pack, `size` against a grown figure, `skill` 0 to 1.",
+  "event": "radschlaeger-turnier",
+  "bank": "casemates",
+  "own": 0,
+  "children": [
+    { "name": "Jule", "figure": "woman_sport", "size": 0.74, "skill": 0.78 },
+    { "name": "Mattes", "figure": "teen_mo", "size": 0.76, "skill": 0.7 },
+    { "name": "Pia", "figure": "woman_pink", "size": 0.7, "skill": 0.62 },
+    { "name": "Emre", "figure": "man_red", "size": 0.72, "skill": 0.55 },
+    { "name": "Lotte", "figure": "woman_skirt", "size": 0.68, "skill": 0.45 },
+    { "name": "Till", "figure": "man_sweater", "size": 0.73, "skill": 0.6 }
+  ],
+  "text": {
+    "name": "Radschlag um die Wette",
+    "rule": "Bei jedem Aufsetzen eine Taste, links und rechts im Wechsel. Zu früh zieht nach links, zu spät nach rechts.",
+    "join": "Mitmachen",
+    "own": "Du",
+    "start": "Start",
+    "finish": "Ziel",
+    "banner": "Radschläger-Turnier",
+    "calls": { "good": "Rund!", "early": "Zu früh", "late": "Zu spät", "wrong": "Falsche Seite", "missed": "Takt verpasst", "fell": "Umgefallen. Aufstehen!" },
+    "places": ["Gewonnen. Der Pokal geht an einen Erwachsenen, die Kinder sind empört.", "Zweiter. Eine Wurst gibt es trotzdem.", "Dritter. Bronze am Band.", "Vierter. Knapp daneben.", "Fünfter. Dir ist jetzt schwindelig.", "Letzter. Die Kinder trösten dich."]
+  }
+}
