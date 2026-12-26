@@ -1,12 +1,14 @@
 // A small single-engine plane with its wing on top, made here: cabin with doors, struts, nose wheel, two-blade propeller.
 import * as THREE from 'three';
 import { isOn } from '../../core/switches';
-import type { Car } from '../../player/car';
-import { PLANE, type Plane } from '../air/plane';
-import { MAT, Sketch, groundShadow, paint } from '../sketch';
-import { drawn, type VehicleView } from '../view';
+import { PLANE } from '../air/plane';
+import { MAT, Sketch, paint } from '../sketch';
+import type { VehicleView } from '../view';
+import { aeroplaneView } from './aeroplane';
+import { pulled } from './aeroplane/moving';
 
 export function planeView(): VehicleView {
+  if (isOn('planeModel')) return aeroplaneView();
   const [white, blue] = [paint(0xf0ede2, 0.2), paint(0x1f4e8c, 0.2)];
   const w = PLANE.wing;
   const s = new Sketch();
@@ -59,26 +61,5 @@ export function planeView(): VehicleView {
   const blades = new Sketch().ball(blue, [0.13, 0.13, 0.22], [0, 0, 0], undefined, 16);
   for (const y of [-1, 1]) blades.box(MAT.black, [0.12, 0.82, 0.03], [0, y * 0.45, 0], [0, 0.35 * y, 0], 0.01).box(MAT.white, [0.121, 0.1, 0.032], [0, y * 0.84, 0], [0, 0.35 * y, 0]);
   const prop = blades.build('propeller');
-  prop.position.set(0, 1.12, -2.74);
-  const blur = new THREE.MeshBasicMaterial({ color: 0x20242a, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.9, 36), blur);
-  disc.position.copy(prop.position);
-  disc.userData.shadow = 'none';
-  body.add(prop, disc);
-  const ground = new THREE.Group();
-  ground.add(groundShadow(9, 7));
-  return drawn(
-    { body, shadow: ground },
-    {
-      leanHeight: 0,
-      animate(car: Car, dt: number) {
-        const p = car as Plane;
-        prop.rotation.z += p.prop * (14 + 12 * p.lever) * dt;
-        blur.opacity = THREE.MathUtils.clamp((p.prop - 0.3) * 0.32, 0, 0.18);
-        ground.quaternion.copy(body.parent!.quaternion).invert();
-        ground.position.set(0, -p.height, 0).applyQuaternion(ground.quaternion);
-        ground.visible = p.height < 40;
-      },
-    },
-  );
+  return pulled(body, prop);
 }

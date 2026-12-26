@@ -7,6 +7,7 @@ export const REAL_NAMES: Readonly<Record<string, string>> = {
   saloon_80s: 'BMW 325i',
   saloon_diesel: 'Mercedes 240 D',
   hatch_2000: 'Audi A3',
+  saloon_1997: 'Audi A6',
   proto_silver: 'Audi R8 LMP',
   flat_twelve: 'Porsche 917K',
   gt_sixties: 'Ford GT40',

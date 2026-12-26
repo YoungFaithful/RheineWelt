@@ -163,6 +163,26 @@ const DEFAULTS = {
   kerbs: PLAYER,
   /** The water near the eye shows its current, shallow edges, a line of foam and the banks mirrored in it (src/water/river-map.ts, src/world/surfaces.ts). */
   riverLook: PLAYER,
+  /** The dark under every vehicle worked out from its body and tyres instead of a painted patch (src/vehicles/shade.ts). */
+  carShade: PLAYER,
+  /** Paint and glass near the player's car mirror the real street, from a small picture drawn now and then (src/vehicles/surroundings.ts). Off: at dusk the car mirrors its own tail lights, and the frame time is not measured. */
+  carReflection: false,
+  /** The helicopter with a real hull, rotor head and cockpit (src/vehicles/models/heli/); off = the plain one. */
+  airModels: PLAYER,
+  /** The small plane with a rounded hull, a wing with a real section, doors and a furnished cabin (src/vehicles/models/aeroplane/). */
+  planeModel: PLAYER,
+  /** Dashboards, seats, door cards and lining (src/vehicles/cabin.ts), also in the cars and vans from files when they are driven (src/vehicles/file-cabins.ts); fittings in the bus. */
+  carInteriors: PLAYER,
+  /** Wheels with a tread, a deep rim and a vented brake disc (src/vehicles/rims.ts). */
+  carRims: PLAYER,
+  /** Trams with the paint, the mirroring windows and the lit windows of the buses (src/traffic/stock/view.ts). */
+  tramLook: PLAYER,
+  /** Car windows tinted and clear instead of grey (src/vehicles/paint.ts). */
+  carGlass: PLAYER,
+  /** A film of road dust on the paint, thick below and behind the wheels; among the traffic every car has its own share (src/vehicles/paint.ts). Off: it greys dark paint. */
+  carDirt: false,
+  /** The near cars of the traffic have the player's clear coat (src/traffic/view.ts). Off until its frame time is measured. */
+  trafficCoat: false,
   /** Real jumps: a moment of slow motion, a side view, a plate with distance, air time and height, the best one per place, ten marked
    *  places, and the key "again" (G) that puts the car back before the ramp (src/game/street/stunts/); needs `street`.
    *  Slow motion and side view are off by themselves where the computer asks for reduced motion. */
@@ -180,7 +200,7 @@ function fromAddress(key: 'on' | 'off' | 'only'): string[] {
 }
 
 /** A part that cannot work without another: turning the other off turns it off too, unless the address asks for it by name. */
-const NEEDS: Partial<Record<SwitchName, SwitchName>> = { signs: 'streetKit', signals: 'streetKit', parkedCars: 'streetKit', graves: 'streetKit', unkraut: 'streetKit', graffiti: 'streetKit', gaerten: 'streetKit', paintShop: 'blaulicht', skyline: 'overview', dentPlace: 'clearDents', crashGlass: 'dentPlace', looseBumper: 'dentPlace', stuntJumps: 'street', againKey: 'stuntJumps', winch: 'fliegen' };
+const NEEDS: Partial<Record<SwitchName, SwitchName>> = { signs: 'streetKit', signals: 'streetKit', parkedCars: 'streetKit', graves: 'streetKit', unkraut: 'streetKit', graffiti: 'streetKit', gaerten: 'streetKit', paintShop: 'blaulicht', skyline: 'overview', dentPlace: 'clearDents', crashGlass: 'dentPlace', looseBumper: 'dentPlace', stuntJumps: 'street', againKey: 'stuntJumps', winch: 'fliegen', airCockpits: 'airModels' };
 
 const state: Record<string, boolean> = { ...DEFAULTS };
 if (search?.has('only')) for (const name of Object.keys(state)) state[name] = fromAddress('only').includes(name);

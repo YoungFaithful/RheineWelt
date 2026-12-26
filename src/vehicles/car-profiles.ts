@@ -32,7 +32,7 @@ function road(n: Numbers): CarProfile {
 export const STEERING = {
   suv_turbo: [-0.41, 1.2, -0.36], gt_track: [-0.36, 0.72, -0.2], saloon_80s: [-0.35, 0.83, -0.2], saloon_diesel: [-0.37, 0.88, -0.24],
   mini_retro: [-0.35, 0.87, -0.24], hatch_turbo: [-0.37, 0.92, -0.32], roadster: [-0.34, 0.69, -0.02], rally_awd: [-0.36, 0.88, -0.3], coupe_v6: [-0.37, 0.76, -0.12],
-  muscle_v8: [-0.38, 0.84, 0], coupe_six: [-0.37, 0.81, -0.14], coupe_biturbo: [-0.37, 0.71, -0.12], saloon_v8: [-0.39, 0.88, -0.24], wedge_v10: [-0.37, 0.6, -0.24], hatch_2000: [-0.36, 0.89, -0.28],
+  muscle_v8: [-0.38, 0.84, 0], coupe_six: [-0.37, 0.81, -0.14], coupe_biturbo: [-0.37, 0.71, -0.12], saloon_v8: [-0.39, 0.88, -0.24], wedge_v10: [-0.37, 0.6, -0.24], hatch_2000: [-0.36, 0.89, -0.28], saloon_1997: [-0.37, 0.88, -0.24],
   proto_silver: [0.34, 0.62, -0.28], flat_twelve: [0.3, 0.555, -0.42], gt_sixties: [0.33, 0.58, -0.36],
 } as const satisfies Record<string, readonly [number, number, number]>;
 const at = (id: keyof typeof STEERING): [number, number, number] => [...STEERING[id]];
@@ -128,6 +128,13 @@ const hatch_2000 = road({
   grip: 1.22, pull: 7_200, power: 78_000, driven: 'front', top: 222, stops: 10, handbrakeGrip: 0.24, powerSlide: 0, slideLimit: 0.26, steerLock: 0.7,
   lean: { roll: 0.06, pitch: 0.04 }, scaleKmh: 260, steeringWheel: at('hatch_2000'), bonnet: 1.32,
 });
+// Heavier and calmer than hatch_2000 and a little slower away; the long car for the motorway.
+const saloon_1997 = road({
+  id: 'saloon_1997', name: 'Donau Sechs', mass: 1500, size: [1.72, 1.0, 4.42], com: [0.43, -0.08], radius: 0.318, track: 1.52, wheelbase: 2.69,
+  suspension: { rest: 0.35, stiffness: 26, compression: 3.2, relaxation: 5.2, maxForce: 18_000 },
+  grip: 1.18, pull: 7_200, power: 78_000, driven: 'front', top: 220, stops: 9.8, handbrakeGrip: 0.25, powerSlide: 0, slideLimit: 0.26, steerLock: 0.68,
+  lean: { roll: 0.075, pitch: 0.045 }, scaleKmh: 260, steeringWheel: at('saloon_1997'), bonnet: 1.33,
+});
 // Racing cars. The box stands as high above the road as that of any other car, though the metal is drawn lower: kerbs, rails
 // and ramps are no obstacle. What the air adds to their grip is in racer.ts.
 const proto_silver = road({
@@ -152,6 +159,6 @@ const gt_sixties = road({
 
 export const CAR_PROFILES = {
   suv_turbo, gt_track, saloon_80s, saloon_diesel,
-  mini_retro, hatch_turbo, roadster, rally_awd, coupe_v6, muscle_v8, coupe_six, coupe_biturbo, saloon_v8, wedge_v10, hatch_2000,
+  mini_retro, hatch_turbo, roadster, rally_awd, coupe_v6, muscle_v8, coupe_six, coupe_biturbo, saloon_v8, wedge_v10, hatch_2000, saloon_1997,
   proto_silver, flat_twelve, gt_sixties,
 } as const;

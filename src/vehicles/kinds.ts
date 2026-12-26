@@ -15,6 +15,7 @@ import { Plane } from './air/plane';
 import { planeView } from './models/plane';
 import { gtTrackView, saloon80sView, saloonDieselView, suvTurboView } from './models/cars';
 import { coupeBiturboView, coupeSixView, coupeV6View, hatchTurboView, miniRetroView, muscleV8View, rallyAwdView, roadsterView, saloonV8View, wedgeV10View, hatch2000View } from './models/cars-2005';
+import { saloon1997View } from './models/saloon-1997';
 import { flatTwelveView, gtSixtiesView, protoSilverView } from './models/racers';
 import { AIR, Racer, type Air } from './racer';
 import { helicopterView } from './models/helicopter';
@@ -176,6 +177,7 @@ const LIST: readonly VehicleKind[] = [
   coach(CAR_PROFILES.saloon_v8, 'Filder', 1.46, { engine: 'engine_large_petrol', pitch: 0.84, horn: 'horn_large' }, () => saloonV8View()),
   coach(CAR_PROFILES.wedge_v10, 'Fulvani', 1.17, { engine: 'engine_large_petrol', pitch: 1.36 }, () => wedgeV10View()),
   coach(CAR_PROFILES.hatch_2000, 'Donau', 1.42, { engine: 'engine_small_petrol', pitch: 1 }, () => hatch2000View()),
+  coach(CAR_PROFILES.saloon_1997, 'Donau', 1.43, { engine: 'engine_small_petrol', pitch: 0.92 }, () => saloon1997View()),
   Object.assign(coach(CAR_PROFILES.proto_silver, 'Donau', 1.12, { engine: 'engine_large_petrol', pitch: 1.62, whistle: 0.05, horn: 'horn_small' }, () => protoSilverView()), { make: racer(CAR_PROFILES.proto_silver, AIR.proto_silver) }),
   Object.assign(coach(CAR_PROFILES.flat_twelve, 'Falkner', 1.06, { engine: 'engine_large_petrol', pitch: 1.48, horn: 'horn_small' }, () => flatTwelveView()), { make: racer(CAR_PROFILES.flat_twelve, AIR.flat_twelve) }),
   Object.assign(coach(CAR_PROFILES.gt_sixties, 'Harlan', 1.1, { engine: 'engine_large_petrol', pitch: 0.68, horn: 'horn_mid' }, () => gtSixtiesView()), { make: racer(CAR_PROFILES.gt_sixties, AIR.gt_sixties) }),

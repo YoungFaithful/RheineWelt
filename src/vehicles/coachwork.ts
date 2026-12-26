@@ -1,9 +1,12 @@
 // What all cars made in code share: body and glasshouse as bent boxes (shell.ts), wheel arches, inside, wheels.
 import * as THREE from 'three';
 import type { CarProfile } from '../player/profiles';
+import { deepCap, deepWheel, type Alloy } from './rims';
 import { curve, even, oval, shell, type Bend, type Cut, type P2 } from './shell';
 import { CarMetal, CarPaint, carPaint } from './paint';
 import { MAT, Sketch, groundShadow, type V3 } from './sketch';
+import { isOn } from '../core/switches';
+import { buildCabin, type Trim } from './cabin';
 import { drawn, type VehicleView } from './view';
 
 const lining = new THREE.MeshStandardMaterial({ color: 0x0e0f10, roughness: 1, side: THREE.DoubleSide });
@@ -71,6 +74,8 @@ export interface CarShape {
   /** Metres the dashboard lies further forward: under a long flat windscreen one sits far from its foot. */
   dash?: number;
   seats: { mat: THREE.Material; rear: number | null; high: number };
+  /** Kind and materials of the inside (cabin.ts). */
+  trim?: Trim;
   wheel: (side: number, i: number) => THREE.Object3D;
   lamps: Record<string, THREE.MeshStandardMaterial>;
   /** Everything that stands out from the metal. */
@@ -140,7 +145,8 @@ export function buildCar(o: CarShape): VehicleView {
   const w = low((z0 + z1) / 2) - 0.03;
   const [w1, w2] = [Math.min(w, low(z1 - 0.4) - 0.03), Math.min(w, low(z1) - 0.03)]; // a falling roof gets narrower towards the tail
   // no metal under the glasshouse: one looks in at the seats
-  const open: Cut = { face: 'top', shape: [[-w + 0.06, z0 + cabin.bow[0] + 0.05], [w - 0.06, z0 + cabin.bow[0] + 0.05], [w, z0 + 0.4], [w, (z0 + z1) / 2], [w1, z1 - 0.4], [w2 - 0.06, z1 - cabin.bow[1] - 0.05], [-w2 + 0.06, z1 - cabin.bow[1] - 0.05], [-w1, z1 - 0.4], [-w, (z0 + z1) / 2], [-w, z0 + 0.4]], mat: null };
+  const cowl = [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1].map((a): P2 => [a * (w - 0.06), z0 + (isOn('carInteriors') ? cabin.bow[0] * ((a * (w - 0.06)) / low(z0)) ** 2 + 0.02 : cabin.bow[0] + 0.05)]);
+  const open: Cut = { face: 'top', shape: [...cowl, [w, z0 + 0.4], [w, (z0 + z1) / 2], [w1, z1 - 0.4], [w2 - 0.06, z1 - cabin.bow[1] - 0.05], [-w2 + 0.06, z1 - cabin.bow[1] - 0.05], [-w1, z1 - 0.4], [-w, (z0 + z1) / 2], [-w, z0 + 0.4]], mat: null };
   // two rows of the grid lie on either side of the edge, so that it is one
   const rows = even(0, 1, 12);
   if (body.edge) {
@@ -187,9 +193,12 @@ export function buildCar(o: CarShape): VehicleView {
       s.pipe(body.arch.lip, edge, 0.009, 5);
     }
   }
-  inside(s, o, z0, z1, w);
+  const steering = isOn('carInteriors') ? buildCabin(s, o, z0, z1, k, b) : null;
+  if (!steering) inside(s, o, z0, z1, w);
   o.more(s, { side, body: b, cabin: k });
-  return drawn({ body: s.build(p.id), wheels: p.wheels.map((q, i) => o.wheel(Math.sign(q.x), i)), shadow: groundShadow(w * 2 + 0.9, body.rear - body.front + 0.7), lamps: o.lamps }, {});
+  const shape = s.build(p.id);
+  if (steering) shape.add(steering);
+  return drawn({ body: shape, wheels: p.wheels.map((q, i) => o.wheel(Math.sign(q.x), i)), shadow: groundShadow(w * 2 + 0.9, body.rear - body.front + 0.7, axles), lamps: o.lamps }, {});
 }
 
 function inside(s: Sketch, o: CarShape, z0: number, z1: number, w: number): void {
@@ -293,7 +302,8 @@ const BARREL = new THREE.MeshStandardMaterial({ color: 0x55585b, roughness: 0.45
 const CALLIPER = new THREE.MeshStandardMaterial({ color: 0x6a6d70, roughness: 0.5, metalness: 0.4 });
 
 /** Alloy wheel: `spokes` arms, `pairs` = two thin arms each; behind them the well of the rim, brake disc and calliper. */
-export function alloyWheel(o: { r: number; rim: number; width: number; spokes: number; arm: number; pairs?: boolean; mat?: THREE.Material; calliper?: THREE.Material; side: number }): THREE.Group {
+export function alloyWheel(o: Alloy): THREE.Group {
+  if (isOn('carRims')) return deepWheel(o);
   const s = new Sketch();
   const mat = o.mat ?? ALLOY;
   const turn: V3 = [0, o.side > 0 ? 0 : Math.PI, 0];
@@ -325,6 +335,7 @@ export function alloyWheel(o: { r: number; rim: number; width: number; spokes: n
 
 /** Steel wheel with a hub cap: `plate` = its colour, `outer` = colour of the ring round it. */
 export function cappedWheel(o: { r: number; rim: number; width: number; plate: THREE.Material; ring: THREE.Material; holes: number; side: number }): THREE.Group {
+  if (isOn('carRims')) return deepCap({ ...o, bright: CHROME });
   const s = new Sketch();
   tyre(s, o.r, o.rim, o.width);
   const face = o.side * o.width * 0.34;

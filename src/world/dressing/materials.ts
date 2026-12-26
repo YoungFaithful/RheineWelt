@@ -4,7 +4,9 @@
 import { LAMP_NOW } from '../night/dark';
 import * as THREE from 'three';
 import { brightens } from '../night/beams';
+import { isOn } from '../../core/switches';
 import { reflectStreet } from '../../vehicles/paint';
+import { shadeOfCopies } from '../../vehicles/shade';
 
 const PART = 'floor(vColor.a * 4. + .5)';
 /** The part that is a light. */
@@ -126,10 +128,11 @@ export async function carMaterials(base: string, plateCell: [number, number], an
   glass.onBeforeCompile = (s) => {
     reflectStreet(s, 1);
     // the fourth channel holds a quarter of the opacity
-    s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor = vec4(vColor.rgb, min(1., vColor.a * 4.));');
+    s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', 'diffuseColor = vec4(vColor.rgb, min(1., vColor.a * 4.));').replace('#include <opaque_fragment>', isOn('carGlass') ? 'outgoingLight -= totalDiffuse * vec3(.8, .66, .7);\n#include <opaque_fragment>' : '#include <opaque_fragment>');
   };
   glass.customProgramCacheKey = () => 'parked-car-glass';
 
+  if (isOn('carShade')) return { opaque, glass, shadow: shadeOfCopies() };
   const shadow = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   shadow.name = 'parked car shade';
   shadow.onBeforeCompile = (s) => {

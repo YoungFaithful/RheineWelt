@@ -9,7 +9,7 @@ import { Models } from '../../src/core/models';
 import { KINDS } from '../../src/vehicles/kinds';
 
 /** Those whose shape is made in code. */
-const IN_CODE = ['suv_turbo', 'gt_track', 'saloon_80s', 'saloon_diesel', 'mini_retro', 'hatch_turbo', 'roadster', 'rally_awd', 'coupe_v6', 'muscle_v8', 'coupe_six', 'coupe_biturbo', 'saloon_v8', 'wedge_v10', 'hatch_2000', 'lorry', 'tipper', 'bus'];
+const IN_CODE = ['suv_turbo', 'gt_track', 'saloon_80s', 'saloon_diesel', 'mini_retro', 'hatch_turbo', 'roadster', 'rally_awd', 'coupe_v6', 'muscle_v8', 'coupe_six', 'coupe_biturbo', 'saloon_v8', 'wedge_v10', 'hatch_2000', 'saloon_1997', 'lorry', 'tipper', 'bus'];
 
 describe('lamps of a vehicle', () => {
   const box = (name: string, at: [number, number, number], size: [number, number, number]): THREE.Mesh => {

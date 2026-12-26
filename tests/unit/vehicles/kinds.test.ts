@@ -18,7 +18,7 @@ const STICKS = ['move', 'steer', 'look'];
 
 describe('vehicle kinds', () => {
   it('has the cars and all others, with unique names', () => {
-    expect(vehicleList().map((v) => v.id)).toEqual([...Object.keys(PROFILES), 'suv_turbo', 'gt_track', 'saloon_80s', 'saloon_diesel', 'mini_retro', 'hatch_turbo', 'roadster', 'rally_awd', 'coupe_v6', 'muscle_v8', 'coupe_six', 'coupe_biturbo', 'saloon_v8', 'wedge_v10', 'hatch_2000', 'proto_silver', 'flat_twelve', 'gt_sixties', 'bicycle', 'bmx', 'moped', 'moped_tuned', 'motorbike', 'van', 'lorry', 'tipper', 'bus', 'rowboat', 'motorboat', 'helicopter', 'plane']);
+    expect(vehicleList().map((v) => v.id)).toEqual([...Object.keys(PROFILES), 'suv_turbo', 'gt_track', 'saloon_80s', 'saloon_diesel', 'mini_retro', 'hatch_turbo', 'roadster', 'rally_awd', 'coupe_v6', 'muscle_v8', 'coupe_six', 'coupe_biturbo', 'saloon_v8', 'wedge_v10', 'hatch_2000', 'saloon_1997', 'proto_silver', 'flat_twelve', 'gt_sixties', 'bicycle', 'bmx', 'moped', 'moped_tuned', 'motorbike', 'van', 'lorry', 'tipper', 'bus', 'rowboat', 'motorboat', 'helicopter', 'plane']);
     expect(new Set(vehicleList().map((v) => v.name)).size).toBe(KINDS.size);
   });
 

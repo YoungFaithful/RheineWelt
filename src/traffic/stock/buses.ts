@@ -167,16 +167,19 @@ const RED = '#d01a22';
 const SILVER = '#b4b7b9';
 const FOLDS = '#6d7174';
 
-/** The windows as one sees them at night: warm light, brighter under the ceiling, seats and people dark before it, no two metres alike. */
-export function litWindows(glass: THREE.BufferGeometry): THREE.BufferGeometry {
+/** The windows as one sees them at night: warm light, brighter under the ceiling, seats and people dark before it, no two metres alike.
+ *  `cab` = so many metres behind the foremost pane sits the driver of a tram, in the dark behind his wall. */
+export function litWindows(glass: THREE.BufferGeometry, cab = 0): THREE.BufferGeometry {
   const g = glass.clone();
   const [p, n] = [g.getAttribute('position') as THREE.BufferAttribute, g.getAttribute('normal')];
   const c = new THREE.Color();
+  let front = Infinity;
+  if (cab) for (let i = 0; i < p.count; i++) front = Math.min(front, p.getZ(i));
   for (let i = 0; i < p.count; i++) {
     const [y, z] = [p.getY(i), p.getZ(i)];
     const up = Math.min(1, Math.max(0, (y - 0.9) / 1.5));
     const seats = y < 1.55 ? 0.45 + 0.25 * Math.sin(z * 7.1) : 1;
-    const strength = (0.07 + 0.3 * up * up) * seats * (0.82 + 0.18 * Math.sin(z * 2.3 + 1) * Math.sin(z * 0.9));
+    const strength = (0.07 + 0.3 * up * up) * seats * (0.82 + 0.18 * Math.sin(z * 2.3 + 1) * Math.sin(z * 0.9)) * (cab && z < front + cab ? 0.08 : 1);
     c.setRGB(1, 0.74, 0.42).multiplyScalar(strength);
     (g.getAttribute('color') as THREE.BufferAttribute).setXYZW(i, c.r, c.g, c.b, 1);
     p.setXYZ(i, p.getX(i) + n.getX(i) * 0.006, y + n.getY(i) * 0.006, z + n.getZ(i) * 0.006);
