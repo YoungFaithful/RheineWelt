@@ -174,12 +174,6 @@ def plant(name, seed, level, shape):
 
 
 SHAPES = {
-    # a dense round evergreen, as clipped once a year
-    'laurel_round': dict(crown=(0.82, 0.95, 0.80), limbs=9, twigs=2, stem=0.022, bend=0.10, cards=(620, 190, 46), size=(0.42, 0.72, 1.35), foot=0.08),
-    # low and wide, for verges and the feet of walls
-    'laurel_low': dict(crown=(0.36, 1.25, 0.42), limbs=11, twigs=1, stem=0.016, bend=0.14, cards=(520, 160, 40), size=(0.38, 0.62, 1.10), foot=0.05, lift=0.6),
-    # many arching rods from one foot; bare in winter
-    'rods': dict(crown=(1.15, 1.05, 1.05), limbs=16, twigs=3, stem=0.016, bend=0.16, reach=0.95, cards=(420, 130, 40), size=(0.55, 0.85, 1.45), foot=0.25, lift=0.7),
     # two small street trees of 6 m: a globe and an egg, clear of walkers' heads
     'tree_globe': dict(crown=(4.25, 1.75, 1.70), trunk=(2.65, 0.085), limbs=12, twigs=4, bend=0.10, cards=(1150, 420, 120), size=(0.80, 1.25, 2.1), foot=2.55),
     'tree_egg': dict(crown=(4.05, 1.40, 1.95), trunk=(2.35, 0.080), limbs=13, twigs=4, bend=0.08, cards=(1100, 400, 115), size=(0.78, 1.2, 2.0), foot=2.2, lift=0.6),
@@ -187,4 +181,4 @@ SHAPES = {
 for k, (name, shape) in enumerate(SHAPES.items()):
     for level in range(3):
         plant(name, 41 + k * 13, level, shape)
-export(OUT, PARTS, wind=True)
+export_small(OUT, PARTS)

@@ -8,7 +8,8 @@ from mathutils import Vector, noise
 
 ATLAS = 1024
 # cells of public/models/street/kit_color.jpg: x, y, width, height (tools/assets/street/cells.py)
-CELLS = {'paint': (0, 256, 512, 256), 'galv': (512, 256, 256, 256), 'iron': (768, 256, 256, 256), 'flat': (896, 512, 128, 128)}
+CELLS = {'paint': (0, 256, 512, 256), 'galv': (512, 256, 256, 256), 'iron': (768, 256, 256, 256), 'flat': (896, 512, 128, 128),
+         'plastic': (256, 512, 256, 256), 'rubber': (768, 512, 128, 128), 'steel': (512, 512, 256, 256)}
 
 
 def B(p):
@@ -196,3 +197,73 @@ def rough(p, scale, seed=0.0):
 
 def rng(seed):
     return random.Random(seed)
+
+
+def export_small(path, parts, fine_normals=False):
+    """The same points in whole numbers (KHR_mesh_quantization): a third of the size. Positions are read back with the
+    scale of the node, so a file made here goes through src/world/finer/load.ts."""
+    import json
+    import struct
+    import numpy as np
+    blob, views, accs, meshes, nodes, counts = bytearray(), [], [], [], [], {}
+
+    def add(arr, target, ctype, kind, norm, lo=None, hi=None):
+        arr = np.ascontiguousarray(arr)
+        data = arr.tobytes()
+        view = {'buffer': 0, 'byteOffset': len(blob), 'byteLength': len(data), 'target': target}
+        if target == 34962:
+            view['byteStride'] = arr.dtype.itemsize * arr.shape[1]
+        blob.extend(data + b'\0' * (-len(data) % 4))
+        views.append(view)
+        a = {'bufferView': len(views) - 1, 'componentType': ctype, 'count': len(arr), 'type': kind}
+        if norm:
+            a['normalized'] = True
+        if lo is not None:
+            a['min'], a['max'] = lo, hi
+        accs.append(a)
+        return len(accs) - 1
+
+    for p in parts:
+        index, keep, tris = {}, [], []
+        for face in p.f:
+            q = []
+            for i in face:
+                key = tuple(round(a, 3) for a in (*p.v[i], *p.nor[i], *p.uv[i], *p.col[i], *p.wind[i]))
+                if key not in index:
+                    index[key] = len(keep)
+                    keep.append(i)
+                q.append(index[key])
+            tris += [(q[0], q[k], q[k + 1]) for k in range(1, len(q) - 1) if len({q[0], q[k], q[k + 1]}) == 3]
+        n = len(keep)
+        pos = np.array([G(Vector(p.v[i])) for i in keep], dtype=np.float64)
+        scale = max(.01, float(np.abs(pos).max())) / 32767
+        P = np.zeros((n, 4), np.int16)
+        P[:, :3] = np.round(pos / scale)
+        nor = np.array([G(Vector(p.nor[i]).normalized()) for i in keep])
+        N = np.zeros((n, 4), np.int16 if fine_normals else np.int8)
+        N[:, :3] = np.round(nor * (32767 if fine_normals else 127))
+        uv = np.array([p.uv[i] for i in keep], dtype=np.float32)
+        uv[:, 1] = 1 - uv[:, 1]                                     # Blender counts from below
+        C = np.round(np.clip(np.array([p.col[i] for i in keep]), 0, 1) * 255).astype(np.uint8)
+        W = np.zeros((n, 4), np.uint8)
+        W[:, :3] = np.round(np.clip(np.array([p.wind[i] for i in keep]), 0, 1) * 255)
+        inside = uv.min() >= 0 and uv.max() <= 1
+        U = np.round(uv * 65535).astype(np.uint16) if inside else uv
+        big = n > 65535
+        attributes = {
+            'POSITION': add(P, 34962, 5122, 'VEC3', False, [int(a) for a in P[:, :3].min(0)], [int(a) for a in P[:, :3].max(0)]),
+            'NORMAL': add(N, 34962, 5122 if fine_normals else 5120, 'VEC3', True),
+            'TEXCOORD_0': add(U, 34962, 5123 if inside else 5126, 'VEC2', inside),
+            'COLOR_0': add(C, 34962, 5121, 'VEC4', True), '_WIND': add(W, 34962, 5121, 'VEC3', True)}
+        meshes.append({'name': p.name, 'primitives': [{'attributes': attributes, 'indices': add(np.array(tris, np.uint32 if big else np.uint16).reshape(-1), 34963, 5125 if big else 5123, 'SCALAR', False)}]})
+        nodes.append({'name': p.name, 'mesh': len(meshes) - 1, 'scale': [scale] * 3})
+        counts[p.name] = len(tris)
+    doc = {'asset': {'version': '2.0', 'generator': 'tools/assets/finer'}, 'extensionsUsed': ['KHR_mesh_quantization'], 'extensionsRequired': ['KHR_mesh_quantization'], 'scene': 0,
+           'scenes': [{'nodes': list(range(len(nodes)))}], 'nodes': nodes, 'meshes': meshes, 'accessors': accs, 'bufferViews': views, 'buffers': [{'byteLength': len(blob)}]}
+    js = json.dumps(doc, separators=(',', ':')).encode()
+    js += b' ' * (-len(js) % 4)
+    with open(path, 'wb') as f:
+        f.write(struct.pack('<III', 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(blob)) + struct.pack('<II', len(js), 0x4E4F534A) + js + struct.pack('<II', len(blob), 0x004E4942) + bytes(blob))
+    for n, t in counts.items():
+        print(f'  {n}: {t} triangles')
+    return counts

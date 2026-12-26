@@ -12,10 +12,19 @@ export async function shapes(file: string, keep: readonly string[], channels: 3 
   const gltf = await new GLTFLoader().loadAsync(`${BASE}/${file}`);
   // the loader drops dots from node names; the file has them
   const names = (gltf.parser.json as { meshes: { name: string }[] }).meshes.map((m) => m.name);
+  // whole numbers in the file: the node says how large they are
+  const scales = new Map((gltf.parser.json as { nodes: { mesh?: number; scale?: number[] }[] }).nodes.map((n) => [n.mesh, n.scale?.[0] ?? 1]));
   const out: Shapes = new Map();
   for (const [i, name] of names.entries()) {
     const g = ((await gltf.parser.getDependency('mesh', i)) as THREE.Mesh).geometry;
     for (const a of Object.keys(g.attributes)) if (!keep.includes(a)) g.deleteAttribute(a);
+    const scale = scales.get(i) ?? 1;
+    if (scale !== 1) {
+      const p = g.getAttribute('position');
+      const real = new Float32Array(p.count * 3);
+      for (let k = 0; k < p.count; k++) for (let n = 0; n < 3; n++) real[k * 3 + n] = p.getComponent(k, n) * scale;
+      g.setAttribute('position', new THREE.BufferAttribute(real, 3));
+    }
     const c = g.getAttribute('color');
     if (c) {
       const colour = new Uint8Array(c.count * 4);

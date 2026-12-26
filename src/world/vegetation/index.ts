@@ -13,6 +13,7 @@ import { SURFACE, type GroundLook } from './ground-info';
 import type { VegetationManifest } from './pick-tree';
 import { Scatter } from './scatter';
 import { finerPlace, withFinerPlants } from '../finer/plants';
+import { bareShrub } from '../finer/shrubs';
 import { isTrodden, onTrodden } from './trodden';
 
 const LEAF_FILL = vegetationUniforms.uLeafFill.value.clone();
@@ -55,7 +56,7 @@ export async function loadVegetation(base = VEGETATION_BASE): Promise<Vegetation
     const look = async (bare: boolean, a: Atlas): Promise<{ species: Map<string, Species>; atlas: Atlas }> => {
       const made = { species: new Map<string, Species>(), atlas: a };
       for (const s of species) {
-        made.species.set(s.id, bare ? bareSpecies(s) : s);
+        made.species.set(s.id, bare ? (bareShrub(s) ?? bareSpecies(s)) : s);
         if (bare) await new Promise((r) => setTimeout(r)); // pictures go on between two species
       }
       looks.set(bare, made);
