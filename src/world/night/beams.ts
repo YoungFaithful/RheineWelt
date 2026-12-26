@@ -6,11 +6,27 @@ import * as THREE from 'three';
 const LONG = 19;
 const WIDE = 9;
 
+/** Marks in the picture's stencil what stands or drives on the road. */
+const STANDS = 1;
+/** The groups that make up the place itself (names of what hangs in the scene). */
+const PLACE = /^(world|stations|trackside|riverside|place )/;
+/** A patch lies a hand's breadth over the road and would brighten the tyres and shoes behind it as well: what stands or drives there is marked and left alone.
+ *  Called for each new mesh (look.ts); no program more. */
+export function overThePatches(mesh: THREE.Object3D, materials: readonly (THREE.Material | null | undefined)[]): void {
+  let top = mesh;
+  while (top.parent?.parent) top = top.parent;
+  for (const m of materials) {
+    if (!m || m.transparent || !m.depthWrite || m.stencilWrite || (PLACE.test(top.name) && m.name !== 'parked car')) continue;
+    Object.assign(m, { stencilWrite: true, stencilRef: STANDS, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
+  }
+}
+
 /** Blending: the shader's colour comes on top, and what is there is multiplied by its alpha (1 = as it was, 2 = twice as bright). Also for the street lamps (dressing/materials.ts). */
 export const brightens = (m: THREE.Material): void => {
   Object.assign(m, {
     transparent: true, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    stencilWrite: true, stencilWriteMask: 0, stencilRef: STANDS, stencilFunc: THREE.NotEqualStencilFunc,
   });
 };
 
