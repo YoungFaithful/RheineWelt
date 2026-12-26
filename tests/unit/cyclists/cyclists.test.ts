@@ -326,6 +326,25 @@ describe('how many', () => {
     expect(share(23)).toBe(0);
   });
 
+  it('the weather keeps them at home: a third of them in rain, none in a storm; who is in the picture rides on', () => {
+    let seen = false;
+    const m = make({ sees: () => seen });
+    const me = { x: 0, z: 0 };
+    const dry = m.crowd.wanted(0, 0);
+    run(m, 30, me, () => {});
+    expect(m.crowd.riders.length).toBe(dry);
+    m.crowd.share = 0.33;
+    expect(m.crowd.wanted(0, 0)).toBeLessThanOrEqual(dry / 2);
+    expect(m.crowd.wanted(0, 0)).toBeGreaterThan(0);
+    m.crowd.share = 0;
+    seen = true;
+    run(m, 1, me, () => {});
+    expect(m.crowd.riders.length).toBe(dry);
+    seen = false;
+    run(m, 1, me, () => {});
+    expect(m.crowd.riders.filter((r) => Math.hypot(r.v.x, r.v.z) >= 25)).toEqual([]);
+  });
+
   it('nobody is made or stays where the tile is not loaded', () => {
     let west = false;
     const m = make({ isLoaded: (x) => (west ? x < -20 : x > 20) });

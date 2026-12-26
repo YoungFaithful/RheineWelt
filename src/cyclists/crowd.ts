@@ -69,6 +69,8 @@ export class Crowd {
   readonly count = { falls: 0, back: 0, stood: 0 };
   /** Hour of the day, 0 to 24. The picture shows an afternoon. */
   hour = 15.5;
+  /** Share of the usual riders that the weather lets out, 0 to 1. */
+  share = 1;
   /** The streets round the player have been filled at once. */
   private filled = false;
   private wait = 0;
@@ -81,7 +83,7 @@ export class Crowd {
   }
 
   wanted(x: number, z: number): number {
-    return Math.min(MOST[this.c.quality()], Math.round(MOST[this.c.quality()] * fullness(this.c.zoneAt(x, z), this.hour)));
+    return Math.min(MOST[this.c.quality()], Math.round(MOST[this.c.quality()] * fullness(this.c.zoneAt(x, z), this.hour) * this.share));
   }
 
   /** People beside their bicycles, for others to brake for. */

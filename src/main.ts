@@ -28,6 +28,7 @@ import { Steady } from './core/steady';
 import { createGame } from './game';
 import { doorFor } from './game/street/door';
 import { createStunts } from './game/street/stunts';
+import { PeopleHour } from './people/hour';
 import { clearTrail, createTrail } from './game/trail';
 import type { ConcertEvening } from './game/events/concert/evening';
 import { EVENT_PARTS } from './game/events';
@@ -234,13 +235,14 @@ async function boot(): Promise<void> {
     player.input.onAction('phone', () => (player.input.device === 'pad' && Math.abs(player.getSpeed()) > 3 && !career.phone.unread ? undefined : phone.toggle()));
     game.bagRows.push(phone.row);
   }
+  const peopleHour = new PeopleHour();
+  events.on('look.preset', (e) => peopleHour.ask(e));
   let walkers: Walkers | null = null;
   if (isOn('walkers')) {
     events.on('area.ready', () => {
       walkers = createWalkers({ scene, camera, figures: models.figures, world, player, quality: () => look.quality, standing: () => game.standing(), struck: (x, z) => events.emit('deed.done', { deed: 'mensch', x, z }) });
       game.street?.jobs.people(walkers);
     });
-    events.on('look.preset', ({ preset }) => walkers && (walkers.hour = preset === 'night' ? 23 : 15.5));
   }
   let signals: SignalLights | null = null;
   if (isOn('signals')) {
@@ -279,11 +281,17 @@ async function boot(): Promise<void> {
       if (isOn('cyclists')) cyclists = createCyclists({ scene, camera, world, player, models, events, traffic, quality: () => look.quality, sounds: () => sounds?.pack ?? null });
       traffic.setPeople((x, z, r) => [...(walkers?.near(x, z, r) ?? []), ...(cyclists?.near(x, z, r) ?? [])]);
     });
-    events.on('look.preset', ({ preset }) => {
-      traffic?.setNight(preset !== 'day');
-      cyclists?.setHour(preset === 'night' ? 23 : 15.5);
-    });
+    events.on('look.preset', ({ preset }) => traffic?.setNight(preset !== 'day'));
   }
+  /** One step of the streets; the people go by the game's clock and the weather. */
+  const stepOutside = (dt: number): void => {
+    const date = game.street?.date();
+    peopleHour.follow(date ? date.hour + date.minute / 60 : null, game.street?.holdsHour ?? false);
+    const wish = weather.people();
+    walkers?.setDay(peopleHour.now, wish.hurry);
+    cyclists?.setDay(peopleHour.now, wish.cyclists);
+    stepStreet(dt, player.getPosition(), { walkers, signals, traffic, cyclists, patrol: game.police });
+  };
   const ships = isOn('ships') ? new Ships({ scene, world, player, desk: () => radio.desk }) : null;
   const sounds = isOn('worldSounds') ? new WorldSounds(() => radio.desk, events, (x, z) => SURFACE_CLASSES[world.surfaceAt(x, z)] ?? 'unknown') : null;
   player.gearing = () => sounds?.gearing() ?? null;
@@ -450,7 +458,7 @@ async function boot(): Promise<void> {
     if (started && !paused && !held && !game.still) {
       const date = game.street?.date();
       if (date) traffic?.setHour(date.hour + date.minute / 60);
-      stepStreet(dt, player.getPosition(), { walkers, signals, traffic, cyclists, patrol: game.police });
+      stepOutside(dt);
     }
     signals?.draw(camera.position, dt);
     traffic?.draw(started && !paused && !game.still ? dt : 0);
@@ -663,7 +671,7 @@ async function boot(): Promise<void> {
             camera.position.set(...freeCam.pos);
             camera.lookAt(...freeCam.lookAt);
           }
-          stepStreet(FIXED_DT * 2, player.getPosition(), { walkers, signals, traffic, cyclists, patrol: game.police });
+          stepOutside(FIXED_DT * 2);
           sounds?.update(FIXED_DT * 2, player.soundState());
           weather.update(FIXED_DT * 2);
           stepDisplays(FIXED_DT * 2);
@@ -734,7 +742,7 @@ async function boot(): Promise<void> {
     setPreset: (p: TimeOfDay) => {
       look.setPreset(p, 'now');
       traffic?.setNight(p !== 'day');
-      cyclists?.setHour(p === 'night' ? 23 : 15.5);
+      peopleHour.ask({ preset: p });
     },
     /** Fog off for pictures from far above. */
     setFog: (on: boolean) => look.setFog(on),

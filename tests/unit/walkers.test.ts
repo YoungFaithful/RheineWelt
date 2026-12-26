@@ -403,3 +403,44 @@ describe('the box that keeps a car off somebody', () => {
     expect(out.high).toBeLessThan(0.8);
   }, 120_000);
 });
+
+describe('in the rain', () => {
+  it('everybody walks faster by the factor of the weather, nobody runs, and a driver who flees is no faster for it', async () => {
+    const t = populate(town, { x: 531, z: -560 });
+    const { walkers } = t;
+    t.tick();
+    await t.load();
+    /** Fastest speed of each on his way, as a share of his own dry pace. */
+    const pace = (hurry: number): { mean: number; ran: number } => {
+      walkers.setDay(15.5, hurry);
+      for (let i = 0; i < 120; i++) t.tick();
+      const best = new Map<number, number>();
+      let ran = 0;
+      for (let i = 0; i < 600; i++) {
+        t.tick();
+        for (const w of walkers.list) {
+          if (w.mode !== 'walk' || w.driver) continue;
+          best.set(w.id, Math.max(best.get(w.id) ?? 0, w.v / w.pace));
+          if (w.figure.gait === 'run') ran++;
+        }
+      }
+      return { mean: [...best.values()].reduce((a, b) => a + b, 0) / best.size, ran };
+    };
+    const [dry, wet] = [pace(1), pace(1.18)];
+    expect(wet.mean / dry.mean).toBeGreaterThan(1.1);
+    expect(wet.mean / dry.mean).toBeLessThan(1.3);
+    expect(wet.ran).toBe(0);
+
+    const w = walkers.list.find((q) => q.mode === 'walk' && !q.driver)!;
+    w.driver = { phase: 'going', runs: true, walks: false, pace: w.pace, left: 40, plan: null, tries: 0, side: 1 };
+    w.pace = w.figure.natural.run;
+    let most = 0;
+    for (let i = 0; i < 180 && w.driver?.phase === 'going'; i++) {
+      t.tick();
+      if (w.mode === 'walk' || w.mode === 'back') most = Math.max(most, w.v);
+    }
+    expect(most).toBeGreaterThan(w.figure.natural.walk * 1.3);
+    expect(most).toBeLessThanOrEqual(w.figure.natural.run * 1.001);
+    t.end();
+  }, 300_000);
+});

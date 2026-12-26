@@ -228,6 +228,8 @@ Props are drawn per cell of 80 m; a cell changes its detail level as a whole (`s
   positions, radii and speeds (m/s, x and z); `setBoxes(boxes)` takes everything that drives (position
   of the middle, heading, speed along it, half width, half length). The list is kept, not copied:
   change its values each step or hand over a new list. The player's own vehicles are included already.
+- `setDay` on walkers and cyclists, each step from `main.ts`: the hour of the game's clock (`src/people/hour.ts`: day or
+  night asked for by a cheat overrules it, a race holds it), and what `weather.people()` wishes: pace on foot, share of cyclists.
 - `setOthers(people)`: people with rules of their own (riders off their bicycles, officers). `setLights(walk)`:
   with the switch `signals`, `SignalPlan.walkAcross`: people start to cross at green only, and finish what they began.
 - Vehicles out of the street (`src/traffic/taken.ts`, on the traffic object): `takeable(x, z, r)` lists cars, vans, buses

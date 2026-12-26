@@ -92,9 +92,10 @@ export function createCyclists(o: { scene: THREE.Scene; camera: THREE.Perspectiv
     near: (x: number, z: number, radius: number) => crowd.near(x, z, radius),
     rider: (id: number) => crowd.rider(id),
     lose: (id: number): void => crowd.lose(id),
-    /** `hour` of the day, 0 to 24. */
-    setHour(hour: number): void {
+    /** `hour` of the day, 0 to 24; `share` of the usual cyclists the weather lets out, 0 to 1. */
+    setDay(hour: number, share: number): void {
       crowd.hour = hour;
+      crowd.share = share;
     },
     /** After the traffic's own update. */
     update(dt: number): void {
