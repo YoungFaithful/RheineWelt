@@ -1,4 +1,8 @@
 {
-  "startPlace": "schloss-ehrenhof",
-  "vehicles": [{ "id": "auto-1", "name": "Auto", "model": "car_player", "place": "schloss-ostplatz" }]
+  "startPlace": "rheinufer-schlossturm",
+  "vehicles": [{ "id": "auto-1", "name": "Auto", "model": "car_player", "place": "burgplatz-fahrbahn" }],
+  "welcome": "Das Rheinufer am Schlossturm. Dein Kombi steht ein paar Schritte hinter dir an der Straße, 500 € hast du in der Tasche. {interact} – einsteigen. Die Pfeile auf der Straße führen zum ersten Rennen.",
+  "otherStarts": [
+    { "id": "schloss", "startPlace": "schloss-ehrenhof", "vehiclePlace": "schloss-ostplatz", "besideRace": true }
+  ]
 }

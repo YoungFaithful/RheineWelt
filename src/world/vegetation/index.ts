@@ -1,6 +1,7 @@
 // Everything that grows: loads the models, plants them where plant.ts says and keeps them up to
 // date with the camera.
 import * as THREE from 'three';
+import { dataUrl } from '../../core/base';
 import type { GroundAt } from '../../core/types';
 import { paintedAt } from '../dressing/gardens/ground';
 import { DECIDUOUS, winter } from '../season';
@@ -16,7 +17,7 @@ import { isTrodden, onTrodden } from './trodden';
 const LEAF_FILL = vegetationUniforms.uLeafFill.value.clone();
 /** What is left in the crowns at night: little and bluish. */
 const NIGHT_LEAF = new THREE.Color(0.024, 0.033, 0.036);
-export const VEGETATION_BASE = '/vegetation/';
+export const VEGETATION_BASE = dataUrl('/vegetation/');
 
 export interface VegetationModels {
   manifest: VegetationManifest;

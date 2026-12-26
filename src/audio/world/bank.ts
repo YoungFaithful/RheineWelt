@@ -4,6 +4,7 @@ import { whenHushed, type Mixer } from '../mixer';
 import { PROPELLER, ROTOR_SLAP, propeller, rotorSlap } from '../../vehicles/air/sound';
 import { HORN_SOUNDS, horn, isMadeHorn } from '../../vehicles/horns';
 import { Variants } from './rules';
+import { dataUrl } from '../../core/base';
 
 export interface SoundDef {
   id: string;
@@ -111,7 +112,7 @@ export class SoundBank {
     whenHushed(() => this.stopShots()); // a crash or a shout does not ring on into the pause menu, nor out of it
   }
 
-  static async open(mixer: Mixer, base = 'audio/world/'): Promise<SoundBank> {
+  static async open(mixer: Mixer, base = dataUrl('/audio/world/')): Promise<SoundBank> {
     const res = await fetch(`${base}manifest.json`);
     if (!res.ok) throw new Error(`world sounds: ${res.status} for the list`);
     const list = (await res.json()) as { sounds: SoundDef[] };

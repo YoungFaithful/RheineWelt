@@ -26,7 +26,7 @@ if (what === 'drive' || what === 'blow') await page.addInitScript(() => { let s 
   tap('readPixels', () => sent.reads++);
   tap('getBufferSubData', () => sent.reads++);
 });
-await page.goto(`http://127.0.0.1:${process.env.PORT || 5183}/?${what === 'camper' ? 'as=player&weather=clear&on=perf&off=blaulicht,cyclists' : what === 'blow' ? `as=player&weather=clear&on=perf&off=blaulicht,cyclists${off && `,${off}`}` : what === 'crash' ? 'as=player&weather=clear&off=blaulicht,cyclists' : what === 'drive' ? `as=player&weather=clear&on=perf&off=${off}` : `on=${parts.join()}`}`);
+await page.goto(`http://127.0.0.1:${process.env.PORT || 5183}/?${what === 'camper' ? 'start=schloss&as=player&weather=clear&on=perf&off=blaulicht,cyclists' : what === 'blow' ? `as=player&weather=clear&on=perf&off=blaulicht,cyclists${off && `,${off}`}` : what === 'crash' ? 'as=player&weather=clear&off=blaulicht,cyclists' : what === 'drive' ? `as=player&weather=clear&on=perf&off=${off}` : `on=${parts.join()}`}`);
 await page.waitForFunction(() => window.__game?.isReady(), null, { timeout: 400_000 });
 const AT = { x: 606, z: -392, heading: Math.PI };
 // CARS=<ids> and VIEWS=front,rear,wide,in,seat,eye and TIMES=day,dusk,rain,night pick others

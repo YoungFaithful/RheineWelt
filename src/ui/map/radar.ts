@@ -10,20 +10,19 @@ import { Painter } from './paint';
 import { drawPursuit } from './pursuit';
 import { drawRivals } from './rivals';
 import { strokeRoute, type MapState } from './state';
-import { COLORS, COURSE, drawPlayer, drawSymbol, KINDS, MANY_KINDS, spread, type SymbolKind } from './symbols';
+import { RANGE, rangeFor } from './range';
+import { COLORS, COURSE, drawPlayer, drawStar, drawSymbol, KINDS, MANY_KINDS, spread, type SymbolKind } from './symbols';
 
 const SIZE = 208; // CSS pixels of the canvas
 const R = 98; // of the visible ground
 const RIM = R - 13; // where symbols outside the radar stick
-/** Metres from the middle to the edge: on foot, in a standing and in a fast car. */
-const RANGE = { foot: 95, car: 130, fast: 210 };
-const FAST = 20; // m/s
 /** How strongly the legs of a race beyond the next point are drawn. */
 const LEGS = [0.75, 0.5, 0.3];
-/** Painted ground: pixels per metre, and the longest side in metres before only a part is painted at a time. */
-const GROUND_SCALE = 1.6;
-const GROUND_MAX = 1500;
-const MARGIN = RANGE.fast + 15;
+/** Painted ground: pixels per metre, the longest side in metres before only a part is painted at a time, and the least from the player to its edge. In a race the map reaches farther: more ground, coarser. */
+const GROUND = { usual: { scale: 1.6, most: 1500, margin: RANGE.fast + 15 }, race: { scale: 0.8, most: 3000, margin: RANGE.race + 15 } };
+
+/** The symbols that stay during a race. */
+const RACING: readonly SymbolKind[] = ['goal', 'way', 'car'];
 
 export interface Radar {
   el: HTMLElement;
@@ -36,10 +35,14 @@ export function createRadar(events: Events, state: MapState): Radar {
   const el = h('div', { id: 'radar' }, canvas);
   const g = canvas.getContext('2d')!;
   let painter: Painter | null = null;
-  let ground: { canvas: HTMLCanvasElement; view: Bounds } | null = null;
+  let ground: { canvas: HTMLCanvasElement; view: Bounds; of: (typeof GROUND)['usual'] } | null = null;
+  /** A race runs or is counted down. */
+  const groundNow = (): (typeof GROUND)['usual'] => (state.course ? GROUND.race : GROUND.usual);
   let range = RANGE.foot;
+  /** 0 … 1: how far the picture has gone over to the tunnel he is in. */
+  let below = 0;
   let last = '';
-  let drawn: { kind: SymbolKind; x: number; y: number; stuck: boolean }[] = [];
+  let drawn: { kind: SymbolKind; x: number; y: number; stuck: boolean; star?: boolean }[] = [];
   let routes: string[] = [];
   let rivals: ReturnType<typeof drawRivals> = [];
   const cost = { pictures: 0, skipped: 0, total: 0, worst: 0, groundMs: 0, groundPainted: 0 };
@@ -76,19 +79,20 @@ export function createRadar(events: Events, state: MapState): Radar {
     const t = performance.now();
     painter ??= new Painter(data);
     const b = data.bounds;
+    const of = groundNow();
     /** The whole area, or as much as fits around the player. */
-    const span = (lo: number, hi: number, at: number): [number, number] => (hi - lo + 2 * MARGIN <= GROUND_MAX ? [lo - MARGIN, hi + MARGIN] : [at - GROUND_MAX / 2, at + GROUND_MAX / 2]);
+    const span = (lo: number, hi: number, at: number): [number, number] => (hi - lo + 2 * of.margin <= of.most ? [lo - of.margin, hi + of.margin] : [at - of.most / 2, at + of.most / 2]);
     const [x0, x1] = span(b.x0, b.x1, x);
     const [z0, z1] = span(b.z0, b.z1, z);
     const c = ground?.canvas ?? document.createElement('canvas');
-    c.width = Math.round((x1 - x0) * GROUND_SCALE);
-    c.height = Math.round((z1 - z0) * GROUND_SCALE);
+    c.width = Math.round((x1 - x0) * of.scale);
+    c.height = Math.round((z1 - z0) * of.scale);
     const p = c.getContext('2d')!;
     painter.paintHatch(p, c.width, c.height);
-    p.scale(GROUND_SCALE, GROUND_SCALE);
+    p.scale(of.scale, of.scale);
     p.translate(-x0, -z0);
-    painter.paint(p, GROUND_SCALE, { x0, x1, z0, z1 }, { simple: true });
-    ground = { canvas: c, view: { x0, x1, z0, z1 } };
+    painter.paint(p, of.scale, { x0, x1, z0, z1 }, { simple: true, main: of === GROUND.race });
+    ground = { canvas: c, view: { x0, x1, z0, z1 }, of };
     cost.groundMs = performance.now() - t;
     cost.groundPainted++;
   }
@@ -121,20 +125,22 @@ export function createRadar(events: Events, state: MapState): Radar {
 
   /** True when the player comes close to the edge of the painted part and there is more beyond it. */
   function outgrown(x: number, z: number): boolean {
-    if (!ground || !state.data) return true;
+    if (!ground || !state.data || ground.of !== groundNow()) return true;
     const { view: v } = ground;
+    const { margin } = ground.of;
     const b = state.data.bounds;
-    return (x - v.x0 < MARGIN - 1 && v.x0 > b.x0) || (v.x1 - x < MARGIN - 1 && v.x1 < b.x1) || (z - v.z0 < MARGIN - 1 && v.z0 > b.z0) || (v.z1 - z < MARGIN - 1 && v.z1 < b.z1);
+    return (x - v.x0 < margin - 1 && v.x0 > b.x0) || (v.x1 - x < margin - 1 && v.x1 < b.x1) || (z - v.z0 < margin - 1 && v.z0 > b.z0) || (v.z1 - z < margin - 1 && v.z1 < b.z1);
   }
 
   function draw(): void {
     const { me } = state;
     if (!me || !state.data) return;
-    const wanted = me.mode === 'foot' ? RANGE.foot : RANGE.car + (RANGE.fast - RANGE.car) * Math.min(1, Math.abs(me.speed) / FAST);
-    range += (wanted - range) * 0.04; // per picture: a soft zoom
+    const wanted = rangeFor(me, state.legs);
+    range += (wanted - range) * (state.course ? 0.015 : 0.04); // per picture: a soft zoom
     if (Math.abs(wanted - range) < 0.3) range = wanted;
+    below = Math.max(0, Math.min(1, below + (state.underground ? 0.05 : -0.05)));
     const dpr = resize();
-    const now = `${me.x.toFixed(1)} ${me.z.toFixed(1)} ${me.view.toFixed(3)} ${me.heading.toFixed(2)} ${me.car.x.toFixed(0)} ${me.car.z.toFixed(0)} ${range.toFixed(1)} ${state.version} ${policeVersion} ${dpr}${state.field.map((r) => ` ${r.x.toFixed(0)},${r.z.toFixed(0)}`).join('')}`;
+    const now = `${me.x.toFixed(1)} ${me.z.toFixed(1)} ${me.view.toFixed(3)} ${me.heading.toFixed(2)} ${me.car.x.toFixed(0)} ${me.car.z.toFixed(0)} ${range.toFixed(1)} ${below.toFixed(2)} ${state.version} ${policeVersion} ${dpr}${state.field.map((r) => ` ${r.x.toFixed(0)},${r.z.toFixed(0)}`).join('')}`;
     if (now === last) {
       cost.skipped++;
       return;
@@ -157,6 +163,15 @@ export function createRadar(events: Events, state: MapState): Radar {
       g.rotate(me.view);
       g.scale(view.scale, view.scale);
       g.drawImage(c, v.x0 - me.x, v.z0 - me.z, v.x1 - v.x0, v.z1 - v.z0);
+      if (below > 0 && painter) {
+        // in a tunnel: the town above fades back, the tunnel comes forward
+        g.globalAlpha = 0.72 * below;
+        g.fillStyle = '#0a0d12';
+        g.fillRect(-range * 1.1, -range * 1.1, range * 2.2, range * 2.2);
+        g.globalAlpha = below;
+        g.translate(-me.x, -me.z);
+        painter.paintInside(g, 1 / view.scale, { x0: me.x - range, x1: me.x + range, z0: me.z - range, z1: me.z + range });
+      }
       g.globalAlpha = 1;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
@@ -187,17 +202,20 @@ export function createRadar(events: Events, state: MapState): Radar {
     g.stroke();
 
     // stops: those in sight, and the nearest one on the rim; everything of the game always shows
-    const at = (k: { kind: SymbolKind; x: number; z: number }): { kind: SymbolKind; x: number; y: number } => ({ kind: k.kind, ...toPicture(view, k.x, k.z) });
+    const at = (k: { kind: SymbolKind; x: number; z: number; star?: boolean }): { kind: SymbolKind; x: number; y: number; star?: boolean } => ({ kind: k.kind, ...toPicture(view, k.x, k.z), ...(k.star && { star: true }) });
     // the many places of jobs only within the circle, not on its rim
     const near = (k: { x: number; z: number }): boolean => Math.hypot(k.x - me.x, k.z - me.z) < (range * RIM) / R;
-    const list = spread(state.marks().filter((k) => !MANY_KINDS.includes(k.kind) || near(k)).map(at), 17);
-    const stops = state.data.marks.filter((k) => k.kind === 'stop').map((k) => ({ ...at(k), d: Math.hypot(k.x - me.x, k.z - me.z) }));
+    // in a race only what belongs to it: shops and stops would lie on the course
+    const racing = state.course !== null;
+    const list = spread(state.marks().filter((k) => (racing ? RACING.includes(k.kind) : !MANY_KINDS.includes(k.kind) || near(k))).map(at), 17);
+    const stops = (racing ? [] : state.data.marks).filter((k) => k.kind === 'stop').map((k) => ({ ...at(k), d: Math.hypot(k.x - me.x, k.z - me.z) }));
     stops.sort((a, b) => a.d - b.d).forEach((s, i) => (i === 0 || s.d < (range * RIM) / R) && list.push(s));
     drawn = [];
     for (const k of list.reverse()) {
       const p = stickToRim(k, { x: m, y: m }, RIM);
       drawSymbol(g, k.kind, p.x, p.y, p.stuck ? 18 : 21, dpr);
-      drawn.push({ kind: k.kind, ...p });
+      if (k.star) drawStar(g, p.x, p.y, p.stuck ? 18 : 21);
+      drawn.push({ kind: k.kind, ...p, ...(k.star && { star: true }) });
     }
     if (police) drawPursuit(g, view, police, RIM);
     rivals = drawRivals(g, view, state.field, RIM);
@@ -237,6 +255,7 @@ export function createRadar(events: Events, state: MapState): Radar {
       routes,
       rivals,
       legs: state.legs.length,
+      below,
       cost: { ...cost, meanMs: cost.pictures ? cost.total / cost.pictures : 0 },
     }),
   };

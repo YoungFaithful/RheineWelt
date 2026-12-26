@@ -1,12 +1,13 @@
 // Player: owns the physics world and its fixed step, the walker, the car, the camera
 // and the input (PLAN.md section 7, rules 7 and 9; docs/contracts/runtime.md).
+import { softenArms } from '../people/arms';
 import * as THREE from 'three';
 import type { Content } from '../core/content';
 import { headingToDir } from '../core/coords';
 import type { Events } from '../core/events';
 import type { Models, PersonModel, VehicleModel } from '../core/models';
 import type { SaveService } from '../core/save';
-import type { Bounds, BoxCollision, CameraPose, GroundAt, KeepOut, Movement, ObjectCollision, PlayerApi, PlayerBody, PlayerMode, PlayerSound, PostCollision, RoadApi, TileCollision, Vec3, VehicleGauge, WaterShape } from '../core/types';
+import type { Bounds, BoxCollision, CameraPose, GroundAt, KeepOut, Movement, ObjectCollision, PlayerApi, Staged, PlayerBody, PlayerMode, PlayerSound, PostCollision, RoadApi, TileCollision, Vec3, VehicleGauge, WaterShape } from '../core/types';
 import type { Damage } from '../crash/rules';
 import { Stored } from '../crash/stored';
 import { Astride } from './astride';
@@ -180,6 +181,8 @@ export class Player implements PlayerApi {
   private waterShapes: PlayerOptions['waterShapes'];
   /** Coming off a two-wheeler: seconds left, and how the figure rolls on. */
   private tumble: { left: number; vx: number; vz: number } | null = null;
+  /** Pushed over (`sitDown`). */
+  private sat: { t: number; seconds: number; does: string } | null = null;
   /** His pose on a saddle or at the oars, and getting on and off; null for the placeholder figure. */
   private astride: Astride | null;
   /** The camera's jump between him and a two-wheeler, taken back softly: metres, and radians of yaw and pitch. */
@@ -548,6 +551,25 @@ export class Player implements PlayerApi {
     if (car) car.look = look;
   }
 
+  /** The vehicle driven last goes for good; another one of his takes its place. False = he has no other. */
+  loseVehicle(): boolean {
+    const other = this.fleet.list.find((c) => !c.guest);
+    if (this.mode === 'car' || !other) return false;
+    const id = this.carId;
+    this.takeCar(other.id);
+    return this.fleet.remove(id);
+  }
+
+  vehicleNow(): { id: string; kind: string } | null {
+    return this.car && { id: this.carId, kind: this.profile.id };
+  }
+
+  /** A scene that moves the figure (src/game/blaulicht/arrest.ts). */
+  private staged: Staged | null = null;
+  stage(s: Staged | null): void {
+    this.staged = s;
+  }
+
   removeCar(id: string): boolean {
     const c = this.fleet.get(id);
     if (c) this.stored.put(id, c.car.damage);
@@ -623,6 +645,32 @@ export class Player implements PlayerApi {
     this.events.emit('toast', { text: 'Autsch! Nichts passiert.', seconds: 2 });
   }
 
+  /** Somebody pushes him over on foot: he sits there for so many seconds, gets up, and nothing of it stays. */
+  sitDown(seconds: number, vx: number, vz: number): void {
+    if (this.mode !== 'foot' || this.sat || this.tumble) return;
+    this.sat = { t: 0, seconds, does: '' };
+    this.walker?.push(vx, vz);
+    this.input.shake(crashShake(3));
+  }
+  get sitting(): boolean {
+    return this.sat !== null;
+  }
+
+  /** Falls, sits, gets up; true while one of these plays instead of standing and walking. */
+  private sitOn(dt: number): boolean {
+    const [s, f] = [this.sat, this.walkerModel.figure];
+    if (!s) return false;
+    s.t += dt;
+    if (s.t >= s.seconds || this.mode !== 'foot') {
+      if (f) f.over = null;
+      return (this.sat = null) !== null;
+    }
+    if (f) f.over ??= () => softenArms(f.root); // the fall's own clip throws a straight arm up
+    const does = s.t > s.seconds - 1.45 ? 'get_up' : s.t < 1.5 ? 'stagger_fall' : 'sit_ground';
+    if (does !== s.does) f?.play((s.does = does), { fade: 0.15, rate: does === 'stagger_fall' ? 1.35 : 1 });
+    return !!f;
+  }
+
   /** From sitting in it to being on foot; the walker was put in his place before. */
   private leave(): void {
     this.mode = 'foot';
@@ -656,7 +704,7 @@ export class Player implements PlayerApi {
     }
     this.land();
     const c = this.input.controls();
-    const still = this.frozen || this.arcade || settle || this.tumble !== null || this.astride?.busy === true;
+    const still = this.frozen || this.arcade || settle || this.tumble !== null || this.sat !== null || this.astride?.busy === true;
 
     if (this.mode === 'foot') {
       const f = headingToDir(this.cam.yaw);
@@ -784,7 +832,12 @@ export class Player implements PlayerApi {
     const approach = this.mode === 'car' ? this.astride?.approach() : null;
     const inWater = this.wet.draw(wx, wy, wz, walker.heading, frameDt, snap || this.mode === 'car');
     const seated = !approach && this.mode === 'car' && this.walkerModel.has('drive') && !(car instanceof TwoWheeler && car.lying);
-    if (seated) {
+    const staged = this.mode === 'foot' ? this.staged : null;
+    if (staged) {
+      this.walkerView.position.set(staged.x, staged.y, staged.z);
+      this.walkerView.rotation.set(0, staged.heading, 0, 'YXZ');
+      this.walkerModel.setMotion(staged.speed > 0.2 ? 'walk' : 'idle', staged.speed);
+    } else if (seated) {
       const s = car.profile.seat;
       this.walkerView.quaternion.copy(g.quaternion).multiply(body.quaternion);
       this.walkerView.position.set(s.x, s.y, s.z).applyQuaternion(body.quaternion).add(body.position).applyQuaternion(g.quaternion).add(g.position);
@@ -809,20 +862,20 @@ export class Player implements PlayerApi {
       }
       this.airTime = walker.grounded ? 0 : this.airTime + frameDt;
       const motion = this.mode !== 'foot' || this.mover || this.wet.swims ? 'idle' : this.airTime > 0.12 && this.walkerModel.has('jump') ? 'jump' : pace < 0.3 ? 'idle' : pace > 4.9 ? 'sprint' : pace > 2.4 ? 'run' : 'walk';
-      this.walkerModel.setMotion(motion, pace);
+      if (!this.sitOn(frameDt)) this.walkerModel.setMotion(motion, pace);
       if (inWater.lay && this.walkerModel.figure) this.walkerModel.figure.lifted = true; // no shadow of soles on the water
     }
     this.wasSeated = seated;
     // from the driver's seat: his place with wheel and instruments instead of the figure
     const seat = this.viewNow() === 'seat' && !this.pose && !this.arcade && !(this.cam.behind && this.inside!.blind(this.kind)) ? this.inside!.open(this.carView, this.kind) : null;
     if (!seat) this.inside?.close();
-    this.walkerView.visible = ((seated && !seat) || !!approach || (this.mode === 'foot' && !this.cam.firstPerson())) && !this.pose;
+    this.walkerView.visible = !!staged || (((seated && !seat) || !!approach || (this.mode === 'foot' && !this.cam.firstPerson())) && !this.pose);
     this.walkerModel.update(frameDt);
     this.mover?.render(this.walkerView, frameDt);
     const rider = seated ? this.carView.rider : undefined;
     // a figure's joints are moved later, when it is drawn: the pose has to come after that
     const swims = this.mode === 'foot' && !this.mover && !this.tumble ? inWater.lay : null;
-    if (this.astride) this.astride.render(rider ? (person) => rider(person, car) : swims, swims ? inWater.frame : g);
+    if (this.astride) this.astride.render(rider ? (person) => rider(person, car) : (staged?.pose ?? swims), swims ? inWater.frame : g);
     else rider?.(this.walkerView, car);
     this.carView.root.visible = true;
     this.carView.setLamp('brake', this.mode === 'car' && car.braking ? 1 : 0);

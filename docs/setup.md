@@ -69,6 +69,7 @@ Each part of the game has a switch. In your own browser all finished parts are o
 | `/?off=fullWorld` | the four tiles, even if the whole city is there |
 | `/?as=player` | in a test browser: everything a player gets |
 | `/?weather=rain` | starts with this weather |
+| `/?start=schloss` | a new game begins at another start of the region (`otherStarts` in its `game.json`); with the start set of four tiles this happens by itself |
 
 The names are in [src/core/switches.ts](../src/core/switches.ts), notes in [dev/switches.md](dev/switches.md).
 

@@ -3,6 +3,7 @@
 // wall it is deep at once.
 import type { GroundAt } from '../core/types';
 import type { Water } from '../vehicles/water';
+import { level as river } from './level';
 
 interface Bed {
   /** Metres deeper per metre from the bank. */
@@ -41,7 +42,7 @@ const WALL = 1.8;
 /** Metres of water, walls at the bank seen from the terrain. */
 export function depthUnder(water: Pick<Water, 'depth' | 'bank'>, groundAt: GroundAt, x: number, z: number): number {
   const depth = water.depth(x, z);
-  if (depth <= 0 || depth >= AT_A_WALL) return depth;
+  if (depth <= 0 || depth >= AT_A_WALL || (river.now?.water(x, z) ?? null) !== null) return depth;
   const bank = water.bank(x, z, 10);
   if (!bank || bank.distance < 0.01) return depth;
   const [nx, nz] = [(bank.x - x) / bank.distance, (bank.z - z) / bank.distance];

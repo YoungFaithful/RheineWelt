@@ -5,14 +5,17 @@ import type * as THREE from 'three';
 import type { Events } from '../../../core/events';
 import { wrapAngle } from '../../../people/gait';
 import type { Mover, Player } from '../../../player/player';
+import type { Coach } from './coach';
 import { Seat, type Halt, type SeatWorld } from './seat';
 
 /** Metres of the camera from his body, and the height of what it looks at above the rail. */
 const BEHIND = 17;
 const ABOVE = 2.9;
-/** His eyes above the rail when he looks out of the window, and above his feet. */
+/** His eyes above the rail in a body whose inside is not known, and above his feet. */
 const EYES = 2.3;
 const EYE = 1.58;
+/** Radians he is turned from the way ahead to his window when he sits down. */
+const TO_WINDOW = 1.15;
 const NEXT_STOP = `position:absolute;left:50%;top:18px;transform:translateX(-50%);padding:9px 24px;${LABEL}${PILL_PLATE}font-size:21px;white-space:nowrap;pointer-events:none`;
 
 type Action = { hint: string; run: () => void };
@@ -37,8 +40,10 @@ export class Rider implements Mover, Aboard {
   readonly seat: Seat;
   private heading = 0;
   private plate: HTMLElement | null = null;
+  /** He looks through his own eyes. */
+  private inside = false;
 
-  constructor(private player: Host, private events: Events, world: SeatWorld, private root: HTMLElement | null = null) {
+  constructor(private player: Host, private events: Events, world: SeatWorld, private root: HTMLElement | null = null, readonly coach: Coach | null = null) {
     this.seat = new Seat(world);
   }
 
@@ -108,6 +113,8 @@ export class Rider implements Mover, Aboard {
     const { player } = this;
     const spot = this.seat.leave();
     this.show(null);
+    this.coach?.hide();
+    this.inside = false;
     if (player.mover !== this) return;
     player.mover = null;
     const walker = player.walker!;
@@ -130,13 +137,24 @@ export class Rider implements Mover, Aboard {
     // where the train will be in the next picture: the camera is set before it moves
     const on = this.speed() * dt;
     let [x, z] = [p.x - Math.sin(p.heading) * on, p.z - Math.cos(p.heading) * on];
-    const y = cam.firstPerson() ? p.y + EYES - EYE : p.y + ABOVE;
-    if (cam.firstPerson()) {
+    let y = cam.firstPerson() ? p.y + EYES - EYE : p.y + ABOVE;
+    const part = this.seat.train!.parts[this.seat.body]!;
+    const eyes = cam.firstPerson() ? (this.coach?.show(part, x - p.x, z - p.z) ?? null) : null;
+    if (eyes) {
+      if (!this.inside) {
+        // his window is on the right of the body as it is drawn
+        cam.yaw = p.heading + (part.back ? TO_WINDOW : -TO_WINDOW);
+        cam.pitch = 0;
+      }
+      [x, y, z] = [eyes.x, eyes.y - EYE, eyes.z];
+    } else if (cam.firstPerson()) {
       // at the window he looks out of, just outside the pane: the bodies are closed shells
       const side = Math.sin(wrapAngle(cam.yaw - p.heading)) > 0 ? -1 : 1;
       x += Math.cos(p.heading) * (p.halfWidth + 0.15) * side;
       z -= Math.sin(p.heading) * (p.halfWidth + 0.15) * side;
     }
+    if (!cam.firstPerson()) this.coach?.hide();
+    this.inside = eyes !== null;
     walker!.curr = { x, y, z };
     walker!.prev = { ...walker!.curr };
     walker!.heading = p.heading;
