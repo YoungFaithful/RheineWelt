@@ -2,22 +2,22 @@
 // and one line about what goes on. What somebody shouts behind his back stands at the bottom of the picture.
 import type { Events } from '../../../core/events';
 import { h, show } from '../../../ui/dom';
-import { FONT, GAIN, HEADING, LABEL, LAND, LOSS, NUMBER, PLATE, WARN, land, leaning } from '../../../ui/look';
+import { FONT, GAIN, HEADING, LABEL, LAND, LOSS, NUMBER, PILL_PLATE, PLATE, WARN, land } from '../../../ui/look';
 
 const CSS = `
-#streich { position: absolute; left: 0; top: 118px; min-width: 250px; box-sizing: border-box; padding: 10px 40px 12px 20px; pointer-events: none; font: 500 18px/1.3 ${FONT};
-  ${PLATE} clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%); }
+#streich { position: absolute; left: 18px; top: 118px; min-width: 250px; box-sizing: border-box; padding: 11px 18px 13px; pointer-events: none; font: 500 18px/1.3 ${FONT};
+  ${PLATE} }
 #streich .title { ${HEADING} font-size: 24px; }
 #streich .fold { ${NUMBER} font-size: 52px; color: ${LAND}; margin-left: 10px; }
 #streich .head { display: flex; align-items: baseline; }
 #streich .sum { font-size: 17px; line-height: 1.3; opacity: .9; }
-#streich .bar { height: 6px; margin: 6px 0 4px; background: ${land(0.28)}; transform: skewX(-16deg); overflow: hidden; }
+#streich .bar { height: 6px; margin: 6px 0 4px; background: ${land(0.28)}; border-radius: 99px; overflow: hidden; }
 #streich .bar i { display: block; height: 100%; background: ${LAND}; transform-origin: 0 0; }
 #streich .note { ${LABEL} font-size: 21px; min-height: 1.15em; }
 #streich[data-tone="wait"] .note { color: ${WARN}; }
 #streich[data-tone="good"] .note { color: ${GAIN}; }
 #streich[data-tone="bad"] .note { color: ${LOSS}; }
-#streich-said { position: absolute; left: 50%; bottom: 140px; transform: translateX(-50%); max-width: 62vw; padding: 7px 26px 9px; text-align: center; font: 600 23px/1.2 ${FONT}; ${PLATE} ${leaning(12)} pointer-events: none; }
+#streich-said { position: absolute; left: 50%; bottom: 140px; transform: translateX(-50%); max-width: 62vw; padding: 7px 26px 9px; text-align: center; font: 600 23px/1.2 ${FONT}; ${PILL_PLATE} pointer-events: none; }
 #hud.arcade ~ #streich, #hud.arcade ~ #streich-said { display: none; }
 `;
 

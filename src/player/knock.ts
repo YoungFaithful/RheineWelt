@@ -103,7 +103,7 @@ export class Knocks {
       const at = { x: p.x + v.x * ahead, y: p.y, z: p.z + v.z * ahead };
       for (const o of this.physics.objectsIn(at, body.rotation(), reach)) {
         const towards = (o.x - p.x) * v.x + (o.z - p.z) * v.z > 0;
-        if (!towards || !(o.light ? speed >= (o.breakSpeed ?? LOOSE_SPEED) : this.heavy?.(o, car, speed))) continue;
+        if (!towards || !((o.light && speed >= (o.breakSpeed ?? LOOSE_SPEED)) || this.heavy?.(o, car, speed))) continue;
         const solid = this.physics.colliderOf(o.id);
         if (solid && !this.meets(car, v, solid)) continue;
         const whole = this.shaped?.(o);

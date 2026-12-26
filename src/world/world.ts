@@ -28,7 +28,7 @@ import { insideRing } from './lines';
 import { RaisedGround } from './raised';
 import { Streets, shoreGeometry } from './streets';
 import { LAND, SUN_BEARING_DEG, SUN_ELEVATION_DEG, VIEW_DISTANCE } from './look';
-import { winter } from './season';
+import { bareOn, setYear, winter, type MonthDay } from './season';
 import { loadVegetation, Vegetation } from './vegetation';
 import type { Kept } from './tiles/course';
 import { TileStream, type TileSink } from './tiles/stream';
@@ -448,7 +448,7 @@ export class World implements WorldApi {
     const lines = this.mapTiles.flatMap((t) => t.roads);
     this.roads = new RoadNetwork(lines, makeBlocked(this.mapTiles));
     this.roads.readStructures(solids, this.groundAt);
-    sink.setRoads(this.roads, railBarriers(this.mapTiles.flatMap((t) => t.rails ?? []), lines, busNear));
+    sink.setRoads(this.roads, railBarriers(this.mapTiles.flatMap((t) => t.rails ?? []), lines, busNear, { groundAt: this.groundAt, fences: [] }));
 
     const minY = Math.min(...manifest.tiles.map((t) => t.minY));
     const maxY = Math.max(...manifest.tiles.map((t) => t.maxY));
@@ -563,7 +563,21 @@ export class World implements WorldApi {
     this.stream?.layBarrier(...gap);
   }
 
-  /** Bare trees, dull lawns, the open-air pool closed. Before `load` it decides what is loaded; later it changes over what stands there. */
+  /** A vehicle going dx, dz snapped the young tree that stands here (src/crash/). */
+  fellTree(x: number, z: number, dx: number, dz: number): void {
+    this.vegetation?.forest.fell(x, z, dx, dz);
+  }
+
+  /**
+   * The year goes on: colours of leaves and lawns by the date, at once. `bare`: trees may lose or get their leaves now
+   * (before `load`, in the dark, or when the player has chosen another day); that takes a moment.
+   */
+  setSeason(date: MonthDay, bare: boolean): void {
+    setYear(date);
+    if (bare) this.setWinter(bareOn(date));
+  }
+
+  /** Bare trees, no flowers, the open-air pool closed. Before `load` it decides what is loaded; later it changes over what stands there. */
   setWinter(on: boolean): void {
     if (winter.value === (on ? 1 : 0)) return;
     winter.value = on ? 1 : 0;

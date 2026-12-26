@@ -26,8 +26,8 @@ export const ALARM = '#ff5a46';
 export const NITRO = '#58c8ff';
 /** The stars of the police, a record. */
 export const STAR = '#ffd23e';
-/** Gain and refusal on a light card. */
-export const [GAIN_ON_SHEET, LOSS_ON_SHEET] = ['#1d6b34', '#9c2200'];
+/** Trouble, on a light card. */
+export const LOSS_ON_SHEET = '#9c2200';
 
 const tint = (hex: string) => (alpha: number): string => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')}, ${alpha})`;
 /** Dark ground that lets the picture through; from .8 on small text is readable over snow and sky. */
@@ -52,13 +52,12 @@ export const loadFace = (): Promise<unknown> => Promise.all([500, 600].map((weig
 export const HEADING = `font-family: ${FONT}; font-weight: 500; font-style: normal; letter-spacing: -.018em; line-height: 1;`;
 /** A button, a label, a word that stands for a state. */
 export const LABEL = `font-family: ${FONT}; font-weight: 600; font-style: normal; line-height: 1.1;`;
-/** A number that runs: speed, money, place. It leans like the bars; the browser slants it. */
-export const NUMBER = `font-family: ${FONT}; font-weight: 600; font-style: italic; font-variant-numeric: tabular-nums; line-height: .9;`;
+/** A number that runs: speed, money, place. */
+export const NUMBER = `font-family: ${FONT}; font-weight: 600; font-style: normal; font-variant-numeric: tabular-nums; line-height: .9;`;
 
-// ---- shapes: the leaning bars are the game's own, the project's site has none
-/** A plate that leans on both sides by `px`. */
-export const leaning = (px: number): string => `clip-path: polygon(${px}px 0, 100% 0, calc(100% - ${px}px) 100%, 0 100%);`;
-/** The dark ground of a plate, a little lighter towards the right. */
-export const PLATE = `color: ${SHEET}; background: linear-gradient(90deg, ${ink(0.93)} 55%, ${ink(0.8)});`;
-/** The cap of a key: light on dark ground. */
-export const KEY = `display: inline-block; min-width: 14px; border-radius: 0; background: ${SHEET}; color: ${INK}; text-align: center; text-shadow: none; font-weight: 600; transform: skewX(-9deg);`;
+// ---- shapes, as on the project's site: a card has corners of 6 px, one line has round ends; nothing leans
+/** The dark ground of whatever lies over the running picture; small text on it is readable over snow and white walls. */
+export const PLATE = `color: ${SHEET}; background: ${ink(0.88)}; border-radius: 6px;`;
+export const PILL_PLATE = `color: ${SHEET}; background: ${ink(0.88)}; border-radius: 99px;`;
+/** The cap of a key on dark ground. */
+export const KEY = `display: inline-block; min-width: 14px; border-radius: 4px; background: ${SHEET}; color: ${INK}; text-align: center; text-shadow: none; font-weight: 600;`;

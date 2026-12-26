@@ -6,6 +6,7 @@ import type { Events } from '../core/events';
 import { REGION } from '../core/region';
 import { ENGINE_TITLE, GAME_TITLE } from '../core/title';
 import { deviceTable, type KeyRow } from './controls';
+import { datePanel } from './date-page';
 import { h, show } from './dom';
 import { cheatsPage, garagePage, phonePage, racesPage, standPage, textPage, type PageContext } from './menu-pages';
 import { createShell, tabbed, type Page, type Shell } from './menu-shell';
@@ -236,7 +237,7 @@ export function pauseMenu(c: PageContext, openMap: () => void, prompts: Prompts,
       { id: 'pm-phone', label: 'Handy', page: phonePage(c), there: () => c.career() !== null },
       {
         id: 'pm-settings', label: 'Einstellungen',
-        page: tabbed([{ id: 'pm-tab-graphics', label: 'Grafik', ...shared.graphics }, { id: 'pm-tab-sound', label: 'Ton', ...shared.sound }, { id: 'pm-tab-controls', label: 'Steuerung', ...shared.controls }]),
+        page: tabbed([{ id: 'pm-tab-graphics', label: 'Grafik', ...shared.graphics }, { id: 'pm-tab-sound', label: 'Ton', ...shared.sound }, { id: 'pm-tab-controls', label: 'Steuerung', ...shared.controls }, ...(c.calendar() ? [{ id: 'pm-tab-date', label: 'Datum', ...datePanel(c.calendar, c.say) }] : [])]),
       },
       { id: 'pm-cheats', label: 'Schummeln', page: cheatsPage(c) },
       { id: 'pm-credits', label: 'Mitwirkende', verb: 'lesen', page: hold(shared.credits, true) },

@@ -18,7 +18,7 @@ export function createFade(events: Events, root: HTMLElement): void {
 
   const night = document.createElement('div');
   night.id = 'night';
-  night.style.cssText = `position:absolute;inset:0;background:#000;opacity:0;visibility:hidden;pointer-events:none;z-index:5;display:flex;align-items:center;justify-content:center;color:${LAND};font:italic 600 96px ${FONT};font-variant-numeric:tabular-nums;transition:opacity .45s,visibility .45s;`;
+  night.style.cssText = `position:absolute;inset:0;background:#000;opacity:0;visibility:hidden;pointer-events:none;z-index:5;display:flex;align-items:center;justify-content:center;color:${LAND};font:600 96px ${FONT};font-variant-numeric:tabular-nums;transition:opacity .45s,visibility .45s;`;
   root.append(night);
   events.on('screen.black', ({ on, text }) => {
     night.style.opacity = on ? '1' : '0';

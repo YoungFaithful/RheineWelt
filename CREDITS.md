@@ -128,7 +128,7 @@ of worlds without real streets are built in code (`src/world/shapes/index.ts`).
 
 Barlow Semi Condensed, Medium 500 and SemiBold 600, Latin letters (`public/fonts/barlow-semi-condensed-latin-500-normal.woff2`,
 `public/fonts/barlow-semi-condensed-latin-600-normal.woff2`), unchanged. Everything a player reads is set in it: start screen,
-menus, display while playing, maps. The browser slants the running numbers.
+menus, display while playing, maps.
 
 Copyright 2017 The Barlow Project Authors, https://github.com/jpt/barlow — SIL Open Font License 1.1, ships as
 `public/fonts/OFL-Barlow.txt`.

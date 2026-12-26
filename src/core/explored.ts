@@ -140,6 +140,11 @@ export function trackExplored(events: Events, save: SaveService, home: XZ): void
   });
 }
 
+/** The map learns of a place the player was told about, without his having been there: the place itself, not the country round it. */
+export function uncoverAt(x: number, z: number, save: SaveService): void {
+  if (grid?.uncover(x, z, 2 * CELL)) save.set('explored', grid.save());
+}
+
 /** The cheat: shows everything, or again only what was driven. */
 export function uncoverAll(on: boolean, save: SaveService): void {
   if (!grid) return;

@@ -29,6 +29,7 @@ import { onOwnGround } from './street/stunts/rules';
 import { NO_POLICE, type Session } from './blaulicht/session';
 import { createStreet, type Street, type StreetContext } from './street';
 import { START } from './street/catalogue';
+import { createCalendar, type CalendarControl } from './calendar/calendar';
 
 export interface GameContext {
   scene: THREE.Scene;
@@ -51,6 +52,8 @@ export interface Game extends Updatable {
   readonly bagRows: (() => MenuItem)[];
   /** The free-roam game (garage, dealers, races); null behind its switch. */
   readonly street: Street | null;
+  /** The date and the town's events (docs/contracts/calendar.md); null behind its switch and without the clock. */
+  readonly calendar: CalendarControl | null;
   /** More marks for the maps; `tellMarks` after one has changed. */
   readonly moreMarks: (() => GameEvents['map.marks']['marks'])[];
   tellMarks(): void;
@@ -383,7 +386,21 @@ export function createGame(ctx: GameContext): Game {
     if (e) tellEffect();
   }
 
+  function openList(spec: MenuSpec): boolean {
+    menu.close();
+    if (!started || busy()) return false;
+    menu.show(spec);
+    return true;
+  }
+
+  const calendar = street ? createCalendar({ events, street, save: ctx.save, position: () => player.getPosition(), openList, closeList: () => menu.close(), commit, tellMarks }) : null;
+  if (calendar) {
+    moreMarks.push(() => calendar.marks());
+    if (street?.career) street.career.tells = (id) => calendar.events().some((e) => e.id === id && e.next >= calendar.today());
+  }
+
   return {
+    calendar,
     // asked for later: the police are made when the world is there
     get police() {
       return blaulicht?.session ?? null;
@@ -396,6 +413,7 @@ export function createGame(ctx: GameContext): Game {
       const pos = player.getPosition();
       blaulicht?.update(dt);
       street?.update(dt, busy());
+      calendar?.update(dt);
       // the places of the free-roam game come into being in its first step, and hide while a race runs: the maps hear of it
       if (street && street.stamp !== toldStreet) {
         toldStreet = street.stamp;
@@ -422,12 +440,7 @@ export function createGame(ctx: GameContext): Game {
     moreMarks,
     tellMarks,
     street,
-    openList(spec) {
-      menu.close();
-      if (!started || busy()) return false;
-      menu.show(spec);
-      return true;
-    },
+    openList,
     closeList: () => menu.close(),
     cheat: {
       money(cents, label) {

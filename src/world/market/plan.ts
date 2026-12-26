@@ -51,10 +51,16 @@ export const TABLE = { radius: 0.36, height: 1.1 };
 
 export const MARKETS = (data as unknown as { markets: MarketPlace[] }).markets;
 
-/**
- * Are the markets there? One place to ask: later they follow the date of the game (late November to 30 December).
- */
-export const marketsOpen = (): boolean => true;
+/** First and last day of the season, "11-22"; from December into January it may pass the end of the year. */
+export const SEASON = data.season as [string, string];
+let today: string | null = null;
+/** main.ts tells the day by the game's calendar ("2005-12-25"); null = no calendar: then they stand. */
+export const setMarketDay = (day: string | null): void => void (today = day?.slice(5) ?? null);
+/** Are the markets there? One place to ask. */
+export const marketsOpen = (): boolean => {
+  const [from, to] = SEASON;
+  return today === null || (from <= to ? today >= from && today <= to : today >= from || today <= to);
+};
 
 export const tableId = (m: MarketPlace, i: number): string => `market ${m.id} table ${i}`;
 

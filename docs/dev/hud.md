@@ -8,15 +8,18 @@ write no colour of your own. Its two rules:
 
 - **One accent.** `ACCENT` (orange) is only the thing that is chosen or happens now: the row with the highlight, the
   player's line in a result, the top of the rev ladder. Text on it is `INK`. Marks that merely decorate are `LAND`.
-- **Dark while driving, light to read.** What lies over the running picture stands on `ink(…)`, from .8 on where the text
-  is small, or it is lost over snow; its bars lean. A list and a talk are cards as on the project's site: `SHEET`, corners
-  of 6 px, `INK` text, dark key caps, nothing leans.
+- **Dark over the picture, light over the menus.** Whatever lies over the running picture stands on dark ground: a plate
+  (`PLATE`, one line: `PILL_PLATE`) that small text survives on over snow and white walls; a list or a talk is an opaque
+  dark card, because a light one glares at night. Light cards (`SHEET`) are for the start and pause menus.
+
+The shapes are those of the site: corners of 6 px, round ends on one-line plates and bars. Nothing leans. On the big map
+the chosen row of the legend is `LAND`, not the accent: orange there is the route.
 
 Colours with a meaning are the same everywhere: `GAIN`, `LOSS`, `WARN`, `ALARM`, `NITRO`, `STAR`. The route and the way-point
 are in `src/core/guide-colours.ts`, because the arrows on the road use them too.
 
 Barlow Semi Condensed (OFL, `CREDITS.md`): 500 for words and headings (`HEADING`), 600 for buttons, labels and numbers
-(`LABEL`, `NUMBER`). Words stand upright; running numbers lean like the bars. The phone and the car radio are drawn as
+(`LABEL`, `NUMBER`), always upright. The phone and the car radio are drawn as
 things of their time and keep their own displays.
 
 | Where | What | File |

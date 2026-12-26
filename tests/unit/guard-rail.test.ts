@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { Car } from '../../src/player/car';
 import { FIXED_DT, Physics, initPhysics } from '../../src/player/physics';
 import { guardMesh } from '../../src/world/motorway/guard';
+import { Ground } from './vehicles/ground';
 
 beforeAll(initPhysics);
 
@@ -72,4 +73,46 @@ describe('sliding along a guard rail at 200 km/h', () => {
       expect(r.slowest).toBeGreaterThan(140);
     });
   }
+});
+
+describe('a car that hangs on a rail', () => {
+  /** A straight rail along z, on the motorway (a mesh) or in town (a box). */
+  const rail = (town: boolean): Ground => {
+    const g = new Ground();
+    g.physics.openTile('t');
+    if (town) g.physics.addObjects('t', [], [{ x: 0, z: 0, y0: -0.3, y1: 0.75, hx: 60, hz: 0.16, rotation: Math.PI / 2, sort: 'guard', step: 4 }]);
+    else g.physics.addMesh('t', { ...guardMesh([[1, 1, 0, 0, -60, 1, 0, 0, 0, 60, 1, 0]])!, kind: 'rail' });
+    g.physics.step();
+    return g;
+  };
+  for (const town of [true, false]) for (const id of ['estate', 'offroad']) {
+    it(`${id}: comes off the top of a rail ${town ? 'in town' : 'on the motorway'} when he gives gas, on its wheels and without being set back`, () => {
+      for (const heading of [0, Math.PI / 3, Math.PI / 2]) {
+        const g = rail(town);
+        const c = g.make(id, 20, 0, heading);
+        c.body.setTranslation({ x: 0, y: c.body.translation().y + 1.1, z: 0 }, true);
+        g.run(c, 2, null);
+        let free = Infinity;
+        g.run(c, 8, { throttle: 0.6 }, (t) => {
+          if (c.wheelsOnGround() < 4 || Math.abs(c.position().x) < c.frame.half.x) return;
+          free = t;
+          return true;
+        });
+        expect(free, `seconds, heading ${heading.toFixed(1)}`).toBeLessThan(5);
+        g.run(c, 1.5, null); // it settles
+        expect(c.wheelsOnGround()).toBe(4);
+        expect(c.upY()).toBeGreaterThan(0.95);
+        expect(c.recoveries).toBe(0);
+      }
+    }, 30_000);
+  }
+  it('lies still as long as nobody gives gas', () => {
+    const g = rail(true);
+    const c = g.make('estate', 20, 0, 0);
+    c.body.setTranslation({ x: 0, y: c.body.translation().y + 1.1, z: 0 }, true);
+    g.run(c, 2, null);
+    const a = { ...c.position() };
+    g.run(c, 4, null);
+    expect(Math.hypot(c.position().x - a.x, c.position().z - a.z)).toBeLessThan(0.2);
+  });
 });

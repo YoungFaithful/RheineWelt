@@ -43,15 +43,15 @@ export const CSS = `
 #map > canvas:active { cursor: grabbing; }
 .pad-in-use #map > canvas { cursor: none; }
 #map-help { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 22px; width: max-content; max-width: 94%; box-sizing: border-box; font-size: 14px; pointer-events: none; }
-#ui #map-help { background: ${ink(0.93)}; }
+#ui #map-help { background: ${INK}; }
 #map-credit { position: absolute; right: 8px; bottom: 4px; font-size: 11px; color: ${LAND}; background: ${ink(0.8)}; padding: 0 6px; border-radius: 4px; pointer-events: none; }
-#ui #map-legend { position: absolute; left: 18px; top: 18px; width: 236px; max-height: calc(100% - 130px); box-sizing: border-box; padding: 12px 8px; background: ${ink(0.93)}; display: flex; flex-direction: column; }
+#ui #map-legend { position: absolute; left: 18px; top: 18px; width: 236px; max-height: calc(100% - 130px); box-sizing: border-box; padding: 12px 8px; background: ${INK}; display: flex; flex-direction: column; }
 #map-legend .title { ${HEADING} color: ${LAND}; font-size: 24px; padding: 2px 8px 9px; }
 #map-legend .rows { overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: ${LAND} transparent; scroll-padding-bottom: 26px; }
 #map-legend .rows::after { content: ''; position: sticky; bottom: 0; display: block; height: 24px; background: linear-gradient(transparent, ${INK}); pointer-events: none; }
 #map-legend .row { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 4px; ${LABEL} font-size: 16px; cursor: pointer; }
 #map-legend .row:hover { background: ${land(0.14)}; }
-#map-legend .row.on { background: ${ACCENT}; color: ${INK}; }
+#map-legend .row.on { background: ${LAND}; color: ${INK}; } /* not orange: that is the route */
 #map-legend .row canvas { width: 24px; height: 24px; flex: none; }
 #map-legend .label { flex: 1; }
 #map-legend .count { opacity: .7; font-variant-numeric: tabular-nums; }

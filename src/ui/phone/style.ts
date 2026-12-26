@@ -7,8 +7,8 @@ const P = '#ui #hud #menu[data-menu^="phone"]';
 const [LIT, DARK] = ['#a9c98f', '#17230f'];
 
 export const PHONE_CSS = `
-#phone-plate { position: absolute; left: 0; top: 43%; z-index: 2; display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 280px; padding: 10px 30px 11px 20px; pointer-events: none;
-  ${PLATE} clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%); font-family: ${FONT}; }
+#phone-plate { position: absolute; left: 18px; top: 43%; z-index: 2; display: flex; align-items: center; gap: 16px; box-sizing: border-box; width: 280px; padding: 10px 18px 11px; pointer-events: none;
+  ${PLATE} font-family: ${FONT}; }
 #phone-plate .title { ${HEADING} font-size: 24px; white-space: nowrap; }
 #phone-plate .who { font-size: 19px; line-height: 1.2; color: ${LAND}; }
 #phone-plate .key { font-size: 16px; line-height: 1.3; opacity: .92; }
@@ -37,6 +37,7 @@ ${P} .row { padding: 5px 10px; }
 ${P} .row.on { color: ${LIT}; }
 ${P} .row.on::before { inset: 0; background: ${DARK}; border-radius: 0; }
 ${P} .label { ${PIXEL} font-size: 17px; font-weight: 700; font-style: normal; line-height: 1.2; }
+${P} :is(.detail, .price, .reason) { color: inherit; }
 ${P} .detail { font-size: 13px; line-height: 1.25; white-space: nowrap; }
 ${P} .keys { position: absolute; left: 12px; right: 12px; bottom: 124px; margin: 0; padding: 0; justify-content: center; flex-wrap: nowrap; gap: 12px; white-space: nowrap; font: 500 15px/1.4 ${FONT}; background: none; color: ${LAND}; }
 ${P} .keys kbd { background: ${SHEET}; color: ${INK}; }
