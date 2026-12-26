@@ -21,12 +21,12 @@ interface Drawn {
 export class RiverGround {
   private drawn = new Map<string, Drawn>();
 
-  constructor(private level: RiverLevel, solid: { removeTile(id: string): void; addTile(t: TileCollision): void }) {
+  constructor(private level: RiverLevel, solid: { removeTile(id: string): void; addTile(t: TileCollision): void }, openings?: (t: { x0: number; z0: number; size: number }) => TileCollision['openings']) {
     level.onShape = (id) => {
       const s = level.shaped(id);
       if (!s) return;
       solid.removeTile(`${id} ground`);
-      solid.addTile({ id: `${id} ground`, ...s.now, buildingVertices: null, buildingIndices: null });
+      solid.addTile({ id: `${id} ground`, ...s.now, buildingVertices: null, buildingIndices: null, openings: openings?.(s.now) });
       this.draw(id);
     };
   }

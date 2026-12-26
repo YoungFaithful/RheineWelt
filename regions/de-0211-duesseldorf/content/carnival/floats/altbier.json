@@ -1,0 +1,68 @@
+{
+  "id": "altbier",
+  "year": 2006,
+  "title": "Dat letzte für heut",
+  "about": "Ein Narr badet im Altbierglas, dahinter steht der Bierdeckel mit den Strichen.",
+  "wagon": {"cloth": "#7a1f1a", "deck": "#5a4632", "length": 7.6, "width": 2.6, "base": "#2c7a4e"},
+  "signs": [
+    {"text": "DAT LETZTE FÜR HEUT!", "ink": "#ffe9a8", "ground": "#1f5a3a", "wide": 9.4, "frame": "#f3efe4", "edge": "#0c2a1a", "h": 0.62, "at": [1.24, 0.36, 0], "turn": [0, 90, 0]},
+    {"text": "DAT LETZTE FÜR HEUT!", "ink": "#ffe9a8", "ground": "#1f5a3a", "wide": 9.4, "frame": "#f3efe4", "edge": "#0c2a1a", "h": 0.62, "at": [-1.24, 0.36, 0], "turn": [0, -90, 0]}
+  ],
+  "palette": {"beer": "#7a3112", "deep": "#54200c", "glass": "#cfdcd8", "foam": "#fbf1d8", "skin": "#efb793", "nose": "#e2543f", "white": "#fbf8f0", "black": "#1d1719", "red": "#d3262a", "gold": "#f0bb22", "blue": "#2b63b8", "mat": "#f1e6cb", "edge": "#b98f55", "pencil": "#3a3f4a", "dough": "#b5672a", "salt": "#fff8ea"},
+  "parts": {
+    "kopf": [
+      {"as": "ball", "at": [0, 0.3, 0], "r": [0.43, 0.44, 0.42], "paint": "skin"},
+      {"as": "ball", "at": [0.22, 0.17, -0.27], "r": [0.17, 0.15, 0.15], "paint": "nose", "twice": true, "soft": 0.14},
+      {"as": "ball", "at": [0, 0.26, -0.47], "r": [0.12, 0.12, 0.12], "paint": "nose", "soft": 0.03},
+      {"as": "ball", "at": [0.15, 0.45, -0.34], "r": [0.1, 0.13, 0.08], "paint": "white", "twice": true, "soft": 0.02},
+      {"as": "ball", "at": [0.14, 0.44, -0.42], "r": [0.045, 0.06, 0.05], "paint": "black", "twice": true, "how": "dye"},
+      {"as": "ball", "at": [0, 0.06, -0.38], "r": [0.21, 0.12, 0.14], "paint": "black", "how": "cut", "soft": 0.02},
+      {"as": "box", "at": [0, 0.13, -0.37], "r": [0.24, 0.06, 0.07], "round": 0.02, "paint": "white", "soft": 0.01},
+      {"as": "ball", "at": [0.44, 0.28, 0.02], "r": [0.08, 0.13, 0.1], "paint": "skin", "twice": true}
+    ],
+    "kappe": [
+      {"as": "ball", "at": [0, 0.58, 0.05], "r": [0.46, 0.3, 0.45], "paint": "red", "soft": 0.03},
+      {"as": "limb", "a": [0.2, 0.74, 0.03], "b": [0.62, 1.04, 0], "r": [0.25, 0.16], "paint": "blue", "twice": true, "soft": 0.08},
+      {"as": "limb", "a": [0.62, 1.04, 0], "b": [0.92, 0.78, -0.04], "r": [0.16, 0.08], "paint": "blue", "twice": true, "soft": 0.06},
+      {"as": "ball", "at": [0.95, 0.68, -0.04], "r": [0.12], "paint": "gold", "twice": true, "soft": 0.02},
+      {"as": "limb", "a": [0, 0.78, 0.08], "b": [0, 1.2, 0.2], "r": [0.24, 0.15], "paint": "red", "soft": 0.08},
+      {"as": "limb", "a": [0, 1.2, 0.2], "b": [0, 1.12, 0.52], "r": [0.15, 0.08], "paint": "red", "soft": 0.06},
+      {"as": "ball", "at": [0, 1.04, 0.58], "r": [0.12], "paint": "gold", "soft": 0.02},
+      {"as": "ring", "at": [0, 0.5, 0.03], "r": [0.42, 0.07], "paint": "gold", "soft": 0.02}
+    ]
+  },
+  "lumps": [
+    {"as": "limb", "a": [0, 1.2, -0.2], "b": [0, 1.75, -0.2], "r": [0.98, 1.04], "paint": "beer", "soft": 0.03},
+    {"as": "ring", "at": [0, 0.8, -0.2], "r": [0.96, 0.1], "paint": "glass", "soft": 0.02},
+    {"as": "ball", "at": [0, 2.3, -0.2], "r": [1.08, 0.34, 1.08], "paint": "foam", "soft": 0.03},
+    {"as": "ball", "at": [0.7, 2.42, 0.2], "r": [0.4, 0.28, 0.42], "paint": "foam", "twice": true, "soft": 0.15},
+    {"as": "ball", "at": [0.4, 2.45, 0.5], "r": [0.42, 0.3, 0.36], "paint": "foam", "twice": true, "soft": 0.15},
+    {"as": "ball", "at": [0.55, 2.38, -0.95], "r": [0.36, 0.24, 0.3], "paint": "foam", "twice": true, "soft": 0.15},
+    {"as": "limb", "a": [1.02, 2.2, -0.45], "b": [1.05, 1.5, -0.45], "r": [0.16, 0.12], "paint": "foam", "twice": true, "soft": 0.08},
+    {"as": "limb", "a": [0.98, 2.2, 0.25], "b": [1.0, 1.75, 0.25], "r": [0.17, 0.13], "paint": "foam", "twice": true, "soft": 0.08},
+    {"as": "limb", "a": [0.3, 2.2, -1.2], "b": [0.3, 1.6, -1.23], "r": [0.15, 0.12], "paint": "foam", "soft": 0.08},
+    {"as": "limb", "a": [0, 2.3, -0.1], "b": [0, 2.62, -0.1], "r": [0.42, 0.3], "paint": ["red", "gold", 0.14, "x"], "soft": 0.03},
+    {"as": "limb", "a": [0.36, 2.6, -0.1], "b": [0.95, 2.62, -0.35], "r": [0.17, 0.15], "paint": ["red", "gold", 0.14, "x"], "twice": true, "soft": 0.05},
+    {"as": "limb", "a": [0.95, 2.62, -0.35], "b": [1.14, 2.3, -0.42], "r": [0.14, 0.12], "paint": "skin", "twice": true, "soft": 0.04},
+    {"as": "ball", "at": [1.16, 2.18, -0.44], "r": [0.12, 0.16, 0.17], "paint": "skin", "twice": true, "soft": 0.04},
+    {"use": "kopf", "at": [0, 2.78, -0.18]},
+    {"use": "kappe", "at": [0, 2.78, -0.18]},
+    {"as": "limb", "a": [0.32, 2.4, -0.95], "b": [0.36, 2.72, -1.3], "r": [0.15, 0.13], "paint": "skin", "twice": true, "soft": 0.04},
+    {"as": "ball", "at": [0.37, 2.9, -1.36], "r": [0.15, 0.27, 0.12], "paint": "skin", "twice": true, "soft": 0.05},
+    {"as": "ball", "at": [0.33, 3.15, -1.38], "r": [0.08], "paint": "skin", "twice": true, "soft": 0.03},
+    {"as": "ball", "at": [0, 1.86, 2.35], "r": [0.13, 1.18, 1.18], "paint": "edge", "soft": 0.02},
+    {"as": "ball", "at": [0, 1.86, 2.35], "r": [0.16, 1.08, 1.08], "paint": "mat", "soft": 0.01},
+    {"as": "limb", "a": [0.14, 1.45, 1.8], "b": [0.14, 2.3, 1.84], "r": [0.05, 0.05], "paint": "pencil", "twice": true, "soft": 0.01},
+    {"as": "limb", "a": [0.15, 1.45, 2.1], "b": [0.15, 2.32, 2.12], "r": [0.05, 0.05], "paint": "pencil", "twice": true, "soft": 0.01},
+    {"as": "limb", "a": [0.15, 1.43, 2.4], "b": [0.15, 2.3, 2.42], "r": [0.05, 0.05], "paint": "pencil", "twice": true, "soft": 0.01},
+    {"as": "limb", "a": [0.15, 1.45, 2.7], "b": [0.15, 2.28, 2.7], "r": [0.05, 0.05], "paint": "pencil", "twice": true, "soft": 0.01},
+    {"as": "limb", "a": [0.16, 1.55, 1.6], "b": [0.15, 2.15, 2.95], "r": [0.05, 0.05], "paint": "pencil", "twice": true, "soft": 0.01},
+    {"as": "ring", "at": [0, 1.32, -2.95], "r": [0.36, 0.14], "turn": [0, 0, 90], "paint": "dough", "soft": 0.05},
+    {"as": "ring", "at": [0, 1.32, -2.25], "r": [0.36, 0.14], "turn": [0, 0, 90], "paint": "dough", "soft": 0.05},
+    {"as": "limb", "a": [0, 0.92, -2.95], "b": [0, 0.92, -2.25], "r": [0.17, 0.17], "paint": "dough", "soft": 0.08},
+    {"as": "ball", "at": [0.13, 1.68, -2.9], "r": [0.06], "paint": "salt", "twice": true, "soft": 0.01},
+    {"as": "ball", "at": [0.13, 1.62, -2.1], "r": [0.06], "paint": "salt", "twice": true, "soft": 0.01},
+    {"as": "ball", "at": [0.14, 1.3, -2.6], "r": [0.06], "paint": "salt", "twice": true, "soft": 0.01},
+    {"as": "ball", "at": [0.16, 0.95, -2.75], "r": [0.06], "paint": "salt", "twice": true, "soft": 0.01}
+  ]
+}

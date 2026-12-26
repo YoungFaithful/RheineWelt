@@ -46,5 +46,5 @@ water and everything else that asks for the ground needs no knowledge of the lev
 `?on=riverLevel` (with `street,clock` the calendar moves it). `__game.river.set('high' | 'low' | 'normal' | metres)`, `set(null)` gives it back to the
 calendar, `state()` tells the gauge, `__game.highWater.state()` what is closed. `__game.setDate('2006-01-16', 12)` is the peak of the flood.
 
-`river.json` is made by `uv run regions/de-0211-duesseldorf/tools/water/river.py <world folder>`, again after every new bake of the terrain.
+`river.json` is made by `uv run regions/de-0211-duesseldorf/tools/water/river.py <world folder>`, again after every new bake of the terrain. It does not know the quay that `riverside` digs out as the tiles are read: `River.dug` (set in `src/main.ts`, `lowQuay` in `src/world/riverside/square.ts`) says that a flood gets there too.
 It writes `roads.json` as well.

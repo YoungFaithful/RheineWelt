@@ -1,0 +1,14 @@
+{
+  "id": "japan-tag",
+  "title": "Japan-Tag am Rheinufer",
+  "text": "Stände, Laternen und die großen Trommeln an der Promenade. In der Mitte der ersten Reihe ist noch ein Platz frei.",
+  "days": ["2005-05-28", "2007-06-02"],
+  "hours": [12, 22],
+  "ahead": 1.5,
+  "after": 1.2,
+  "place": [-6629.5, -8441.4],
+  "radius": 260,
+  "minutes": 30,
+  "weather": "clear",
+  "part": "japanDrums"
+}

@@ -2,7 +2,7 @@
 // Lengths in metres; everything has its foot at y = 0.
 import * as THREE from 'three';
 import { GOLD, IRON, RED, sprig, star, WARM, type Bulb } from './hut';
-import { PICTURE } from './look';
+import { ARCH, PICTURE } from './look';
 import { TABLE } from './plan';
 import { rgb, type Rgb, type Shape } from './shape';
 
@@ -18,24 +18,25 @@ export interface End {
 }
 
 /** A tall fir: a dark core and drooping branches, warm lights and balls at their ends. */
-export function tree(s: Shape, l: Shape, h: number, bulb: Bulb): void {
+/** `small` = one in a pot, only its branches. */
+export function tree(s: Shape, l: Shape, h: number, bulb: Bulb, small = false): void {
   let seed = 11;
   const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const [low, wide] = [1.5, h * 0.24];
+  const [low, wide, q0] = small ? [0.4, h * 0.27, 0.45] : [1.5, h * 0.24, 1];
   const reach = (y: number): number => wide * ((h - y) / (h - low)) ** 0.9;
   // a box of boards round the foot
-  s.box(0, 0.25, 0, 1.7, 1.1, 1.7, rgb(0x8a5a30), 0.1, PICTURE.boards);
-  s.turned(0, 0, [[0.2, 0.5], [0.16, low + 1]], 7, rgb(0x3a2718));
-  s.turned(0, 0, [[0, low], [wide * 0.6, low + 0.35], [wide * 0.34, low + (h - low) * 0.45], [0, h - 0.5]], 12, [0.008, 0.02, 0.01], 0.2);
+  if (!small) s.box(0, 0.25, 0, 1.7, 1.1, 1.7, rgb(0x8a5a30), 0.1, PICTURE.boards);
+  s.turned(0, 0, [[0.2 * q0, small ? 0.2 : 0.5], [0.16 * q0, low + q0]], 7, rgb(0x3a2718));
+  s.turned(0, 0, [[0, low], [wide * 0.6, low + 0.35], [wide * 0.34, low + (h - low) * 0.45], [0, h - 0.5 * q0]], 12, [0.008, 0.02, 0.01], 0.2);
   const n = Math.round(h * 95);
   for (let i = 0; i < n; i++) {
     const up = 1 - Math.sqrt(1 - (i + rnd()) / (n + 1)); // more of them below, where the tree is wide
-    const y = low + (h - low - 0.4) * up;
+    const y = low + (h - low - 0.4 * q0) * up;
     const t = i * 2.39996 + rnd() * 0.5;
-    const r = reach(y) * (0.82 + rnd() * 0.26) + 0.08;
+    const r = reach(y) * (0.82 + rnd() * 0.26) + 0.08 * q0;
     const [c, q] = [Math.cos(t), Math.sin(t)];
-    const half = 0.12 + r * 0.1;
-    const drop = 0.12 + r * 0.2;
+    const half = 0.12 * q0 + r * 0.1;
+    const drop = 0.12 * q0 + r * 0.2;
     const at = (along: number, across: number, dy: number): P3 => [c * along - q * across, y + dy, q * along + c * across];
     const spine = [0, 1, 2, 3].map((k) => at(r * (0.25 + 0.25 * k), 0, 0.12 - (drop + 0.12) * (k / 3) ** 1.6));
     const tip = spine[3]!;
@@ -54,10 +55,10 @@ export function tree(s: Shape, l: Shape, h: number, bulb: Bulb): void {
     // from below
     s.tri(spine[0]!, tip, at(r * 0.7, half, -drop * 0.8), dark, 0.25);
     s.tri(spine[0]!, at(r * 0.7, -half, -drop * 0.8), tip, dark, 0.25);
-    if (i % 2 === 0) bulb(tip[0], tip[1] + 0.05, tip[2], i % 8 === 0, WARM, 0.045);
-    else if (i % 10 === 1) l.ball(tip[0] * 0.98, tip[1] - 0.12, tip[2] * 0.98, 0.11, i % 20 === 1 ? RED : GOLD, 0.45);
+    if (i % 2 === 0) bulb(tip[0], tip[1] + 0.05, tip[2], i % 8 === 0, WARM, small ? 0.02 : 0.045);
+    else if (i % 10 === 1) l.ball(tip[0] * 0.98, tip[1] - 0.12 * q0, tip[2] * 0.98, small ? 0.035 : 0.11, i % 20 === 1 ? RED : GOLD, 0.45);
   }
-  star(l, 0, h + 0.25, 0, 0.55, rgb(0xffd070), 4);
+  if (!small) star(l, 0, h + 0.1, 0, h * 0.02, rgb(0xffd070), 2.6);
 }
 
 /** A string of lights that hangs through; `large` = with a big star in the middle. */
@@ -157,18 +158,50 @@ export function pyramidFoot(s: Shape, l: Shape, h: number, bulb: Bulb): void {
   const r = h * 0.2;
   const wood = rgb(0x8a5a30);
   s.turned(0, 0, [[r, -0.4], [r, 1.02], [r + 0.16, 1.04], [r + 0.16, 1.1], [0, 1.1]], 12, (i, k) => (i === 0 && k % 2 ? rgb(0x7a4c26) : wood), 0.3);
-  s.turned(0, 0, [[r * 0.45, 1.1], [r * 0.45, 2.5]], 10, rgb(0xb98a55), 0.95);
-  s.turned(0, 0, [[0, 2.44], [r + 0.5, 2.4]], 16, wood, 0.8);
+  // in the middle a scene behind candles: large carved figures round a trunk
+  s.turned(0, 0, [[0.16, 1.1], [0.13, 2.5]], 9, rgb(0x6d4422), 0.7);
+  s.turned(0, 0, [[r * 0.8, 1.1], [r * 0.8, 1.2], [0, 1.2]], 16, rgb(0xa06a38), 0.8);
+  const cloth = [RED, rgb(0xf0e6d2), rgb(0x2b4f8c), rgb(0x2f6b45), GOLD];
+  for (let k = 0; k < 9; k++) {
+    const t = (k / 9) * 2 * Math.PI;
+    const [x, z, g] = [Math.sin(t) * r * 0.5, Math.cos(t) * r * 0.5, k % 3 ? 0.86 : 1.02];
+    s.turned(x, z, [[0.17 * g, 1.2], [0.11 * g, 1.2 + 0.5 * g], [0.13 * g, 1.2 + 0.62 * g], [0, 1.2 + 0.7 * g]], 9, (i) => (i === 1 ? GOLD : cloth[k % 5]!), 1.1);
+    s.ball(x, 1.2 + 0.79 * g, z, 0.085 * g, rgb(0xeec9a0), 1.1);
+    s.turned(x, z, [[0.09 * g, 1.2 + 0.84 * g], [0.075 * g, 1.2 + 0.93 * g], [0, 1.2 + (k % 3 ? 1.02 : 0.95) * g]], 8, k % 3 ? cloth[(k + 2) % 5]! : GOLD, 1);
+    const u = ((k + 0.5) / 9) * 2 * Math.PI;
+    const [cx, cz] = [Math.sin(u) * r * 0.72, Math.cos(u) * r * 0.72];
+    s.turned(cx, cz, [[0.035, 1.2], [0.035, 1.52], [0, 1.52]], 7, rgb(0xf4ead2), 1.2);
+    bulb(cx, 1.58, cz, true, WARM, 0.045);
+  }
+  s.turned(0, 0, [[0, 2.44], [r + 0.5, 2.4]], 16, wood, 0.5);
   s.turned(0, 0, [[r + 0.5, 2.4], [r + 0.5, 2.62], [r * 0.8, 3]], 16, (i, k) => (i ? rgb(0x6d3224) : k % 2 ? GOLD : RED), 0.5);
   for (let k = 0; k < 8; k++) {
     const t = ((k + 0.5) / 8) * 2 * Math.PI;
     s.box(Math.sin(t) * r, 1.75, Math.cos(t) * r, 0.1, 1.4, 0.1, wood, 0.6);
   }
-  for (let k = 0; k < 44; k++) {
-    const t = (k / 44) * 2 * Math.PI;
+  for (let k = 0; k < 150; k++) {
+    const t = (k / 150) * 2 * Math.PI;
     const [x, z] = [Math.sin(t) * (r + 0.54), Math.cos(t) * (r + 0.54)];
     sprig(l, x, 2.38, z, k);
-    if (k % 2) bulb(x, 2.3, z, k % 4 === 1);
+    if (k % 6 === 0) bulb(x, 2.3, z, k % 12 === 0);
+  }
+  // it is a mulled wine stall: mugs all round, its sign on four sides, globe lamps on red posts at the edge
+  for (let k = 0; k < 40; k++) {
+    const t = (k / 40) * 2 * Math.PI;
+    if (k % 5 < 3) l.turned(Math.sin(t) * (r + 0.05), Math.cos(t) * (r + 0.05), [[0.036, 1.1], [0.042, 1.2], [0.036, 1.18], [0, 1.18]], 7, k % 4 ? RED : rgb(0xf0e6d2), 0.7);
+  }
+  const was = l.at.clone();
+  for (let k = 0; k < 4; k++) {
+    l.at.copy(was).multiply(new THREE.Matrix4().makeRotationY((k * Math.PI) / 2));
+    const z = -(r + 0.53);
+    l.quad([0.85, 2.41, z], [-0.85, 2.41, z], [-0.85, 2.62, z], [0.85, 2.62, z], [1, 1, 1], 1.4, PICTURE.sign({ x: 0, z: 0, to: 0, w: 3, kind: 'gluehwein' }));
+  }
+  l.at.copy(was);
+  for (let k = 0; k < 8; k++) {
+    const t = ((k + 0.5) / 8) * 2 * Math.PI;
+    const [x, z] = [Math.sin(t) * (r + 0.4), Math.cos(t) * (r + 0.4)];
+    s.box(x, 2.8, z, 0.05, 0.36, 0.05, RED, 0.6);
+    bulb(x, 3.04, z, true, WARM, 0.09);
   }
 }
 
@@ -181,14 +214,15 @@ export function pyramidRotor(s: Shape, h: number): void {
   const [red, white, blue, green] = [RED, rgb(0xf0e6d2), rgb(0x2b4f8c), rgb(0x2f6b45)];
   for (let f = 0; f < floors; f++) {
     const [r, y] = [r0 * (0.98 - f * 0.2), low + f * each];
-    s.turned(0, 0, [[0, y - 0.1], [r, y - 0.08], [r + 0.05, y], [r, y + 0.03], [0, y + 0.03]], 20, wood, 0.75);
+    s.turned(0, 0, [[0, y - 0.1], [r, y - 0.08], [r + 0.05, y], [r, y + 0.03], [0, y + 0.03]], 20, wood, 0.3);
+    // every floor has an edge of light
+    s.turned(0, 0, [[r + 0.055, y - 0.03], [r + 0.055, y + 0.02]], 24, WARM, 3);
     s.turned(0, 0, [[0.1, y], [0.08, y + each]], 7, rgb(0x6d4422), 0.5);
     const n = 12 - f * 2;
     for (let k = 0; k < n; k++) {
       const t = (k / n) * 2 * Math.PI;
       const [x, z] = [Math.sin(t), Math.cos(t)];
-      if (k % 2) s.box(x * r * 0.76, y + each / 2 - 0.05, z * r * 0.76, 0.05, each - 0.1, 0.05, wood, 0.7);
-      s.drop(x * (r + 0.02), y + 0.12, z * (r + 0.02), 0.045, WARM, BULB);
+      if (k % 2) s.box(x * r * 0.76, y + each / 2 - 0.05, z * r * 0.76, 0.05, each - 0.1, 0.05, wood, 0.4);
       // a little figure: skirt, body, head, hat
       const g = Math.min(0.62, each * 0.62);
       s.turned(x * r * 0.68, z * r * 0.68, [[g * 0.2, y + 0.03], [g * 0.12, y + g * 0.6], [0, y + g * 0.62]], 7, [red, white, blue, green][(k + f) % 4]!, 0.9);
@@ -203,8 +237,9 @@ export function pyramidRotor(s: Shape, h: number): void {
     const [c, q] = [Math.cos(t), Math.sin(t)];
     const at = (a: number, b: number, y: number): P3 => [c * a - q * b, y, q * a + c * b];
     const [a, b, d, e] = [at(0.15, -0.05, top + 0.12), at(r0 * 1.25, -0.24, top + 0.08), at(r0 * 1.25, 0.24, top + 0.42), at(0.15, 0.05, top + 0.2)];
-    s.quad(a, b, d, e, white, 0.5);
-    s.quad(e, d, b, a, white, 0.6);
+    s.quad(a, b, d, e, RED, 0.3);
+    s.quad(e, d, b, a, RED, 0.35);
+    for (const [u, w] of [[a, b], [b, d], [d, e]] as const) for (const n of [-1, 1]) s.strip(u, w, [0, n, 0], 0.04, WARM, 3);
   }
 }
 
@@ -223,6 +258,7 @@ export function post(s: Shape, l: Shape, h: number, bulb: Bulb): void {
 /** A young fir in a tub. */
 export function littleTree(s: Shape, l: Shape, h: number, bulb: Bulb): void {
   s.turned(0, 0, [[0.2, -0.2], [0.24, 0.32], [0, 0.32]], 9, rgb(0x7d5a38), 0.15);
+  if (l.fine) return tree(s, l, h, bulb, true);
   const rings = 5;
   for (let i = 0; i < rings; i++) {
     const [y, r] = [0.35 + (i * (h - 0.35)) / rings, 0.5 * (1 - i / rings) + 0.08];
@@ -345,4 +381,48 @@ export function gondola(s: Shape): void {
     const t = ((k + 0.5) / 4) * 2 * Math.PI;
     s.box(Math.sin(t) * 0.88, -1.16, Math.cos(t) * 0.88, 0.05, 0.8, 0.05, rgb(0xe9ecef), 0.5);
   }
+}
+
+/** An old gas lantern on a post of cast iron, as they stand in the old town: its height is that of the flame. */
+export function lantern(s: Shape, l: Shape, bulb: Bulb): void {
+  const iron = rgb(0x1d2a22);
+  s.turned(0, 0, [[0.16, 0], [0.17, 0.3], [0.1, 0.42], [0.085, 0.95], [0.11, 1], [0.055, 1.08], [0.045, 2.9], [0.09, 2.95], [0.03, 3.05], [0.09, 3.14]], 10, iron, 0.04);
+  s.box(0, 2.72, 0, 0.62, 0.03, 0.03, iron, 0.1);
+  // six panes, wider above, under a small roof
+  l.turned(0, 0, [[0.1, 3.14], [0.19, 3.55]], 6, WARM, 2.6);
+  for (let k = 0; k < 6; k++) {
+    const t = (k / 6) * 2 * Math.PI;
+    const [x, z] = [Math.sin(t), Math.cos(t)];
+    s.strip([x * 0.1, 3.14, z * 0.1], [x * 0.195, 3.55, z * 0.195], [x, 0, z], 0.022, iron, 0.2);
+  }
+  s.turned(0, 0, [[0.225, 3.54], [0.21, 3.6], [0.09, 3.74], [0.09, 3.8], [0.03, 3.86], [0, 3.95]], 12, iron, 0.08);
+  bulb(0, 3.36, 0, true, WARM, 0.05);
+}
+
+/** Over the way in: two pillars wound with fir and lights, a bow between them and the name in light. Faces −z. */
+export function arch(s: Shape, l: Shape, wide: number, bulb: Bulb): void {
+  const wood = rgb(0x4a2f1a);
+  for (const k of [-1, 1]) {
+    const x = (k * wide) / 2;
+    s.box(x, 1.7, 0, 0.26, 3.4, 0.26, wood, 0.15);
+    s.box(x, 0.2, 0, 0.7, 0.5, 0.7, wood, 0.1, PICTURE.boards);
+    for (let i = 0; i < 40; i++) {
+      const [t, y] = [i * 0.9, 0.5 + i * 0.075];
+      sprig(l, x + Math.sin(t) * 0.18, y, Math.cos(t) * 0.18, i);
+      if (i % 2) bulb(x + Math.sin(t) * 0.2, y, Math.cos(t) * 0.2, i % 6 === 1);
+    }
+  }
+  const at = (i: number): P3 => [-wide / 2 + (i / 24) * wide, 3.4 + Math.sin((i / 24) * Math.PI) * 0.75, 0];
+  for (let i = 0; i < 24; i++) {
+    const [p, q] = [at(i), at(i + 1)];
+    for (const n of [-1, 1]) {
+      s.strip(p, q, [0, 0, n], 0.16, wood, 0.3, 0.08);
+      l.strip([p[0], p[1] + 0.1, 0], [q[0], q[1] + 0.1, 0], [0, 0, n], 0.045, WARM, BULB, 0.09);
+    }
+    for (const o of [0, 0.5]) sprig(l, p[0] + (q[0] - p[0]) * o, p[1] - 0.12, -0.1, i);
+    if (i % 3 === 0) bulb(p[0], p[1] - 0.14, -0.16, true);
+  }
+  const [x, y0, y1] = [wide * 0.36, 3.3, 3.86];
+  s.box(0, (y0 + y1) / 2, 0, 2 * x + 0.1, y1 - y0 + 0.08, 0.08, wood, 0.4);
+  for (const k of [-1, 1]) l.quad([-k * x, y0, k * 0.05], [k * x, y0, k * 0.05], [k * x, y1, k * 0.05], [-k * x, y1, k * 0.05], [1, 1, 1], 2.6, PICTURE.named(ARCH));
 }

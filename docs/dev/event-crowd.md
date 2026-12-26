@@ -25,6 +25,9 @@ crowds.glow = 2; // paint `glow …`: 0 by day
 
 `aim` takes `R_`/`L_` with `UpperArm`, `Forearm`, `Thigh`, `Calf`; directions are in the figure's frame (it faces −z).
 
+No arm of a crowd may be straight in space (`wrongMoments`) nor look straight in a picture from any side (`straightViews`):
+keep the elbow well below the shoulder. Test every movement of your own with both. Only performers (`stage: true`) are free.
+
 ## Walking columns
 
 Set `x`, `y`, `z`, `heading` of the people of a lot and call `lot.moved()`, every picture if you like: it writes one

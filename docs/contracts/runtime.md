@@ -356,6 +356,9 @@ ground, roofs and walls.
   `PointLight`s without shadows added by whoever owns the lamp.
 - **Deeper night:** event `look.night` with `who` and `level` (1 = the usual night, 0.35 = hardly more than the
   lamps), `level: null` when done. The lowest level asked for counts; moon, sky and haze go back, lamps stay.
+- **Light of something far away** (fireworks, a burning roof, lightning): `burstLight.set(x, y, z, r, g, b)` in
+  `src/world/night/fire-light.ts`: direction towards it and colour with strength, black = out. One for the whole game, no
+  lamp of three.js, no shadow; keep it weak.
 - **Dusk:** `look.setPreset('dusk')` (sun just gone, windows half lit); also as `look.preset` event.
 - **Weather** (`src/world/weather/`, switch `weather`): hooks in through
   `look.extend()`, the only extension point. It adds one block to every lit material's shader, so a
