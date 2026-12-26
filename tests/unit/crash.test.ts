@@ -107,6 +107,16 @@ describe('the drive', () => {
       expect(worn({ ...wish, throttle: -1 }, d, 25).throttle).toBeLessThanOrEqual(-(1 - CRASH.drive.brake) + 1e-9);
     }
   });
+  it('pulls to the corner of the nose that was hit, not when it was the middle or both', () => {
+    const nose = (...xs: number[]): Damage => ({ ...damage({ front: 60 }), marks: xs.map((x) => ({ x, z: -2, nx: 0, nz: 1, deep: 0.2, wide: 0.55 })) });
+    const steer = (d: Damage): number => worn(wish, d, 20).steer;
+    expect(steer(nose(-0.3)), 'left is positive').toBeCloseTo(0.02, 6);
+    expect(steer(nose(0.3))).toBeCloseTo(-0.02, 6);
+    expect(steer(readDamage(JSON.parse(JSON.stringify(nose(0.3))))!), 'after loading').toBeCloseTo(-0.02, 6);
+    expect(steer(nose(0))).toBeCloseTo(0, 6);
+    expect(steer(nose(0.3, -0.3))).toBeCloseTo(0, 6);
+    expect(steer({ ...nose(0.3), left: 5 }), 'a scrape on the other side does not turn it round').toBeLessThan(0);
+  });
   it('a dead engine pulls no more, the brakes and the wheel still work', () => {
     const d = damage({ front: 100, rear: 50 });
     expect(isDead(d)).toBe(true);

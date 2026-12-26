@@ -182,6 +182,15 @@ export function readDamage(raw: unknown): Damage | null {
 export const deadLamp = (d: Damage | null): 'left' | 'right' | null => d?.lamp ?? (stageOf(d) >= 4 && d!.front > 0 ? (d!.left > d!.right ? 'left' : 'right') : null);
 
 // ------------------------------------------------------------------ the drive
+/** Metres from the middle of the vehicle at which a blow counts fully as one on that side. */
+const ASIDE = 0.25;
+/** The side its blows were on, deep ones more: 1 left, -1 right, about 0 in the middle or on both; null when no place is known. */
+function hitSide(marks: readonly Mark[] | undefined): number | null {
+  if (!marks?.length) return null;
+  const all = marks.reduce((n, m) => n + m.deep, 0);
+  return -marks.reduce((n, m) => n + m.deep * clamp(m.x / ASIDE, -1, 1), 0) / all;
+}
+
 /** What a damaged vehicle makes of the driver's wishes. The same object comes back when nothing is wrong. */
 export function worn(c: CarControls, d: Damage | null, speed: number, flies = false): CarControls {
   const total = totalOf(d);
@@ -200,9 +209,10 @@ export function worn(c: CarControls, d: Damage | null, speed: number, flies = fa
     out.throttle = dead ? c.throttle : out.throttle;
   }
   const uneven = d.left - d.right;
-  const side = uneven >= 0 ? 1 : -1;
-  const pull = data.drive.pull * k * Math.min(1, 0.4 + Math.abs(uneven) / 60);
-  out.steer = clamp(c.steer + side * pull * Math.min(1, Math.abs(speed) / 8), -1, 1);
+  // a blow to the nose costs points in front only: which corner it was, the marks know
+  const side = hitSide(d.marks) ?? (uneven >= 0 ? 1 : -1);
+  const pull = data.drive.pull * k * clamp(0.4 * side + uneven / 60, -1, 1);
+  out.steer = clamp(c.steer + pull * Math.min(1, Math.abs(speed) / 8), -1, 1);
   return out;
 }
 
