@@ -125,6 +125,14 @@ export class BarrierLayer {
         });
         mesh.computeBoundingSphere();
         mesh.userData.shadow = b.shadow ? 'both' : 'receive';
+        if (name.endsWith(' shade')) {
+          // drawn into the shadow map only
+          mesh.userData.shadow = 'cast';
+          mesh.count = 0;
+          mesh.onBeforeShadow = () => void (mesh.count = b.matrices.length);
+          mesh.onAfterShadow = () => void (mesh.count = 0);
+          return mesh;
+        }
         this.stats.nearTriangles += ((b.geometry.index ?? b.geometry.getAttribute('position')).count / 3) * b.matrices.length;
         this.stats.nearMeshes++;
         return mesh;
@@ -162,8 +170,9 @@ export class BarrierLayer {
       const m = new THREE.Matrix4().set(dx / 2, 0, -dz / flat, p.a[0], dy / 2, 1, 0, p.a[1], dz / 2, 0, dx / flat, p.a[2], 0, 0, 0, 1);
       const cell = cellAt((p.a[0] + p.b[0]) / 2, p.a[1], (p.a[2] + p.b[2]) / 2);
       const key = `park ${kind}`;
-      const l: BarrierLayer['laid'][number] = { panel: p, cell, near: [{ key, index: cell.batches.get(key)?.matrices.length ?? 0 }], far: [cell.bands.position.length / 3, 0] };
-      put(cell, key, shapes.get(`${kind}.near`)!, mats.metal, true, m, WHOLE);
+      const l: BarrierLayer['laid'][number] = { panel: p, cell, near: [key, `${key} shade`].map((k) => ({ key: k, index: cell.batches.get(k)?.matrices.length ?? 0 })), far: [cell.bands.position.length / 3, 0] };
+      put(cell, key, shapes.get(`${kind}.near`)!, mats.metal, false, m, paintAt(p.a[0], p.a[2]));
+      put(cell, `${key} shade`, shadeOf(shapes.get(`${kind}.far`)!), mats.metal, true, m, SHADE);
       model(cell.bands, shapes.get(`${kind}.far`)!, m);
       l.far[1] = cell.bands.position.length / 3;
       this.laid.push(l);
@@ -173,9 +182,10 @@ export class BarrierLayer {
     // posts come after all rails: each falls with its panel, near and far (its far points lie in a list of their own)
     for (const { panel, at } of postsOf(panels)) {
       const { cell, panel: p } = mine[panel]!;
-      const m = new THREE.Matrix4().makeRotationY(Math.atan2(p.a[2] - p.b[2], p.b[0] - p.a[0])).setPosition(...at);
-      const post: BarrierLayer['laid'][number] = { panel: p, cell, near: [{ key: 'park post', index: cell.batches.get('park post')?.matrices.length ?? 0 }], far: [cell.bands.position.length / 3, 0] };
-      put(cell, 'park post', shapes.get('post.near')!, mats.metal, true, m, WHOLE);
+      const m = new THREE.Matrix4().makeRotationY(Math.atan2(p.a[2] - p.b[2], p.b[0] - p.a[0]) + (Math.floor(Math.abs(at[0] * 7 + at[2] * 3)) % 4) * (Math.PI / 2)).setPosition(...at);
+      const post: BarrierLayer['laid'][number] = { panel: p, cell, near: ['park post', 'park post shade'].map((k) => ({ key: k, index: cell.batches.get(k)?.matrices.length ?? 0 })), far: [cell.bands.position.length / 3, 0] };
+      put(cell, 'park post', shapes.get('post.near')!, mats.metal, false, m, paintAt(at[0] + 7, at[2]));
+      put(cell, 'park post shade', shadeOf(shapes.get('post.far')!), mats.metal, true, m, SHADE);
       model(cell.bands, shapes.get('post.far')!, m);
       post.far[1] = cell.bands.position.length / 3;
       (this.posts.get(p) ?? this.posts.set(p, []).get(p)!).push(post);
@@ -247,8 +257,25 @@ function pieceOf(kind: string): ReturnType<typeof pieceShape> {
   return p;
 }
 
-/** The cast-iron railing brings its own paint. */
-const WHOLE: RGB = [1, 1, 1];
+/** The cast-iron railing brings its own paint; some pieces are more faded than others. */
+function paintAt(x: number, z: number): RGB {
+  const h = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
+  const k = h - Math.floor(h);
+  return [0.8 + 0.5 * k, 0.86 + 0.28 * k, 0.8 + 0.36 * k];
+}
+
+const SHADE: RGB = [1, 1, 1];
+const shades = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
+/** The simple shape, a finger thicker: rails of 4 cm are hardly wider than a point of the shadow map and would throw next to no shadow. */
+function shadeOf(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  let s = shades.get(g);
+  if (!s) {
+    shades.set(g, (s = g.clone()));
+    const [at, n] = [s.getAttribute('position'), s.getAttribute('normal')];
+    for (let i = 0; i < at.count; i++) at.setXYZ(i, at.getX(i) + 0.018 * n.getX(i), at.getY(i) + 0.018 * n.getY(i), at.getZ(i) + 0.018 * n.getZ(i));
+  }
+  return s;
+}
 
 /** A simple model, stood where `m` says, among the bands. */
 function model(out: Cell['bands'], g: THREE.BufferGeometry, m: THREE.Matrix4): void {
