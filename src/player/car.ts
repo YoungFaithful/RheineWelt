@@ -212,7 +212,11 @@ export class Car {
   gripAt: (x: number, z: number) => number = () => 1;
   /** What the weather leaves of that at a point: 1 = dry. Apart from `gripAt`, because loose ground lets the tail go and rain does not. */
   weatherAt: (x: number, z: number) => number = () => 1;
-  /** The same for the whole vehicle in this step, after `CAR.weatherGrip`: one share for all wheels, or it would swerve at the edge of a bridge. */
+  /** The share that really arrives there (`CAR.weatherGrip`). */
+  protected skyAt(x: number, z: number): number {
+    return 1 - CAR.weatherGrip * (1 - this.weatherAt(x, z));
+  }
+  /** That share at the vehicle's middle in this step: for the brakes and the lock. Each wheel takes its own. */
   protected sky = 1;
   private safeTimer = 0;
   /** Where the car righted itself last, until it has driven on level ground again. */
@@ -336,7 +340,7 @@ export class Car {
     const speed = this.forwardSpeed();
     const abs = Math.abs(speed);
     const here = this.body.translation();
-    this.sky = 1 - CAR.weatherGrip * (1 - this.weatherAt(here.x, here.z));
+    this.sky = this.skyAt(here.x, here.z);
     const pedal = p.brake * this.sky;
     const t = controls ? clamp(controls.throttle, -1, 1) : 0;
     const asked = controls ? clamp(controls.steer, -1, 1) : 0;
@@ -446,7 +450,7 @@ export class Car {
       const hold = at ? this.gripAt(at.x, at.z) : 1;
       if (i === 3) this.rearGround = hold;
       const ground = hold ** (front ? CAR.gripPower.front : CAR.gripPower.rear);
-      this.vehicle.setWheelFrictionSlip(i, p.grip * ground * this.sky * (front ? 1 : rearGrip));
+      this.vehicle.setWheelFrictionSlip(i, p.grip * ground * (at ? this.skyAt(at.x, at.z) : 1) * (front ? 1 : rearGrip));
     }
     // wheel rays must not hit the person standing next to (or "in") the car, nor drive up an invisible barrier
     this.vehicle.updateVehicle(dt, undefined, groups(G_ALL, G_ALL & ~G_WALKER & ~G_CAR & ~G_BARRIER & ~G_KERB_FACE));

@@ -115,7 +115,7 @@ export class ArticulatedBus extends Car {
     for (const i of [0, 1]) {
       this.axle.setWheelBrake(i, brake);
       const at = this.axle.wheelContactPoint(i);
-      this.axle.setWheelFrictionSlip(i, p.grip * this.sky * (at ? this.gripAt(at.x, at.z) : 1));
+      this.axle.setWheelFrictionSlip(i, p.grip * (at ? this.gripAt(at.x, at.z) * this.skyAt(at.x, at.z) : 1));
     }
     this.axle.updateVehicle(dt, undefined, groups(G_ALL, G_ALL & ~G_WALKER & ~G_CAR & ~G_BARRIER & ~G_KERB_FACE));
     // the turntable's stop, and its damping
