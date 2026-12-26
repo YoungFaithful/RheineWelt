@@ -50,6 +50,8 @@ const DEFAULTS = {
   unkraut: PLAYER,
   /** Tags and throw-ups at underpasses, railway walls, garages, works and cabinets (src/world/dressing/place-graffiti.ts); needs streetKit. */
   graffiti: PLAYER,
+  /** Posters on advertising pillars, shelters, lamp posts, garages and walls (src/world/dressing/posters/); needs streetKit. */
+  posters: PLAYER,
   /** Gardens designed plot by plot: lawns, beds, terraces, paths, fences and hedges between neighbours, sheds, things
    *  (src/world/dressing/gardens/); needs streetKit. */
   gaerten: PLAYER,
@@ -218,7 +220,7 @@ function fromAddress(key: 'on' | 'off' | 'only'): string[] {
 }
 
 /** A part that cannot work without another: turning the other off turns it off too, unless the address asks for it by name. */
-const NEEDS: Partial<Record<SwitchName, SwitchName>> = { signs: 'streetKit', signals: 'streetKit', parkedCars: 'streetKit', graves: 'streetKit', unkraut: 'streetKit', graffiti: 'streetKit', gaerten: 'streetKit', paintShop: 'blaulicht', skyline: 'overview', dentPlace: 'clearDents', crashGlass: 'dentPlace', looseBumper: 'dentPlace', stuntJumps: 'street', againKey: 'stuntJumps', winch: 'fliegen', airCockpits: 'airModels', railRide: 'rails', calendar: 'clock' };
+const NEEDS: Partial<Record<SwitchName, SwitchName>> = { signs: 'streetKit', signals: 'streetKit', parkedCars: 'streetKit', graves: 'streetKit', unkraut: 'streetKit', graffiti: 'streetKit', posters: 'streetKit', gaerten: 'streetKit', paintShop: 'blaulicht', skyline: 'overview', dentPlace: 'clearDents', crashGlass: 'dentPlace', looseBumper: 'dentPlace', stuntJumps: 'street', againKey: 'stuntJumps', winch: 'fliegen', airCockpits: 'airModels', railRide: 'rails', calendar: 'clock' };
 
 const state: Record<string, boolean> = { ...DEFAULTS };
 if (search?.has('only')) for (const name of Object.keys(state)) state[name] = fromAddress('only').includes(name);

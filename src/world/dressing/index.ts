@@ -10,6 +10,7 @@ import type { GroundAt, Manifest, ObjectCollision } from '../../core/types';
 import { breathe } from '../tiles/pace';
 import type { CarCatalogue, CarModel, Placed, StreetCatalogue } from './catalogue';
 import { graveItems, graveModels } from './grave-look';
+import { posterItems, posterModels, posterSheet } from './posters/look';
 import { graffitiItems, graffitiModels, graffitiSheet } from './graffiti-look';
 import { InstanceLayer, type LayerItem, type LayerLevel, type LayerModel } from './layer';
 import { GLOWS, METALLIC, carMaterials, kitMaterials, lampLightMaterial, rectFromInstance, type CarMaterials, type KitMaterials } from './materials';
@@ -40,7 +41,7 @@ export { collisionOf, cutOutlines, planDressing, type DressingPlan, type Dressin
 const BLINK = 1000 / 1.5;
 
 type Lift = (x: number, z: number) => number;
-type Part = Pick<TilePart, 'objects' | 'cars' | 'decals' | 'graves' | 'graffiti' | 'gardens'>;
+type Part = Pick<TilePart, 'objects' | 'cars' | 'decals' | 'graves' | 'graffiti' | 'posters' | 'gardens'>;
 /** A list of copies and how what is planned becomes copies in it. */
 interface Maker {
   layer: InstanceLayer;
@@ -172,7 +173,7 @@ export class DressingPlanner {
 
 /** Nothing: what is there when the tiles come one by one. */
 const NONE: DressingPlan = {
-  objects: [], cars: [], decals: [], hedges: [], graves: [], weeds: null, graffiti: [], gardens: null, shelters: [],
+  objects: [], cars: [], decals: [], hedges: [], graves: [], weeds: null, graffiti: [], posters: [], gardens: null, shelters: [],
   stats: { kit: { placed: {}, mapped: 0, invented: 0, moved: {}, dropped: {}, notDrawn: {} }, cars: null, bicycles: 0, decals: 0, placeMs: 0 },
 };
 
@@ -474,6 +475,7 @@ export class Dressing {
     ]);
     this.addKit(kitMeshes, kitLook);
     if (on.graffiti) this.layer(new InstanceLayer('graffiti', graffitiModels(graffitiSheet(anisotropy)), { name: 'iPaint', size: 4 }), (p) => graffitiItems(p.graffiti));
+    if (on.posters) this.layer(new InstanceLayer('posters', posterModels(posterSheet(anisotropy)), { name: 'iRect', size: 4 }), (p) => posterItems(p.posters));
     if (on.graves) this.layer(new InstanceLayer('graves', graveModels(this.night), { name: 'iTint', size: 4 }), (p) => graveItems(p.graves, matrixOf));
     if (this.beds) this.layer(new InstanceLayer('gardens', gardenModels(), { name: 'iTint', size: 4 }), (p) => gardenItems(p.gardens?.things ?? [], matrixOf));
     if (carLook) this.addCars(carMeshes, carLook);
@@ -851,10 +853,10 @@ export class Dressing {
     for (const o of objects) if (o.signs) this.signed.set(o.id, o);
   }
 
-  /** Copies in other lists that belong to an object: name boards, traffic signs and their posts, graffiti. */
+  /** Copies in other lists that belong to an object: name boards, traffic signs and their posts, graffiti, posters. */
   private hangingOn(id: string): string[] {
     const o = this.signed.get(id);
-    return [`${id}#tag`, ...(o ? signIds(o) : [`${id}#name0`, `${id}#name1`])];
+    return [`${id}#tag`, `${id}#poster0`, `${id}#poster1`, ...(o ? signIds(o) : [`${id}#name0`, `${id}#name1`])];
   }
 }
 
