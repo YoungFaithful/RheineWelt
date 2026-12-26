@@ -23,6 +23,8 @@ export interface Quarry extends Vec3 {
   /** In a car that has been standing dark for a while. */
   parked: boolean;
   hidden: boolean;
+  /** On a motorway or expressway: seen from further away. */
+  open?: boolean;
 }
 
 export interface Orders {

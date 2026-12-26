@@ -60,6 +60,7 @@ here **before** the asset or library is used.
 
 | What | Source | Licence |
 |---|---|---|
+| Pictures on the loading screen (`public/loading/`) | pictures of the running game, made for this project; they show the map data, models and textures listed on this page | CC BY 4.0; what they show keeps its own licence. Map data © OpenStreetMap contributors (ODbL 1.0), Geobasis NRW (dl-de/zero-2-0) |
 | Pictures of the running game (`docs/screenshots/`) | made for this project; they show the map data, models and textures listed on this page | CC BY 4.0; what they show keeps its own licence. Map data © OpenStreetMap contributors (ODbL 1.0), Geobasis NRW (dl-de/zero-2-0) |
 
 ## Models, sounds, fonts

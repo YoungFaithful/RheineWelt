@@ -89,7 +89,7 @@ ${M} .pm-row b { display: block; font-size: 22px; line-height: 1.15; font-weight
 ${M} .pm-row small { display: block; font-size: 16px; line-height: 1.2; color: ${QUIET}; }
 ${M} .pm-row:focus small { color: inherit; }
 ${M} .pm-race { gap: 10px; padding: 5px 14px; }
-${M} .pm-race b { font-size: 19px; }
+${M} .pm-race b { font-size: 19px; white-space: normal; }
 ${M} .pm-kind { width: 98px; ${LABEL} font-size: 17px; }
 ${M} .pm-far { width: 80px; font-size: 18px; line-height: 1.1; text-align: right; }
 ${M} .pm-best { width: 82px; font-size: 18px; line-height: 1.1; text-align: right; }

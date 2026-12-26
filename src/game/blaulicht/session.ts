@@ -245,6 +245,7 @@ export class Session implements PursuitApi {
     const inVehicle = player.mode === 'car';
     this.still = inVehicle && speed < 0.5 ? this.still + dt : 0;
     const q: Quarry = { ...p, heading: player.getHeading(), speed, inVehicle, lit: inVehicle && this.night && speed > 1, parked: this.still > 3 && (this.rules.phase === 'ruhe' || this.rules.phase === 'nachlauf'), hidden: this.hidden !== null || (inVehicle && player.flying) };
+    q.open = inVehicle && this.crew.out > 0 && this.fastLimit(q) !== null;
     this.routine(dt);
     this.crew.keen = this.rules.keen = this.job?.burden?.().keen ?? 1;
     this.crew.conditions = { night: this.night, bad: false };
@@ -640,7 +641,10 @@ export class Session implements PursuitApi {
       this.crew.place({ x, z, heading });
       this.patrolLeft = 600;
     },
+    /** Nor does anybody remember a car from before. */
     calm: (): void => {
+      this.rules.note.clear();
+      this.pause.clear(); // the same deed counts again at once
       this.patrolIn = Infinity;
       this.patrolLeft = 0;
     },

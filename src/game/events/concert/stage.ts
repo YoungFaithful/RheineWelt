@@ -31,7 +31,7 @@ export const HEADER = { half: 14.5, high: 1.36, y: 20.6, z: -38.6 } as const;
 export const JETS = [-23, -16.5, -10, 10, 16.5, 23] as const;
 
 /** On the stage everything is lit from above and in front. */
-const stageLight = (x: number, y: number, z: number, n: readonly [number, number, number]): Rgb => {
+export const stageLight = (x: number, y: number, z: number, n: readonly [number, number, number]): Rgb => {
   const hall = lightAt(x, y, z, n);
   if (z > STAGE.front + 0.5) return hall;
   const k = 0.25 + 0.9 * Math.max(0, n[1]) + 0.75 * Math.max(0, n[2]);

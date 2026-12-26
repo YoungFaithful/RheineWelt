@@ -106,6 +106,7 @@ export async function sheet(): Promise<HTMLCanvasElement> {
     else if (motif === 'band-2') fill(RED), m ? fit(ctx, m.eagle, 60, 28, w - 120, h - 56) : slant(ctx, WHITE, 3);
     else if (motif === 'band-3') fill(BLACK), m ? fit(ctx, m.eagle, 60, 28, w - 120, h - 56) : slant(ctx, '#d3241e', 1);
     else if (motif === 'band-4') m ? (fill(BLACK), fill(RED, 0, h / 2), fit(ctx, m.word, 36, h * 0.3, w - 72, h * 0.4)) : checks(ctx);
+    else if (motif === 'town' && !m) fill(WHITE), fill(RED, 0, 0, w, h * 0.16), fill(RED, 0, h * 0.84, w, h * 0.16), letters(ctx, hall.fans[4]!, 44, h * 0.25, w - 88, h * 0.5, RED);
     else if (motif === 'town') fill(WHITE), fill(RED, 0, h / 2), letters(ctx, 'DÜSSELDORF', 40, 40, w - 80, h / 2 - 70, RED), letters(ctx, 'AM RHEIN', 40, h / 2 + 30, w - 80, h / 2 - 70, WHITE);
     else if (motif === 'club') fill(RED), fill(WHITE, 0, h * 0.28, w, h * 0.44), letters(ctx, clubName(), 40, h * 0.31, w - 80, h * 0.38, RED);
     else if (motif === 'stripes') for (let k = 0; k < 7; k++) fill(k % 2 ? WHITE : RED, 0, (k * h) / 7, w, h / 7 + 1);

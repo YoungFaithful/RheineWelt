@@ -72,7 +72,7 @@ export const HUD_CSS = `
 #dial .handbrake.on { display: block; }
 #dial .reverse { display: none; }
 #hud:has(#wear:not([hidden])) #damage { display: none !important; } /* the free-roam game shows the state of the car in its own bar */
-#ui #wear { position: absolute; z-index: 1; right: calc(var(--dial, 270px) + 30px); bottom: 16px; width: 190px; box-sizing: border-box; padding: 9px 14px 12px; font-size: 17px; line-height: 1.1; }
+#ui #wear { position: absolute; z-index: 1; right: calc(var(--dial, 270px) + 30px); bottom: 16px; min-width: 190px; white-space: nowrap; box-sizing: border-box; padding: 9px 14px 12px; font-size: 17px; line-height: 1.1; }
 #ui #hud.arcade:not(.in-world):not(.with-dial) #wear { display: none; }
 #wear .name { display: block; text-align: right; }
 #wear .bar { display: block; height: 9px; margin-top: 6px; background: ${land(0.28)}; border-radius: 99px; overflow: hidden; }
