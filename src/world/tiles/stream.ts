@@ -27,7 +27,7 @@ import { Bridges } from '../bridges';
 import { Dressing, DressingPlanner, cutOutlines } from '../dressing';
 import { neighbourhood } from '../dressing/tile-plan';
 import type { KeepFree } from '../dressing/site';
-import { buildGroundGeometry, chunkGround } from '../ground';
+import { buildGroundGeometry, buildWater, chunkGround } from '../ground';
 import { Far, near as touching, sheltersOf, surveyWorld } from '../far';
 import { HeightField } from '../heightgrid';
 import { Houses, loadHouseMaterials } from '../houses';
@@ -957,7 +957,8 @@ export class TileStream {
     host.group.add(root); // look.ts makes new materials part of the light while they come in
     const material = makePhotoMaterial(photo, { detail: true, surface: t.surface, kit: this.kit });
     material.userData.perTile = true;
-    const ground = new THREE.Mesh(buildGroundGeometry(files.heights, host.field.exactAt, neighbourhood(this.tiles, t, m.tileSize).flatMap((o) => o.data?.water ?? [])), material);
+    const round = neighbourhood(this.tiles, t, m.tileSize);
+    const ground = new THREE.Mesh(buildGroundGeometry(files.heights, host.field.exactAt, round.flatMap((o) => o.data?.water ?? []), round.flatMap((o) => o.data?.barriers ?? [])), material);
     ground.name = 'ground';
     ground.userData.shadow = 'receive';
     ground.matrixAutoUpdate = false;
@@ -970,6 +971,8 @@ export class TileStream {
       streets.into = null;
       await breathe();
     }
+    const water = buildWater(ground, files.heights);
+    if (water) root.add(water);
     root.add(chunkGround(ground, t.x0, t.z0, m.tileSize));
     await breathe();
     if (bridges) {

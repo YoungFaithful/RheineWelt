@@ -183,6 +183,8 @@ const DEFAULTS = {
   riverLook: PLAYER,
   /** Streams stay in their bed: where the ground climbs out of the water, a stony bank is drawn instead of water (src/water/over-level.ts, src/world/surfaces.ts). */
   waterBanks: PLAYER,
+  /** Every pond and stream has a level: a flat sheet with small waves fills its bed up to it (src/water/level.ts, src/world/ground.ts, src/world/surfaces.ts); needs `waterBanks`. */
+  waterLevel: PLAYER,
   /** The dark under every vehicle worked out from its body and tyres instead of a painted patch (src/vehicles/shade.ts). */
   carShade: PLAYER,
   /** Paint and glass near the player's car mirror the real street, from a small picture drawn now and then (src/vehicles/surroundings.ts). Off: at dusk the car mirrors its own tail lights, and the frame time is not measured. */
