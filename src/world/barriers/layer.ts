@@ -262,6 +262,7 @@ function stout(g: THREE.BufferGeometry): THREE.BufferGeometry {
     const moved = new Float32Array(P.count * 3);
     for (let i = 0; i < P.count; i++) moved.set([P.getX(i) + N.getX(i) * STOUTER, P.getY(i) + N.getY(i) * STOUTER, P.getZ(i) + N.getZ(i) * STOUTER], i * 3);
     out = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(moved, 3));
+    out.setAttribute('normal', N); // or it would be a shader program of its own
     out.setIndex(g.index);
     stouts.set(g, out);
   }
