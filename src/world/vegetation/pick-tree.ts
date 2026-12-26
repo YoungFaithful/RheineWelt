@@ -23,6 +23,8 @@ export interface VariantInfo {
   triangles: number[];
   nodes: string[];
   impostor?: { row: number; size: number };
+  /** Model trees come in sizes, 0 = young; a tree takes the one nearest to its height. */
+  size?: number;
   /** Space a camera stays out of, metres in model space. */
   camera: { shape: 'cylinder' | 'box'; trunkRadius?: number; crownFrom?: number; /** Height of the very lowest leaf. */ leafFrom?: number; crownTo?: number; crownRadius?: number; halfLength?: number; halfDepth?: number; top?: number };
 }
@@ -46,6 +48,15 @@ const hash = (s: string): number => {
   return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
 };
 
+/** Any of them; of trees in several sizes any that needs the least stretching. */
+function pickVariant(variants: readonly VariantInfo[], h: number, dice: number): number {
+  if (variants[0]!.size === undefined) return Math.floor(dice * variants.length);
+  const off = (v: VariantInfo): number => Math.abs(Math.log(h / v.height));
+  const size = variants.reduce((a, b) => (off(b) < off(a) ? b : a)).size;
+  const fit = variants.flatMap((v, i) => (v.size === size ? [i] : []));
+  return fit[Math.floor(dice * fit.length)]!;
+}
+
 export function pickTree(manifest: VegetationManifest, t: RealTree, setting: Setting): TreePlacement {
   const { latin, rules } = manifest.treeRules;
   const slim = t.r / t.h;
@@ -57,7 +68,7 @@ export function pickTree(manifest: VegetationManifest, t: RealTree, setting: Set
     id = models.find((m) => (d -= m[1]) <= 0)?.[0] ?? models[0]![0];
   }
   const variants = manifest.species[id]!.variants;
-  const variant = Math.floor(hash(`${t.id}v`) * variants.length);
+  const variant = pickVariant(variants, t.h, hash(`${t.id}v`));
   const v = variants[variant]!;
   const scale = t.h / v.height;
   const spread = Math.min(1.2, Math.max(0.8, t.r / (v.crownRadius * scale)));

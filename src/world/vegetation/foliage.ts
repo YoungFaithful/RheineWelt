@@ -51,6 +51,17 @@ export async function loadParts(url: string): Promise<Map<string, Part[]>> {
   return out
 }
 
+/** Every named mesh of a file without its material: the geometries of its parts in their order. */
+export async function loadGeometry(url: string): Promise<Map<string, THREE.BufferGeometry[]>> {
+  const gltf = await loader.loadAsync(url), out = new Map<string, THREE.BufferGeometry[]>()
+  for (const node of gltf.scene.children) {
+    const parts: THREE.BufferGeometry[] = []
+    node.traverse((o) => { if (o instanceof THREE.Mesh) parts.push(o.geometry) })
+    out.set(node.name, parts)
+  }
+  return out
+}
+
 export async function loadSpecies(base: string, id: string, manifest: VegetationManifest): Promise<Species> {
   const m = manifest.species[id]!
   const parts = await loadParts(base + m.file)

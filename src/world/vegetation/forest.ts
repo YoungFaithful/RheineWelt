@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { LEAF_YEAR } from '../season';
 import { depthMaterial, LEAF_CUT, keepCanvasOpaque, thinOut, vegetationUniforms, type Species } from './foliage';
+import { modelled } from './model-trees';
 import { leanOf, varied } from './variety';
 
 export interface TreePlacement {
@@ -35,7 +36,9 @@ export interface Atlas {
   normal: THREE.Texture;
   views: number;
   rows: number;
-  /** Rows of species that keep their leaves, one bit each. */
+  /** The rows stand in so many blocks side by side; 1 without it. */
+  blocks?: number;
+  /** Rows of species that keep their leaves, one bit each; rows from 32 on lose theirs. */
   evergreen: number;
 }
 
@@ -219,7 +222,7 @@ export class Forest extends THREE.Group {
     this.add(this.far);
     this.evergreen = atlas.evergreen;
     this.bare = atlas.bare;
-    if (!varied()) return;
+    if (!varied() && !modelled()) return;
     const soft = (this.farSoft = new THREE.InstancedMesh(quad.clone(), farMaterial(atlas, true), 0));
     soft.name = 'far twigs';
     soft.frustumCulled = false; // never hidden: its program is there from the first picture
@@ -324,6 +327,10 @@ export class Forest extends THREE.Group {
     this.farSoft.instanceMatrix = dynamic(n, 16);
   }
 
+  private stays(row: number): boolean {
+    return row < 32 && ((this.evergreen >> row) & 1) === 1;
+  }
+
   /** Moves the bare trees' far cards out of the common list, farthest first. Returns how many are left in it. */
   private parted(n: number): number {
     const soft = this.farSoft;
@@ -337,14 +344,14 @@ export class Forest extends THREE.Group {
     let gone = 0;
     if (this.bare)
       for (let i = n - 1; i >= 0; i--) {
-        if ((this.evergreen >> from[0]![i * 4]!) & 1) continue;
+        if (this.stays(from[0]![i * 4]!)) continue;
         lists.forEach(([, size], l) => move(from[l]!, to[l]!, i, gone, size));
         move(this.far.instanceMatrix.array, soft.instanceMatrix.array, i, gone++, 16);
       }
     let left = gone ? 0 : n;
     if (gone)
       for (let i = 0; i < n; i++) {
-        if (!((this.evergreen >> from[0]![i * 4]!) & 1)) continue;
+        if (!this.stays(from[0]![i * 4]!)) continue;
         lists.forEach(([, size], l) => move(from[l]!, from[l]!, i, left, size));
         move(this.far.instanceMatrix.array, this.far.instanceMatrix.array, i, left++, 16);
       }
@@ -751,9 +758,9 @@ function farMaterial(atlas: Atlas, soft = false): THREE.MeshLambertMaterial {
   m.customProgramCacheKey = () => `far-cards${soft ? '-soft' : ''}`
   const normals = (m.userData.normals = { value: atlas.normal })
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, vegetationUniforms, { uNormals: normals, uEvergreen: { value: atlas.evergreen }, uGrid: { value: new THREE.Vector2(atlas.views, atlas.rows) } })
+    Object.assign(s.uniforms, vegetationUniforms, { uNormals: normals, uEvergreen: { value: atlas.evergreen }, uGrid: { value: new THREE.Vector3(atlas.views, atlas.rows, atlas.blocks ?? 1) } })
     s.vertexShader = s.vertexShader.replace('#include <common>', /* glsl */ `#include <common>
-      attribute vec4 aFar; attribute vec4 aTint; attribute vec2 aStem; uniform vec2 uGrid; uniform int uEvergreen; varying float vTurns;
+      attribute vec4 aFar; attribute vec4 aTint; attribute vec2 aStem; uniform vec3 uGrid; uniform int uEvergreen; varying float vTurns;
       varying vec4 vUv2; varying float vBlend; varying float vFade; varying vec3 vTint; varying float vRot;`)
       .replace('#include <begin_vertex>', /* glsl */ `
       vec3 origin = instanceMatrix[3].xyz, to = cameraPosition - origin; to.y = 0.0; to = normalize(to);
@@ -764,9 +771,10 @@ function farMaterial(atlas: Atlas, soft = false): THREE.MeshLambertMaterial {
       float turn = (atan(to.x, to.z) - aFar.z) / 6.2831853 * uGrid.x;
       float i0 = floor(turn); vBlend = turn - i0;
       vec2 cell = vec2(clamp(uv.x, 0.004, 0.996), (1.0 - seen) * 0.992 + 0.004);
-      float v = 1.0 - (aFar.x + cell.y) / uGrid.y;
-      vUv2 = vec4((mod(i0, uGrid.x) + cell.x) / uGrid.x, v, (mod(i0 + 1.0, uGrid.x) + cell.x) / uGrid.x, v);
-      vTurns = ((uEvergreen >> int(aFar.x + 0.5)) & 1) == 1 ? 0.0 : 1.0;
+      float row = floor(aFar.x + 0.5), block = floor(row / uGrid.y);
+      float v = 1.0 - (row - block * uGrid.y + cell.y) / uGrid.y;
+      vUv2 = vec4(((mod(i0, uGrid.x) + cell.x) / uGrid.x + block) / uGrid.z, v, ((mod(i0 + 1.0, uGrid.x) + cell.x) / uGrid.x + block) / uGrid.z, v);
+      vTurns = row < 32.0 && ((uEvergreen >> int(row)) & 1) == 1 ? 0.0 : 1.0;
       vFade = aFar.w; vTint = aTint.rgb; vRot = aFar.z;`)
     s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */ `#include <common>
       uniform sampler2D uNormals; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uLeafFill; uniform float uWinter; uniform vec3 uYear; varying float vTurns; ${LEAF_YEAR} varying vec4 vUv2; varying float vBlend; varying float vFade; varying vec3 vTint; varying float vRot;`)

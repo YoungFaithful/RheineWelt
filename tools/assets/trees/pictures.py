@@ -155,7 +155,7 @@ def spray(R, twigs, st, big: bool) -> Tile:
         return_pts.append((pts, ws))
 
     return_pts = []
-    limb(N / 2, N, R.normal(0, 0.05), N * (0.8 if big else 0.7), st['thick'] * px * (2.2 if big else 1), 0)
+    limb(N / 2, N, R.normal(0, 0.05), N * (0.8 if big else 0.72 if not st['solid'] else 0.6), st['thick'] * px * (2.2 if big else 1), 0)
     R.shuffle(jobs)
     m = 6
     for k, (x, y, a, l) in enumerate(jobs):
@@ -212,6 +212,16 @@ def sheet(name: str, twigs, st, seed: int, light=1.0, target=None):
         n = np.dstack([nx, ny, np.ones_like(nx)]); n /= np.linalg.norm(n, axis=-1, keepdims=True)
         n = n.reshape(T, 2, 2 * T, 2, 3).mean((1, 3))
         Image.fromarray(((n * 0.5 + 0.5) * 255 + 0.5).astype('uint8')).save(OUT / f'textures/{name}_n.webp', quality=84, method=5)
+    else:  # a coarse sheet for the shadows: there twigs are cut out, and averaged cover would cast all or nothing
+        R = np.random.default_rng(3); la = a.reshape(T, 2, 2 * T, 2).mean((1, 3)); cut = np.zeros((T, 3 * T, 4)); cut[..., :3] = 0.3; x, y = 0, 0; whole = float(a.mean())
+        while la.shape[0] >= 1:
+            h, w = la.shape; g = la * R.uniform(0.45, 1.55, la.shape); lo, hi = 0.2, 40.0
+            for _ in range(18):
+                m = (lo + hi) / 2; lo, hi = (m, hi) if level_cover(g * m, 0.45) < whole else (lo, m)
+            cut[y:y + h, x:x + w, 3] = np.clip(g * hi, 0, 1); y, x = (0, 2 * T) if x == 0 else (y + h, x)
+            if h == 1: break
+            la = la.reshape(h // 2, 2, w // 2, 2).mean((1, 3))
+        Image.fromarray((cut * 255 + 0.5).astype('uint8'), 'RGBA').save(OUT / f'textures/{name}_cut.webp', quality=50, alpha_quality=90, exact=True, method=4)
     near = a[:T].mean(), a[T:, T:].mean()
     print(name, 'cover near/bough %.3f %.3f' % near, 'levels', cov)
 
@@ -252,10 +262,10 @@ for k, a in {
     'plane': ('plane', 0.26, (1, 1, 1), False, 0.8, 0.9), 'beech': ('beech', 0.2, (1, 1, 0.97), False, 0.8, 0.8), 'birch': ('birch', 0.5, (1, 0.98, 0.94), True, 0.8, 1.0),
 }.items():
     if want('bark'): bark(k, *a)
-ST = dict(angle=0.75, crooked=0.05, thick=0.011, wood=(0.36, 0.31, 0.27), step=0.13, twig=0.36, solid=True)
+ST = dict(angle=0.75, crooked=0.05, thick=0.011, wood=(0.36, 0.31, 0.27), step=0.07, twig=0.36, solid=True)
 for k, (src, light, extra) in {
     'lime': ('leaf_twig_linden', 0.075, dict(twig=0.4)), 'maple': ('leaf_twig_maple', 0.07, dict(twig=0.42)), 'oak': ('leaf_twig_oak', 0.07, dict(twig=0.34, crooked=0.09)),
-    'plane': ('leaf_twig_plane', 0.08, dict(twig=0.46)), 'chestnut': ('leaf_twig_chestnut', 0.06, dict(twig=0.5, step=0.17)), 'birch': ('leaf_twig_birch', 0.085, dict(twig=0.36, angle=0.4, step=0.09, thick=0.006, wood=(0.25, 0.17, 0.14))),
+    'plane': ('leaf_twig_plane', 0.08, dict(twig=0.46)), 'chestnut': ('leaf_twig_chestnut', 0.06, dict(twig=0.5, step=0.1)), 'birch': ('leaf_twig_birch', 0.085, dict(twig=0.36, angle=0.4, step=0.055, thick=0.006, wood=(0.25, 0.17, 0.14))),
     'beech': ('leaf_twig_autumn_mixed', 0.065, dict(twig=0.34)),
 }.items():
     if not want(k): continue

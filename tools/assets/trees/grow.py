@@ -23,7 +23,7 @@ UP = np.array([0, 1.0, 0])
 # spray: metres of a near card (large tree); twigs: winter sheet; rep: metres of one bark picture
 S = dict
 SPECIES = {
-    'lime': S(latin='Tilia', h=(8, 14, 22), r=0.25, base=(0.24, 0.3, 0.22), trunk=0.33, peak=0.36, full=0.62, fork=0.96, boughs=(17, 24, 30), angle=(74, 26), up=0.10, wild=0.055, n2=8, n3=3, a2=50, flat=0.6, hang=0.02, spray=1.25, twigs='fine', wood=(0.95, 0.9, 0.86), rep=1.5),
+    'lime': S(latin='Tilia', h=(8, 14, 22), r=0.27, base=(0.24, 0.3, 0.22), trunk=0.33, peak=0.36, full=0.6, fork=0.72, boughs=(17, 24, 29), angle=(64, 24), up=0.09, wild=0.055, n2=8, n3=3, a2=50, flat=0.6, hang=0.03, spray=1.25, twigs='fine', wood=(0.95, 0.9, 0.86), rep=1.5),
     'maple': S(latin='Acer platanoides', h=(7, 12, 18), r=0.33, base=(0.26, 0.3, 0.25), trunk=0.27, peak=0.42, full=0.5, fork=0.6, boughs=(14, 19, 23), angle=(66, 24), up=0.09, wild=0.06, n2=8, n3=3, a2=46, flat=0.35, hang=0.0, spray=1.2, twigs='fine', wood=(0.95, 0.88, 0.8), rep=1.2),
     'plane': S(latin='Platanus x hispanica', h=(9, 15, 24), r=0.33, base=(0.27, 0.3, 0.24), trunk=0.42, peak=0.5, full=0.5, fork=0.5, boughs=(12, 16, 20), angle=(66, 30), up=0.07, wild=0.10, n2=8, n3=4, a2=54, flat=0.2, hang=0.03, spray=1.4, twigs='strong', wood=(0.62, 0.55, 0.42), rep=1.6),
     'oak': S(latin='Quercus robur', h=(8, 14, 21), r=0.4, base=(0.24, 0.27, 0.2), trunk=0.42, peak=0.42, full=0.45, fork=0.5, boughs=(13, 17, 20), angle=(82, 34), up=0.06, wild=0.17, n2=9, n3=4, a2=58, flat=0.15, hang=0.0, spray=1.25, twigs='strong', wood=(0.85, 0.82, 0.76), rep=1.4),
@@ -105,23 +105,30 @@ class Tree:
         n = 16 if self.size else 12
         lean = R.normal(0, 0.012, 2); w = R.normal(0, 1, (3, 2)); ys = np.linspace(0, 1, n + 1) ** 1.05 * H * 0.985
         bend = lambda y: np.array([sum(w[k][c] * math.sin((k + 1) * 1.9 * y / H + k) for k in range(3)) * 0.006 * H * (1 + 3 * s['wild'] * 3) * (y / H) + lean[c] * y for c in (0, 1)])
-        trunk = Branch(np.array([[bend(y)[0], y, bend(y)[1]] for y in ys]), 0, None, 0, 0.0); self.branches.append(trunk)
+        fork = self.fork = s['fork'] * R.uniform(0.92, 1.08) * H if s['fork'] < 0.9 else 0.97 * H
+        # above the fork the trunk is only one of the leaders: it leans off to one side and is no longer a pole
+        off, sway = R.uniform(0, 6.283), R.uniform(0.1, 0.22) * (1 if s['fork'] < 0.9 else 0.15)
+        aside = lambda y: np.array([math.cos(off), math.sin(off)]) * sway * max(0.0, y - fork * 0.94) + np.array([math.sin(y * 9 / H + off), math.cos(y * 7 / H)]) * 0.012 * max(0.0, y - fork * 0.7) * (1 + 6 * s['wild'])
+        trunk = Branch(np.array([[(bend(y) + aside(y))[0], y, (bend(y) + aside(y))[1]] for y in ys]), 0, None, 0, 0.0); self.branches.append(trunk)
+        leaders = 0 if s['fork'] >= 0.9 else (2, 3, int(R.integers(3, 6)))[self.size]
         nb = int(s['boughs'][self.size]); az = R.uniform(0, 6.283)
         top = 0.97
         for i in range(nb):
             u = (i + R.uniform(-0.3, 0.3)) / (nb - 1); u = min(max(u, 0), 1)
             # below the crown's foot nothing; boughs of a forking tree leave the trunk within a shorter stretch
-            y = self.base * 0.93 + (min(top, max(s['fork'], 0.5) if s['fork'] < 0.9 else top) * H - self.base * 0.93) * u ** 0.9
+            y = self.base * 0.93 + (min(top * H, fork) - self.base * 0.93) * u ** 0.9
+            leader = i >= nb - leaders
+            if leader: y = fork * R.uniform(0.82, 1.0)
             t = float(np.interp(y, trunk.p[:, 1], np.linspace(0, 1, len(trunk.p))))
             p, _ = trunk.point(t)
             az += 2.4 + R.normal(0, 0.35)
             v = u if s['fork'] < 0.9 else smooth(0, 1, u)
             ang = math.radians(s['angle'][0] + (s['angle'][1] - s['angle'][0]) * v + R.normal(0, 6))
+            if leader: ang = math.radians(R.uniform(14, 34))
             d = np.array([math.cos(az) * math.sin(ang), math.cos(ang), math.sin(az) * math.sin(ang)])
             L = self.reach(p, unit(d + UP * s['up'] * 3)) * R.uniform(0.86, 1.02)
             if L < 0.05 * H: L = 0.05 * H * R.uniform(0.8, 1.3)
-            b = Branch(self.curve(p, d, L, 7, s['wild'], s['up']), 1, trunk, t, R.random()); self.branches.append(b)
-        # leaders of a forking tree carry on in the trunk's place: its thin upper end stays as one of them
+            b = Branch(self.curve(p, d, L, 7, s['wild'] * (1.25 if leader else 1), s['up'] * (0.5 if leader else 1)), 1, trunk, t, R.random()); self.branches.append(b)
         self.fill(1, s['n2'], 2); self.fill(2, s['n3'], 3)
 
     def fill(self, order, n, new):
@@ -159,9 +166,11 @@ class Tree:
         at = np.interp(1.3, root.p[:, 1], root.r); tip = 0.0045
         q = math.log(target / tip) / math.log(at / tip)
         for b in self.branches: b.r = tip * (b.r / tip) ** q
-        root.r = np.minimum(root.r, target * 1.12)
+        # a trunk gets thinner all the way up, and quicker where it hands over to its leaders
+        y = root.p[:, 1]; root.r = np.minimum(root.r, target * 1.1 * np.clip(1 - 0.62 * y / self.fork, 0.02, 1) * np.where(y > self.fork, np.clip(1 - 0.85 * (y - self.fork) / (self.H - self.fork + 0.01), 0.05, 1), 1))
+        root.r = np.maximum(root.r, 0.006)
         for b in self.branches[1:]:  # never thicker than what it grows from
-            pr = np.interp(b.at, np.linspace(0, 1, len(b.parent.r)), b.parent.r); b.r = np.minimum(b.r, pr * 0.8)
+            pr = np.interp(b.at, np.linspace(0, 1, len(b.parent.r)), b.parent.r); most = min(pr * 0.72, 0.004 + b.length / (58 if b.order == 1 else 85)); b.r = b.r * min(1.0, most / b.r[0])
             b.r[-1] *= 0.55
 
     def sway(self, p):

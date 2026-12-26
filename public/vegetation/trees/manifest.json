@@ -1,0 +1,725 @@
+{
+ "species": {
+  "lime": {
+   "latin": "Tilia",
+   "kind": "broadleaf",
+   "file": "trees/models/lime.glb",
+   "bytes": 3446796,
+   "twigs": "fine",
+   "scale": [
+    0.6,
+    1.4
+   ],
+   "naturalHeight": 22,
+   "variants": [
+    {
+     "id": "lime_s1",
+     "size": 0,
+     "height": 8.654,
+     "crownRadius": 2.378,
+     "triangles": [
+      4796,
+      1960,
+      476
+     ],
+     "nodes": [
+      "lime_s1_0",
+      "lime_s1_1",
+      "lime_s1_2"
+     ],
+     "impostor": {
+      "row": 11,
+      "size": 9
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.33,
+      "crownFrom": 2.77,
+      "crownTo": 8.654,
+      "crownRadius": 2.378,
+      "leafFrom": 1.76
+     }
+    },
+    {
+     "id": "lime_s2",
+     "size": 0,
+     "height": 8.607,
+     "crownRadius": 2.568,
+     "triangles": [
+      4796,
+      1960,
+      476
+     ],
+     "nodes": [
+      "lime_s2_0",
+      "lime_s2_1",
+      "lime_s2_2"
+     ],
+     "impostor": {
+      "row": 12,
+      "size": 8.951
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.33,
+      "crownFrom": 2.6,
+      "crownTo": 8.607,
+      "crownRadius": 2.568,
+      "leafFrom": 1.68
+     }
+    },
+    {
+     "id": "lime_s3",
+     "size": 0,
+     "height": 8.644,
+     "crownRadius": 2.405,
+     "triangles": [
+      4796,
+      1960,
+      476
+     ],
+     "nodes": [
+      "lime_s3_0",
+      "lime_s3_1",
+      "lime_s3_2"
+     ],
+     "impostor": {
+      "row": 13,
+      "size": 8.99
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.33,
+      "crownFrom": 2.69,
+      "crownTo": 8.644,
+      "crownRadius": 2.405,
+      "leafFrom": 1.72
+     }
+    },
+    {
+     "id": "lime_s4",
+     "size": 0,
+     "height": 8.634,
+     "crownRadius": 2.309,
+     "triangles": [
+      4796,
+      1984,
+      476
+     ],
+     "nodes": [
+      "lime_s4_0",
+      "lime_s4_1",
+      "lime_s4_2"
+     ],
+     "impostor": {
+      "row": 14,
+      "size": 8.979
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.33,
+      "crownFrom": 2.98,
+      "crownTo": 8.634,
+      "crownRadius": 2.309,
+      "leafFrom": 1.65
+     }
+    },
+    {
+     "id": "lime_m1",
+     "size": 1,
+     "height": 14.795,
+     "crownRadius": 3.757,
+     "triangles": [
+      8398,
+      2818,
+      560
+     ],
+     "nodes": [
+      "lime_m1_0",
+      "lime_m1_1",
+      "lime_m1_2"
+     ],
+     "impostor": {
+      "row": 15,
+      "size": 15.387
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.43,
+      "crownFrom": 5.96,
+      "crownTo": 14.795,
+      "crownRadius": 3.757,
+      "leafFrom": 4.42
+     }
+    },
+    {
+     "id": "lime_m2",
+     "size": 1,
+     "height": 14.702,
+     "crownRadius": 4.44,
+     "triangles": [
+      8396,
+      2818,
+      560
+     ],
+     "nodes": [
+      "lime_m2_0",
+      "lime_m2_1",
+      "lime_m2_2"
+     ],
+     "impostor": {
+      "row": 16,
+      "size": 15.29
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.42,
+      "crownFrom": 5.74,
+      "crownTo": 14.702,
+      "crownRadius": 4.44,
+      "leafFrom": 4.2
+     }
+    },
+    {
+     "id": "lime_m3",
+     "size": 1,
+     "height": 15.011,
+     "crownRadius": 4.224,
+     "triangles": [
+      8398,
+      2818,
+      560
+     ],
+     "nodes": [
+      "lime_m3_0",
+      "lime_m3_1",
+      "lime_m3_2"
+     ],
+     "impostor": {
+      "row": 17,
+      "size": 15.611
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.42,
+      "crownFrom": 5.15,
+      "crownTo": 15.011,
+      "crownRadius": 4.224,
+      "leafFrom": 3.84
+     }
+    },
+    {
+     "id": "lime_m4",
+     "size": 1,
+     "height": 14.759,
+     "crownRadius": 4.148,
+     "triangles": [
+      8400,
+      2818,
+      560
+     ],
+     "nodes": [
+      "lime_m4_0",
+      "lime_m4_1",
+      "lime_m4_2"
+     ],
+     "impostor": {
+      "row": 18,
+      "size": 15.349
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.44,
+      "crownFrom": 5.71,
+      "crownTo": 14.759,
+      "crownRadius": 4.148,
+      "leafFrom": 3.81
+     }
+    },
+    {
+     "id": "lime_l1",
+     "size": 2,
+     "height": 22.692,
+     "crownRadius": 6.741,
+     "triangles": [
+      11900,
+      2998,
+      600
+     ],
+     "nodes": [
+      "lime_l1_0",
+      "lime_l1_1",
+      "lime_l1_2"
+     ],
+     "impostor": {
+      "row": 19,
+      "size": 23.6
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.61,
+      "crownFrom": 7.73,
+      "crownTo": 22.692,
+      "crownRadius": 6.741,
+      "leafFrom": 5.01
+     }
+    },
+    {
+     "id": "lime_l2",
+     "size": 2,
+     "height": 22.966,
+     "crownRadius": 6.056,
+     "triangles": [
+      11900,
+      2998,
+      600
+     ],
+     "nodes": [
+      "lime_l2_0",
+      "lime_l2_1",
+      "lime_l2_2"
+     ],
+     "impostor": {
+      "row": 20,
+      "size": 23.885
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.58,
+      "crownFrom": 7.54,
+      "crownTo": 22.966,
+      "crownRadius": 6.056,
+      "leafFrom": 5.73
+     }
+    },
+    {
+     "id": "lime_l3",
+     "size": 2,
+     "height": 22.804,
+     "crownRadius": 6.706,
+     "triangles": [
+      11900,
+      2998,
+      600
+     ],
+     "nodes": [
+      "lime_l3_0",
+      "lime_l3_1",
+      "lime_l3_2"
+     ],
+     "impostor": {
+      "row": 21,
+      "size": 23.716
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.58,
+      "crownFrom": 7.92,
+      "crownTo": 22.804,
+      "crownRadius": 6.706,
+      "leafFrom": 5.89
+     }
+    },
+    {
+     "id": "lime_l4",
+     "size": 2,
+     "height": 22.643,
+     "crownRadius": 6.223,
+     "triangles": [
+      11898,
+      2998,
+      600
+     ],
+     "nodes": [
+      "lime_l4_0",
+      "lime_l4_1",
+      "lime_l4_2"
+     ],
+     "impostor": {
+      "row": 22,
+      "size": 23.549
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.56,
+      "crownFrom": 7.57,
+      "crownTo": 22.643,
+      "crownRadius": 6.223,
+      "leafFrom": 5.2
+     }
+    }
+   ]
+  },
+  "birch": {
+   "latin": "Betula pendula",
+   "kind": "broadleaf",
+   "file": "trees/models/birch.glb",
+   "bytes": 3406012,
+   "twigs": "birch",
+   "scale": [
+    0.6,
+    1.4
+   ],
+   "naturalHeight": 19,
+   "variants": [
+    {
+     "id": "birch_s1",
+     "size": 0,
+     "height": 7.877,
+     "crownRadius": 1.903,
+     "triangles": [
+      4796,
+      1954,
+      476
+     ],
+     "nodes": [
+      "birch_s1_0",
+      "birch_s1_1",
+      "birch_s1_2"
+     ],
+     "impostor": {
+      "row": 23,
+      "size": 8.192
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.3,
+      "crownFrom": 1.59,
+      "crownTo": 7.877,
+      "crownRadius": 1.903,
+      "leafFrom": 1.03
+     }
+    },
+    {
+     "id": "birch_s2",
+     "size": 0,
+     "height": 8.125,
+     "crownRadius": 1.864,
+     "triangles": [
+      4796,
+      1972,
+      476
+     ],
+     "nodes": [
+      "birch_s2_0",
+      "birch_s2_1",
+      "birch_s2_2"
+     ],
+     "impostor": {
+      "row": 24,
+      "size": 8.45
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.29,
+      "crownFrom": 1.48,
+      "crownTo": 8.125,
+      "crownRadius": 1.864,
+      "leafFrom": 1.03
+     }
+    },
+    {
+     "id": "birch_s3",
+     "size": 0,
+     "height": 8.407,
+     "crownRadius": 1.839,
+     "triangles": [
+      4796,
+      1978,
+      476
+     ],
+     "nodes": [
+      "birch_s3_0",
+      "birch_s3_1",
+      "birch_s3_2"
+     ],
+     "impostor": {
+      "row": 25,
+      "size": 8.743
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.29,
+      "crownFrom": 1.66,
+      "crownTo": 8.407,
+      "crownRadius": 1.839,
+      "leafFrom": 1.09
+     }
+    },
+    {
+     "id": "birch_s4",
+     "size": 0,
+     "height": 7.996,
+     "crownRadius": 1.851,
+     "triangles": [
+      4796,
+      1972,
+      476
+     ],
+     "nodes": [
+      "birch_s4_0",
+      "birch_s4_1",
+      "birch_s4_2"
+     ],
+     "impostor": {
+      "row": 26,
+      "size": 8.316
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.3,
+      "crownFrom": 1.55,
+      "crownTo": 7.996,
+      "crownRadius": 1.851,
+      "leafFrom": 0.93
+     }
+    },
+    {
+     "id": "birch_m1",
+     "size": 1,
+     "height": 13.061,
+     "crownRadius": 2.864,
+     "triangles": [
+      8398,
+      2818,
+      560
+     ],
+     "nodes": [
+      "birch_m1_0",
+      "birch_m1_1",
+      "birch_m1_2"
+     ],
+     "impostor": {
+      "row": 27,
+      "size": 13.584
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.34,
+      "crownFrom": 3.17,
+      "crownTo": 13.061,
+      "crownRadius": 2.864,
+      "leafFrom": 2.2
+     }
+    },
+    {
+     "id": "birch_m2",
+     "size": 1,
+     "height": 13.337,
+     "crownRadius": 2.802,
+     "triangles": [
+      8398,
+      2818,
+      560
+     ],
+     "nodes": [
+      "birch_m2_0",
+      "birch_m2_1",
+      "birch_m2_2"
+     ],
+     "impostor": {
+      "row": 28,
+      "size": 13.871
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.34,
+      "crownFrom": 3.19,
+      "crownTo": 13.337,
+      "crownRadius": 2.802,
+      "leafFrom": 1.96
+     }
+    },
+    {
+     "id": "birch_m3",
+     "size": 1,
+     "height": 13.235,
+     "crownRadius": 3.003,
+     "triangles": [
+      8398,
+      2818,
+      560
+     ],
+     "nodes": [
+      "birch_m3_0",
+      "birch_m3_1",
+      "birch_m3_2"
+     ],
+     "impostor": {
+      "row": 29,
+      "size": 13.764
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.35,
+      "crownFrom": 3.71,
+      "crownTo": 13.235,
+      "crownRadius": 3.003,
+      "leafFrom": 2.65
+     }
+    },
+    {
+     "id": "birch_m4",
+     "size": 1,
+     "height": 13.22,
+     "crownRadius": 2.93,
+     "triangles": [
+      8398,
+      2818,
+      560
+     ],
+     "nodes": [
+      "birch_m4_0",
+      "birch_m4_1",
+      "birch_m4_2"
+     ],
+     "impostor": {
+      "row": 30,
+      "size": 13.749
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.34,
+      "crownFrom": 3.67,
+      "crownTo": 13.22,
+      "crownRadius": 2.93,
+      "leafFrom": 2.28
+     }
+    },
+    {
+     "id": "birch_l1",
+     "size": 2,
+     "height": 20.065,
+     "crownRadius": 4.546,
+     "triangles": [
+      11898,
+      2998,
+      600
+     ],
+     "nodes": [
+      "birch_l1_0",
+      "birch_l1_1",
+      "birch_l1_2"
+     ],
+     "impostor": {
+      "row": 31,
+      "size": 20.868
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.43,
+      "crownFrom": 5.28,
+      "crownTo": 20.065,
+      "crownRadius": 4.546,
+      "leafFrom": 3.59
+     }
+    },
+    {
+     "id": "birch_l2",
+     "size": 2,
+     "height": 20.406,
+     "crownRadius": 4.59,
+     "triangles": [
+      11896,
+      2998,
+      600
+     ],
+     "nodes": [
+      "birch_l2_0",
+      "birch_l2_1",
+      "birch_l2_2"
+     ],
+     "impostor": {
+      "row": 32,
+      "size": 21.222
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.42,
+      "crownFrom": 5.36,
+      "crownTo": 20.406,
+      "crownRadius": 4.59,
+      "leafFrom": 3.44
+     }
+    },
+    {
+     "id": "birch_l3",
+     "size": 2,
+     "height": 19.855,
+     "crownRadius": 4.733,
+     "triangles": [
+      11898,
+      2998,
+      600
+     ],
+     "nodes": [
+      "birch_l3_0",
+      "birch_l3_1",
+      "birch_l3_2"
+     ],
+     "impostor": {
+      "row": 33,
+      "size": 20.65
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.41,
+      "crownFrom": 5.04,
+      "crownTo": 19.855,
+      "crownRadius": 4.733,
+      "leafFrom": 3.43
+     }
+    },
+    {
+     "id": "birch_l4",
+     "size": 2,
+     "height": 19.885,
+     "crownRadius": 4.462,
+     "triangles": [
+      11898,
+      2998,
+      600
+     ],
+     "nodes": [
+      "birch_l4_0",
+      "birch_l4_1",
+      "birch_l4_2"
+     ],
+     "impostor": {
+      "row": 34,
+      "size": 20.681
+     },
+     "camera": {
+      "shape": "cylinder",
+      "trunkRadius": 0.44,
+      "crownFrom": 5.58,
+      "crownTo": 19.885,
+      "crownRadius": 4.462,
+      "leafFrom": 3.26
+     }
+    }
+   ]
+  }
+ },
+ "far": {
+  "color": "trees/textures/far_*.webp",
+  "normal": "trees/textures/far_*_n.webp",
+  "views": 8,
+  "rows": 12,
+  "blocks": 3,
+  "kept": {
+   "beech_a": 0,
+   "beech_b": 1,
+   "plane_a": 2,
+   "plane_b": 3,
+   "oak_a": 4,
+   "oak_b": 5,
+   "chestnut_a": 6,
+   "pine_a": 7,
+   "spruce_a": 8,
+   "fruit_a": 9,
+   "fruit_b": 9,
+   "lime_box_a": 10
+  }
+ }
+}

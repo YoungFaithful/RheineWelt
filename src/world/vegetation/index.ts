@@ -13,6 +13,7 @@ import { SURFACE, type GroundLook } from './ground-info';
 import type { VegetationManifest } from './pick-tree';
 import { Scatter } from './scatter';
 import { isTrodden, onTrodden } from './trodden';
+import { loadModelTrees, modelled } from './model-trees';
 import { varied } from './variety';
 
 const LEAF_FILL = vegetationUniforms.uLeafFill.value.clone();
@@ -32,7 +33,9 @@ export interface VegetationModels {
 /** Null (with a warning) when the files are missing: the game then runs without plants. */
 export async function loadVegetation(base = VEGETATION_BASE): Promise<VegetationModels | null> {
   try {
-    const manifest = await loadManifest(base);
+    const common = await loadManifest(base);
+    const models = modelled() ? await loadModelTrees(base, common) : null;
+    const manifest = models?.manifest ?? common;
     const decoded = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
     const texture = async (file: string, srgb: boolean): Promise<THREE.Texture> => {
       // decoded beside the game: the sheet for the other half of the year comes while playing, and decoding it in the picture stops that
@@ -45,17 +48,23 @@ export async function loadVegetation(base = VEGETATION_BASE): Promise<Vegetation
     };
     const atlas = async (bare: boolean): Promise<Atlas> => {
       const file = (f: string): string => (bare ? f.replace('impostors', varied() ? 'impostors_twigs' : 'impostors_bare') : f);
-      const [color, normal] = await Promise.all([texture(file(manifest.impostors.color), true), texture(file(manifest.impostors.normal), false)]);
+      const [c, n] = models ? [models.far.color, models.far.normal].map((f) => f.replace('*', bare ? 'bare' : 'leaf')) : [file(manifest.impostors.color), file(manifest.impostors.normal)];
+      const [color, normal] = await Promise.all([texture(c!, true), texture(n!, false)]);
       const evergreen = Object.entries(manifest.species).flatMap(([id, s]) => (DECIDUOUS.has(id) ? [] : s.variants.map((v) => v.impostor?.row ?? -1))).reduce((bits, row) => (row < 0 ? bits : bits | (1 << row)), 0);
-      return { bare, color, normal, views: manifest.impostors.views, rows: manifest.impostors.rows, evergreen };
+      return { bare, color, normal, views: manifest.impostors.views, rows: models?.far.rows ?? manifest.impostors.rows, blocks: models?.far.blocks ?? 1, evergreen };
     };
-    const [first, ...species] = await Promise.all([atlas(winter.value > 0), ...Object.keys(manifest.species).map((id) => loadSpecies(base, id, manifest))]);
+    const [first, ...species] = await Promise.all([atlas(winter.value > 0), ...Object.keys(manifest.species).filter((id) => !models?.ids.has(id)).map((id) => loadSpecies(base, id, manifest))]);
+    const grown = models ? await Promise.all([...models.ids].map((id) => models.load(id))) : [];
     const looks = new Map<boolean, { species: Map<string, Species>; atlas: Atlas }>();
     const look = async (bare: boolean, a: Atlas): Promise<{ species: Map<string, Species>; atlas: Atlas }> => {
       const made = { species: new Map<string, Species>(), atlas: a };
       for (const s of species) {
         made.species.set(s.id, bare ? bareSpecies(s) : s);
         if (bare) await new Promise((r) => setTimeout(r)); // pictures go on between two species
+      }
+      for (const g of grown) {
+        const s = await (bare ? g.bare() : g.leafy());
+        made.species.set(s.id, s);
       }
       looks.set(bare, made);
       return made;

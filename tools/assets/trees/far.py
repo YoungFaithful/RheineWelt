@@ -75,7 +75,7 @@ class Studio:
             c = self.cam; c.data.ortho_scale = size * VIEWS; c.location = (size * VIEWS / 2, -200, size / 2)
             for pass_ in ('c', 'n'):
                 bpy.context.view_layer['normals'] = float(pass_ == 'n'); self.scene.update_tag(); bpy.context.view_layer.update()
-                np.save(self.out / f'{vid}_{season}_{pass_}.npy', self.picture(self.out / 'x.exr').astype('float16'))
+                np.save(self.out / f'{vid}_{season}_{pass_}.npy', self.picture(self.out / f'{name}.exr').astype('float16'))
             meshes = {o.data for o in made}
             for o in made: bpy.data.objects.remove(o)
             for d in meshes: bpy.data.meshes.remove(d)

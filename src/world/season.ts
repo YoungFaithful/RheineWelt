@@ -9,7 +9,7 @@ export const lawn = { value: 0 };
 export const leaf = { value: [0, 0, 1] as [number, number, number] };
 
 /** Species that lose their leaves. (Conifers, hedges and the evergreen undergrowth keep them.) */
-export const DECIDUOUS: ReadonlySet<string> = new Set(['lime', 'lime_box', 'beech', 'plane', 'oak', 'chestnut', 'birch', 'fruit']);
+export const DECIDUOUS: ReadonlySet<string> = new Set(['lime', 'lime_box', 'beech', 'plane', 'oak', 'chestnut', 'birch', 'maple', 'fruit']);
 
 export interface MonthDay {
   month: number;
