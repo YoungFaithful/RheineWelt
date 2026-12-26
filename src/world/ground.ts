@@ -1,12 +1,19 @@
 // The visible ground of one tile, built from the same height grid and the same
 // cell diagonal as `groundAt` and the physics heightfield.
 import * as THREE from 'three';
-import type { GroundAt } from '../core/types';
+import { isOn } from '../core/switches';
+import type { BarrierLine, GroundAt, WaterShape } from '../core/types';
+import { noteSheet, waterLevels, waterSheet, type WaterLevels } from '../water/flat-water';
+import { overWater } from '../water/over-level';
 import { boundsOfTiles, type HeightTile } from './heightgrid';
 import { geometryOf, still } from './meshes';
 import { makeLandMaterial } from './surfaces';
 
-export function buildGroundGeometry(t: HeightTile, groundAt: GroundAt): THREE.BufferGeometry {
+const WALLS = new Set(['retaining_wall', 'wall', 'city_wall']);
+const levels = (): boolean => isOn('waterLevel') && isOn('waterBanks');
+
+/** `water`: the waters on and round the tile; the shader keeps them in their beds (switch `waterBanks`); `barriers`: walls among them end the sheet of water. */
+export function buildGroundGeometry(t: HeightTile, groundAt: GroundAt, water: readonly WaterShape[] = [], barriers: readonly BarrierLine[] = []): THREE.BufferGeometry {
   const s = t.samples;
   const n = s - 1;
   const step = t.size / n;
@@ -55,10 +62,35 @@ export function buildGroundGeometry(t: HeightTile, groundAt: GroundAt): THREE.Bu
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  // without water the attribute is left out: the shader then reads 0
+  const level = levels() ? waterLevels(water, t, groundAt, barriers.filter((b) => WALLS.has(b.kind)).map((b) => b.line)) : null;
+  const over = level ? level.over : isOn('waterBanks') && !levels() ? overWater(water, t, groundAt) : null;
+  if (level) g.userData.waterLevels = level;
+  if (over) g.setAttribute('waterOver', new THREE.BufferAttribute(over, 1));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   g.computeBoundingSphere();
   g.computeBoundingBox();
   return g;
+}
+
+/**
+ * The water of a tile as a flat sheet at its level (switch `waterLevel`), null without. It is drawn with the ground's own
+ * material, so it needs no shader program of its own; the attribute `waterSheet` tells it from the ground.
+ */
+export function buildWater(ground: THREE.Mesh, t: HeightTile): THREE.Mesh | null {
+  const w = ground.geometry.userData.waterLevels as WaterLevels | undefined;
+  delete ground.geometry.userData.waterLevels;
+  const s = w && waterSheet(w, t);
+  if (!s) return null;
+  const uv: number[] = [];
+  for (let i = 0; i < s.position.length; i += 3) uv.push((s.position[i]! - t.x0) / t.size, 1 - (s.position[i + 2]! - t.z0) / t.size);
+  const g = geometryOf({ position: [s.position, 3], uv: [uv, 2], waterOver: [s.over, 1], waterSheet: [s.sheet, 4] }, s.index);
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  g.computeBoundingBox();
+  g.addEventListener('dispose', noteSheet(w, t));
+  const m = still(new THREE.Mesh(g, ground.material), 'water sheet', 'receive');
+  return m;
 }
 
 /**

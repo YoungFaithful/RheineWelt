@@ -31,6 +31,13 @@ export interface Strike {
 
 /** Seconds of play for the whole way of a value (1 played minute = 2 s, so about an hour of game time in all). */
 export const PACE = { wind: 25, cloud: 70, light: 60, haze: 75, rain: 30, soak: 45, dry: 170, fill: 130, drain: 420, settle: 260, melt: 300 };
+/** Switch `puddlesGrow`: seconds from dry to full puddles in steady rain, and back again in still, dull air. */
+export const GROW = { fill: 480, drain: 900 };
+/**
+ * What the shader is told of puddles that grow: the first of the rain already stands in the lowest spots and the gutters, from there it
+ * spreads evenly, and at the end a little further than it does without the switch.
+ */
+export const spread = (puddles: number): number => (puddles <= 0.01 ? 0 : 0.5 * Math.min(1, puddles / 0.08) + 0.6 * puddles);
 /** Seconds after a change of state before light, haze and drops begin to follow the clouds. */
 const LAG = { light: 12, haze: 20 };
 const SOUND = 340;
@@ -58,6 +65,8 @@ export class WeatherSim {
   airTarget = 8;
   /** Damp air: the ground dries that much slower (1 = as elsewhere). */
   drying = 1;
+  /** Puddles grow for as long as it rains instead of standing at the strength of the rain after two minutes. */
+  grows = false;
   private age = 1e6;
   private time = 0;
   private gustAt = 0;
@@ -128,7 +137,10 @@ export class WeatherSim {
     const drying = (0.45 + 0.9 * v.sun + v.wind * 0.05) * (v.temperature < 0 ? 0.4 : 1) * this.drying;
     if (film > v.wet) v.wet = toward(v.wet, film, (dt / PACE.soak) * (0.4 + v.rain));
     else v.wet = toward(v.wet, film, (dt / PACE.dry) * drying);
-    if (v.rain > 0.12) v.puddles = toward(v.puddles, clamp01(v.rain * 1.3), (dt / PACE.fill) * (0.5 + v.rain));
+    if (this.grows) {
+      if (v.rain > 0.12) v.puddles = toward(v.puddles, 1, (dt / GROW.fill) * (0.35 + v.rain));
+      else v.puddles = toward(v.puddles, 0, (dt / GROW.drain) * Math.max(0.6, drying)); // it seeps away in damp air too
+    } else if (v.rain > 0.12) v.puddles = toward(v.puddles, clamp01(v.rain * 1.3), (dt / PACE.fill) * (0.5 + v.rain));
     else v.puddles = toward(v.puddles, 0, (dt / PACE.drain) * drying);
     if (v.snow > 0.02 && v.temperature < 2) v.snowCover = clamp01(v.snowCover + (dt / PACE.settle) * v.snow * 1.4);
     const thaw = Math.max(0, v.temperature - 0.5) / 5 + v.rain * 2 + v.sun * (v.temperature > -2 ? 0.25 : 0);

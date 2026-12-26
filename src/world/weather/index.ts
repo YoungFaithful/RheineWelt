@@ -29,7 +29,7 @@ import { WeatherLight, smooth } from './light';
 import { Puffs } from './puffs';
 import { Shelter } from './shelter';
 import { shadingKey, weatherShader } from './shading';
-import { WeatherSim, type Strike, type WeatherValues } from './sim';
+import { WeatherSim, spread, type Strike, type WeatherValues } from './sim';
 import { STATES, WEATHER_STATES, gripFactor, type Season, type WeatherState } from './states';
 import { Bolt, playThunder } from './thunder';
 import { wx } from './uniforms';
@@ -183,7 +183,7 @@ const gripTable = (v: WeatherValues): Record<SurfaceClass, number> =>
 
 class LiveWeather implements Weather {
   readonly enabled = true;
-  private sim = new WeatherSim();
+  private sim = Object.assign(new WeatherSim(), { grows: isOn('puddlesGrow') });
   private cast: Forecast;
   /** Hours since midnight of the first day. */
   private hours = FIRST_HOUR;
@@ -532,7 +532,7 @@ class LiveWeather implements Weather {
 
     const wet = v.wet > 0.003 || v.puddles > 0.003 || v.snowCover > 0.003;
     const falls = v.rain > 0.003 || v.snow > 0.003;
-    wx.wxGround.value.set(v.wet, v.puddles, v.snowCover, wet || falls ? 1 : 0);
+    wx.wxGround.value.set(v.wet, this.sim.grows ? spread(v.puddles) : v.puddles, v.snowCover, wet || falls ? 1 : 0);
     wx.wxAir.value.set(v.rain, v.snow, (wx.wxAir.value.z + dt) % 3600, v.wind);
     if (this.world && (wet || falls)) {
       this.shelter.update(this.eye, ground, this.world.group, this.world.vegetation, blend);

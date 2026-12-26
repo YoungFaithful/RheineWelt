@@ -223,7 +223,7 @@ const RIVER_WAVES = `
           }`;
 const RIVER_COLOUR = `
           if ( riverK > 0.0 ) {
-            float shallow = 1.0 - smoothstep( 0.0, 4.5, riverBank );
+            float shallow = max( 1.0 - smoothstep( 0.0, 4.5, riverBank ), RIVER_EDGE );
             vec3 water = mix( K_COLOUR[ 8 ], vec3( 0.058, 0.062, 0.034 ), shallow );
             float flecks = texture2D( uDetail, vGroundXZ * 0.37 + ripple * 2.0 ).a * 0.6 + texture2D( uDetail, vGroundXZ * 1.3 - uClock * 0.02 ).a * 0.4;
             float line = 0.7 + 0.35 * sin( uClock * 0.9 + flecks * 9.0 );
@@ -240,6 +240,148 @@ const RIVER_MIRROR = `#include <lights_fragment_end>
           vec4 seen = riverMirror( rP, rR );
           float fres = 0.02 + 0.98 * pow( 1.0 - clamp( dot( - rEye, rN ), 0.0, 1.0 ), 5.0 );
           reflectedLight.indirectSpecular = mix( reflectedLight.indirectSpecular, seen.rgb * fres / max( groundShine, 0.1 ), seen.a * riverK * 0.85 );
+        }
+      }`;
+
+// ---- the banks of the water (switch `waterBanks`): `waterOver` of the ground's points is worked out in src/water/over-level.ts
+/** Water is drawn up to this far over its level, in metres; on steep ground only as a thread at the foot of the slope. */
+const WATER_UP = 0.27;
+const WATER_FOOT = 0.03;
+/** Rise per metre from which the limit goes down, and where it has come down. */
+const BANK_FROM = 0.2;
+const BANK_STEEP = 0.4;
+/** Steps in the bed, as at a weir: a triangle this steep is stone even where it lies in the water. */
+const BANK_STEP = [0.4, 0.55] as const;
+const BANK_PARS = `
+        varying vec2 vWaterOver; // metres over the water's level; rise per metre, smooth over the triangles
+        float bankK = 0.0, bankWet = 0.0; // 1 = bank instead of water; 1 = shallow, just before the bank
+        vec3 bankColour = vec3( 0.0 ), bankRelief = vec3( 0.0, 0.0, 0.9 );
+        const float BANK_SHINE = 0.2;`;
+/**
+ * After `clsHere`. The steepness is half that of the triangle, so that no water stays on a steep one, and half the smooth
+ * one of its corners, so that the edge does not jump at every triangle. The bank: stones of the kit in a muted tone, moss
+ * in patches, darker and damp just over the water.
+ */
+const BANK_LOOK = `
+          vec2 bankX = dFdx( vGroundXZ ), bankZ = dFdy( vGroundXZ );
+          vec3 bankN = cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) * mat3( viewMatrix );
+          float bankPx = fwidth( vWaterOver.x );
+          if ( vWaterOver.x != 0.0 ) {
+            float face = min( length( bankN.xz ) / max( abs( bankN.y ), 1e-9 ), 2.0 );
+            float steep = 0.5 * ( vWaterOver.y + face );
+            float up = vWaterOver.x - mix( ${WATER_UP.toFixed(2)}, ${WATER_FOOT.toFixed(2)}, smoothstep( ${BANK_FROM.toFixed(2)}, ${BANK_STEEP.toFixed(2)}, steep ) ) + 0.2 * smoothstep( ${BANK_STEP[0].toFixed(2)}, ${BANK_STEP[1].toFixed(2)}, face );
+            up += ( d2.a - 0.5 ) * 0.05 * midK + ( d1.a - 0.5 ) * 0.03 * fineK;
+            bankWet = smoothstep( -0.2, 0.0, up );
+            float soft = 0.015 + 0.5 * bankPx;
+            bankK = smoothstep( -soft, soft, up );
+            if ( bankK > 0.0 ) {
+              float s3 = K_SCALE[ 3 ];
+              vec3 uvw = vec3( vGroundXZ * s3, K_LAYER[ 3 ] );
+              vec3 stone = textureGrad( uKitC, uvw, bankX * s3, bankZ * s3 ).rgb / uKitMean[ int( K_LAYER[ 3 ] + 0.5 ) ];
+              vec3 n3 = textureGrad( uKitN, uvw, bankX * s3, bankZ * s3 ).rgb;
+              float moss = smoothstep( 0.5, 0.75, d2.a * 0.6 + d3.a * 0.5 + ( d1.a - 0.5 ) * 0.3 * fineK );
+              bankColour = mix( vec3( 0.2, 0.185, 0.155 ), vec3( 0.085, 0.1, 0.045 ), moss * 0.7 * smoothstep( 0.02, 0.25, up ) ) * mix( vec3( 1.0 ), stone, 0.85 );
+              bankColour *= mix( 0.62, 1.0, smoothstep( 0.0, 0.22, up ) );
+              bankRelief = vec3( ( n3.xy * 2.0 - 1.0 ) * vec2( 1.2, -1.2 ), 0.9 );
+            }
+          }`;
+/** Water is level, whatever the ground below it does: it is lit like that. */
+const BANK_LEVEL = `
+      normal = normalize( mix( normal, mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ), waterLevel ) );`;
+
+// ---- water with a level (switch `waterLevel`): the sheet of src/world/ground.ts, drawn with the ground's material, and the ground round it
+/** `vWaterSheet`: 1 on the sheet and 0 on the ground, drift of the waves (m/s east, south), depth to be shown (m). */
+const SHEET_PARS = `
+        varying vec4 vWaterSheet;
+        float sheetK = 0.0;`;
+/**
+ * Instead of BANK_LOOK. `lap` is how far the small waves lift the edge just now: on the bank they wet a strip above the level, on the
+ * sheet they shift the line where the bed shows through. `shoreAway` = metres to the edge of the water, along the ground.
+ */
+const SHEET_BANK = `
+          vec2 bankX = dFdx( vGroundXZ ), bankZ = dFdy( vGroundXZ );
+          vec2 overBy = vec2( dFdx( vWaterOver.x ), dFdy( vWaterOver.x ) );
+          float lap = 0.0, shoreAway = 100.0, shorePx = 1.0;
+          vec3 bedColour = vec3( 0.0 );
+          sheetK = step( 0.5, vWaterSheet.x );
+          if ( sheetK > 0.5 ) clsHere = 8.0;
+          if ( vWaterOver.x != 0.0 && abs( vWaterOver.x ) < 4.0 ) {
+            float det = bankX.x * bankZ.y - bankX.y * bankZ.x;
+            float slope = length( vec2( overBy.x * bankZ.y - overBy.y * bankX.y, overBy.y * bankX.x - overBy.x * bankZ.x ) ) / max( abs( det ), 1e-9 );
+            float lapNear = 1.0 - smoothstep( 25.0, 70.0, camDist );
+            lap = lapNear * ( 0.013 * sin( dot( vGroundXZ, vec2( 2.3, 1.1 ) ) + uClock * 1.25 + d3.a * 9.0 ) + 0.009 * sin( dot( vGroundXZ, vec2( -2.9, 4.3 ) ) - uClock * 1.9 + d2.a * 7.0 ) );
+            float up = vWaterOver.x - lap;
+            shoreAway = - up / max( slope, 0.04 );
+            shorePx = ( abs( overBy.x ) + abs( overBy.y ) ) / max( slope, 0.04 );
+            float s3 = K_SCALE[ 3 ];
+            vec3 uvw = vec3( vGroundXZ * s3, K_LAYER[ 3 ] );
+            vec3 stone = textureGrad( uKitC, uvw, bankX * s3, bankZ * s3 ).rgb / uKitMean[ int( K_LAYER[ 3 ] + 0.5 ) ];
+            vec3 n3 = textureGrad( uKitN, uvw, bankX * s3, bankZ * s3 ).rgb;
+            float moss = smoothstep( 0.5, 0.75, d2.a * 0.6 + d3.a * 0.5 + ( d1.a - 0.5 ) * 0.3 * fineK );
+            bankColour = mix( vec3( 0.2, 0.185, 0.155 ), vec3( 0.085, 0.1, 0.045 ), moss * 0.7 * smoothstep( 0.06, 0.3, up ) ) * mix( vec3( 1.0 ), stone, 0.85 );
+            bedColour = bankColour * 0.42;
+            // the strip the waves keep wet: a hand's breadth up, dark and shining
+            bankWet = 1.0 - smoothstep( 0.03, 0.11, up + ( d2.a - 0.5 ) * 0.05 );
+            bankColour = mix( bankColour, bedColour, bankWet );
+            bankRelief = vec3( ( n3.xy * 2.0 - 1.0 ) * vec2( 1.2, -1.2 ), mix( 0.9, 0.4, bankWet ) );
+            if ( sheetK < 0.5 ) bankK = smoothstep( -0.004, 0.004, up );
+          }`;
+/** After the ground's own colours. On the ground: the wet strip, whatever the ground is made of. On the sheet: everything. */
+const SHEET_LOOK = `
+          float shoreLine = ( 1.0 - smoothstep( 0.0, max( 0.045, shorePx * 1.2 ), abs( shoreAway - 0.02 ) ) ) * ( 1.0 - smoothstep( 25.0, 70.0, camDist ) );
+          float flecks2 = texture2D( uDetail, vGroundXZ * 0.61 + uClock * vec2( 0.011, -0.008 ) ).a;
+          shoreLine *= smoothstep( 0.25, 0.65, flecks2 );
+          if ( sheetK < 0.5 && clsHere != 8.0 && vWaterOver.x > -0.3 && vWaterOver.x < 0.3 && vWaterOver.x != 0.0 ) {
+            c *= mix( 1.0, 0.5, bankWet );
+            groundRough = mix( groundRough, 0.4, bankWet );
+          }
+          if ( sheetK < 0.5 && clsHere == 8.0 && vWaterOver.x > 0.0 && bankK < 1.0 ) { // a wave that has just run up the bank: a thin film
+            c = mix( mix( bedColour, vec3( 0.42, 0.43, 0.4 ), shoreLine * 0.5 ), c, bankK );
+            groundRough = mix( 0.3, groundRough, bankK );
+            groundShine = mix( 0.45, groundShine, bankK );
+          }
+          if ( sheetK > 0.5 ) {
+            // small waves of the wind, and those of a stream drift with it: two copies fade into each other
+            vec2 drift = vWaterSheet.yz;
+            float start2 = texture2D( uDetail, vGroundXZ * 0.0131 ).r * 2.0;
+            float b1 = fract( uClock * 0.25 + start2 ), b2 = fract( b1 + 0.5 );
+            vec2 wind = uClock * vec2( 0.019, 0.012 );
+            vec2 q1 = vGroundXZ - drift * b1 * 4.0, q2 = vGroundXZ - drift * b2 * 4.0 + 13.0;
+            vec2 v1 = texture2D( uDetail, q1 * 0.09 + wind ).gb + texture2D( uDetail, q1.yx * 0.21 - wind ).gb + ( texture2D( uDetail, q1 * 0.47 + wind * 2.0 ).gb - 0.5 ) * 0.6 - 1.0;
+            vec2 v2 = texture2D( uDetail, q2 * 0.09 + wind ).gb + texture2D( uDetail, q2.yx * 0.21 - wind ).gb + ( texture2D( uDetail, q2 * 0.47 + wind * 2.0 ).gb - 0.5 ) * 0.6 - 1.0;
+            float runs = clamp( length( drift ) * 3.0, 0.0, 1.0 );
+            // gusts: ruffled and smooth patches wander over it
+            float gust = mix( 0.35, 1.25, smoothstep( 0.35, 0.65, texture2D( uDetail, vGroundXZ * 0.013 - uClock * vec2( 0.004, 0.003 ) ).r ) );
+            groundSlope = mix( v1, v2, abs( b1 * 2.0 - 1.0 ) ) * mix( 0.075, 0.12, runs ) * gust * ( 1.0 - smoothstep( 40.0, 220.0, camDist ) );
+            float deep = 1.0 - exp( -2.4 * ( vWaterSheet.w + lap ) );
+            float thin = clamp( lap - vWaterOver.x, 0.0, 1.0 );
+            vec3 water = mix( vec3( 0.062, 0.06, 0.034 ), K_COLOUR[ 8 ], deep );
+            float bed = exp( - thin * 14.0 ) * ( 1.0 - smoothstep( 0.2, 0.7, vWaterSheet.w ) );
+            c = mix( water, bedColour, bed );
+            groundRough = 0.1 + 0.08 * smoothstep( 60.0, 300.0, camDist );
+            groundShine = mix( 1.0, 0.45, bed );
+            // one bright line at the edge, and fainter ones that run up to it
+            float run = sin( shoreAway * 17.0 + uClock * 1.5 + d3.a * 8.0 + dot( vGroundXZ, vec2( 0.9, 0.7 ) ) );
+            float rings = smoothstep( 0.55, 1.0, run ) * ( 1.0 - smoothstep( 0.1, 0.55, shoreAway ) ) * smoothstep( 0.08, 0.02, shorePx ) * smoothstep( 0.02, 0.1, shoreAway );
+            float falls = smoothstep( 0.03, 0.2, vWaterOver.y ) * smoothstep( 0.3, 0.6, texture2D( uDetail, vGroundXZ * 0.9 - drift * uClock * 3.0 ).a );
+            float foam2 = clamp( shoreLine * 0.5 + rings * 0.07 + falls * 0.7, 0.0, 0.8 );
+            c = mix( c, vec3( 0.42, 0.43, 0.4 ), foam2 );
+            groundRough = mix( groundRough, 0.6, foam2 );
+            groundShine = mix( groundShine, 0.4, foam2 );
+          }`;
+/** The sheet mirrors what stands round it: looked up in the last picture where the ray is after some 25 m. */
+const SHEET_MIRROR = `
+      if ( uRiverMirror * sheetK > 0.0 ) {
+        mat3 sV = mat3( viewMatrix );
+        vec3 sP = cameraPosition - vViewPosition * sV, sEye = normalize( sP - cameraPosition ), sN = normalize( normal * sV );
+        vec3 sR = reflect( sEye, normalize( vec3( sN.x * 0.6, sN.y, sN.z * 0.6 ) ) );
+        vec4 sC = wxPictureMatrix * vec4( sP + sR * 25.0, 1.0 );
+        if ( sR.y > 0.004 && sC.w > 0.0 ) {
+          vec2 sUv = sC.xy / sC.w * 0.5 + 0.5;
+          vec2 sEdge = smoothstep( vec2( 0.0 ), vec2( 0.1 ), sUv ) * smoothstep( vec2( 1.0 ), vec2( 0.9 ), sUv );
+          vec3 seen = min( textureLod( wxPicture, clamp( sUv, 0.002, 0.998 ), 0.0 ).rgb, vec3( 4.0 ) );
+          float fres = 0.02 + 0.98 * pow( 1.0 - clamp( dot( - sEye, sN ), 0.0, 1.0 ), 5.0 );
+          reflectedLight.indirectSpecular = mix( reflectedLight.indirectSpecular, seen * fres / max( groundShine, 0.1 ), sEdge.x * sEdge.y * 0.85 );
         }
       }`;
 
@@ -307,6 +449,8 @@ export function makePhotoMaterial(
     let kitPars = '';
     let kitCode = '';
     const flows = !!kit && !!surface && isOn('riverLook');
+    const banks = !!kit && !!surface && isOn('waterBanks');
+    const sheet = banks && isOn('waterLevel');
     const gardens = !!kit && !!surface && isOn('gaerten');
     const moves = !!kit && !!surface && isOn('riverLevel');
     if (moves) shader.uniforms.uRiverTint = riverTint;
@@ -319,7 +463,7 @@ export function makePhotoMaterial(
       shader.uniforms.uKitMean = { value: kit.means };
       const L = SURFACE_CLASSES.map((c) => SURFACE_LOOK[c]);
       const layerOf = L.map((l) => (l.layer ? kit.layers.indexOf(l.layer) : -1));
-      kitPars = `${moves ? LEVEL_PARS : ''}${flows ? RIVER_PARS : ''}${gardens ? GARDEN_PARS : ''}
+      kitPars = `${moves ? LEVEL_PARS : ''}${flows ? RIVER_PARS : ''}${gardens ? GARDEN_PARS : ''}${banks ? BANK_PARS : ''}${sheet ? SHEET_PARS : ''}
         uniform sampler2D uSurface;
         uniform highp sampler2DArray uKitC;
         uniform highp sampler2DArray uKitN;
@@ -335,7 +479,7 @@ export function makePhotoMaterial(
           int ci = int( clamp( cls, 0.0, 11.0 ) + 0.5 );
           float layer = K_LAYER[ ci ];
           shine = K_SHINE[ ci ];
-          if ( ci == 8 ) { colour = K_COLOUR[ 8 ]; relief = vec3( ripple, 0.05 ); return; }
+          if ( ci == 8 ) { colour = K_COLOUR[ 8 ]; relief = vec3( ripple, 0.05 ); ${banks ? 'colour = mix( colour, bankColour, bankK ); relief = mix( relief, bankRelief, bankK ); shine = mix( shine, BANK_SHINE, bankK ); ' : ''}return; }
           if ( layer < 0.0 ) { colour = photo; relief = vec3( 0.0, 0.0, 0.9 ); return; }
           float s = K_SCALE[ ci ];
           vec4 tint = K_TINT[ ci ];
@@ -364,7 +508,9 @@ export function makePhotoMaterial(
           float clsHere = floor( texture2D( uSurface, ( floor( st + 0.5 ) + 0.5 ) / 1024.0 ).r * 255.0 + 0.5 );
           ${moves ? 'float clsMap = clsHere; clsHere = levelClass( clsHere );' : ''}
           ${flows ? RIVER_WAVES : ''}
-          if ( nearK > 0.0 ) {
+          ${banks ? `${sheet ? SHEET_BANK : BANK_LOOK}\n          if ( clsHere == 8.0 ) waterLevel = 1.0 - bankK;` : ''}
+          ${banks && flows ? `riverK *= 1.0 - ${sheet ? 'max( bankK, sheetK )' : 'bankK'};` : ''}
+          if ( nearK > 0.0${sheet ? ' && sheetK < 0.5' : ''} ) {
             vec2 gx = dFdx( vGroundXZ );
             vec2 gz = dFdy( vGroundXZ );
             vec3 photoLow = photoDelight( textureLod( map, vMapUv, 3.4 ).rgb, ${lift}, ${gain} );
@@ -395,23 +541,35 @@ export function makePhotoMaterial(
             groundShine = mix( groundShine, ks, nearK );
           }
           if ( clsHere == 8.0 && nearK < 1.0 ) { // water stays water at any distance
-            c = mix( K_COLOUR[ 8 ], c, nearK );
-            groundSlope = mix( ripple, groundSlope, nearK );
-            groundRough = mix( 0.05, groundRough, nearK );
-            groundShine = mix( 1.0, groundShine, nearK );
+            c = mix( ${banks ? 'mix( K_COLOUR[ 8 ], bankColour, bankK )' : 'K_COLOUR[ 8 ]'}, c, nearK );
+            groundSlope = mix( ${banks ? 'mix( ripple, bankRelief.xy, bankK )' : 'ripple'}, groundSlope, nearK );
+            groundRough = mix( ${banks ? 'mix( 0.05, bankRelief.z, bankK )' : '0.05'}, groundRough, nearK );
+            groundShine = mix( ${banks ? 'mix( 1.0, BANK_SHINE, bankK )' : '1.0'}, groundShine, nearK );
           }
-          ${flows ? RIVER_COLOUR : ''}
-          ${moves ? LEVEL_COLOUR : ''}`;
+          ${flows ? RIVER_COLOUR.replace('RIVER_EDGE', sheet ? '0.0' : banks ? 'bankWet' : '0.0') : ''}
+          ${moves ? LEVEL_COLOUR : ''}
+          ${sheet ? SHEET_LOOK : ''}`;
     }
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec2 vGroundXZ;${moves ? '\nattribute float aWater;\nvarying float vWater;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvGroundXZ = ( modelMatrix * vec4( position, 1.0 ) ).xz;${moves ? '\nvWater = aWater;' : ''}`);
+    if (banks) {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute float waterOver;\nvarying vec2 vWaterOver;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWaterOver = vec2( waterOver, length( normal.xz ) / max( normal.y, 0.1 ) );');
+    }
+    if (sheet) {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec4 waterSheet;\nvarying vec4 vWaterSheet;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWaterSheet = waterSheet;');
+    }
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec2 vGroundXZ;\nuniform sampler2D uDetail;\nuniform float uClock;\nuniform float uWinter;\n${WINTER_GREEN}\n${DELIGHT_FN}\n${kitPars}`)
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
         ${flows ? 'float riverK = 0.0, riverBank = 100.0;' : ''}
+        ${banks ? 'float waterLevel = 0.0;' : ''}
         diffuseColor.rgb = photoDelight( diffuseColor.rgb, ${lift}, ${gain} );
         vec2 groundSlope = vec2( 0.0 );
         float groundRough = 0.9;
@@ -440,13 +598,13 @@ export function makePhotoMaterial(
         }`,
       )
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp( groundRough, 0.04, 1.0 );')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize( normal + mat3( viewMatrix ) * vec3( -groundSlope.x, 0.0, -groundSlope.y ) );')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${banks ? BANK_LEVEL : ''}\nnormal = normalize( normal + mat3( viewMatrix ) * vec3( -groundSlope.x, 0.0, -groundSlope.y ) );`)
       // matt by default: otherwise the level ground mirrors the bright horizon like wet snow
       .replace(
         'vec3 totalSpecular = reflectedLight.directSpecular + reflectedLight.indirectSpecular;',
         'vec3 totalSpecular = ( reflectedLight.directSpecular + reflectedLight.indirectSpecular ) * groundShine;',
       );
-    if (flows) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', RIVER_MIRROR);
+    if (flows) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', RIVER_MIRROR + (sheet ? SHEET_MIRROR : ''));
   };
   return m;
 }

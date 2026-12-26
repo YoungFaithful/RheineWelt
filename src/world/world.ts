@@ -12,7 +12,7 @@ import { Houses, loadHouseMaterials } from './houses';
 import { Landmark } from './landmarks';
 import { runAlone } from './light-clock';
 import { Bridges } from './bridges';
-import { buildApron, buildGroundGeometry, chunkGround } from './ground';
+import { buildApron, buildGroundGeometry, buildWater, chunkGround } from './ground';
 import { HeightField, parseBuildingCollision, type HeightTile } from './heightgrid';
 import { RoadNetwork, makeBlocked, railBarriers } from './roads';
 import { SURFACE_CLASSES, SURFACE_LOOK, loadGroundKit, makePhotoMaterial, makeWallMaterial, type GroundKit } from './surfaces';
@@ -392,7 +392,7 @@ export class World implements WorldApi {
 
       const tileGroup = new THREE.Group();
       tileGroup.name = `tile ${f.t.id}`;
-      const ground = new THREE.Mesh(buildGroundGeometry(ht, this.groundAt), makePhotoMaterial(f.photo, { detail: true, surface: f.surface, kit }));
+      const ground = new THREE.Mesh(buildGroundGeometry(ht, this.groundAt, fetched.flatMap((o) => o.data?.water ?? []), fetched.flatMap((o) => o.data?.barriers ?? [])), makePhotoMaterial(f.photo, { detail: true, surface: f.surface, kit }));
       ground.name = 'ground';
       ground.userData.shadow = 'receive'; // flat land throws no shadows worth their cost
       ground.matrixAutoUpdate = false;
@@ -405,6 +405,8 @@ export class World implements WorldApi {
       }
       // in pieces, so that ground outside the picture is not drawn (after the streets cut their part out)
       tileGroup.remove(ground);
+      const water = buildWater(ground, ht);
+      if (water) tileGroup.add(water);
       tileGroup.add(chunkGround(ground, f.t.x0, f.t.z0, manifest.tileSize));
       if (bridges) {
         await bridges.loadTile({ id: f.t.id, x0: f.t.x0, z0: f.t.z0, size: manifest.tileSize, photo: f.photo }, streets);
