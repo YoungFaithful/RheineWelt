@@ -151,6 +151,13 @@ export interface Pose {
   qw: number;
 }
 
+const NONE: readonly number[] = [];
+/**
+ * A flat tyre: the wheel stands `sinks` metres lower and holds `grip` of what it did; the car pulls to its side (share of the lock it
+ * has at this speed: a front one, a rear one), answers the wheel later, and with so many flat ones runs no faster than `tops`, m/s.
+ */
+export const FLAT = { sinks: 0.055, grip: 0.62, pull: { front: 0.26, rear: 0.1 }, slower: 0.35, tops: [Infinity, 27, 21, 16, 12] } as const;
+
 /** m/s lost within one step: only a wall does that. */
 const WALL_BLOW = 8;
 
@@ -205,6 +212,8 @@ export class Car {
   sunk = 0;
   /** Dents and worse, kept and saved; it only counts behind the switch `crash` (src/crash/). */
   damage: Damage | null = null;
+  /** The wheels as they stand: which of them are flat. */
+  private flats: readonly number[] = [];
   /** Paint, plate and bus line of this one vehicle, saved with it; null = as its kind comes. */
   look: VehicleLook | null = null;
   /** The blue lamps flash, on vehicles that have some. */
@@ -335,6 +344,7 @@ export class Car {
 
   /** Call once per fixed step, BEFORE the physics step. `controls` null = parked with the brake on. */
   fixedUpdate(controls: CarControls | null, dt: number): void {
+    this.deflate(this.damage?.flat ?? NONE);
     const p = this.profile;
     const speed = this.forwardSpeed();
     const abs = Math.abs(speed);
@@ -376,6 +386,7 @@ export class Car {
         brake = this.brakes.hand;
       }
       engine *= this.power;
+      if (this.flats.length) engine *= clamp((FLAT.tops[this.flats.length]! - abs) / 4, 0, 1);
       if (this.handbrake) {
         rearGrip = p.handbrakeGrip;
         if (t > 0.6 && abs < 1.5 && Math.abs(wheel) < 0.3 && !p.noDonut) {
@@ -423,6 +434,14 @@ export class Car {
         if (yaw * back < rate) this.turnTowards(back * rate, (CAR.slideHold + (LONG.hold - CAR.slideHold) * called) * Math.min(1, over * 5) * dt);
       }
     }
+    if (controls && this.flats.length) {
+      const side = this.flats.reduce((sum, i) => sum + (i % 2 ? -1 : 1) * (i < 2 ? FLAT.pull.front : FLAT.pull.rear), 0);
+      const lock = clamp(Math.atan((this.wheelbase * p.grip * 9.81) / Math.max(1, speed * speed)), CAR.steerMin, p.steerLock);
+      steerTarget = clamp(steerTarget + side * lock * clamp(speed / 6, 0, 1), -p.steerLock, p.steerLock);
+      const over = abs - FLAT.tops[this.flats.length]!;
+      const { x, y, z } = this.body.linvel();
+      if (over > 0) this.body.setLinvel({ x: x * (1 - (Math.min(3.5, over) * dt) / abs), y, z: z * (1 - (Math.min(3.5, over) * dt) / abs) }, true);
+    }
     const lockGrip = this.rearLock.step(this.handbrake, rearGrip, dt);
     rearGrip = this.handbrake ? lockGrip : Math.min(rearGrip, lockGrip);
     const v = this.body.linvel();
@@ -432,7 +451,7 @@ export class Car {
       const press = CAR.downforce * Math.min(2, (speed / 40) ** 2);
       this.body.applyImpulse({ x: 0, y: -press * p.mass * 9.81 * dt, z: 0 }, true);
     }
-    const maxStep = CAR.steerRate * dt;
+    const maxStep = CAR.steerRate * dt * (1 - FLAT.slower * this.flats.filter((i) => i < 2).length);
     this.steer += clamp(steerTarget - this.steer, -maxStep, maxStep);
     this.wheelSpin += (spin - this.wheelSpin) * Math.min(1, dt * 8);
 
@@ -446,11 +465,18 @@ export class Car {
       const hold = at ? this.gripAt(at.x, at.z) : 1;
       if (i === 3) this.rearGround = hold;
       const ground = hold ** (front ? CAR.gripPower.front : CAR.gripPower.rear);
-      this.vehicle.setWheelFrictionSlip(i, p.grip * ground * (front ? 1 : rearGrip));
+      this.vehicle.setWheelFrictionSlip(i, p.grip * ground * (front ? 1 : rearGrip) * (this.flats.includes(i) ? FLAT.grip : 1));
     }
     // wheel rays must not hit the person standing next to (or "in") the car, nor drive up an invisible barrier
     this.vehicle.updateVehicle(dt, undefined, groups(G_ALL, G_ALL & ~G_WALKER & ~G_CAR & ~G_BARRIER & ~G_KERB_FACE));
     this.hold(engine === 0 && brake >= this.brakes.hand || (this.handbrake && engine === 0));
+  }
+
+  /** Wheels lose their air, or get it back with the repair. */
+  private deflate(flat: readonly number[]): void {
+    if (flat === this.flats) return;
+    this.flats = flat;
+    for (let i = 0; i < 4; i++) this.vehicle.setWheelRadius(i, this.profile.wheelRadius - (flat.includes(i) ? FLAT.sinks : 0));
   }
 
   /**

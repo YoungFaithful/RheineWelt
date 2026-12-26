@@ -20,8 +20,20 @@ export type Hand = 'L' | 'R';
 /** In the figure's own frame: right x, up y, behind z, metres. */
 export type Spot3 = readonly [number, number, number];
 
-/** `elbow`: the side to which the elbow goes. */
-export function reach(root: THREE.Object3D, hand: Hand, at: Spot3, elbow: Spot3): void {
+const RAISED = -0.3;
+const BENT = Math.cos((55 * Math.PI) / 180);
+/**
+ * Nobody stretches an arm out forwards or upwards, near or far, not for one picture: a single straight raised arm is a
+ * Nazi salute to whoever sees it. An arm raised to the shoulder or higher is bent by 55 degrees at least.
+ */
+export function stretched(shoulder: Spot3, elbow: Spot3, hand: Spot3): boolean {
+  const [u, f] = [[0, 1, 2].map((i) => elbow[i]! - shoulder[i]!), [0, 1, 2].map((i) => hand[i]! - elbow[i]!)] as [number[], number[]];
+  const [a, b] = [Math.hypot(...u), Math.hypot(...f)];
+  return (u[1]! / a + f[1]! / b) / 2 > RAISED && (u[0]! * f[0]! + u[1]! * f[1]! + u[2]! * f[2]!) / (a * b) > BENT;
+}
+
+/** `elbow`: the side to which the elbow goes. The hand never goes farther than `most` of the arm's length, so the arm stays bent. */
+export function reach(root: THREE.Object3D, hand: Hand, at: Spot3, elbow: Spot3, most = 0.84): void {
   const [upper, fore, end] = ['UpperArm', 'Forearm', 'Hand'].map((n) => root.getObjectByName(`${hand}_${n}`));
   if (!upper || !fore || !end) return;
   root.updateWorldMatrix(true, true);
@@ -30,7 +42,7 @@ export function reach(root: THREE.Object3D, hand: Hand, at: Spot3, elbow: Spot3)
   const b = new THREE.Vector3().setFromMatrixPosition(fore.matrixWorld);
   const c = new THREE.Vector3().setFromMatrixPosition(end.matrixWorld);
   const [l1, l2] = [a.distanceTo(b), b.distanceTo(c)];
-  const far = Math.min(goal.distanceTo(a), (l1 + l2) * 0.995);
+  const far = Math.min(goal.distanceTo(a), (l1 + l2) * most);
   d.subVectors(goal, a).normalize();
   e.set(...elbow).transformDirection(root.matrixWorld);
   e.addScaledVector(d, -e.dot(d)).normalize();

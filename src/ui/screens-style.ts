@@ -2,9 +2,10 @@
 // project's site: the list lies on the river, the page is a light card beside it, buttons are round-ended, and only
 // the highlight is orange. Nothing leans here; that is kept for driving. Only transform and opacity are animated.
 import { ACCENT, ALARM, FONT, HEADING, INK, LABEL, LAND, LOSS, LOSS_ON_SHEET, QUIET, RIVER, SHEET, WARN, ink, land } from './look';
+import { dataUrl } from '../core/base';
 
 /** The two menus; ALL: with the pages that lie over them. */
-const BRAND = 'brand/logo.svg'; // relative to the page, as all files under public/
+const BRAND = dataUrl('/brand/logo.svg');
 const M = '#ui :is(#start, #pause)';
 const ALL = '#ui :is(#start, #pause, #controls, #remap)';
 /** The bank of the river: the right edge of the list, stretched to the height of the window. */
@@ -89,7 +90,7 @@ ${M} .pm-row b { display: block; font-size: 22px; line-height: 1.15; font-weight
 ${M} .pm-row small { display: block; font-size: 16px; line-height: 1.2; color: ${QUIET}; }
 ${M} .pm-row:focus small { color: inherit; }
 ${M} .pm-race { gap: 10px; padding: 5px 14px; }
-${M} .pm-race b { font-size: 19px; }
+${M} .pm-race b { font-size: 19px; white-space: normal; }
 ${M} .pm-kind { width: 98px; ${LABEL} font-size: 17px; }
 ${M} .pm-far { width: 80px; font-size: 18px; line-height: 1.1; text-align: right; }
 ${M} .pm-best { width: 82px; font-size: 18px; line-height: 1.1; text-align: right; }

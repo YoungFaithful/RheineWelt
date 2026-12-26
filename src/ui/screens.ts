@@ -5,6 +5,7 @@ import { isOn } from '../core/switches';
 import type { Events } from '../core/events';
 import { REGION } from '../core/region';
 import { ENGINE_TITLE, GAME_TITLE } from '../core/title';
+import { loadingPictures } from './loading';
 import { deviceTable, type KeyRow } from './controls';
 import { datePanel } from './date-page';
 import { h, show } from './dom';
@@ -180,6 +181,8 @@ export function startScreen(hasSave: boolean, start: (fresh: boolean) => void, p
     null,
   );
   shell.el.classList.add('loading');
+  const pictures = isOn('loadingPictures') ? loadingPictures() : null;
+  if (pictures) shell.el.querySelector('.pm-back')!.after(pictures.el);
   return {
     el: shell.el,
     shell,
@@ -189,11 +192,13 @@ export function startScreen(hasSave: boolean, start: (fresh: boolean) => void, p
       percent.textContent = String(Math.round(share * 100));
     },
     error(message) {
+      pictures?.stop();
       show(loading, false);
       status.classList.add('error');
       status.textContent = `Das Spiel konnte nicht geladen werden: ${message} – Bitte die Seite neu laden.`;
     },
     ready() {
+      pictures?.stop();
       show(loading, false);
       show(status, false);
       shell.el.classList.remove('loading');

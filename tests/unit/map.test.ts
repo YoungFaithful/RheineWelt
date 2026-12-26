@@ -99,6 +99,11 @@ describe('names', () => {
     const shown = [...d.places.map((p) => p.name), ...d.marks.filter((m) => !(m.kind === 'stop' && stops.has(m.label))).map((m) => m.label)];
     for (const s of shown) for (const n of business) expect(same(s, n), `"${s}" shows "${n}"`).toBe(false);
   });
+  it('tunnels for cars are kept apart from the streets, those for walkers are left out', () => {
+    const road = (id: string, cls: string, tunnel?: true): object => ({ id, class: cls, width: 8, line: [0, 0, 50, 0], ...(tunnel && { tunnel }) });
+    const d = fromTiles([{ roads: [road('a', 'primary'), road('b', 'primary', true), road('c', 'footway', true)], water: [], buildings: [] }] as unknown as Parameters<typeof fromTiles>[0], { x0: 0, x1: 100, z0: 0, z1: 100 });
+    expect([d.streets.length, d.tunnels.length]).toEqual([1, 1]);
+  });
   it('with real names on the name from the map; a practice, a parlour and a school show their kind only', () => {
     useRealNames(true);
     expect(businessName({ id: 'n1', type: 'bakery', name: 'Backstube Test' })).toBe('Backstube Test');

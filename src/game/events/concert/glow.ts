@@ -2,6 +2,13 @@
 // flat pieces turned to the camera, added to the picture. They are light without a lamp (only look.ts makes those).
 import * as THREE from 'three';
 
+/** The camera in the hall's frame. */
+export interface View {
+  up: THREE.Vector3;
+  right: THREE.Vector3;
+  eye: THREE.Vector3;
+}
+
 export const SOFT = 0;
 export const BEAM = 1;
 export const SMOKE = 2;
@@ -102,7 +109,7 @@ export class Glow {
   }
 
   /** Round piece of half width `w` and half height `h`. */
-  spot(x: number, y: number, z: number, w: number, h: number, cell: number, r: number, g: number, bl: number, view: { up: THREE.Vector3; right: THREE.Vector3; eye: THREE.Vector3 }): void {
+  spot(x: number, y: number, z: number, w: number, h: number, cell: number, r: number, g: number, bl: number, view: View): void {
     const p = to.set(x, y, z);
     const k = clear(p.distanceTo(view.eye), w);
     if (k <= 0) return;

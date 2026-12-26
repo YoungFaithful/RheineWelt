@@ -29,9 +29,11 @@ At least one of `streets` and `areas`. Nothing else is needed: the streets close
 `c.streets.close('parade north', { streets: […] })` and `c.streets.open('parade north')`. The same name again replaces it. Not before
 `area.ready`, and not in every picture: a change looks at every piece of road once. Whoever closes in code opens in `end`.
 
+Instead of streets and areas code can give `where: (x, z) => boolean`: every road at such a place is closed (the river at high water).
+
 ## What it does
 
-- **Cars, lorries, motorcycles, bicycles:** whoever is inside is gone at once. No lane into it is chosen any more, up to the junction before
+- **Cars, lorries, motorcycles, bicycles:** whoever is inside with any part, or too close and too fast to stop before it, is gone at once. No lane into it is chosen any more, up to the junction before
   it; whoever is on such a lane already stops at the edge and turns round. A stretch that touches the closed part is closed from junction to junction.
 - **Buses of the city lines** leave their line at the last open piece before it, drive on through open streets until nobody sees
   them, and run again behind it. There is no mapped detour. **A line with a fixed timetable** (`lines.json`) that leads through it does not run.

@@ -44,11 +44,12 @@ class Cell {
   /** By tier and width in metres. */
   ground = new Map<Tier, Map<number, Path2D>>();
   bridges = new Map<Tier, Map<number, Path2D>>();
+  tunnels = new Map<number, Path2D>();
   rails = new Path2D();
   blocks = new Path2D();
 
   /** What lies in it, until it is painted for the first time: the shapes of a whole city would hold up the start. */
-  raw: Pick<MapData, 'areas' | 'water' | 'streets' | 'rails' | 'blocks'> = { areas: [], water: [], streets: [], rails: [], blocks: [] };
+  raw: Pick<MapData, 'areas' | 'water' | 'streets' | 'tunnels' | 'rails' | 'blocks'> = { areas: [], water: [], streets: [], tunnels: [], rails: [], blocks: [] };
 
   /** Houses that are read when they are painted for the first time. */
   later: (() => (readonly number[])[]) | null = null;
@@ -64,8 +65,8 @@ class Cell {
       }
       this.later = null;
     }
-    const { areas, water, streets, rails, blocks } = this.raw;
-    this.raw = { areas: [], water: [], streets: [], rails: [], blocks: [] };
+    const { areas, water, streets, tunnels, rails, blocks } = this.raw;
+    this.raw = { areas: [], water: [], streets: [], tunnels: [], rails: [], blocks: [] };
     const get = <K, V>(m: Map<K, V>, k: K, make: () => V): V => m.get(k) ?? (m.set(k, make()), m.get(k)!);
     const surface = (rings: readonly (readonly number[])[]): Path2D => {
       const path = new Path2D();
@@ -82,6 +83,7 @@ class Cell {
       }
     }
     for (const s of streets) trace(get(get(s.bridge ? this.bridges : this.ground, s.tier, () => new Map<number, Path2D>()), s.width, () => new Path2D()), s.line, false);
+    for (const s of tunnels) trace(get(this.tunnels, s.width, () => new Path2D()), s.line, false);
     for (const r of rails) trace(this.rails, r, false);
     for (const b of blocks) outline(this.blocks, b);
   }
@@ -99,6 +101,8 @@ class Cell {
 export interface PaintOptions {
   /** Without buildings, streets wider: the radar. */
   simple?: boolean;
+  /** Without footpaths and driveways: seen from far they are only speckles. */
+  main?: boolean;
   /** Leaves out what lies in squares for which this is false. */
   lit?: (part: Bounds) => boolean;
 }
@@ -121,6 +125,7 @@ export class Painter {
       if (w.line?.length) cell(w.line).raw.water.push({ ...w, rings: undefined });
     }
     for (const r of data.streets) if (r.line.length) cell(r.line).raw.streets.push(r);
+    for (const r of data.tunnels) if (r.line.length) cell(r.line).raw.tunnels.push(r);
     for (const r of data.rails) if (r.length) cell(r).raw.rails.push(r);
     for (const b of data.blocks) if (b.length) cell(b).raw.blocks.push(b);
     for (const { square: q, blocks } of data.later) {
@@ -143,7 +148,7 @@ export class Painter {
   }
 
   /** Paints the part `view` of the world; `c` is set up in world metres, `scale` = CSS pixels per metre. */
-  paint(c: CanvasRenderingContext2D, scale: number, view: Bounds, { simple = false, lit }: PaintOptions = {}): void {
+  paint(c: CanvasRenderingContext2D, scale: number, view: Bounds, { simple = false, main = false, lit }: PaintOptions = {}): void {
     const b = this.data.bounds;
     const cells = [...this.cells.values()].filter((k) => k.x1 > view.x0 - 20 && k.x0 < view.x1 + 20 && k.z1 > view.z0 - 20 && k.z0 < view.z1 + 20 && (!lit || lit(k)));
     for (const k of cells) k.shape(simple);
@@ -174,12 +179,14 @@ export class Painter {
     const streets = (which: 'ground' | 'bridges'): void => {
       const wide = simple ? 1.25 : 1;
       for (const [tier, band] of BANDS) {
+        if (main && (tier === 'path' || tier === 'small')) continue;
         const width = (metres: number): number => Math.max((tier === 'path' ? Math.min(metres, 2) : metres) * wide, band.min * (simple ? 1.6 : 1) * px);
         for (const k of cells) for (const [w, p] of k[which].get(tier) ?? []) line(p, band.edge, width(w) + (tier === 'path' ? 1 : 2) * Math.max(0.5, 0.9 * px));
         for (const k of cells) for (const [w, p] of k[which].get(tier) ?? []) line(p, band.fill, width(w));
       }
     };
     streets('ground');
+    this.paintTunnels(c, cells, px, simple ? 1.25 : 1, false);
     for (const k of cells) line(k.rails, RAIL, Math.max(2.2, 2.4 * px));
     c.lineCap = 'butt';
     c.setLineDash([5, 5]);
@@ -197,6 +204,29 @@ export class Painter {
     streets('bridges');
     this.dimUnexplored(c);
     c.restore();
+  }
+
+  /** The roads under the ground: dashed from above; in full for somebody who is down there, over a darkened picture. */
+  private paintTunnels(c: CanvasRenderingContext2D, cells: readonly Cell[], px: number, wide: number, inside: boolean): void {
+    c.save();
+    c.lineCap = inside ? 'round' : 'butt';
+    const passes = inside ? ([['#0a0d12', 3], ['#c6ced8', 0]] as const) : ([['#8f9bab', 0]] as const);
+    for (const [color, edge] of passes) {
+      c.strokeStyle = color;
+      if (!inside) c.setLineDash([Math.max(7, 5 * px), Math.max(6, 4 * px)]);
+      for (const k of cells) for (const [w, path] of k.tunnels) {
+        c.lineWidth = (inside ? Math.max(w * wide, 5 * px) : Math.max(w * 0.6, 1.8 * px)) + edge * px;
+        c.stroke(path);
+      }
+    }
+    c.restore();
+  }
+
+  /** The tunnels in `view` for somebody who is in one; `c` is set up in world metres, `px` = metres of a pixel. */
+  paintInside(c: CanvasRenderingContext2D, px: number, view: Bounds): void {
+    const cells = [...this.cells.values()].filter((k) => k.x1 > view.x0 && k.x0 < view.x1 && k.z1 > view.z0 && k.z0 < view.z1);
+    for (const k of cells) k.shape(true);
+    this.paintTunnels(c, cells, px, 1.25, true);
   }
 
   /** Drawn, but not built yet: under a dark veil with hatching. */

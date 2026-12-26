@@ -30,7 +30,7 @@ test('career and covered map together; the big off-roader is black', async ({ pa
   await page.setViewportSize({ width: 1280, height: 720 });
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(String(e)));
-  await page.goto('/?on=street,career,mapFog,realNames&off=traffic,blaulicht');
+  await page.goto('/?start=schloss&on=street,career,mapFog,realNames&off=traffic,blaulicht');
   await page.waitForFunction(() => (window as any).__game?.isReady(), null, { timeout: 180_000 });
   await page.evaluate(() => {
     const g = (window as any).__game;

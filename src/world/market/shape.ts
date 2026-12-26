@@ -23,6 +23,10 @@ export class Shape {
   private g: number[] = [];
   /** Everything added from now on is placed by this. */
   readonly at = new THREE.Matrix4();
+  /** Everything added from now on shines this much stronger. */
+  gain = 1;
+  /** Rounder bodies, for pictures only (photo.ts). */
+  fine = false;
   private v = new THREE.Vector3();
   private a = new THREE.Vector3();
   private b = new THREE.Vector3();
@@ -53,7 +57,7 @@ export class Shape {
       else this.uv.push((w[0] + w[2]) / 2, (w[1] + w[3]) / 2);
       const k = (own ? colour[i] : colour) as Rgb;
       this.c.push(k[0], k[1], k[2]);
-      this.g.push(typeof glow === 'number' ? glow : glow[i]!);
+      this.g.push((typeof glow === 'number' ? glow : glow[i]!) * this.gain);
     });
   }
 
@@ -77,8 +81,27 @@ export class Shape {
     this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], colour, glow);
   }
 
+  /** A board of this width from `p` to `q`, lying on a wall that looks along `n`, a little in front of it. */
+  strip(p: V, q: V, n: V, width: number, colour: Rgb, glow = 0, off = 0.014): void {
+    this.a.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
+    this.b.set(n[0], n[1], n[2]).cross(this.a).setLength(width / 2);
+    const [x, y, z] = [this.b.x, this.b.y, this.b.z];
+    const at = (o: V, k: number): V => [o[0] + n[0] * off + x * k, o[1] + n[1] * off + y * k, o[2] + n[2] * off + z * k];
+    this.quad(at(p, -1), at(q, -1), at(q, 1), at(p, 1), colour, glow);
+  }
+
+  /** A flat outline seen from both sides, corners in the plane z = const, round a middle. */
+  flat(x: number, y: number, z: number, corners: readonly (readonly [number, number])[], thick: number, colour: Rgb, glow = 0): void {
+    corners.forEach((c, i) => {
+      const d = corners[(i + 1) % corners.length]!;
+      this.tri([x, y, z + thick], [x + c[0], y + c[1], z], [x + d[0], y + d[1], z], colour, glow);
+      this.tri([x, y, z - thick], [x + d[0], y + d[1], z], [x + c[0], y + c[1], z], colour, glow);
+    });
+  }
+
   /** A round body: radii at heights, from below to above. `colour` per section if a list. */
-  turned(x: number, z: number, rings: readonly (readonly [number, number])[], sides: number, colour: Rgb | ((section: number, side: number) => Rgb), glow = 0): void {
+  turned(x: number, z: number, rings: readonly (readonly [number, number])[], corners: number, colour: Rgb | ((section: number, side: number) => Rgb), glow = 0): void {
+    const sides = this.fine ? Math.max(corners, Math.min(28, corners * 2)) : corners;
     const at = (i: number, k: number): V => {
       const t = (k / sides) * 2 * Math.PI;
       const [r, y] = rings[i]!;
@@ -95,11 +118,16 @@ export class Shape {
 
   /** A bulb; the larger ones are seen from close by and rounder. */
   drop(x: number, y: number, z: number, r: number, colour: Rgb, glow: number): void {
-    this.turned(x, z, r < 0.04 ? [[0, y - r], [r, y], [0, y + r]] : [[0, y - r], [r * 0.9, y - r * 0.4], [r * 0.9, y + r * 0.4], [0, y + r]], r < 0.04 ? 4 : 5, colour, glow);
+    if (this.fine) return this.ball(x, y, z, r, colour, glow);
+    this.turned(x, z, r < 0.04 ? [[0, y - r], [r, y], [0, y + r]] : [[0, y - r], [r * 0.9, y - r * 0.4], [r * 0.9, y + r * 0.4], [0, y + r]], r < 0.04 ? 4 : 8, colour, glow);
   }
 
   /** A round ball. */
   ball(x: number, y: number, z: number, r: number, colour: Rgb, glow: number): void {
+    if (this.fine) {
+      const half = [0, 0.38, 0.71, 0.92, 1, 0.92, 0.71, 0.38, 0];
+      return this.turned(x, z, half.map((k, i) => [r * k, y - r * Math.cos((i / 8) * Math.PI)] as const), 7, colour, glow);
+    }
     this.turned(x, z, [[0, y - r], [r * 0.75, y - r * 0.66], [r, y], [r * 0.75, y + r * 0.66], [0, y + r]], 8, colour, glow);
   }
 

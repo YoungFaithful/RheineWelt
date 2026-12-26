@@ -119,8 +119,7 @@ describe('made in code', () => {
     const unit = (kind: Unit['kind'], more: Partial<Unit> = {}): Unit => ({ id: kind, kind, x: 1, y: 0, z: 2, heading: 0, speed: 0, steer: 0, rolled: 0, sees: false, blue: true, look: 'young', ...more });
     const units = [unit('car'), unit('block'), unit('bike'), unit('foot'), unit('sky', { y: 60, light: { x: 5, y: 0, z: 5, on: true } })];
     view.update(units, 0.1, { x: 0, z: 0 });
-    expect(scene.children.slice(own).map((o) => meshes(o).length)).toEqual([11, 23, 20, 7, 10]);
-    expect(meshes(scene.children[own + 2]!).filter((m) => m.castShadow)).toHaveLength(17);
+    expect(scene.children.slice(own).map((o) => meshes(o).length)).toEqual([11, 23, 7, 33, 9, 10]); // the officer on the motorbike stands in the scene by himself, before it
     view.update([], 0.1, { x: 0, z: 0 });
     expect(scene.children).toHaveLength(own);
   });

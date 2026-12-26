@@ -64,6 +64,16 @@ export function buildContent(raw: RawContent, found: string[] = []): Content {
     v.text('model', false);
     v.done();
   }
+  game.text('welcome', false);
+  game.allow('besideRace');
+  for (const s of game.parts('otherStarts', false)) {
+    s.text('id');
+    s.ref('startPlace', 'place', places);
+    s.ref('vehiclePlace', 'place', places);
+    s.text('welcome', false);
+    s.allow('besideRace');
+    s.done();
+  }
   game.done();
   for (const p of raw.people) {
     const c = check('people', p);
@@ -84,7 +94,7 @@ export function buildContent(raw: RawContent, found: string[] = []): Content {
   b.number('stackLimit', { min: 1, whole: true });
   b.number('emptiesLimit', { min: 0, whole: true });
   const crash = b.part('crash', true);
-  for (const k of ['repairBase', 'repairPerPoint', 'towing', 'fine']) crash?.number(k, { min: 0 });
+  for (const k of ['repairBase', 'repairPerPoint', 'towing', 'tyre', 'fine']) crash?.number(k, { min: 0 });
   crash?.done();
   b.allow('ruf', 'aerger', 'pursuit', 'fines', 'pusteEnabled', 'clock');
   b.done();

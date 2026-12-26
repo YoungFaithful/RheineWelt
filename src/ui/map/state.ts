@@ -28,6 +28,8 @@ export class MapState {
   legs: { x: number; z: number }[][] = [];
   /** The rivals of the race that runs, for the small map. */
   field: NonNullable<GameEvents['race.field']['rivals']> = [];
+  /** He is in a road tunnel. */
+  underground = false;
   /** People and shops of the game. */
   private people: MapMark[] = [];
   /** Counts up with every change that must be drawn even when the player stands still. */
@@ -35,11 +37,11 @@ export class MapState {
 
   constructor(
     private events: Events,
-    world: WorldApi,
+    private world: WorldApi,
   ) {
     events.on('area.ready', () => (this.data = fromTiles(world.mapTiles, world.bounds)));
     events.on('map.marks', ({ marks }) => {
-      this.people = marks.map((m) => ({ id: m.id, kind: m.kind === 'race' && m.type && m.type in SYMBOLS ? (m.type as SymbolKind) : m.kind, x: m.x, z: m.z, label: m.kind === 'shop' ? businessName({ id: m.id, type: m.type ?? '', invented: m.name }) : m.name }));
+      this.people = marks.map((m) => ({ id: m.id, kind: m.kind === 'race' && m.type && m.type in SYMBOLS ? (m.type as SymbolKind) : m.kind, x: m.x, z: m.z, label: m.kind === 'shop' ? businessName({ id: m.id, type: m.type ?? '', invented: m.name }) : m.name, ...(m.star && { star: true }) }));
       this.version++;
     });
     events.on('route.changed', ({ id, track, route }) => {
@@ -71,6 +73,7 @@ export class MapState {
 
   private moved(p: Me): void {
     this.me = p;
+    this.underground = this.world.roadAt(p.x, p.floor ?? p.y, p.z)?.tunnel === true;
     const { waypoint, wayRoute } = this;
     if (!waypoint) return;
     const near = (q: Ground): boolean => Math.hypot(q.x - p.x, q.z - p.z) < REACHED[p.mode];

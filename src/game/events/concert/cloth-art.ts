@@ -5,6 +5,7 @@
 import hall from '@region/content/concert/hall.json';
 import { clubName } from './names';
 import { random } from './plan';
+import { dataUrl } from '../../../core/base';
 
 export interface Marks {
   skull: HTMLImageElement;
@@ -41,7 +42,7 @@ export function fit(ctx: CanvasRenderingContext2D, image: HTMLImageElement, x: n
 const FACE = 'Concert Cloth';
 let face: Promise<void> | null = null;
 export const loadFace = (): Promise<void> =>
-  (face ??= new FontFace(FACE, "url(fonts/barlow-semi-condensed-latin-600-normal.woff2) format('woff2')", { weight: '600 900' }).load().then((f) => void document.fonts.add(f), (e) => console.warn('concert: typeface', e)));
+  (face ??= new FontFace(FACE, `url(${dataUrl('/fonts/barlow-semi-condensed-latin-600-normal.woff2')}) format('woff2')`, { weight: '600 900' }).load().then((f) => void document.fonts.add(f), (e) => console.warn('concert: typeface', e)));
 
 export function letters(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, w: number, h: number, colour: string): void {
   let size = h * 1.25;
@@ -106,6 +107,7 @@ export async function sheet(): Promise<HTMLCanvasElement> {
     else if (motif === 'band-2') fill(RED), m ? fit(ctx, m.eagle, 60, 28, w - 120, h - 56) : slant(ctx, WHITE, 3);
     else if (motif === 'band-3') fill(BLACK), m ? fit(ctx, m.eagle, 60, 28, w - 120, h - 56) : slant(ctx, '#d3241e', 1);
     else if (motif === 'band-4') m ? (fill(BLACK), fill(RED, 0, h / 2), fit(ctx, m.word, 36, h * 0.3, w - 72, h * 0.4)) : checks(ctx);
+    else if (motif === 'town' && !m) fill(WHITE), fill(RED, 0, 0, w, h * 0.16), fill(RED, 0, h * 0.84, w, h * 0.16), letters(ctx, hall.fans[4]!, 44, h * 0.25, w - 88, h * 0.5, RED);
     else if (motif === 'town') fill(WHITE), fill(RED, 0, h / 2), letters(ctx, 'DÜSSELDORF', 40, 40, w - 80, h / 2 - 70, RED), letters(ctx, 'AM RHEIN', 40, h / 2 + 30, w - 80, h / 2 - 70, WHITE);
     else if (motif === 'club') fill(RED), fill(WHITE, 0, h * 0.28, w, h * 0.44), letters(ctx, clubName(), 40, h * 0.31, w - 80, h * 0.38, RED);
     else if (motif === 'stripes') for (let k = 0; k < 7; k++) fill(k % 2 ? WHITE : RED, 0, (k * h) / 7, w, h / 7 + 1);

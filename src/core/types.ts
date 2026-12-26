@@ -1,6 +1,6 @@
 // Shared types. Changes here go through the integrator (PLAN.md section 7).
 import type { Damage } from '../crash/rules';
-import type { Group } from 'three';
+import type { Group, Object3D } from 'three';
 import type { VehicleModel } from './models';
 
 export interface Vec3 {
@@ -432,6 +432,8 @@ export interface TileCollision {
   /** Raised pavements and kerbs of the real streets, same layout; absent in a world without them. */
   streetVertices?: Float32Array;
   streetIndices?: Uint32Array;
+  /** Convex outlines where the terrain is open: a stair goes down there (src/world/openings.ts). */
+  openings?: (readonly (readonly [number, number])[])[];
   /** Trunks, posts and bollards of this tile. */
   posts?: PostCollision[];
   /** Benches, shelters and hedges of this tile. */
@@ -542,7 +544,7 @@ export interface BalanceDef {
   stackLimit: number;
   emptiesLimit: number;
   /** Euros (src/crash/). */
-  crash: { repairBase: number; repairPerPoint: number; towing: number; fine: number };
+  crash: { repairBase: number; repairPerPoint: number; towing: number; tyre: number; fine: number };
 }
 
 /** One entry of content/barriers.json: an invisible barrier that only stops cars. */
@@ -560,6 +562,21 @@ export interface GameConfig {
   startPlace: string;
   /** Vehicles in the world. */
   vehicles: { id: string; name: string; place: string; /** Model id in public/models/manifest.json ("vehicles"); default "default". */ model?: string }[];
+  /** Said when a new game of the racing mode begins, German; {interact} and the like stand for keys. */
+  welcome?: string;
+  /** The car waits at the start of the first race and the player beside it, wherever the two places are. */
+  besideRace?: boolean;
+  /** Further places to begin at: taken in this order when the world here has no ground at `startPlace`, or by `?start=<id>` (src/core/start.ts). */
+  otherStarts?: StartDef[];
+}
+
+export interface StartDef {
+  id: string;
+  startPlace: string;
+  /** Where the first vehicle stands. */
+  vehiclePlace: string;
+  welcome?: string;
+  besideRace?: boolean;
 }
 
 // ------------------------------------------------------------------ interfaces between parts
@@ -675,6 +692,13 @@ export interface DriveInput {
   handbrake: boolean;
 }
 
+/** The player's figure in a scene: where it is, how fast it walks, and a pose laid over that (world coordinates). */
+export interface Staged extends Vec3 {
+  heading: number;
+  speed: number;
+  pose?(root: Object3D): void;
+}
+
 export interface PlayerApi {
   readonly mode: PlayerMode;
   /** Feet of the walker, or the ground point under the middle of the car. */
@@ -710,6 +734,12 @@ export interface PlayerApi {
   setRunFactor(factor: number): void;
   /** 'arcade': nobody walks or drives, look and fire arrive as `input.aim`. */
   setInputMode(mode: 'normal' | 'arcade'): void;
+  /** On foot: the figure stands and moves as a scene says, seen by its camera; null = his own again. */
+  stage?(s: Staged | null): void;
+  /** Id and kind of the vehicle driven last. */
+  vehicleNow?(): { id: string; kind: string } | null;
+  /** On foot: the vehicle driven last is gone for good, another one of his takes its place. False = he has no other. */
+  loseVehicle?(): boolean;
   /** Fixed camera, or null to give it back to the player. Takes effect at once. */
   setCamera(pose: CameraPose | null): void;
   /** Solid boxes for things the game sets up (a kiosk). The same id again replaces them. */
@@ -780,6 +810,10 @@ export interface PursuitApi {
   alarm(at: { x: number; z: number }, known: boolean): boolean;
   /** While a job runs; null when it is over. One at a time. */
   setJob(job: JobHook | null): void;
+  /** An arrest is being shown, also between its talks: cards of others wait. Missing = there is only the talk. */
+  arresting?(): boolean;
+  /** After an arrest in a race he starts it anew: gives his vehicle back from the pound or the yard, at once and for nothing. False = he does not get it. */
+  freeVehicle?(): boolean;
 }
 
 /** The door to the physics for things the game moves itself (`src/player/body.ts`). */

@@ -52,7 +52,7 @@ export class Concert {
   private turn = new THREE.Quaternion();
   private back = new THREE.Quaternion();
 
-  constructor(scene: THREE.Scene, library: FigureLibrary, paints: Paints) {
+  constructor(scene: THREE.Scene, private library: FigureLibrary, paints: Paints) {
     const g = this.group;
     g.name = 'concert';
     g.position.set(hall.place.x, hall.place.floor, hall.place.z);
@@ -88,7 +88,7 @@ export class Concert {
     this.screens = SCREENS.map((s) => picture(s.half * 2, s.high * 2, [s.x, s.y, s.z]));
 
     this.crowd = new Crowd(this.guests, hall.seed, library);
-    this.show = new Show(this.printed, paints.glow, this.crowd.guests, hall.seed);
+    this.show = new Show(this.printed, paints.glow, this.crowd.guests, this.crowd.bearers, hall.seed);
     this.band = new Band(this.flat, library);
     g.add(this.crowd.group, this.show.group, this.band.group);
     this.band.place(scene, g.matrixWorld, g.rotation.y);
@@ -129,6 +129,15 @@ export class Concert {
     const [x, y, z] = BAND_LIGHT.at;
     const p = new THREE.Vector3(x, y, z).applyMatrix4(this.group.matrixWorld);
     fireLight.set(p.x, p.y, p.z, on && this.live ? BAND_LIGHT.strength : 0);
+  }
+
+  /** Only for photographs, never in play: real figures all over the floor, staff, cases, cables, confetti (photo.ts). */
+  async dress(): Promise<void> {
+    const { Dressing } = await import('./photo');
+    const d = await Dressing.make(this.library, this.crowd, this.flat, this.guests, hall.seed);
+    this.group.add(d.group);
+    this.crowd.floor = false;
+    this.show.more = (g, view) => d.shine(g, view);
   }
 
   get running(): boolean {

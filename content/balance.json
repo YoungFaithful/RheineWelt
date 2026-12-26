@@ -8,6 +8,7 @@
     "repairBase": 15,
     "repairPerPoint": 0.85,
     "towing": 25,
+    "tyre": 20,
     "fine": 15
   }
 }

@@ -58,7 +58,7 @@ test('a new career: easy races, a message, a race, level 2', async ({ page }) =>
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(String(e)));
   page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
-  await page.goto('/?on=street,career,districtPlate,fullWorld&off=traffic,blaulicht');
+  await page.goto('/?start=schloss&on=street,career,districtPlate,fullWorld&off=traffic,blaulicht');
   await page.waitForFunction(() => (window as any).__game?.isReady(), null, { timeout: 180_000 });
   await page.evaluate(() => {
     const g = (window as any).__game;

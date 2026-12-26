@@ -9,8 +9,10 @@ import { lampHeads } from '../night/glow';
 import { setTrodden } from '../vegetation/trodden';
 import type { World } from '../world';
 import { buildPlatform, hands, reach, type Built } from './build';
+import { buildWay } from './build-ways';
 import { stationMaterials } from './look';
 import { headingOf, paved, solids, STATIONS, worldOf, type Platform } from './plan';
+import { bare, solidWay, WAYS, type Way } from './ways';
 
 /** Metres from the end of a platform at which it comes, and at which it goes again. */
 const COMES = 420;
@@ -27,9 +29,16 @@ interface Place {
   here: { root: THREE.Group; hands: THREE.Mesh; minute: number; lights: THREE.Object3D[] } | null;
 }
 
+interface WayIn {
+  id: string;
+  way: Way;
+  root: THREE.Group | null;
+}
+
 export class Stations {
   readonly group = new THREE.Group();
   readonly places: Place[] = STATIONS.flatMap((s) => s.platforms.map((p, i): Place => ({ id: `platform ${s.name} ${p.id} ${i}`, name: s.name, p, ...worldOf(p, reach(p), 0), r: reach(p), here: null })));
+  readonly ways: WayIn[] = WAYS.map((way) => ({ id: `way ${way.station} ${way.name}`, way, root: null }));
   private light: THREE.Material;
 
   constructor(scene: THREE.Scene, private world: World, private physics: Physics, private anisotropy = 4) {
@@ -40,6 +49,15 @@ export class Stations {
 
   update(eye: { x: number; z: number }): void {
     let built = false;
+    // the ground is open there: before the platforms
+    for (const w of this.ways) {
+      const away = Math.hypot(eye.x - w.way.x, eye.z - w.way.z);
+      if (w.root && away > GOES) this.fill(w);
+      else if (!w.root && !built && away < COMES && this.world.groundAt(w.way.x, w.way.z) !== null) {
+        this.dig(w);
+        built = true;
+      }
+    }
     for (const o of this.places) {
       const away = Math.hypot(eye.x - o.x, eye.z - o.z) - o.r;
       if (!o.here) {
@@ -63,6 +81,40 @@ export class Stations {
         o.here.minute = minute;
       }
     }
+  }
+
+  private dig(w: WayIn): void {
+    const { kit, ground } = stationMaterials(this.world.night, this.anisotropy);
+    const built = buildWay(w.way);
+    const root = new THREE.Group();
+    root.name = w.id;
+    root.position.set(w.way.x, w.way.parts[0]!.f[0]!, w.way.z);
+    for (const [g, m] of [[built.body, kit], [built.ground, ground]] as const) {
+      if (!g) continue;
+      const it = new THREE.Mesh(g, m);
+      it.userData.shadow = 'both';
+      root.add(it);
+    }
+    root.updateMatrixWorld(true);
+    this.group.add(root);
+    const s = solidWay(w.way);
+    this.physics.openTile(w.id);
+    this.physics.addMesh(w.id, { ...s.ground, kind: 'kerb' });
+    this.physics.addMesh(w.id, { ...s.walls, kind: 'building' });
+    this.physics.addObjects(w.id, [], s.boxes);
+    // what lies above the ground carries him as a platform does; what lies below is in the world's openings
+    this.world.raise(w.id, w.way.parts.some((p) => p.u) ? s.ground : null);
+    setTrodden(w.id, bare(w.way));
+    w.root = root;
+  }
+
+  private fill(w: WayIn): void {
+    this.group.remove(w.root!);
+    w.root!.traverse((q) => (q as THREE.Mesh).geometry?.dispose());
+    setTrodden(w.id, []);
+    this.world.raise(w.id, null);
+    this.physics.discard(this.physics.detachTile(w.id));
+    w.root = null;
   }
 
   private raise(o: Place): void {

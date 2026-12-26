@@ -15,7 +15,7 @@ test('Stevie writes, his bus stands at the Marktplatz, and its line runs at once
   test.setTimeout(600_000);
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(String(e)));
-  await page.goto('/?on=street,career,realNames,jobLine&off=blaulicht');
+  await page.goto('/?start=schloss&on=street,career,realNames,jobLine&off=blaulicht');
   await page.waitForFunction(() => (window as any).__game?.isReady(), null, { timeout: 180_000 });
   await page.evaluate(() => {
     const g = (window as any).__game;

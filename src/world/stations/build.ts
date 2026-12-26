@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { rgb, Shape, type Rgb } from '../market/shape';
 import { PICTURE, SLABS } from './look';
-import { lengthOf, ramps, sides, surface, topAt, walls, type P3, type Platform } from './plan';
+import { guarded, lengthOf, ramps, surface, topAt, walls, type P3, type Platform } from './plan';
 
 const CONCRETE = rgb(0x9a9890);
 const KERB = rgb(0xc4c2ba);
@@ -36,7 +36,7 @@ export function buildPlatform(p: Platform, name: string): Built {
   const s = new Shape(PICTURE.white);
   s.place(0, 0, 0);
   for (const [a, b, c] of [...walls(p), ...ramps(p).side]) s.tri(to(a), to(b), to(c), CONCRETE);
-  for (const h of p.holes) stairs(s, p, h, to);
+  for (const h of p.holes) coping(s, p, h, to);
   for (const e of p.edges) edge(s, p, e, to);
   const halos: number[] = [];
   const pools: Built['pools'] = [];
@@ -91,14 +91,9 @@ function edge(s: Shape, p: Platform, { side, line }: Platform['edges'][number], 
   if (p.tactile) band(1.0, 0.3, 0.014, WHITE, true);
 }
 
-/** The way down is not built: its walls stand, and steps are painted that lead into the dark. */
-function stairs(s: Shape, p: Platform, ring: readonly number[], to: (q: P3) => P3): void {
-  const [t, u] = [ring.filter((_, i) => i % 2 === 0), ring.filter((_, i) => i % 2 === 1)];
-  const [t0, t1, u0, u1] = [Math.min(...t), Math.max(...t), Math.min(...u), Math.max(...u)];
-  const y = (v: number): number => topAt(p, v) + 0.05;
-  s.quad(to([t0, y(t0), u0]), to([t0, y(t0), u1]), to([t1, y(t1), u1]), to([t1, y(t1), u0]), PLAIN, 0, PICTURE.stairs);
-  // hand rail on the wall
-  for (const [a, b, c, d] of sides(p, ring, true)) {
+/** Coping on the walls round a hole. */
+function coping(s: Shape, p: Platform, ring: readonly number[], to: (q: P3) => P3): void {
+  for (const [a, b, c, d] of guarded(p, ring, true)) {
     const n = Math.hypot(c - a, d - b);
     if (n < 0.3) continue;
     const m = to([(a + c) / 2, (topAt(p, a) + topAt(p, c)) / 2 + 1.08, (b + d) / 2]);

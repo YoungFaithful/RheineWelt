@@ -1,6 +1,7 @@
 // The tapes that come with the game: `public/radio/playlist.json`, plus a private
 // tape where there is one (`public/radio/private/`, never in Git, not in a build unless asked for).
 import type { Station, Track } from './playlist';
+import { dataUrl } from '../core/base';
 
 export interface TrackEntry {
   file: string;
@@ -50,7 +51,7 @@ function toStation(base: string, s: StationEntry): Station {
 }
 
 /** All tapes, the player's own (still empty) one last; and the credits of the bundled music. */
-export async function loadLibrary(root = `${import.meta.env.BASE_URL}radio/`): Promise<{ stations: Station[]; credits: TrackEntry[] }> {
+export async function loadLibrary(root = dataUrl('/radio/')): Promise<{ stations: Station[]; credits: TrackEntry[] }> {
   const [bundled, own] = await Promise.all([readList(`${root}playlist.json`), PRIVATE ? readList(`${root}private/playlist.json`) : null]);
   const stations = [
     ...(bundled?.stations ?? []).map((s) => toStation(root, s)),
