@@ -164,7 +164,7 @@ async function boot(): Promise<void> {
   await models.load();
   const world = new World(scene, events, renderer, models);
   models.figures.groundAt = world.standAt;
-  const player = await Player.create({ scene, camera, dom: canvas, events, save, content, groundAt: world.standAt, gripAt: world.gripAt, roadLiftAt: world.roadLiftAt, secure: world.secure, isSolid: world.isSolid, builtAt: (x, z) => !world.stream || world.stream.tileAt(x, z) !== null, firmAt: (x, z) => !['water', 'unknown'].includes(SURFACE_CLASSES[world.surfaceAt(x, z)] ?? 'unknown'), waterShapes: () => world.mapTiles.flatMap((t) => t.water), models });
+  const player = await Player.create({ scene, camera, dom: canvas, events, save, content, groundAt: world.standAt, gripAt: world.gripAt, weatherAt: (x, z) => weather.gripAt(x, z), roadLiftAt: world.roadLiftAt, secure: world.secure, isSolid: world.isSolid, builtAt: (x, z) => !world.stream || world.stream.tileAt(x, z) !== null, firmAt: (x, z) => !['water', 'unknown'].includes(SURFACE_CLASSES[world.surfaceAt(x, z)] ?? 'unknown'), waterShapes: () => world.mapTiles.flatMap((t) => t.water), models });
   weather.attach({ world, player });
   const rotorWind = isOn('rotorWind') ? new RotorWind({ scene, world, player, weather, share: () => (look.quality === 'low' ? 0.5 : 1) }) : null;
   const tyres = isOn('tyreEffects') ? new TyreEffects({ scene, world, player, weather, share: () => (look.quality === 'low' ? 0.5 : 1) }) : null;

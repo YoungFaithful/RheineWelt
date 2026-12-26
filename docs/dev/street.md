@@ -45,7 +45,7 @@ Owned vehicles have fixed ids: `auto-1` for the Kombi one starts with, `own-<kin
 Stars are the stages of `blaulicht`, drawn as stars (`#pursuit.stars`). The part reports two offences to it:
 `blech` for a hard crash and `auffaellig` for far too fast or racing (counts only in front of a patrol).
 
-Weather: the player's car feels it through `Car.gripAt` as before; rivals take `door.weather(x, z).grip`
+Weather: the player's vehicle feels it through `Car.weatherAt` (how strongly: `CAR.weatherGrip`); rivals take `door.weather(x, z).grip`
 every frame, and the list at a race's start says when the road is wet.
 
 ## Known gaps

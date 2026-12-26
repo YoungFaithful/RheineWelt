@@ -118,7 +118,7 @@ export interface Weather {
 
   /** Factor on the dry grip of a ground class: 1 = dry. */
   grip(surface: SurfaceClass): number;
-  /** The same for a spot in the world; dry under roofs and bridges. Multiply `world.gripAt` with it. */
+  /** The same for a spot in the world; dry under roofs and bridges. Comes on top of `world.gripAt`, which stays the ground's own. */
   gripAt(x: number, z: number): number;
   /** How far somebody can see who sees `clear` metres in clear weather. */
   sight(clear: number): number;

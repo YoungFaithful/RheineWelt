@@ -52,6 +52,8 @@ export interface PlayerOptions {
   /** Height one stands on: terrain or raised pavement (`WorldApi.standAt`). */
   groundAt: GroundAt;
   gripAt?: (x: number, z: number) => number;
+  /** What rain and snow leave of it there: 1 = dry. */
+  weatherAt?: (x: number, z: number) => number;
   /** Drawn height of a carriageway above the ground physics uses. */
   roadLiftAt?: (x: number, z: number) => number;
   /** Makes sure that the world is solid round a point (tiles that load by distance). */
@@ -138,6 +140,7 @@ export class Player implements PlayerApi {
   private content: Content;
   private groundAt: GroundAt;
   private gripAt: PlayerOptions['gripAt'];
+  private weatherAt: PlayerOptions['weatherAt'];
   private roadLiftAt: PlayerOptions['roadLiftAt'];
   private secure: PlayerOptions['secure'];
   private builtAt: PlayerOptions['builtAt'];
@@ -238,6 +241,7 @@ export class Player implements PlayerApi {
     this.groundAt = o.groundAt;
     this.isSolid = o.isSolid;
     this.gripAt = o.gripAt;
+    this.weatherAt = o.weatherAt;
     this.roadLiftAt = o.roadLiftAt;
     this.secure = o.secure;
     this.fleet = new Fleet((x, z) => this.roadLiftAt?.(x, z) ?? 0, o.isSolid, (car) => {
@@ -485,6 +489,7 @@ export class Player implements PlayerApi {
   private makeCar(profile: CarProfile, spot: Spot): Car {
     const car = kindOf(profile.id).make({ physics: this.physics, groundAt: this.groundAt, water: () => this.waters(), bounds: () => this.bounds, builtAt: this.builtAt }, spot.x, spot.z, spot.heading);
     if (this.gripAt) car.gripAt = this.gripAt;
+    if (this.weatherAt) car.weatherAt = this.weatherAt;
     if (spot.y !== undefined) {
       car.placeUpright(spot.x, spot.z, spot.heading, spot.y);
       car.safe = { x: spot.x, z: spot.z, heading: spot.heading, y: spot.y };
