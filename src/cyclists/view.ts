@@ -137,7 +137,7 @@ export class CyclistsView {
       // a little more than the picture: shadows, and a rider lying beside his bicycle
       const inside = away < REACH && (away < 9 || offView(dx, dy, dz, away, this.forward) < half + Math.asin(Math.min(1, 3 / away)));
       this.move(s, dt);
-      this.bicycle(s, away, inside && (s.figure?.ready ?? true)); // it waits for its rider
+      this.bicycle(s, away, inside && !s.figure?.waiting); // it waits for its rider, but not for one who never comes: it is solid
       this.person(s, away, inside, dt);
       this.carry(s, inside && away < 60);
     }
