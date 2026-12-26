@@ -303,6 +303,7 @@ export function createCrash(c: { scene: THREE.Scene; camera: THREE.PerspectiveCa
       noise?.update(dt, driven ? rubbing : null);
       const at = player.getPosition();
       pushed?.update(dt, at);
+      dents.update();
       for (const { car, view } of player.cars()) dents.show(view.body, car.damage);
       tell();
       const car = player.car;

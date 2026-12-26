@@ -1,20 +1,33 @@
 // The same six cars in one street by day, at dusk and in rain, and what a picture costs: for before and after a change of the paint.
-//   PORT=5183 node tools/assets/vehicles/carlook.mjs <folder> <name> [switches to leave off, by commas] [look|cost|tram]
+//   PORT=5183 node tools/assets/vehicles/carlook.mjs <folder> <name> [switches to leave off, by commas] [look|cost|tram|crash|drive]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 
 const [out, name, off = '', what = 'look'] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
-const browser = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ channel: 'chromium', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', ...(what === 'drive' ? ['--disable-gpu-vsync', '--disable-frame-rate-limit', '--enable-precise-memory-info', '--js-flags=--expose-gc'] : [])] });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
 page.on('pageerror', (e) => console.log('page error:', e.message));
 page.on('console', (m) => (m.type() === 'error' || m.type() === 'warning') && !/WebSocket|\[vite\]/.test(m.text()) && console.log(m.type(), m.text().slice(0, 1200)));
 await page.routeWebSocket(/.*/, () => {});
-const parts = ['weather', 'streetKit', 'parkedCars', 'traffic', 'crash', 'carShade', 'carReflection', 'carGlass', 'trafficCoat', 'carDirt', 'carRims', 'carInteriors', 'airModels', 'insideViews', 'airCockpits', 'tramLook', 'rails'].filter((s) => !off.split(',').includes(s));
-await page.goto(`http://127.0.0.1:${process.env.PORT || 5183}/?on=${parts.join()}`);
+const parts = ['weather', 'streetKit', 'parkedCars', 'traffic', 'crash', 'carShade', 'carReflection', 'carGlass', 'trafficCoat', 'carDirt', 'carRims', 'carInteriors', 'airModels', 'planeModel', 'insideViews', 'airCockpits', 'tramLook', 'rails'].filter((s) => !off.split(',').includes(s));
+// the same dice for every drive, so that two of them meet the same traffic
+if (what === 'drive') await page.addInitScript(() => { let s = 0x2005; Math.random = () => { s = (Math.imul(s, 1664525) + 1013904223) | 0; return (s >>> 0) / 4294967296; };
+  // what goes to the graphics chip
+  const sent = (window.__sent = { mb: 0, shapes: 0, pictures: 0, programs: 0, reads: 0 });
+  const G = WebGL2RenderingContext.prototype;
+  const tap = (name, f) => { const own = G[name]; G[name] = function (...a) { f(a); return own.apply(this, a); }; };
+  tap('bufferData', ([, d]) => { sent.mb += (d?.byteLength ?? d ?? 0) / 1e6; sent.shapes++; });
+  tap('bufferSubData', ([, , d]) => (sent.mb += (d?.byteLength ?? 0) / 1e6));
+  for (const n of ['texSubImage2D', 'texImage2D', 'texStorage2D', 'compressedTexSubImage2D']) if (G[n]) tap(n, () => sent.pictures++);
+  tap('linkProgram', () => sent.programs++);
+  tap('readPixels', () => sent.reads++);
+  tap('getBufferSubData', () => sent.reads++);
+});
+await page.goto(`http://127.0.0.1:${process.env.PORT || 5183}/?${what === 'crash' ? 'as=player&weather=clear&off=blaulicht,cyclists' : what === 'drive' ? `as=player&weather=clear&on=perf&off=${off}` : `on=${parts.join()}`}`);
 await page.waitForFunction(() => window.__game?.isReady(), null, { timeout: 400_000 });
 const AT = { x: 606, z: -392, heading: Math.PI };
-// CARS=<ids> and VIEWS=front,rear,in,seat,eye and TIMES=day,dusk,rain,night pick others
+// CARS=<ids> and VIEWS=front,rear,wide,in,seat,eye and TIMES=day,dusk,rain,night pick others
 const CARS = process.env.CARS?.split(',') ?? ['estate', 'suv_turbo', 'hatch_2000', 'saloon_80s', 'car_saloon_a', 'car_hatch_b'];
 await page.evaluate((AT) => {
   const g = window.__game;
@@ -48,6 +61,7 @@ const place = (id, view) => page.evaluate(({ id, AT, view }) => {
   const { seat } = g.player.driven().profile;
   const far = { bus: 2.6, helicopter: 1.9 }[id] ?? 1;
   if (view === 'front') g.freeCamera(w(2.9 * far, 1.25 * far ** 0.5, -4.3 * far), w(-0.1, 0.55 * far, -0.1));
+  else if (view === 'wide') g.freeCamera(w(-4.6 * far, 1.7 * far, 5.6 * far), w(0, 0.7 * far, 1));
   else if (view === 'rear') g.freeCamera(w(3.1 * far, 1.35 * far ** 0.5, 4.3 * far), w(-0.1, 0.55 * far, 0.1));
   // beside the driver's window; over the shoulder of whoever sits there
   else if (view === 'in') g.freeCamera(w(-seat.x + 1.35, seat.y + 1.12, seat.z - 0.75), w(seat.x + 0.3, seat.y + 0.55, seat.z - 0.1));
@@ -59,7 +73,181 @@ const place = (id, view) => page.evaluate(({ id, AT, view }) => {
   else if (view === 'seat') g.freeCamera(w(0.02, seat.y + 1.02, seat.z + 0.42), w(seat.x * 0.35, seat.y + 0.52, seat.z - 0.9));
   else g.freeCamera(w(3.6, 0.75, 1.6), w(0, 0.6, 0));
 }, { id, AT, view });
-if (what === 'tram') {
+if (what === 'drive') {
+  // through traffic at a steady speed as players have it, without the limit of the screen's 60 pictures: env SPEED (km/h), SECONDS, VIEW
+  await set('day', 'fair', process.env.QUALITY ?? 'high');
+  await page.evaluate(() => { window.__game.teleport(1226, 300); window.__game.advance(0.2); });
+  await page.waitForFunction(() => window.__game.nearestRoad(1226, 300, { for: 'car', maxDistance: 300 }), null, { timeout: 60_000, polling: 300 });
+  const r = await page.evaluate(async ({ kmh, seconds, view }) => {
+    const g = window.__game;
+    const p = g.player;
+    g.freeCamera(null);
+    const a = g.nearestRoad(1226, 300, { for: 'car', maxDistance: 300 });
+    const way = g.route({ x: a.x, z: a.z }, { x: -150, z: -3900 }, { for: 'car' }).points;
+    g.teleport(a.x + 2, a.z);
+    p.swapCar('estate', { x: a.x, z: a.z, heading: Math.PI });
+    p.enterVehicle(true);
+    p.setView(view);
+    g.holdTime(false);
+    await new Promise((done) => setTimeout(done, 12_000));
+    // what is held, after tidying up; and by whom the shapes are held
+    const held = () => {
+      globalThis.gc?.();
+      const seen = new Map();
+      g.scene.traverse((o) => {
+        if (!o.geometry || seen.has(o.geometry)) return;
+        const bytes = [...Object.values(o.geometry.attributes), o.geometry.index].reduce((sum, a) => sum + (a?.array?.byteLength ?? 0), 0);
+        let top = o;
+        while (top.parent && top.parent !== g.scene) top = top.parent;
+        seen.set(o.geometry, { bytes, of: top.name || top.type });
+      });
+      const by = {};
+      for (const { bytes, of } of seen.values()) by[of] = (by[of] ?? 0) + bytes / 1e6;
+      return { heapMB: Math.round(performance.memory.usedJSHeapSize / 1e6), geometries: g.state().renderer.geometries, shapes: Object.fromEntries(Object.entries(by).filter(([, v]) => v > 4).map(([k, v]) => [k, Math.round(v)])) };
+    };
+    const before = held();
+    const speed = kmh / 3.6;
+    const [frames, calls, triangles, near, slow] = [[], [], [], [], []];
+    let [next, metres, still, stuck, was] = [0, 0, 0, 0, { ...p.car.position() }];
+    await new Promise((done) => {
+      let last = performance.now();
+      g.perf.slowDraws.length = 0;
+      const began = last;
+      let sentWas = { ...window.__sent };
+      const end = last + seconds * 1000;
+      const tick = (now) => {
+        const at = p.car.position();
+        const moved = Math.hypot(at.x - was.x, at.z - was.z);
+        metres += moved;
+        still = moved < (speed * (now - last)) / 4000 ? still + now - last : 0;
+        was = { ...at };
+        frames.push(now - last);
+        const s0 = sentWas;
+        sentWas = { ...window.__sent };
+        if (now - last > 40) slow.push({ s: Math.round((now - began) / 100) / 10, ms: Math.round(now - last), script: Math.round(g.perf.last.ms), sent: Object.entries(sentWas).filter(([k, v]) => v - s0[k] > 0.05).map(([k, v]) => `${k} ${Math.round((v - s0[k]) * 10) / 10}`).join(', '), ...Object.fromEntries(Object.entries(g.perf.last.systems).filter(([, v]) => v > 4).map(([k, v]) => [k, Math.round(v)])) });
+        last = now;
+        if (frames.length % 20 === 0) {
+          const { calls: c, triangles: t } = g.state().renderer;
+          calls.push(c);
+          triangles.push(t);
+          near.push(g.traffic().sim.vehicles.filter((v) => Math.hypot(v.x - at.x, v.z - at.z) < 150).length);
+        }
+        while (next < way.length - 1 && Math.hypot(way[next].x - at.x, way[next].z - at.z) < Math.max(14, speed / 3)) next++;
+        const [dx, dz] = [way[next].x - at.x, way[next].z - at.z];
+        const d = Math.hypot(dx, dz) || 1;
+        if (still > 1500) {
+          [stuck, still, next] = [stuck + 1, 0, Math.min(way.length - 1, next + 2)];
+          g.placeCar(way[next].x, way[next].z, (Math.atan2(dx, -dz) * 180) / Math.PI);
+          if (p.mode === 'foot') p.enterVehicle(true);
+        } else {
+          p.car.body.setLinvel({ x: (dx / d) * speed, y: Math.min(p.car.body.linvel().y, 1), z: (dz / d) * speed }, true);
+          const yaw = Math.atan2(-dx, -dz);
+          p.car.body.setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) }, true);
+        }
+        if (now < end && next < way.length - 1) requestAnimationFrame(tick);
+        else done();
+      };
+      requestAnimationFrame(tick);
+    });
+    const f = frames.slice(20).sort((x, y) => x - y);
+    const at = (l, share) => Math.round([...l].sort((x, y) => x - y)[Math.min(l.length - 1, Math.floor(l.length * share))] * 10) / 10;
+    const mean = (l) => Math.round((l.reduce((x, y) => x + y, 0) / l.length) * 100) / 100;
+    return { car: p.driven().profile.id, view: p.viewNow?.(), metres: Math.round(metres), stuck, frames: f.length, meanMs: mean(f), median: at(f, 0.5), p95: at(f, 0.95), p99: at(f, 0.99), longest: at(f, 1), over33: f.filter((x) => x > 33.4).length, calls: at(calls, 0.5), callsMost: at(calls, 1), triangles: at(triangles, 0.5), cars150m: mean(near), before, after: held(), slow, slowDraws: g.perf.slowDraws.map((d) => `${Math.round(d.ms)} ms ${d.part} | ${d.object} | ${d.material}`) };
+  }, { kmh: Number(process.env.SPEED ?? 100), seconds: Number(process.env.SECONDS ?? 60), view: process.env.VIEW ?? 'chase' });
+  console.log(name, off || 'all on', JSON.stringify(r));
+  writeFileSync(`${out}/drive-${name}.txt`, JSON.stringify({ off, ...r }) + '\n');
+  await page.screenshot({ path: `${out}/drive-${name}.jpg`, type: 'jpeg', quality: 85 });
+} else if (what === 'crash') {
+  // straight at a house wall at 60 and at 100 km/h: the moment, then the driver's place and the outside; env CARS, SPEEDS
+  const go = (f, a) => page.evaluate(f, a);
+  await go(() => { window.__game.holdTime(true); window.__game.teleport(610, -392); window.__game.advance(1); });
+  await set('day', 'fair', 'high');
+  await page.waitForTimeout(8000);
+  const wall = await go(() => {
+    const g = window.__game;
+    const w = g.player.physics.world;
+    const ahead = (x, y, z, h) => {
+      const hit = w.castRay({ origin: { x, y, z }, dir: { x: -Math.sin(h), y: 0, z: -Math.cos(h) } }, 18, true);
+      return hit && (hit.collider.collisionGroups() >>> 16) & 2 ? hit.timeOfImpact ?? hit.toi : null;
+    };
+    const me = g.player.getPosition();
+    let best = null;
+    for (let dx = -120; dx <= 120; dx += 8) for (let dz = -120; dz <= 120; dz += 8) {
+      const [x, z] = [me.x + dx, me.z + dz];
+      const y = g.world.standAt(x, z);
+      if (y === null) continue;
+      // outside: houses are solid from within as well, but not drawn; and not under a roof
+      if (w.castRay({ origin: { x, y: y + 1, z }, dir: { x: 0, y: 1, z: 0 } }, 60, true) || w.castRay({ origin: { x, y: y + 60, z }, dir: { x: 0, y: -1, z: 0 } }, 57, true)) continue;
+      const road = g.nearestRoad(x, z, { for: 'car', maxDistance: 25 });
+      if (!road) continue;
+      for (let k = 0; k < 24; k++) {
+        const h = (k / 24) * 2 * Math.PI;
+        const [a, b, c] = [-0.9, 0, 0.9].map((o) => ahead(x + o * Math.cos(h), y + 0.7, z - o * Math.sin(h), h));
+        if (!a || !b || !c || Math.min(a, b, c) < 7 || b > 14 || Math.abs(a - c) > 0.12) continue;
+        // a house, not a shelter or a fence: it stands as far off four and seven metres up
+        if (![4, 7].every((up) => { const d = ahead(x, y + up, z, h); return d && Math.abs(d - b) < 0.6; })) continue;
+        const y2 = g.world.standAt(x - Math.sin(h) * (b - 1), z - Math.cos(h) * (b - 1));
+        if (y2 === null || Math.abs(y2 - y) > 0.25) continue;
+        if (!best || Math.abs(a - c) < best.off) best = { x, z, heading: h, far: b, off: Math.abs(a - c) };
+      }
+    }
+    return best;
+  });
+  console.log('wall', JSON.stringify(wall));
+  if (wall) {
+    await go((v) => { const g = window.__game; g.teleport(v.x, v.z); g.advance(0.5); const s = Math.sin(v.heading), c = Math.cos(v.heading); g.freeCamera([v.x + 9 * c + 4 * s, g.world.standAt(v.x, v.z) + 4, v.z - 9 * s + 4 * c], [v.x - 6 * s, g.world.standAt(v.x, v.z) + 1, v.z - 6 * c]); }, wall);
+    await page.waitForTimeout(4000);
+    await page.screenshot({ path: `${out}/place.jpg`, type: 'jpeg', quality: 85 });
+  }
+  if (!wall) throw new Error('no wall');
+  const shoot = async (file) => { await page.waitForTimeout(1200); await page.screenshot({ path: `${out}/${file}.jpg`, type: 'jpeg', quality: 90 }); };
+  const eye = async (file) => { await go(() => { const g = window.__game; g.freeCamera(null); g.player.setView('seat'); g.advance(0.3); }); await shoot(file); };
+  const outside = async (file) => {
+    for (const [side, right, up, front] of [['left', -2.6, 1.3, 4.6], ['right', 2.6, 1.3, 4.6], ['window', -1.9, 1.15, 0.5]]) {
+      await go(({ right, up, front }) => {
+        const g = window.__game;
+        const [p, h] = [g.player.car.position(), g.player.getHeading()];
+        const [s, c] = [Math.sin(h), Math.cos(h)];
+        g.freeCamera([p.x + right * c - front * s, p.y - 0.5 + up, p.z - right * s - front * c], [p.x - (front > 1 ? 0.8 : -0.1) * s, p.y + (front > 1 ? 0.1 : 0.35), p.z - (front > 1 ? 0.8 : -0.1) * c]);
+        g.advance(0.02);
+      }, { right, up, front });
+      await shoot(`${file}-${side}`);
+    }
+  };
+  for (const id of CARS) {
+    await go(({ id, wall }) => { const g = window.__game; g.freeCamera(null); g.teleport(wall.x + 3, wall.z); g.player.swapCar(id, wall); g.player.enterCar(g.player.cars()[0].id); g.advance(0.5); }, { id, wall });
+    await page.waitForTimeout(3000);
+    for (const kmh of (process.env.SPEEDS ?? '60,100').split(',').map(Number)) {
+      const start = () => go((wall) => { const g = window.__game; g.freeCamera(null); g.player.placeCar(wall.x, wall.z, wall.heading); g.advance(0.6); g.player.mendVehicle(null); g.advance(0.2); }, wall);
+      await start();
+      if (kmh === Number((process.env.SPEEDS ?? '60,100').split(',')[0])) {
+        await eye(`${id}-0-eye`);
+        await go(() => { const g = window.__game; g.player.setView('chase'); g.advance(0.3); });
+        await outside(`${id}-0`);
+      }
+      const said = await go((kmh) => {
+        const g = window.__game;
+        const h = g.player.getHeading();
+        g.player.car.body.setLinvel({ x: (-Math.sin(h) * kmh) / 3.6, y: 0, z: (-Math.cos(h) * kmh) / 3.6 }, true);
+        const was = JSON.stringify(g.crash().last);
+        for (let i = 0; i < 120 && JSON.stringify(g.crash().last) === was; i++) g.advance(1 / 60);
+        g.advance(0.12);
+        const c = g.crash();
+        const v = g.player.car.body.linvel();
+        return { mode: g.player.mode, left: Math.round(Math.hypot(v.x, v.z) * 3.6), last: c.last, damage: { ...c.damage, marks: c.damage?.marks?.length } };
+      }, kmh);
+      console.log(id, kmh, JSON.stringify(said));
+      await go(() => { const g = window.__game; g.advance(1.5); });
+      await eye(`${id}-${kmh}-eye`);
+      // back on the free ground with the damage, for the outside
+      await go((wall) => { const g = window.__game; g.player.placeCar(wall.x, wall.z, wall.heading); g.advance(0.6); }, wall);
+      await eye(`${id}-${kmh}-eye-free`);
+      await go(() => { const g = window.__game; g.player.setView('chase'); g.advance(0.3); }); // from the seat only his arms are drawn
+      await outside(`${id}-${kmh}`);
+      console.log(id, kmh, 'afterwards', await go(() => window.__game.player.mode));
+    }
+  }
+} else if (what === 'tram') {
   // the first trams that come by near the start of the line, by day and at dusk
   // env STOCK=low,new,old: one picture set for each kind of tram
   const ends = [[900, -860], [290, -1010], [20, -1100]];
@@ -68,10 +256,25 @@ if (what === 'tram') {
       const g = window.__game;
       g.freeCamera(null);
       g.teleport(x, z);
-      for (let k = 0; k < 150; k++) {
+      for (let k = 0; k < 60; k++) {
         g.advance(3);
+        // one far away: go and look there
+        const far = k % 10 === 0 && g.traffic().trains().find((t) => t.parts[0].id.startsWith(`${stock}_`));
+        if (far) { [x, z] = [far.parts[0].x, far.parts[0].z]; g.teleport(x, z); g.advance(1); }
         const near = g.traffic().trains().flatMap((t) => t.parts.filter((p) => p.shown && p.id.startsWith(`${stock}_`))).filter((p) => Math.hypot(p.x - x, p.z - z) < 350);
-        if (near.length) return { id: near[0].id, x: near[0].x, z: near[0].z };
+        if (!near.length) continue;
+        // only where nothing stands between the camera and him
+        const p = near[0];
+        const [s, c] = [Math.sin(p.heading), Math.cos(p.heading)];
+        const clear = (side, ahead) => {
+          const [ex, ez] = [p.x + c * side - s * ahead, p.z - s * side - c * ahead];
+          const d = Math.hypot(p.x - ex, p.z - ez);
+          const o = { x: ex, y: p.y + 2.2, z: ez };
+          const hit = g.player.physics.world.castRay({ origin: o, dir: { x: (p.x - ex) / d, y: -0.03, z: (p.z - ez) / d } }, d, true);
+          return !hit || (hit.timeOfImpact ?? hit.toi) > d - 2;
+        };
+        if (k < 50 && !(clear(7, 9) && clear(9, -6) && clear(9, 0) && clear(9, 4))) continue;
+        return { id: p.id, x: p.x, z: p.z };
       }
       return null;
     }, [x, z, stock]);
@@ -110,11 +313,13 @@ if (what === 'tram') {
       } catch (e) { console.log('no picture of', id, String(e).slice(0, 200)); }
     }
   }
-  // traffic and parked cars in the street
-  await set('day', 'fair', 'high');
-  await page.evaluate((AT) => { const g = window.__game; g.freeCamera(null); g.teleport(AT.x, AT.z, 180); g.advance(14); const y = g.world.standAt(AT.x, AT.z) ?? 0; g.freeCamera([AT.x, y + 2.2, AT.z - 4], [AT.x, y + 0.6, AT.z + 16]); }, AT);
-  await page.waitForTimeout(3500);
-  await page.screenshot({ path: `${out}/street-day-${name}.jpg`, type: 'jpeg', quality: 90 });
+  // traffic and parked cars in the street; the last car of the list still stands there, and a bus would hold the camera
+  if ((process.env.VIEWS ?? 'front').includes('front')) {
+    await set('day', 'fair', 'high');
+    await page.evaluate((AT) => { const g = window.__game; g.freeCamera(null); g.teleport(AT.x, AT.z, 180); g.advance(14); const y = g.world.standAt(AT.x, AT.z) ?? 0; g.freeCamera([AT.x, y + 2.2, AT.z - 4], [AT.x, y + 0.6, AT.z + 16]); }, AT);
+    await page.waitForTimeout(3500);
+    await page.screenshot({ path: `${out}/street-day-${name}.jpg`, type: 'jpeg', quality: 90 });
+  }
 } else {
   const lines = [];
   for (const quality of ['low', 'high']) {

@@ -5,18 +5,18 @@ import { MAT, Sketch, type V3 } from '../../sketch';
 import { curve, even, type P2 } from '../../shell';
 import { DARK, GRILLE, at, deg, onSkin, skin } from './hull';
 
-const GREEN = new CarLens({ color: 0x0f8a3c, roughness: 0.06, emissive: 0x18ff60, emissiveIntensity: 0.12 });
+export const GREEN = new CarLens({ color: 0x0f8a3c, roughness: 0.06, emissive: 0x18ff60, emissiveIntensity: 0.12 });
 
 /** Half of a wing's section: share of the chord, share of the thickness. */
 const FOIL: readonly P2[] = [[0, 0], [0.025, 0.45], [0.1, 0.8], [0.3, 1], [0.65, 0.68], [1, 0.07]];
-interface Rib {
+export interface Rib {
   /** Front edge. */
   at: V3;
   chord: number;
   thick: number;
 }
 /** Skin over rings of equal length, closed at both ends; turned right way out by itself. */
-function tubeOf(s: Sketch, mat: THREE.Material, rings: readonly THREE.Vector3[][]): void {
+export function tubeOf(s: Sketch, mat: THREE.Material, rings: readonly THREE.Vector3[][]): void {
   const n = rings[0]!.length;
   const index: number[] = [];
   for (let k = 0; k + 1 < rings.length; k++) for (let i = 0; i < n; i++) {
@@ -42,7 +42,7 @@ function tubeOf(s: Sketch, mat: THREE.Material, rings: readonly THREE.Vector3[][
   }
 }
 /** A wing through ribs whose chord runs along z; `thick` = the axis across it. */
-function wing(s: Sketch, mat: THREE.Material, ribs: readonly Rib[], thick: 'x' | 'y'): void {
+export function wing(s: Sketch, mat: THREE.Material, ribs: readonly Rib[], thick: 'x' | 'y'): void {
   tubeOf(s, mat, ribs.map((r) => [...FOIL.map((p) => [...p, 1] as const), ...FOIL.slice(1).reverse().map((p) => [...p, -1] as const)].map(([c, t, side]) => {
     const p = new THREE.Vector3(r.at[0], r.at[1], r.at[2] + c * r.chord);
     p[thick] += (side * t * r.thick) / 2;

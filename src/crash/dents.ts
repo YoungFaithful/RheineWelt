@@ -32,10 +32,12 @@ interface Push {
 /** Where a point of the body goes; pure, front is −z. */
 export function pushOf(x: number, y: number, z: number, box: Size, d: Damage, out: Push = { dx: 0, dy: 0, dz: 0, scratch: 0 }): Push {
   out.dx = out.dy = out.dz = out.scratch = 0;
+  // no throw-away lists here: this runs for every point of a car
   const { min, max } = box;
-  const [length, height, width] = [max.z - min.z, max.y - min.y || 1, max.x - min.x];
+  const length = max.z - min.z;
+  const width = max.x - min.x;
   const size = Math.min(1.3, length / LENGTH);
-  const up = (y - min.y) / height;
+  const up = (y - min.y) / (max.y - min.y || 1);
   for (const zone of ZONES) {
     const end = zone === 'front' || zone === 'rear';
     const bent = d.bent?.[zone];
@@ -197,9 +199,15 @@ interface Part {
   original: THREE.BufferGeometry;
   /** From the mesh into the frame of the body. */
   into: THREE.Matrix4;
+  /** Its bent shape, filled again with every blow: a new one each time would send all of it to the graphics chip anew, which holds up the picture. */
+  bent: THREE.BufferGeometry | null;
+  /** Where it is in the frame of the body. */
+  room: THREE.Box3;
   /** Its points in the frame of the body, worked out with the first blow. */
   points: Float32Array | null;
   name: string;
+  /** Behind the paint and the glass: it follows in the next pictures. */
+  inner: boolean;
 }
 interface Entry {
   parts: Part[];
@@ -213,6 +221,8 @@ interface Entry {
 
 export class Dents {
   private known = new WeakMap<THREE.Object3D, Entry>();
+  /** Insides that have yet to follow the latest blow. */
+  private later = new Map<Entry, { parts: Part[]; bend: (p: Part) => void }>();
 
   /** Shows this damage on a vehicle; cheap when nothing changed. `body` = everything that can be dented. */
   show(body: THREE.Object3D, damage: Damage | null): void {
@@ -223,6 +233,7 @@ export class Dents {
     // the model file came after the damage: its shapes are new
     if (e && e.first !== body.children[0]) {
       e.extra.removeFromParent();
+      this.later.delete(e);
       this.known.delete(body);
       e = undefined;
     }
@@ -233,6 +244,23 @@ export class Dents {
     e.damage = damage;
     this.reset(e);
     if (damage) this.apply(e, damage);
+    else for (const p of e.parts) {
+      p.bent?.dispose();
+      p.bent = null;
+    }
+  }
+
+  /** Once a picture: seats and dashboard follow a blow part by part, so that it does not hold up the picture in which it is seen. */
+  update(): void {
+    for (const [e, { parts, bend }] of this.later) {
+      const p = parts.pop();
+      if (p) {
+        this.whole(p);
+        bend(p);
+      }
+      if (!parts.length) this.later.delete(e);
+      if (p) return;
+    }
   }
 
   private read(body: THREE.Object3D): Entry {
@@ -240,18 +268,20 @@ export class Dents {
     const home = body.matrixWorld.clone().invert();
     const parts: Part[] = [];
     const box = new THREE.Box3();
-    const visit = (o: THREE.Object3D): void => {
+    const visit = (o: THREE.Object3D, within: boolean): void => {
       if (/^wheel_/.test(o.name) || /shadow/.test(o.name) || o.userData['cockpit']) return; // the driver's place (src/player/inside) stays whole
+      const inner = within || /^(cabin|steering_)/.test(o.name);
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh && !(o as THREE.InstancedMesh).isInstancedMesh && !Array.isArray(mesh.material) && mesh.material.name !== 'contact_shadow') {
         const into = home.clone().multiply(mesh.matrixWorld);
-        parts.push({ mesh, original: mesh.geometry, into, points: null, name: `${mesh.material.name} ${lampSide(mesh.material) === 'front' ? 'head' : ''}` });
         mesh.geometry.computeBoundingBox();
-        box.union(mesh.geometry.boundingBox!.clone().applyMatrix4(into));
+        const room = mesh.geometry.boundingBox!.clone().applyMatrix4(into);
+        parts.push({ mesh, original: mesh.geometry, bent: null, into, room, inner, points: null, name: `${mesh.material.name} ${lampSide(mesh.material) === 'front' ? 'head' : ''}` });
+        box.union(room);
       }
-      o.children.forEach(visit);
+      for (const c of o.children) visit(c, inner);
     };
-    visit(body);
+    visit(body, false);
     const extra = new THREE.Group();
     extra.name = 'cracks';
     const first = body.children[0];
@@ -260,14 +290,18 @@ export class Dents {
   }
 
   private reset(e: Entry): void {
-    for (const p of e.parts) {
-      if (p.mesh.geometry !== p.original) p.mesh.geometry.dispose();
-      p.mesh.geometry = p.original;
-    }
+    this.later.delete(e);
+    // insides stay bent till their turn comes, or they would show through the dents
+    for (const p of e.parts) if (!p.inner || !e.damage) this.whole(p);
     for (const c of [...e.extra.children]) {
       (c as THREE.LineSegments).geometry.dispose();
       c.removeFromParent();
     }
+  }
+
+  private whole(p: Part): void {
+    if (p.mesh.geometry !== p.original && p.mesh.geometry !== p.bent) p.mesh.geometry.dispose();
+    p.mesh.geometry = p.original;
   }
 
   private apply(e: Entry, d: Damage): void {
@@ -276,24 +310,44 @@ export class Dents {
     const length = (e.box.min.z + e.box.max.z) / 2;
     const push: Push = { dx: 0, dy: 0, dz: 0, scratch: 0 };
     const [v, back] = [new THREE.Vector3(), new THREE.Matrix4()];
-    for (const p of d.marks ? e.parts : []) p.points ??= pointsOf(p);
-    const marks = d.marks?.map((m) => ({ m, skin: skinOf(m, e.box, e.parts.filter((p) => !/^glass|contact/.test(p.name)).map((p) => p.points!)) })) ?? [];
+    const skins = d.marks ? e.parts.filter((p) => !p.inner && !/^glass|contact/.test(p.name)).map((p) => (p.points ??= pointsOf(p))) : [];
+    const marks = d.marks?.map((m) => ({ m, skin: skinOf(m, e.box, skins) })) ?? [];
     const hangs = isOn('looseBumper');
+    const hit = reaches(e.box, d, marks);
     const broken = isOn('crashGlass') ? (d.marks ?? []).filter(paneOf) : [];
-    for (const p of e.parts) {
-      const gone = broken.length && /^glass/.test(p.name) ? this.broken(p, broken, e.box) : null;
+    const bend = (p: Part): void => {
+      const lamp = / head$/.test(p.name) && e.box.max.x - e.box.min.x > 1.2; // a motorbike has only one
+      const pane = broken.length > 0 && /^glass/.test(p.name);
+      if (!pane && !(lamp && out) && !hit(p.room.min.x, p.room.max.x, p.room.min.z, p.room.max.z)) return;
+      if (d.marks) p.points ??= pointsOf(p);
+      const gone = pane ? this.broken(p, broken, e.box) : null;
       const from = p.original.getAttribute('position');
       const colour = p.original.getAttribute('color');
-      const lamp = / head$/.test(p.name) && e.box.max.x - e.box.min.x > 1.2; // a motorbike has only one
       back.copy(p.into).invert();
-      const position = new Float32Array(from.count * 3);
-      const colours = colour && /paint|plastic/.test(p.name) ? new Float32Array(from.count * colour.itemSize) : null;
+      // a shape with a window missing has its own list of triangles
+      const again = gone ? null : p.bent;
+      const position = (again?.getAttribute('position').array as Float32Array | undefined) ?? new Float32Array(from.count * 3);
+      const colours = colour && /paint|plastic/.test(p.name) ? ((again?.getAttribute('color').array as Float32Array | undefined) ?? new Float32Array(from.count * colour.itemSize)) : null;
       const moved = new Uint8Array(from.count);
       const stiff = marks.length && /^plate/.test(p.name) ? endsOf(p.points!, length) : null;
       let any = false;
       for (let i = 0; i < from.count; i++) {
+        if (p.points && !stiff && !(lamp && out)) {
+          const px = p.points[i * 3]!;
+          const pz = p.points[i * 3 + 2]!;
+          if (!hit(px, px, pz, pz)) {
+            position[i * 3] = from.getX(i);
+            position[i * 3 + 1] = from.getY(i);
+            position[i * 3 + 2] = from.getZ(i);
+            if (colours) for (let c = 0; c < colour!.itemSize; c++) colours[i * colour!.itemSize + c] = colour!.getComponent(i, c);
+            continue;
+          }
+        }
         v.fromBufferAttribute(from, i).applyMatrix4(p.into);
-        const [x, y, z] = stiff ? stiff[v.z < length ? 0 : 1] : [v.x, v.y, v.z];
+        const whole = stiff ? stiff[v.z < length ? 0 : 1] : null;
+        const x = whole ? whole[0] : v.x;
+        const y = whole ? whole[1] : v.y;
+        const z = whole ? whole[2] : v.z;
         pushOf(x, y, z, e.box, d, push);
         if (marks.length) {
           for (const { m, skin } of marks) pressAt(x, y, z, e.box, m, skin, push);
@@ -312,15 +366,20 @@ export class Dents {
         v.applyMatrix4(back).toArray(position, i * 3);
         if (colours) for (let c = 0; c < colour!.itemSize; c++) colours[i * colour!.itemSize + c] = colour!.getComponent(i, c) * (c < 3 ? 1 - 0.7 * push.scratch : 1);
       }
-      if (!any && !gone) continue;
-      const g = new THREE.BufferGeometry();
-      for (const [name, a] of Object.entries(p.original.attributes)) g.setAttribute(name, a);
-      g.setIndex(gone ?? p.original.index);
-      g.setAttribute('position', new THREE.BufferAttribute(position, 3));
-      if (colours) g.setAttribute('color', new THREE.BufferAttribute(colours, colour!.itemSize));
+      if (!any && !gone) return;
       const normal = p.original.getAttribute('normal');
+      const g = again ?? new THREE.BufferGeometry();
+      if (again) {
+        g.getAttribute('position').needsUpdate = true;
+        if (colours) g.getAttribute('color').needsUpdate = true;
+      } else {
+        for (const [name, a] of Object.entries(p.original.attributes)) if (name !== 'normal') g.setAttribute(name, a);
+        g.setIndex(gone ?? p.original.index);
+        g.setAttribute('position', new THREE.BufferAttribute(position, 3));
+        if (colours) g.setAttribute('color', new THREE.BufferAttribute(colours, colour!.itemSize));
+        if (!gone) p.bent = g;
+      }
       if (normal) {
-        g.deleteAttribute('normal');
         g.computeVertexNormals();
         const made = g.getAttribute('normal');
         for (let i = 0; i < from.count; i++) if (!moved[i]) made.setXYZ(i, normal.getX(i), normal.getY(i), normal.getZ(i));
@@ -328,7 +387,10 @@ export class Dents {
       g.computeBoundingSphere();
       g.computeBoundingBox();
       p.mesh.geometry = g;
-    }
+    };
+    for (const p of e.parts) if (!p.inner) bend(p);
+    const inside = e.parts.filter((p) => p.inner);
+    if (inside.length) this.later.set(e, { parts: inside, bend });
     const screen = isOn('crashGlass') && !!d.marks?.some((m) => m.nz > 0.6 && m.deep >= BREAKS.screen);
     if (screen) this.crack(e, 'front');
     else if (stageOf(d) >= 3) this.crack(e, ZONES.reduce((a, b) => (d[b] > d[a] ? b : a)));
@@ -363,6 +425,25 @@ export class Dents {
     mesh.userData.shadow = 'none';
     e.extra.add(mesh);
   }
+}
+
+/**
+ * Whether anything of this damage can reach into a piece of the body (or to a point, given twice): most of what is inside a
+ * car stays as it is, and need not be worked out.
+ */
+type Reaches = (x0: number, x1: number, z0: number, z1: number) => boolean;
+function reaches(box: Size, d: Damage, marks: readonly { m: Mark; skin: number }[]): Reaches {
+  const [length, width] = [box.max.z - box.min.z, box.max.x - box.min.x];
+  // at both ends at least as far as a bumper that hangs (`pushOf`, `hangOf`)
+  const far = (zone: Zone, share: number, size: number): number => (d.bent?.[zone] ?? d[zone] ? 0.24 : share) * size;
+  const [front, rear] = [box.min.z + far('front', 0.11, length), box.max.z - far('rear', 0.11, length)];
+  const [left, right] = [box.min.x + far('left', 0, width), box.max.x - far('right', 0, width)];
+  const ways = marks.map(({ m, skin }) => ({ nx: m.nx, nz: m.nz, to: skin + reachOf(m, box) }));
+  return (x0, x1, z0, z1) => {
+    if (z0 < front || z1 > rear || x0 < left || x1 > right) return true;
+    for (const w of ways) if ((w.nx > 0 ? x0 : x1) * w.nx + (w.nz > 0 ? z0 : z1) * w.nz < w.to) return true;
+    return false;
+  };
 }
 
 /** A number plate moves as one piece: the middle of the points before and behind `half` (z). */

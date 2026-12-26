@@ -169,6 +169,8 @@ const DEFAULTS = {
   carReflection: false,
   /** The helicopter with a real hull, rotor head and cockpit (src/vehicles/models/heli/); off = the plain one. */
   airModels: PLAYER,
+  /** The small plane with a rounded hull, a wing with a real section, doors and a furnished cabin (src/vehicles/models/aeroplane/). */
+  planeModel: PLAYER,
   /** Dashboards, seats, door cards and lining (src/vehicles/cabin.ts), also in the cars and vans from files when they are driven (src/vehicles/file-cabins.ts); fittings in the bus. */
   carInteriors: PLAYER,
   /** Wheels with a tread, a deep rim and a vented brake disc (src/vehicles/rims.ts). */

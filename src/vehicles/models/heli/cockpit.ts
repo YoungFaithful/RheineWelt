@@ -9,7 +9,7 @@ import { roomLight } from '../../room-light';
 
 const stuff = (color: number, roughness: number): THREE.MeshStandardMaterial => roomLight(new THREE.MeshStandardMaterial({ color, roughness, side: THREE.DoubleSide }));
 /** Colours of the cabin, light enough to be read under its roof. */
-const ROOM = { black: stuff(0x3a3c40, 0.7), dark: stuff(0x1c1d1f, 0.95), trim: stuff(0x8b8d8f, 0.9), seat: stuff(0x55514a, 0.85) } as const;
+export const ROOM = { black: stuff(0x3a3c40, 0.7), dark: stuff(0x1c1d1f, 0.95), trim: stuff(0x8b8d8f, 0.9), seat: stuff(0x55514a, 0.85) } as const;
 
 const FLOOR = 0.47;
 /** Behind the pedals the floor ends: below them is glass. */
@@ -89,7 +89,7 @@ function strap(s: Sketch, points: readonly V3[]): void {
   }
 }
 
-function seat(s: Sketch, x: number): void {
+export function seat(s: Sketch, x: number): void {
   const tilt = 0.14;
   /** On the front of the back rest: across, up along it, forwards from its middle. */
   const back = (u: number, v: number, w: number): V3 => [x + u, 1.1 + v * Math.cos(tilt) + w * Math.sin(tilt), -0.45 + v * Math.sin(tilt) - w * Math.cos(tilt)];
