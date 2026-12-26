@@ -137,7 +137,7 @@ export const GARDEN_COLOUR = /* glsl */ `
               // lawn, a little different from garden to garden
               vec3 gc = K_COLOUR[ 4 ] * ( tone < 0.5 ? vec3( 0.86, 0.94, 0.9 ) : tone < 1.5 ? vec3( 1.0 ) : vec3( 1.2, 1.08, 1.0 ) ) * ( 1.0 + ( d3.r - 0.5 ) * 0.3 );
               float s4 = K_SCALE[ 4 ];
-              gc *= mix( vec3( 1.0 ), textureGrad( uKitC, vec3( vGroundXZ * s4, K_LAYER[ 4 ] ), gdx * s4, gdz * s4 ).rgb / uKitMean[ int( K_LAYER[ 4 ] + 0.5 ) ], 0.8 * nearK );
+              gc *= mix( vec3( 1.0 ), lawnTap( vGroundXZ * s4, gdx * s4, gdz * s4 ), 0.8 * nearK );
               float gr = 0.97, gh = 0.2;
               vec2 gn = ( d1.gb - 0.5 ) * 0.8 * fineK;
 

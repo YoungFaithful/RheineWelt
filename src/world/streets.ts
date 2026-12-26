@@ -13,7 +13,9 @@ import * as THREE from 'three';
 import { settleStreets, type BridgeEdit } from './bridges';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { dataUrl } from '../core/base';
+import { isOn } from '../core/switches';
 import type { WaterShape } from '../core/types';
+import { varietyPars } from './ground-variety';
 import { LAYER_DETAIL } from './look';
 import { pushTo } from './lines';
 import { geometryOf, still } from './meshes';
@@ -144,6 +146,9 @@ function makeMaterial(part: StreetPart, photo: THREE.Texture, rect: THREE.Vector
     return i;
   });
   const n = L.length;
+  const varies = isOn('groundVariety');
+  /** What tone a kind takes: 1 = green, 2 = loose, 0 = laid. */
+  const sort = KINDS.map((k) => (/_grass/.test(k) ? 1 : /_(gravel|earth)|ballast/.test(k) ? 2 : 0));
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
       uPhoto: { value: photo }, uRect: { value: rect }, uKitC: { value: kit.colour }, uKitN: { value: kit.normal },
@@ -172,6 +177,7 @@ function makeMaterial(part: StreetPart, photo: THREE.Texture, rect: THREE.Vector
       const vec4 S_MORE[ ${n} ] = vec4[ ${n} ]( ${L.map((l) => `vec4( ${f1([l.shine, l.joint ?? 0, l.metal ?? 0, l.blur])} )`).join(', ')} );
       float sLum( vec3 c ) { return dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); }
       ${NOISE}
+      ${varies && part !== 'mark' ? `${varietyPars(kit.layers)}\n      const float S_SORT[ ${n} ] = float[ ${n} ]( ${f1(sort)} );` : ''}
       ${DELIGHT_FN}`;
     const surface = /* glsl */ `
       float far = smoothstep( uRange * ${FADE_FROM.toFixed(2)}, uRange, length( vViewPosition ) );
@@ -185,12 +191,15 @@ function makeMaterial(part: StreetPart, photo: THREE.Texture, rect: THREE.Vector
       vec3 c = nominal * clamp( lp / ln, tint.x, tint.y );
       c = mix( c, low * ( sLum( c ) / lp ), tint.z );
       vec3 sBump = vec3( 0.0 );
+      ${varies ? `vec3 vary = vSlow( vXZ );
+      if ( S_SORT[ vKind ] == 1.0 ) c = vGreen( c, vary, vec3( 0.12, 0.0, 0.0 ) );
+      else if ( S_LAYER[ vKind ] > -0.5 ) c = vPlain( c, vary, vec3( 0.0 ), S_SORT[ vKind ] * 0.5 );` : ''}
       if ( S_LAYER[ vKind ] > -0.5 ) {
         vec3 uvw = vec3( vUvM * S_SCALE[ vKind ], S_LAYER[ vKind ] );
-        vec3 t = texture( uKitC, uvw ).rgb / uKitMean[ int( S_LAYER[ vKind ] + 0.5 ) ];
+        ${varies ? 'vec3 t, nn; vTap( uvw.xy, dFdx( uvw.xy ), dFdy( uvw.xy ), S_LAYER[ vKind ], t, nn );' : 'vec3 t = texture( uKitC, uvw ).rgb / uKitMean[ int( S_LAYER[ vKind ] + 0.5 ) ];'}
         c *= mix( vec3( 1.0 ), mix( vec3( sLum( t ) ), t, 0.4 ), 0.85 );
-        vec3 nn = texture( uKitN, uvw ).rgb;
-        sBump = vec3( ( nn.xy * 2.0 - 1.0 ) * vec2( 1.0, -1.0 ) * tint.w, nn.z );
+        ${varies ? 'sBump = vec3( nn.xy * tint.w, nn.z );' : `vec3 nn = texture( uKitN, uvw ).rgb;
+        sBump = vec3( ( nn.xy * 2.0 - 1.0 ) * vec2( 1.0, -1.0 ) * tint.w, nn.z );`}
       }
       // slow changes of tone against tiling, dirt towards the gutter
       c *= 0.86 + 0.28 * ( sn( vXZ * 0.33 ) * 0.6 + sn( vXZ * 1.7 ) * 0.4 );
