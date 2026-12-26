@@ -52,20 +52,6 @@ export interface Shell {
   say(text: string): void;
 }
 
-const NS = 'http://www.w3.org/2000/svg';
-/** A stroke as drawn with a biro in an exercise book. */
-export function scribble(kind: 'line' | 'tick'): SVGSVGElement {
-  const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', kind === 'line' ? '0 0 300 18' : '0 0 30 26');
-  if (kind === 'line') svg.setAttribute('preserveAspectRatio', 'none');
-  svg.setAttribute('class', `pm-${kind}`);
-  const path = document.createElementNS(NS, 'path');
-  path.setAttribute('d', kind === 'line' ? 'M3 9 C52 4 118 7 171 5 S262 3 297 6 C240 8 150 9 88 14 C130 11 188 12 232 13' : 'M3 14 C6 16 9 20 11 24 C14 15 20 7 28 2');
-  path.setAttribute('pathLength', '1');
-  svg.append(path);
-  return svg;
-}
-
 /** Sub-pages with a row of tabs: left and right change them at once. */
 export function tabbed(tabs: { id: string; label: string; el: HTMLElement; open?(): void }[]): Page {
   const buttons = tabs.map((t) => h('button', { id: t.id, class: 'pm-tab' }, h('span', {}, t.label)));
@@ -108,11 +94,11 @@ function slideIn(el: HTMLElement): void {
 }
 
 export function createShell(id: 'start' | 'pause', head: HTMLElement[], entries: Entry[], prompts: Prompts, leave: string | null): Shell {
-  const buttons = entries.map((e) => h('button', { id: e.id, class: 'pm-entry' }, h('span', {}, e.label), scribble('tick')));
+  const buttons = entries.map((e) => h('button', { id: e.id, class: 'pm-entry' }, h('span', {}, e.label)));
   const bar = h('div', { class: 'pm-bar' });
   const nav = h('div', { class: 'pm-nav' }, bar, ...buttons);
   const title = h('span');
-  const heading = h('h2', { class: 'pm-title' }, title, scribble('line'));
+  const heading = h('h2', { class: 'pm-title' }, title);
   // all pages are in the document all the time, one of them is seen
   const pages = [...new Set(entries.map((e) => e.page.el))];
   const host = h('div', { class: 'pm-host' }, ...pages);

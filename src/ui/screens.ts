@@ -41,6 +41,7 @@ const CREDITS = [
   'Karte, Wege, Bäume, Ortsnamen: © OpenStreetMap contributors, Open Database License (ODbL) 1.0 (https://www.openstreetmap.org/copyright)',
   'Figuren und Bewegungen: Microsoft Rocketbox Avatar Library, Copyright (c) 2020 Microsoft (MIT); Mesh2Motion (CC0)',
   'Boden-, Wand- und Dachmaterialien: Poly Haven, ambientCG (CC0)',
+  'Schrift: Barlow Semi Condensed, Copyright 2017 The Barlow Project Authors (SIL Open Font License 1.1)',
   'three.js (MIT), N8AO (CC0)',
   'Rapier (Apache-2.0)',
 ];

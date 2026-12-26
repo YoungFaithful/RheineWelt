@@ -78,6 +78,7 @@ export function createCamper(c: { events: Events; player: PlayerApi; world: Worl
       if (c.busy()) return null;
       const car = mine();
       if (!car) return null;
+      if (player.tooFastToLeave?.()) return null; // the ordinary answer of the key
       const words = player.vehicleWords?.();
       const tent = `${prompt('decline')} – Dachzelt ${car.open ? 'zuklappen' : 'aufklappen'}`;
       if (player.mode === 'foot') return player.vehicleInReach() ? { hint: `${e} – ${words?.enter ?? 'einsteigen'} · ${tent}`, run: () => void player.enterVehicle() } : null;

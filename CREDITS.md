@@ -80,7 +80,6 @@ here **before** the asset or library is used.
 | — lettering on street-name signs: Barlow Semi Condensed SemiBold (`barlow-semi-condensed-600.woff2`) | Copyright 2017 The Barlow Project Authors | SIL Open Font License 1.1, ships as `public/models/street/OFL-Barlow.txt` |
 | Gardens (`src/world/dressing/gardens/`): terrace furniture, sheds, greenhouse, dryers, swing, sandbox and the rest, bed plants, lawn edges and paving, all drawn in code | made by code for this game, no outside material | own work |
 | Lettering on the motorway signs (`roadside/signs-*.webp` in the baked world): D-DIN Bold, D-DIN Condensed Bold (used to make the pictures) | Copyright 2017 Datto Inc. | SIL Open Font License 1.1, text in `tools/signs/fonts/OFL-D-DIN.txt` |
-| Typeface of the on-screen display while playing: Barlow Semi Condensed SemiBold, the same file (`public/models/street/barlow-semi-condensed-600.woff2`); the heavy leaning cut is made by the browser from it | Copyright 2017 The Barlow Project Authors | SIL Open Font License 1.1, ships as `public/models/street/OFL-Barlow.txt` |
 | — which gas lamp stands where (`street.json`) | © OpenStreetMap contributors, https://www.openstreetmap.org/copyright | ODbL 1.0 |
 | Controller symbols in the hints (four plain shapes, d-pad, lettered buttons), drawn in code in `src/ui/symbols.ts`; no maker's logo or icon art | generated for this game | own work |
 | Traffic sign faces (`public/models/signs/signs.webp`), packed by `tools/signs/atlas.py` | Official signs of the StVO, drawings on Wikimedia Commons; page, author and licence line of each in `tools/signs/sources.json`. 201 and 278 are own drawings | public domain; own work |
@@ -119,12 +118,20 @@ The game is not affiliated with any vehicle maker; a make appears only where a m
 original title, which its licence asks to be named, contains one.
 
 People and vehicles without an entry in `public/models/manifest.json` are placeholder shapes
-built in code (`src/core/placeholders.ts`). The menus use the system
-font, the on-screen display Barlow Semi Condensed (see above).
+built in code (`src/core/placeholders.ts`).
 
 Which picture went into which plant: `public/vegetation/CREDITS.txt`; full licence text:
 `public/vegetation/licences/CC0-1.0.txt`. The simple street furniture shapes
 of worlds without real streets are built in code (`src/world/shapes/index.ts`).
+
+## Typeface of the interface
+
+Barlow Semi Condensed, Medium 500 and SemiBold 600, Latin letters (`public/fonts/barlow-semi-condensed-latin-500-normal.woff2`,
+`public/fonts/barlow-semi-condensed-latin-600-normal.woff2`), unchanged. Everything a player reads is set in it: start screen,
+menus, display while playing, maps. The browser slants the running numbers.
+
+Copyright 2017 The Barlow Project Authors, https://github.com/jpt/barlow — SIL Open Font License 1.1, ships as
+`public/fonts/OFL-Barlow.txt`.
 
 ## Landmark models (`<world>/landmarks/`)
 

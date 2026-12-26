@@ -66,7 +66,7 @@ async function boot(): Promise<void> {
   const canvas = document.getElementById('view') as HTMLCanvasElement;
   const uiRoot = document.getElementById('ui') as HTMLElement;
   const events = createEvents();
-  document.title = `${GAME_TITLE} – ${ENGINE_TITLE}`;
+  document.title = GAME_TITLE.startsWith(ENGINE_TITLE) ? GAME_TITLE : `${GAME_TITLE} – ${ENGINE_TITLE}`;
   const save = new SaveService();
   const content = loadContent();
 

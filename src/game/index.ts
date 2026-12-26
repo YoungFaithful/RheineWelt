@@ -274,10 +274,10 @@ export function createGame(ctx: GameContext): Game {
     const repair = claims?.action(e);
     if (repair) return repair;
     if (player.mode === 'car') {
+      const fast = player.tooFastToLeave?.();
       return {
-        hint: `${e} – ${player.vehicleWords?.().leave ?? 'aussteigen'}`,
+        hint: fast ? '' : `${e} – ${player.vehicleWords?.().leave ?? 'aussteigen'}`, // no offer while it would be refused
         run: () => {
-          const fast = player.tooFastToLeave?.();
           if (fast) events.emit('toast', { text: fast, seconds: 2.5 });
           else if (!player.exitVehicle()) events.emit('toast', { text: player.vehicleWords?.().stuck ?? 'Hier ist kein Platz zum Aussteigen.' });
         },
@@ -309,7 +309,7 @@ export function createGame(ctx: GameContext): Game {
   const busy = (): boolean => dialogue.open || menu.open;
 
   function updateHint(): void {
-    const next = busy() ? null : (currentAction()?.hint ?? null);
+    const next = busy() ? null : currentAction()?.hint || null;
     if (next === hint) return;
     hint = next;
     events.emit('hint.show', { text: hint });

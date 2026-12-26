@@ -227,7 +227,7 @@ function showOnPage(message: string): void {
   if (!root) return;
   const box = document.createElement('pre');
   box.id = 'content-error';
-  box.style.cssText = 'margin:0;padding:32px;box-sizing:border-box;height:100%;overflow:auto;pointer-events:auto;user-select:text;white-space:pre-wrap;font:16px/1.6 system-ui,sans-serif;color:#fff;background:#1d2733';
+  box.style.cssText = 'margin:0;padding:32px;box-sizing:border-box;height:100%;overflow:auto;pointer-events:auto;user-select:text;white-space:pre-wrap;font:16px/1.6 system-ui,sans-serif;color:#fff;background:#0a2b32';
   box.textContent = `In den Inhaltsdateien stimmt etwas nicht. Bitte beheben und die Seite neu laden:\n\n${message}`;
   root.append(box);
 }
