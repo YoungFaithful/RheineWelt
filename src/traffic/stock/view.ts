@@ -4,7 +4,7 @@ import { isOn } from '../../core/switches';
 import { operatorName } from '../../core/names';
 import { CarMetal, carPaint, forTraffic, whitePoints } from '../../vehicles/paint';
 import { RoadBeams } from '../../world/night/beams';
-import { lampOn, seedOf } from '../../world/night/dark';
+import { lampOn, seedOf, warmUp } from '../../world/night/dark';
 import { busShapes, busWork, FAR_FROM, farBuses, litWindows } from './buses';
 import type { Shape, Surface } from './maker';
 import { LENGTH, type PartId, type Stock } from './parts';
@@ -104,7 +104,32 @@ export class StockView {
     this.group.name = 'trams, trains, buses';
     forTraffic(this.busPaint);
     this.group.add(this.beams.mesh);
+    this.warm();
     scene.add(this.group);
+  }
+
+  /** Draws one unseen triangle in each of the materials while the game loads: or the first tram, train or bus that comes by holds up the picture. */
+  private warm(): void {
+    const g = new THREE.BufferGeometry();
+    for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(new Float32Array(3 * size), size));
+    const white = g.clone();
+    whitePoints(white);
+    const twin = (geometry: THREE.BufferGeometry, material: THREE.Material, shadow: 'both' | 'receive' | 'none', tinted = false): void => {
+      const mesh = new THREE.InstancedMesh(geometry, material, 1);
+      mesh.setMatrixAt(0, this.m.makeTranslation(0, -500, 0));
+      if (tinted) mesh.setColorAt(0, WHITE);
+      mesh.name = 'once while loading';
+      mesh.userData.shadow = shadow;
+      this.group.add(warmUp(mesh));
+    };
+    twin(g, this.paint, 'both');
+    twin(g, this.glass, 'receive');
+    twin(white, this.busPaint, 'both', true);
+    twin(white, this.busGlass, 'receive');
+    twin(g, this.lamp, 'none', true);
+    twin(g, lettering('0', 1), 'none');
+    twin(g, nameOnFoil(), 'none');
+    twin(g, new THREE.MeshBasicMaterial({ map: sign('0', false) }), 'none');
   }
 
   /** Bodies of buses being built: until one is done the simple shape stands for it. */

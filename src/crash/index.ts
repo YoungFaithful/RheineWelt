@@ -14,9 +14,10 @@ import type { Car } from '../player/car';
 import type { Player } from '../player/player';
 import type { Traffic } from '../traffic';
 import { kindOf } from '../vehicles/kinds';
+import { warmUp } from '../world/night/dark';
 import type { World } from '../world/world';
 import { Burst } from './burst';
-import { Dents } from './dents';
+import { Dents, crackTwin } from './dents';
 import { breakThrough, isCar, slow, yields } from './gives';
 import { DamageSign } from './hud';
 import { Leaning } from './lean';
@@ -104,6 +105,11 @@ export function createCrash(c: { scene: THREE.Scene; camera: THREE.PerspectiveCa
   const dents = new Dents();
   const smoke = new Smoke(c.scene);
   const burst = isOn('crashSparks') ? new Burst(c.scene) : null;
+  for (const o of [...(burst?.twins() ?? []), smoke.twin(), crackTwin()]) {
+    o.name = 'crash, once while loading';
+    o.userData.shadow = 'none';
+    c.scene.add(warmUp(o));
+  }
   const noise = isOn('crashSound') ? new CrashNoise(() => c.sounds?.pack ?? null) : null;
   const leaning = isOn('leaningPosts') ? new Leaning((id, at, turn) => world.dressing?.moveTo(id, at, turn)) : null;
   const sign = new DamageSign(c.root);
@@ -304,6 +310,7 @@ export function createCrash(c: { scene: THREE.Scene; camera: THREE.PerspectiveCa
       const at = player.getPosition();
       pushed?.update(dt, at);
       dents.update();
+      if (player.mode === 'car' && player.cars()[0]) dents.prepare(player.cars()[0]!.view.body);
       for (const { car, view } of player.cars()) dents.show(view.body, car.damage);
       tell();
       const car = player.car;

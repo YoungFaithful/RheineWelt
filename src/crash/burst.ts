@@ -171,6 +171,11 @@ export class Burst {
     this.dust.update(dt);
   }
 
+  /** Unseen twins of both, to be drawn once while the game loads: their shaders would hold up the picture of the first blow. */
+  twins(): THREE.Mesh[] {
+    return [this.mesh, this.dust.mesh].map((m) => new THREE.Mesh(m.geometry, m.material));
+  }
+
   get flying(): boolean {
     return this.mesh.visible;
   }

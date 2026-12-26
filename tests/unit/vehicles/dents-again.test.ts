@@ -48,3 +48,29 @@ it('the inside follows in the next pictures, and a repair takes all of it back',
   dents.update();
   expect(cloth.geometry).toBe(was);
 });
+
+it('getting ready for the first blow changes nothing that is seen, nor the blow; and notices a changed car', () => {
+  const [ready, other] = [rallyAwdView(), rallyAwdView()];
+  const before = shapes(ready.body);
+  const [a, b] = [new Dents(), new Dents()];
+  for (let i = 0; i < 120; i++) {
+    a.prepare(ready.body);
+    a.show(ready.body, null);
+    if (i % 10 === 0) expect(shapes(ready.body)).toEqual(before);
+  }
+  const hit = blow(0.4, 2.2, 0, -1, 0.12);
+  a.show(ready.body, hit);
+  b.show(other.body, hit);
+  expect(shapes(ready.body)).toEqual(shapes(other.body));
+
+  // a part is swapped after the car was read
+  const { body } = rallyAwdView();
+  const c = new Dents();
+  for (let i = 0; i < 120; i++) c.prepare(body);
+  let mesh: THREE.Mesh | undefined;
+  body.traverse((o) => (mesh ??= (o as THREE.Mesh).isMesh ? (o as THREE.Mesh) : undefined));
+  const swapped = (mesh!.geometry = mesh!.geometry.clone().translate(0, 0.01, 0));
+  c.show(body, hit);
+  c.show(body, null);
+  expect(mesh!.geometry).toBe(swapped);
+});
