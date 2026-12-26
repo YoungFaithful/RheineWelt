@@ -160,7 +160,7 @@ export function racesPage(c: PageContext): Page {
           'button', { id: `pm-race-${k}-${r.id}`, class: `pm-row pm-race${chosen ? ' on' : ''}` },
           cell('pm-kind', r.kind),
           cell('pm-main', h('b', {}, `${r.star ? '★ ' : ''}${r.name}  ${'●'.repeat(r.level)}${'○'.repeat(3 - r.level)}`), h('small', {}, placeOf(r))),
-          cell('pm-far', chosen ? 'Wegpunkt' : metres(far)),
+          cell('pm-far', h('small', {}, chosen ? 'Wegpunkt' : 'Entfernung'), metres(far)),
           cell('pm-best', h('small', {}, 'Bestwert'), r.best ?? '–'),
           cell('pm-prize', h('small', {}, 'Preisgeld'), euros(r.prize * 100)),
         );

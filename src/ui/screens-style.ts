@@ -78,7 +78,7 @@ ${M} .pm-row:focus small { color: inherit; }
 ${M} .pm-race { gap: 10px; padding: 5px 14px; }
 ${M} .pm-race b { font-size: 19px; }
 ${M} .pm-kind { width: 98px; ${LABEL} font-size: 17px; }
-${M} .pm-far { width: 76px; font-size: 18px; text-align: right; }
+${M} .pm-far { width: 80px; font-size: 18px; line-height: 1.1; text-align: right; }
 ${M} .pm-best { width: 82px; font-size: 18px; line-height: 1.1; text-align: right; }
 ${M} .pm-prize { width: 82px; text-align: right; font-weight: 600; }
 ${M} .pm-car { min-height: 84px; }
@@ -138,6 +138,13 @@ ${M} .pm-keys { position: absolute; right: 40px; bottom: 20px; }
 ${ALL} .pm-keys { display: flex; gap: 26px; white-space: nowrap; padding: 8px 20px 9px; border-radius: 99px; background: ${INK}; color: ${LAND}; font-size: 18px; }
 ${ALL} .pm-keys span { display: inline-flex; align-items: center; }
 ${ALL} .pm-keys kbd { margin-right: 10px; background: ${LAND}; color: ${INK}; }
+
+/* a narrow window: smaller, and in two lines if it must, so that it stays off the river */
+@media (max-width: 1180px) {
+  ${ALL} .pm-keys { flex-wrap: wrap; justify-content: flex-end; gap: 4px 12px; padding: 6px 14px 7px; border-radius: 20px; font-size: 15px; }
+  ${M} .pm-keys { bottom: 14px; max-width: calc(100% - 500px); box-sizing: border-box; }
+  ${ALL} .pm-keys kbd { margin-right: 6px; padding: 0 6px 1px; }
+}
 
 /* ---- start screen: while it loads there is no game to see yet */
 #ui #start:not(.loading) .pm-back { background: ${ink(0.2)}; backdrop-filter: blur(2px); }
