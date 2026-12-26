@@ -1,0 +1,49 @@
+{
+  "id": "fischmarkt",
+  "title": "Fischmarkt am Tonhallenufer",
+  "text": "Seit 2000 kommen an acht Sonntagen im Jahr die Fischhändler ans Rheinufer unter der Tonhalle. Wer zugreifen kann, geht mit einer Tüte Aal nach Hause.",
+  "note": "The market is real: since 2000, eight Sundays a year from April to November, none in July, 11 to 18 h, more than 90 traders. The Sundays of these years were not found out: a Sunday of each month is assumed. The crier, the traders and the catching of bags are invented.",
+  "days": [
+    "2005-04-10",
+    "2005-05-08",
+    "2005-06-12",
+    "2005-08-14",
+    "2005-09-11",
+    "2005-10-09",
+    "2005-11-06",
+    "2006-04-09",
+    "2006-05-14",
+    "2006-06-11",
+    "2006-08-13",
+    "2006-09-10",
+    "2006-10-08",
+    "2006-11-05"
+  ],
+  "hours": [
+    11,
+    18
+  ],
+  "ahead": 3,
+  "after": 1,
+  "place": [
+    -6615.3,
+    -8984.6
+  ],
+  "radius": 200,
+  "minutes": 12,
+  "part": "fishmarket",
+  "closed": {
+    "areas": [
+      [
+        -6624,
+        -9056,
+        -6594,
+        -9056,
+        -6594,
+        -8974,
+        -6624,
+        -8974
+      ]
+    ]
+  }
+}

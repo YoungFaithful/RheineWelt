@@ -2,9 +2,10 @@
 // project's site: the list lies on the river, the page is a light card beside it, buttons are round-ended, and only
 // the highlight is orange. Nothing leans here; that is kept for driving. Only transform and opacity are animated.
 import { ACCENT, ALARM, FONT, HEADING, INK, LABEL, LAND, LOSS, LOSS_ON_SHEET, QUIET, RIVER, SHEET, WARN, ink, land } from './look';
+import { dataUrl } from '../core/base';
 
 /** The two menus; ALL: with the pages that lie over them. */
-const BRAND = 'brand/logo.svg'; // relative to the page, as all files under public/
+const BRAND = dataUrl('/brand/logo.svg');
 const M = '#ui :is(#start, #pause)';
 const ALL = '#ui :is(#start, #pause, #controls, #remap)';
 /** The bank of the river: the right edge of the list, stretched to the height of the window. */
@@ -60,6 +61,19 @@ ${M} .pm-tab { font-size: 18px; padding: 7px 14px 8px; }
 ${M} .pm-tabs:has(> :nth-child(8)) { gap: 4px; }
 ${M} .pm-tabs:has(> :nth-child(8)) .pm-tab { padding-inline: 10px; font-size: 17px; }
 ${M} .pm-choice { font-size: 22px; padding: 12px 26px 13px; }
+
+/* ---- the date (date-page.ts) */
+${M} .pm-month { display: flex; align-items: center; gap: 14px; margin: 0 0 10px; }
+${M} .pm-month b { min-width: 210px; text-align: center; font-size: 22px; }
+${M} .pm-month .pm-choice { font-size: 17px; padding: 6px 16px 7px; }
+${M} .pm-choice[disabled], ${M} .pm-day[disabled] { opacity: 0.35; }
+${M} .pm-sheet { display: grid; grid-template-columns: repeat(7, 58px); gap: 5px; margin: 0 0 18px; text-align: center; }
+${M} .pm-sheet small { font-size: 15px; color: ${QUIET}; }
+${M} .pm-day { height: 38px; border-radius: 6px; font-size: 19px; background: ${land(0.55)}; color: ${INK}; }
+${M} .pm-day:hover { background: ${LAND}; }
+${M} .pm-day.event { box-shadow: inset 0 -5px 0 ${ACCENT}; }
+${M} .pm-day.on { background: ${RIVER}; color: ${SHEET}; }
+${M} .pm-day:focus { background: ${ACCENT}; color: ${INK}; }
 ${ALL} :is(.pm-tab, .pm-choice, .second):is(:hover, .on) { background: ${RIVER}; color: ${SHEET}; }
 ${ALL} :is(.pm-tab, .pm-choice, .second):focus { background: ${ACCENT}; border-color: ${ACCENT}; color: ${INK}; }
 ${ALL} :is(.pm-tab, .pm-choice, .second).on:focus { border-color: ${INK}; }
@@ -76,9 +90,9 @@ ${M} .pm-row b { display: block; font-size: 22px; line-height: 1.15; font-weight
 ${M} .pm-row small { display: block; font-size: 16px; line-height: 1.2; color: ${QUIET}; }
 ${M} .pm-row:focus small { color: inherit; }
 ${M} .pm-race { gap: 10px; padding: 5px 14px; }
-${M} .pm-race b { font-size: 19px; }
+${M} .pm-race b { font-size: 19px; white-space: normal; }
 ${M} .pm-kind { width: 98px; ${LABEL} font-size: 17px; }
-${M} .pm-far { width: 76px; font-size: 18px; text-align: right; }
+${M} .pm-far { width: 80px; font-size: 18px; line-height: 1.1; text-align: right; }
 ${M} .pm-best { width: 82px; font-size: 18px; line-height: 1.1; text-align: right; }
 ${M} .pm-prize { width: 82px; text-align: right; font-weight: 600; }
 ${M} .pm-car { min-height: 84px; }
@@ -138,6 +152,13 @@ ${M} .pm-keys { position: absolute; right: 40px; bottom: 20px; }
 ${ALL} .pm-keys { display: flex; gap: 26px; white-space: nowrap; padding: 8px 20px 9px; border-radius: 99px; background: ${INK}; color: ${LAND}; font-size: 18px; }
 ${ALL} .pm-keys span { display: inline-flex; align-items: center; }
 ${ALL} .pm-keys kbd { margin-right: 10px; background: ${LAND}; color: ${INK}; }
+
+/* a narrow window: smaller, and in two lines if it must, so that it stays off the river */
+@media (max-width: 1180px) {
+  ${ALL} .pm-keys { flex-wrap: wrap; justify-content: flex-end; gap: 4px 12px; padding: 6px 14px 7px; border-radius: 20px; font-size: 15px; }
+  ${M} .pm-keys { bottom: 14px; max-width: calc(100% - 500px); box-sizing: border-box; }
+  ${ALL} .pm-keys kbd { margin-right: 6px; padding: 0 6px 1px; }
+}
 
 /* ---- start screen: while it loads there is no game to see yet */
 #ui #start:not(.loading) .pm-back { background: ${ink(0.2)}; backdrop-filter: blur(2px); }

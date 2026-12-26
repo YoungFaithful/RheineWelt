@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { TileData } from '../../src/core/types';
 import { Crew, touches, type Entry, type Orders, type Quarry, type Report } from '../../src/game/blaulicht/crew';
 import { Pursuit, type PursuitEvent, type Stage } from '../../src/game/blaulicht/rules';
+import { sightRange } from '../../src/game/blaulicht/sight';
 import { RoadNetwork } from '../../src/world/roads';
 import { loadWorld, rng, worldDir } from './helpers';
 
@@ -177,5 +178,40 @@ describe('the crew', () => {
     }
     expect(first, 'heard 10 s before').toBeGreaterThan(10);
     expect(seen).toBe(true);
+  });
+});
+
+describe('on a motorway', () => {
+  /** 1 km straight north; the player at 160 km/h, the patrol on the same way. */
+  const road = { id: 'a', class: 'motorway', oneway: true, width: 11, line: [0, 0, 0, -1000] } as unknown as TileData['roads'][number];
+  const pass = (ahead: number, heading: number, open: boolean): number => {
+    const crew = new Crew({ roads: new RoadNetwork([road]), bounds: manifest.bounds, standAt: () => 0, random: rng(3), body: { sees: () => true, walks: () => true, floorAt: () => 0, underRoof: () => false } }, entries);
+    const q = quarry(0, -100, { inVehicle: true, speed: 44.5, open });
+    crew.place({ x: 3, z: -100 - ahead, heading });
+    let seen = 0;
+    for (let t = 0; t < 5; t += 1 / 30) {
+      q.z -= 44.5 / 30;
+      if (crew.update(1 / 30, q, { mode: 'patrol', at: { x: 0, z: -500 }, radius: 320, cars: 0, blocks: false, bike: false, sky: false }).seen) seen += 1 / 30;
+    }
+    return seen;
+  };
+  it('a patrol sees who races past it, whichever way it looks', () => {
+    for (const [ahead, heading] of [[80, Math.PI], [120, Math.PI], [22, 0], [60, 0], [120, 0]] as const) expect(pass(ahead, heading, true), `${ahead} m ahead, heading ${heading.toFixed(1)}`).toBeGreaterThan(1);
+  });
+  it('with the eyes of the town the same passes would be over nearly before they have looked', () => {
+    expect(pass(80, Math.PI, true)).toBeGreaterThan(pass(80, Math.PI, false) + 0.4);
+  });
+});
+
+describe('how far a patrol car sees', () => {
+  const t = { lit: false, parked: false };
+  it.each([
+    ['by day', { night: false, bad: false }, t, 60, 150],
+    ['at night with the lights on', { night: true, bad: false }, { ...t, lit: true }, 60, 150],
+    ['at night without', { night: true, bad: false }, t, 35, 35],
+    ['in fog', { night: false, bad: true }, t, 25, 25],
+    ['a parked car', { night: false, bad: false }, { ...t, parked: true }, 6, 6],
+  ])('%s: in town and on a motorway', (_, c, target, town, open) => {
+    expect([sightRange('car', c, target), sightRange('car', c, { ...target, open: true })]).toEqual([town, open]);
   });
 });

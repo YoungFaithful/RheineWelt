@@ -1,0 +1,14 @@
+{
+  "club": {
+    "share": 0.2,
+    "short": { "real": "F95", "invented": "FL95" },
+    "long": { "real": "FORTUNA/1895", "invented": "FLORA/1895" },
+    "colours": ["#b01f2a", "#e2e0da"]
+  },
+  "slogans": {
+    "share": 0.07,
+    "plain": ["NAZIS RAUS", "NAZIS RAUS!", "NAZIS/RAUS"],
+    "named": { "real": "FCK NPD", "invented": "GEGEN RECHTS" },
+    "stacked": { "real": "FCK/NPD", "invented": "GEGEN/RECHTS" }
+  }
+}

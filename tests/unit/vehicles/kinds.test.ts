@@ -8,6 +8,7 @@ import { Boat } from '../../../src/vehicles/boat';
 import { KINDS, doorDistance, kindOf, vehicleList, waysOut } from '../../../src/vehicles/kinds';
 import type { WaterShape } from '../../../src/core/types';
 import { existsSync, readFileSync } from 'node:fs';
+import { HORN_SOUNDS } from '../../../src/vehicles/horns';
 import { soundOf } from '../../../src/vehicles/sounds';
 import { PROPELLER } from '../../../src/vehicles/air/sound';
 import { Ground } from './ground';
@@ -56,7 +57,7 @@ describe('what they sound like', () => {
   const file = 'public/audio/world/manifest.json';
   const there = existsSync(file);
   const pack = (there ? JSON.parse(readFileSync(file, 'utf8')) : { sounds: [] }) as { sounds: { id: string; variantOf?: string }[] };
-  const known = new Set([PROPELLER.id, ...pack.sounds.flatMap((s) => [s.id, s.variantOf ?? s.id])]);
+  const known = new Set([PROPELLER.id, ...HORN_SOUNDS.map((s) => s.id), ...pack.sounds.flatMap((s) => [s.id, s.variantOf ?? s.id])]);
   it.skipIf(!there).each([...KINDS.values()].map((k) => [k.id, k] as const))(`%s: every sound is in the pack, no engine without one${there ? '' : ' (needs public/audio/world: pnpm world:get)'}`, (_id, k) => {
     const g = new Ground();
     const s = soundOf(k, g.make(k.id));

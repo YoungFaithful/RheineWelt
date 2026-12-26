@@ -11,6 +11,8 @@ import { read } from '../files';
 import { still } from '../meshes';
 import { crownGeometry, farCrownGeometry } from './crown';
 import { snapBorder, type MeshData, type OverviewManifest, type OverviewTileInfo } from './format';
+import type { RiverLevel } from '../../water/level';
+import { riverTint } from '../../water/level/tint';
 import { farBlocks, farEnd, farGround, farLand, farTrees, farWater, treeEnd } from './materials';
 import { FAR, aloft, dropTile, photoBudget, photoBytes, photoSize, tileDistance, wantedTiles, type FarQuality, type FarSpec } from './rules';
 import { facingUp } from './skyline';
@@ -367,6 +369,60 @@ export class Overview extends THREE.Object3D {
     g.setIndex(new THREE.BufferAttribute(new Uint32Array(room), 1).setUsage(THREE.DynamicDrawUsage));
     this.water = still(new THREE.Mesh(g, farWater()), 'far water', 'none');
     this.add(this.water);
+    this.fillWater();
+  }
+
+  /** The far river rises and falls with the level (switch `riverLevel`), and a flood shows on the land it gets to. */
+  follow(level: RiverLevel): void {
+    const { river } = level;
+    const g = this.water!.geometry;
+    const own = g.getAttribute('position').array as Float32Array;
+    const known = new Set(this.manifest.tiles.map((t) => t.id));
+    const more: number[] = [];
+    for (const tile of river.tiles) {
+      if (!known.has(tile)) continue;
+      const index: number[] = [];
+      for (const [x0, x1, z0, z1] of river.strips(tile)) {
+        const n = (own.length + more.length) / 3;
+        const y = river.surface((x0 + x1) / 2, (z0 + z1) / 2);
+        more.push(x0, y, z0, x1, y, z0, x0, y, z1, x1, y, z1);
+        index.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
+      }
+      this.pieces.push({ tile, index });
+    }
+    const still = new Float32Array(own.length + more.length);
+    still.set(own);
+    still.set(more, own.length);
+    const moves = new Uint8Array(still.length / 3);
+    for (let k = 0; k < own.length / 3; k++) {
+      const [x, y, z] = [own[k * 3]!, own[k * 3 + 1]!, own[k * 3 + 2]!];
+      moves[k] = river.has(`${Math.floor(x / river.size)}_${Math.floor(z / river.size)}`) && Math.abs(y - river.surface(x, z)) < 0.6 ? 1 : 0;
+    }
+    const position = new THREE.BufferAttribute(still.slice(), 3).setUsage(THREE.DynamicDrawUsage);
+    const up = new Int8Array(still.length);
+    for (let k = 1; k < up.length; k += 3) up[k] = 127;
+    g.setAttribute('position', position);
+    g.setAttribute('normal', new THREE.BufferAttribute(up, 3, true));
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(this.pieces.reduce((n, p) => n + p.index.length, 0)), 1).setUsage(THREE.DynamicDrawUsage));
+    g.computeBoundingBox();
+    g.boundingBox!.expandByVector(new THREE.Vector3(0, 6, 0));
+    g.boundingSphere = g.boundingBox!.getBoundingSphere(new THREE.Sphere());
+    const material = this.water!.material as THREE.MeshStandardMaterial;
+    const clear = material.color.clone();
+    const set = (): void => {
+      const { rise } = level;
+      // below its own level the far ground of the river is in the way: it lies one metre under the surface
+      const by = Math.max(-0.9, rise);
+      for (let k = 0; k < moves.length; k++) {
+        const flood = k * 3 >= own.length;
+        position.array[k * 3 + 1] = flood ? (rise > 0.3 ? still[k * 3 + 1]! + rise : -100) : still[k * 3 + 1]! + (moves[k] ? by : 0);
+      }
+      position.needsUpdate = true;
+      const [r, green, b, much] = riverTint.value.toArray();
+      material.color.copy(clear).lerp(new THREE.Color(r, green, b), much);
+    };
+    level.onChange.push(set);
+    set();
     this.fillWater();
   }
 

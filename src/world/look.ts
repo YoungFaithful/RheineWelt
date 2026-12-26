@@ -191,6 +191,8 @@ export interface Look {
   setPreset(preset: TimeOfDay | null, how?: 'now'): void;
   /** The sun of a date (src/world/sun.ts), degrees: the light follows it evenly through day, dusk and night. Without this call it stands where the aerial photo has it. */
   setSun(at: { bearing: number; elevation: number } | null): void;
+  /** `who` wants a deeper night (1 = the usual one, lower = darker), or is done with it (null). The lowest level asked for counts; it fades over. */
+  askNight(who: string, level: number | null): void;
   /** Debug: 'final' | 'ao' (occlusion only) | 'noao' */
   setDebugView(mode: 'final' | 'ao' | 'noao'): void;
 }
@@ -744,8 +746,23 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene): L
   let fade: { from: Light; left: number; last: number } | null = null;
   const softly = (): void => {
     changed = true;
-    if (now && pictures > 0) fade = { from: now, left: FADE, last: performance.now() };
+    // colours of its own: `now` may hold the two of `deeper`, which are written anew with every step
+    if (now && pictures > 0) fade = { from: { ...now, haze: now.haze.clone(), glow: now.glow.clone() }, left: FADE, last: performance.now() };
   };
+  /** Who wants which night, and the darkest of them. */
+  const nights = new Map<string, number>();
+  let nightLevel = 1;
+  const [deepHaze, deepGlow] = [new THREE.Color(), new THREE.Color()];
+  /** Takes moon and sky back as far as it is night. Exposure and lamps stay, so that windows and lamps keep their brightness. */
+  function deeper(t: Light): Light {
+    const k = 1 + (nightLevel - 1) * t.night;
+    if (k === 1) return t;
+    // the light is made anew by `wanted`, only its colours may belong to the table
+    for (const part of ['sun', 'env', 'bounce', 'skyLevel', 'bright'] as const) t[part] *= k;
+    t.haze = deepHaze.copy(t.haze).multiplyScalar(k);
+    t.glow = deepGlow.copy(t.glow).multiplyScalar(k);
+    return t;
+  }
   function wanted(): Light {
     // a wished day under a sun that is down is the photo's day
     if (wish) return phaseLight(wish, calendarSun && calendarSun.elevation > 4 ? calendarSun : null);
@@ -755,7 +772,7 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene): L
   /** Before each picture: the light of this moment. Only numbers change, never the number of lamps or a shader. */
   function follow(): void {
     if (!changed && !fade) return;
-    let t = wanted();
+    let t = deeper(wanted());
     if (fade) {
       const time = performance.now();
       fade.left -= Math.min(0.1, (time - fade.last) / 1000);
@@ -960,6 +977,14 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene): L
       const turned = Math.abs(((((at.bearing - was.bearing) % 360) + 540) % 360) - 180) * Math.cos((at.elevation * Math.PI) / 180);
       if (turned + Math.abs(at.elevation - was.elevation) > SET_DEG) softly();
       changed = true;
+    },
+    askNight(who, level) {
+      if (level === null) nights.delete(who);
+      else nights.set(who, level);
+      const lowest = Math.min(1, ...nights.values());
+      if (lowest === nightLevel) return;
+      nightLevel = lowest;
+      softly();
     },
     setDebugView(mode) {
       debugView = mode;

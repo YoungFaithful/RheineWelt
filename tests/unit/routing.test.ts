@@ -197,7 +197,7 @@ describe('one source, three views', () => {
     const events = createEvents();
     const net = new RoadNetwork([road('r', 'residential', [0, 0, 300, 0]), road('p', 'path', [300, 0, 300, 90])]);
     const nav = new Navigation(net, events);
-    const map = new MapState(events, { mapTiles: [], bounds: { x0: 0, x1: 1, z0: 0, z1: 1 } } as unknown as WorldApi);
+    const map = new MapState(events, { mapTiles: [], roadAt: () => null, bounds: { x0: 0, x1: 1, z0: 0, z1: 1 } } as unknown as WorldApi);
     const move = (x: number, z: number, mode: 'foot' | 'car'): void => events.emit('player.moved', { x, y: 0, z, heading: 0, view: 0, speed: 0, mode, car: { x: 0, z: 0, heading: 0 } });
     move(0, 0, 'foot');
     map.setWaypoint({ x: 300, z: 90 });

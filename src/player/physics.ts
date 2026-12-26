@@ -2,6 +2,7 @@
 // No three.js in here, so the same code runs in headless tests.
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { Bounds, BoxCollision, GroundAt, ObjectCollision, PostCollision, TileCollision } from '../core/types';
+import { openTerrain } from '../world/openings';
 import { Foliage } from './foliage';
 
 export const FIXED_DT = 1 / 60;
@@ -32,14 +33,19 @@ export interface SolidMesh {
   vertices: Float32Array;
   indices: Uint32Array;
   /** 'rail' = guard rails: closed bodies, smooth to slide along (src/world/motorway/guard.ts). */
-  kind: 'building' | 'kerb' | 'kerbFace' | 'rail';
+  kind: 'building' | 'kerb' | 'kerbFace' | 'rail' | 'ground';
 }
+
+/** Steel guard rails are smooth, in town as on the motorway: a car slides along them and comes off again. */
+const SMOOTH = 0.08;
+const isRail = (b: BoxCollision): boolean => b.sort === 'guard' || b.sort === 'guard2';
 
 const boxShape = (b: BoxCollision): RAPIER.ColliderDesc =>
   RAPIER.ColliderDesc.cuboid(b.hx, (b.y1 - b.y0) / 2, b.hz)
     .setTranslation(b.x, (b.y0 + b.y1) / 2, b.z)
     .setRotation({ x: 0, y: Math.sin(b.rotation / 2), z: 0, w: Math.cos(b.rotation / 2) })
-    .setFriction(0.3)
+    .setFriction(isRail(b) ? SMOOTH : 0.3)
+    .setFrictionCombineRule(isRail(b) ? RAPIER.CoefficientCombineRule.Min : RAPIER.CoefficientCombineRule.Average)
     .setCollisionGroups(groups(G_OBJECT, G_WALKER | G_CAR));
 
 /** Triangles one drives on, and those steeper than about 25°. */
@@ -125,23 +131,28 @@ export class Physics {
   addTile(t: TileCollision): void {
     if (this.tiles.has(t.id)) return;
     const n = t.samples - 1;
-    // Rapier wants column-major storage: index col·(n+1) + row, columns along +x, rows along +z.
-    // height.bin is j·samples + i (i east, j south): transpose.
-    const hf = new Float32Array(t.samples * t.samples);
-    for (let i = 0; i < t.samples; i++) {
-      for (let j = 0; j < t.samples; j++) hf[i * t.samples + j] = t.heights[j * t.samples + i]!;
-    }
+    const step = t.size / n;
     const made: RAPIER.Collider[] = [];
     this.tiles.set(t.id, made);
-    made.push(
-      this.world.createCollider(
-        RAPIER.ColliderDesc.heightfield(n, n, hf, { x: t.size, y: 1, z: t.size }, RAPIER.HeightFieldFlags.FIX_INTERNAL_EDGES)
-          .setTranslation(t.x0 + t.size / 2, 0, t.z0 + t.size / 2)
+    const open = t.openings?.length ? openTerrain(t, t.openings) : null;
+    for (const f of open?.fields ?? [{ i0: 0, i1: n, j0: 0, j1: n }]) {
+      // Rapier wants column-major storage: index col·(rows+1) + row, columns along +x, rows along +z.
+      // height.bin is j·samples + i (i east, j south): transpose.
+      const [cols, rows] = [f.i1 - f.i0, f.j1 - f.j0];
+      const hf = new Float32Array((cols + 1) * (rows + 1));
+      for (let i = 0; i <= cols; i++) {
+        for (let j = 0; j <= rows; j++) hf[i * (rows + 1) + j] = t.heights[(f.j0 + j) * t.samples + f.i0 + i]!;
+      }
+      const c = this.world.createCollider(
+        RAPIER.ColliderDesc.heightfield(rows, cols, hf, { x: cols * step, y: 1, z: rows * step }, RAPIER.HeightFieldFlags.FIX_INTERNAL_EDGES)
+          .setTranslation(t.x0 + ((f.i0 + f.i1) / 2) * step, 0, t.z0 + ((f.j0 + f.j1) / 2) * step)
           .setFriction(1)
           .setCollisionGroups(groups(G_GROUND, G_ALL)),
-      ),
-    );
-    made[0]!.clearShapeCache(); // the engine has its own copy; the script's would stay as long as the tile
+      );
+      c.clearShapeCache(); // the engine has its own copy; the script's would stay as long as the tile
+      made.push(c);
+    }
+    if (open) this.addMesh(t.id, { vertices: open.rest.vertices, indices: Uint32Array.from(open.rest.indices), kind: 'ground' });
     if (t.buildingVertices && t.buildingIndices) this.addMesh(t.id, { vertices: t.buildingVertices, indices: t.buildingIndices, kind: 'building' });
     if (t.streetVertices && t.streetIndices && t.streetIndices.length > 0) {
       const { flat, steep } = splitBySlope(t.streetVertices, t.streetIndices);
@@ -162,7 +173,7 @@ export class Physics {
   addMesh(id: string, m: SolidMesh): void {
     if (!m.indices.length) return;
     const rail = m.kind === 'rail';
-    const [member, friction] = rail ? [G_BUILDING, 0.08] : m.kind === 'building' ? [G_BUILDING, 0.6] : [m.kind === 'kerb' ? G_KERB : G_KERB_FACE, 1];
+    const [member, friction] = rail ? [G_BUILDING, SMOOTH] : m.kind === 'building' ? [G_BUILDING, 0.6] : m.kind === 'ground' ? [G_GROUND, 1] : [m.kind === 'kerb' ? G_KERB : G_KERB_FACE, 1];
     const made = this.tiles.get(id);
     if (!made) return;
     const c = this.world.createCollider(
@@ -180,20 +191,44 @@ export class Physics {
     const made = this.tiles.get(id);
     if (!made) return;
     for (const p of posts) {
-      made.push(
-        this.world.createCollider(
-          RAPIER.ColliderDesc.cylinder((p.y1 - p.y0) / 2, p.radius)
-            .setTranslation(p.x, (p.y0 + p.y1) / 2, p.z)
-            .setFriction(0.3)
-            .setCollisionGroups(groups(G_OBJECT, G_WALKER | G_CAR)),
-        ),
+      const c = this.world.createCollider(
+        RAPIER.ColliderDesc.cylinder((p.y1 - p.y0) / 2, p.radius)
+          .setTranslation(p.x, (p.y0 + p.y1) / 2, p.z)
+          .setFriction(0.3)
+          .setCollisionGroups(groups(G_OBJECT, G_WALKER | G_CAR)),
       );
+      made.push(c);
+      if (p.young) this.saplings.set(c.handle, { post: p, made });
     }
     for (const b of boxes) this.addBox(b, made);
   }
 
   /** Fences, hedges and the like by the number of their collider: what a vehicle may break. */
   private sorted = new Map<number, { box: BoxCollision; made: RAPIER.Collider[] }>();
+
+  /** Young trees by the number of their collider: what a vehicle may snap. */
+  private saplings = new Map<number, { post: PostCollision; made: RAPIER.Collider[] }>();
+
+  /** Young trees that touch a box. */
+  youngTreesIn(centre: { x: number; y: number; z: number }, rotation: { x: number; y: number; z: number; w: number }, half: { x: number; y: number; z: number }): { collider: number; post: PostCollision }[] {
+    const out: { collider: number; post: PostCollision }[] = [];
+    if (!this.saplings.size) return out;
+    this.world.intersectionsWithShape(centre, rotation, new RAPIER.Cuboid(half.x, half.y, half.z), (c) => {
+      const s = this.saplings.get(c.handle);
+      if (s) out.push({ collider: c.handle, post: s.post });
+      return true;
+    }, undefined, groups(G_CAR, G_OBJECT));
+    return out;
+  }
+
+  /** Snapped: nothing solid is left of it until its tile comes back. */
+  snap(collider: number): void {
+    const s = this.saplings.get(collider);
+    const i = s ? s.made.findIndex((c) => c.handle === collider) : -1;
+    if (!s || i < 0) return;
+    this.saplings.delete(collider);
+    this.world.removeCollider(s.made.splice(i, 1)[0]!, false);
+  }
 
   private addBox(b: BoxCollision, made: RAPIER.Collider[]): void {
     if (b.left) return b.left.forEach((r) => this.addBox(r, made));
@@ -227,6 +262,8 @@ export class Physics {
     this.world.removeCollider(s.made.splice(i, 1)[0]!, false);
     s.box.left = rest;
     for (const r of rest) this.addBox(r, s.made);
+    const { falls } = s.box;
+    if (falls) for (const [c, o] of [...this.sorted]) if (o.box.falls === falls) this.breakBox(c, []);
   }
 
   /**
@@ -252,6 +289,7 @@ export class Physics {
     for (let i = 0; i < n && list.length; i++) {
       const c = list.pop()!;
       this.sorted.delete(c.handle);
+      this.saplings.delete(c.handle);
       this.world.removeCollider(c, false);
     }
   }
@@ -434,6 +472,11 @@ export class Physics {
     const shape = new RAPIER.Cuboid(half.x, half.y, half.z);
     if (this.world.intersectionWithShape({ x, y, z }, rotation, shape, undefined, groups(G_CAR, G_BUILDING | G_BARRIER | G_WALL))) return false;
     return this.castRay(x, y, z, 0, 1, 0, 100, G_BUILDING) === null; // inside a house or under a bridge
+  }
+
+  /** The same for a vehicle: no fence, rail, tree or post either, and there may be a roof above. */
+  standsFree(x: number, y: number, z: number, half: { x: number; y: number; z: number }, rotation: { x: number; y: number; z: number; w: number }): boolean {
+    return !this.world.intersectionWithShape({ x, y, z }, rotation, new RAPIER.Cuboid(half.x, half.y, half.z), undefined, groups(G_CAR, G_BUILDING | G_BARRIER | G_WALL | G_OBJECT));
   }
 
   /** True where a raised pavement or kerb lies on the terrain. `y` = about the ground there. */

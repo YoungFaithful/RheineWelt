@@ -147,7 +147,7 @@ test('look: the larger world loads by distance at the start and at a place far f
     if (m.type() === 'error') problems.push(`console error: ${m.text()} (${m.location().url})`);
   });
   await page.routeWebSocket(/.*/, () => {});
-  await page.goto('/?on=fullWorld');
+  await page.goto('/?start=schloss&on=fullWorld');
   await page.evaluate(() => localStorage.clear());
   const t0 = Date.now();
   await page.reload();

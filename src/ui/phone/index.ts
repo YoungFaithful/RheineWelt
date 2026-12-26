@@ -5,6 +5,8 @@ import type { Events } from '../../core/events';
 import { prompt } from '../../core/actions';
 import type { MenuItem, MenuSpec } from '../../game/menu';
 import type { Inbox } from '../../game/street/career';
+import type { Calendar } from '../../game/calendar';
+import { shortDate } from '../date-page';
 import { h, show } from '../dom';
 import type { Prompts } from '../prompts';
 import { PHONE_CSS } from './style';
@@ -22,6 +24,8 @@ export interface PhoneContext {
   closeList(): void;
   /** Nobody may take it out now: a race runs, a list or a talk is open. */
   busy(): boolean;
+  /** The date and the way to an event's day; null while they are off. */
+  calendar(): Calendar | null;
 }
 
 export interface Phone {
@@ -85,6 +89,7 @@ export function createPhone(c: PhoneContext): Phone {
       verb: 'okay',
       back: 'weglegen',
       rows: () => [
+        ...(sms.event && c.calendar()?.events().some((e) => e.id === sms.event) ? [{ id: 'phone-event', label: 'Da will ich hin', detail: 'zeigt den Tag', enabled: true, run: () => (c.closeList(), void c.calendar()!.offer(sms.event!)) }] : []),
         ...(next() ? [{ id: 'phone-next', label: 'Nächste ungelesene', detail: '', enabled: true, run: () => read(next()!) }] : []),
         { id: 'phone-list', label: 'Alle Nachrichten', detail: '', enabled: true, run: all },
         { id: 'phone-off', label: 'Weglegen', detail: '', enabled: true, run: c.closeList },
@@ -92,10 +97,16 @@ export function createPhone(c: PhoneContext): Phone {
     });
   }
 
+  /** The clock of the phone, and that there is nothing in it. */
+  const note = (): { note?: string } => {
+    const lines = [...(c.calendar() ? [shortDate(c.calendar()!.date())] : []), ...(inbox.all().length ? [] : ['Keine Nachrichten.'])];
+    return lines.length ? { note: lines.join('. ') } : {};
+  };
+
   function all(): void {
     const rows = (): MenuItem[] =>
       inbox.all().map((m) => ({ id: m.id, label: `${m.read ? '' : '● '}${m.from}`, detail: m.text.length > 34 ? `${m.text.slice(0, 32).trimEnd()} …` : m.text, enabled: true, run: () => read(m.id) }));
-    list({ id: 'phone', title: 'Eingang', ...(inbox.all().length ? {} : { note: 'Keine Nachrichten.' }), verb: 'lesen', back: 'weglegen', rows });
+    list({ id: 'phone', title: 'Eingang', ...note(), verb: 'lesen', back: 'weglegen', rows });
   }
 
   function open(): void {

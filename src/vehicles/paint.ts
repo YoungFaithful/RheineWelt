@@ -33,7 +33,12 @@ const REAL = isOn('carReflection');
 /** How much brighter than the plain sky a mirror shows it: just above the roofs, and everywhere. */
 const SKY_GLOW = 2.6;
 const SKY_GAIN = 1;
+/** The brightest the sun may stand in paint, chrome or glass, against the paper white of the picture (1). Lacquer this smooth mirrors
+ *  it many thousand times as bright, and the bloom of the picture then lays a white cloud over half the car. */
+const GLINT = 2.5;
 const STREET = /* glsl */ `
+// evenly less the brighter it is: a hard edge would show as a flat white patch
+vec3 carGlint( vec3 light, float most ) { return light / ( 1.0 + max( max( light.r, light.g ), light.b ) / most ); }
 uniform float uShine;
 uniform float uStreet;
 vec3 carP = vec3( 0.0 );
@@ -85,7 +90,12 @@ export function reflectStreet(s: Shader, shine: number): void {
   if (REAL) Object.assign(s.uniforms, { uAroundA: around.from, uAroundB: around.to, uAroundFade: around.blend, uAroundShare: around.share, uAroundAt: around.at });
   s.fragmentShader = s.fragmentShader
     .replace('#include <envmap_physical_pars_fragment>', STREET + THREE.ShaderChunk.envmap_physical_pars_fragment.replace('return envMapColor.rgb * envMapIntensity;', 'return roughness > 0.7 || uStreet < 0.5 ? envMapColor.rgb * envMapIntensity : uShine * carStreet( envMapColor.rgb, reflectVec, roughness );'))
-    .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  carP = cameraPosition - vViewPosition * mat3( viewMatrix );');
+    .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  carP = cameraPosition - vViewPosition * mat3( viewMatrix );')
+    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  reflectedLight.directSpecular = carGlint( reflectedLight.directSpecular, ${(GLINT * 0.5).toFixed(2)} );
+  #ifdef USE_CLEARCOAT
+  clearcoatSpecularDirect = carGlint( clearcoatSpecularDirect, ${GLINT.toFixed(2)} );
+  #endif`);
 }
 
 // A graphics card compiles a program for every combination of settings, half a second each on its first day. So all paint

@@ -3,7 +3,7 @@
   "messages": [
     { "id": "hallo", "from": "pascalito", "text": "Bruder, langweilig zu Hause am 25.? Lust eine Runde zu drehen?" },
     { "id": "erstes", "from": "pascalito", "when": { "after": "hallo" }, "until": { "wins": 1 }, "text": "Straßen sind leer, alle liegen satt rum. Fang klein an: {rennen}. Den Pfeilen nach. Wer da verliert, fährt Bus. Pascalito" },
-    { "id": "karte", "from": "pascalito", "when": { "minutes": 5 }, "until": { "level": 2 }, "text": "Fahr rum, die Stadt geht erst beim Fahren auf. Benrath, Urdenbach, Hassels, Garath: Überall steht wer am Start. Hat ja keiner was vor. Drück M." },
+    { "id": "karte", "from": "pascalito", "when": { "minutes": 5 }, "until": { "level": 2 }, "text": "Fahr rum, die Stadt geht erst beim Fahren auf. Altstadt, Pempelfort, Bilk, ganz unten Benrath: Überall steht wer am Start. Hat ja keiner was vor. Drück M." },
     { "id": "verloren", "from": "pascalito", "when": { "lost": 1 }, "until": { "level": 2 }, "text": "Verloren? Egal, nochmal. Kostet ja nix. Und brems VOR der Kurve, nich drin. Sagt sogar mein Fahrlehrer, und der hat selber keinen Lappen mehr." },
     { "id": "sieg-1", "from": "pascalito", "when": { "wins": 1 }, "until": { "level": 2 }, "text": "Hab's gehört. Gewonnen, mit DEM Auto. Respekt. Mach gleich weiter: {rennen}." },
     { "id": "stevie", "from": "stevie", "when": { "job": "line", "any": [{ "raced": 1 }, { "minutes": 60 }] }, "text": "Ey, Stevie hier. Mir ist grad SCHON WIEDER ne Fahrgästin durch die Frontscheibe geflogen. Muss jetzt zum Aufbauseminar. Kannst du meinen Bus übernehmen? Steht am Benrather Marktplatz, Schlüssel steckt." },
@@ -16,6 +16,8 @@
     { "id": "pizza", "from": "nadine", "when": { "minutes": 8, "job": "delivery" }, "text": "Hi, Nadine von der Tanke. Die Pizzabuden suchen Fahrer, über die Feiertage sind alle „krank“. Steht auf der Karte. Heile abliefern. Nich essen!" },
     { "id": "klingel-wette", "from": "pascalito", "when": { "minutes": 12, "streich": "on" }, "text": "Wetten, du schaffst keine fünf Klingelstreiche am Stück in der Tönisstraße? Klingeln, weg, keiner darf dich sehen. 50 Euro." },
     { "id": "klingel-gewonnen", "from": "pascalito", "now": true, "when": { "streich": "won", "after": "klingel-wette" }, "text": "FÜNF?! Meine Tante wohnt da. Die hat grad angerufen und was von „Verbrecherbande“ erzählt. Hier, deine 50. Respekt." },
+    { "id": "karneval-hoppeditz", "from": "pascalito", "event": "hoppeditz-erwachen", "when": { "minutes": 55 }, "text": "Wusstest du: Am 11.11. um 11 Uhr 11 kriecht auf dem Marktplatz einer aus nem Senfpott und beleidigt die ganze Stadt. Und alle klatschen. Da MÜSSEN wir hin." },
+    { "id": "karneval-zoch", "from": "nadine", "event": "rosenmontagszug-2006", "when": { "minutes": 38 }, "text": "Rosenmontag schon was vor? Der Zoch geht durch die Altstadt, Tribüne ist am Rathaus. Tüte für Kamelle mitnehmen, Auto weglassen, die sperren alles! Nadine" },
     { "id": "heimat", "from": "pascalito", "when": { "wins": 2, "minutes": 10 }, "until": { "level": 3 }, "text": "Tönisstraße, Hasselsstraße, Am Wald: Da geht auch was. Kennst du doch, jeden Gullydeckel mit Vornamen. Auf der Karte mit Stern." },
     { "id": "sieg-2", "from": "pascalito", "when": { "on": [1, 2] }, "until": { "level": 2 }, "text": "Zwei Stück schon. Noch einer, dann hab ich was zu erzählen. {rennen} wär noch frei." },
     { "id": "mama-essen", "from": "mama", "when": { "minutes": 20 }, "text": "Wo bist du? Es ist noch Gans da. Und der Kombi ist VOLLGETANKT, wenn du wiederkommst. Mama" },
@@ -55,6 +57,7 @@
     { "id": "mama-auto", "from": "mama", "when": { "after": "gekauft" }, "text": "Vor der Tür steht ein riesiges Auto. Wem gehört das und warum hast DU den Schlüssel? Wir reden. Kuchen ist auch da. Mama" },
 
     { "id": "camp-zelt", "from": "pascalito", "now": true, "when": { "camp": "pitched" }, "text": "Du ZELTEST? Im Dezember?? Bruder, mein Sofa hat Heizung. Lass mir ne Wurst über. Und nich ins Feuer pinkeln, das riecht man bis Bilk." },
-    { "id": "camp-mama", "from": "mama", "now": true, "when": { "camp": "morning" }, "text": "Dein Bett ist unbenutzt. Sag mir nicht, du hast DRAUSSEN geschlafen. Mütze auf? Es ist immer noch Gans da. Mama" }
+    { "id": "camp-mama", "from": "mama", "now": true, "when": { "camp": "morning" }, "text": "Dein Bett ist unbenutzt. Sag mir nicht, du hast DRAUSSEN geschlafen. Mütze auf? Es ist immer noch Gans da. Mama" },
+    { "id": "konzert", "from": "pascalito", "event": "arena-konzert", "when": { "minutes": 12 }, "text": "Bruder!! DTH, Zusatzkonzert am 30. in der Arena. Halb Düsseldorf geht hin. Karten gibts am Tor, 38 Euro. Zieh Schuhe an, die Bier abkönnen." }
   ]
 }

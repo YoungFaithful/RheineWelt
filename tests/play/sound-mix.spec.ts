@@ -119,7 +119,7 @@ test('the mix in every situation', async ({ page }) => {
   page.on('pageerror', (e) => problems.push(e.message));
   await page.routeWebSocket(/.*/, () => {});
   await page.addInitScript(LOG);
-  await page.goto(`/?as=player&off=${process.env.OFF ?? 'overview'}`);
+  await page.goto(`/?start=schloss&as=player&off=${process.env.OFF ?? 'overview'}`);
   await page.waitForFunction(() => (window as any).__game?.isReady(), null, { timeout: 600_000 });
   await page.mouse.click(700, 400);
   await page.evaluate(() => (window as any).__game.start(true));

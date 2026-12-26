@@ -22,7 +22,7 @@ import { SURFACE_CLASSES, detailTexture, type SurfaceClass } from '../surfaces';
 import { vegetationUniforms } from '../vegetation/foliage';
 import type { Vegetation } from '../vegetation';
 import { Falling, type FallBudget } from './fall';
-import { Forecast, dateOf, seasonOf, type CalendarStart, type ForecastDay } from './forecast';
+import { Forecast, dateOf, seasonOf, type CalendarStart, type DatedSky, type ForecastDay } from './forecast';
 import { Hollows } from './hollows';
 import { Lens } from './lens';
 import { WeatherLight, smooth } from './light';
@@ -113,6 +113,8 @@ export interface Weather {
   skip(hours: number): void;
   /** A real game clock takes over: hours since midnight of the first day, and which day that is. */
   setClock(hours: (() => number) | null, start?: CalendarStart): void;
+  /** Days whose weather the town's events ask for: `day` counts from the first day of `setClock`. By hand still goes before it. */
+  setDated(sky: (day: number) => DatedSky | null): void;
   /** Lying snow by hand, 0..1. */
   setSnowCover(cover: number): void;
 
@@ -188,6 +190,9 @@ class LiveWeather implements Weather {
   private clock: (() => number) | null = null;
   private start: CalendarStart = FIRST_DAY;
   private byHand = false;
+  private dated: (day: number) => DatedSky | null = () => null;
+  /** The player went to another day: weather that belongs to it is there when he arrives, the ground too. */
+  private arrived = false;
   /** A race or job is running: its weather stays as it is, so that scores stay comparable. */
   private frozen = false;
   private light!: WeatherLight;
@@ -218,7 +223,7 @@ class LiveWeather implements Weather {
   private toRoof = 0;
 
   constructor(private o: WeatherOptions, wanted: 'auto' | WeatherState) {
-    this.cast = new Forecast(1 + Math.floor(Math.random() * 1e6), FIRST_DAY);
+    this.cast = this.draws(1 + Math.floor(Math.random() * 1e6));
     this.shelter = new Shelter(o.renderer);
     wx.wxNoise.value = detailTexture();
     o.scene.add(this.falling.group, this.puffs.mesh, this.bolt.mesh);
@@ -242,6 +247,7 @@ class LiveWeather implements Weather {
       this.sim.now.wet = 0.45;
       this.jump = true;
     });
+    o.events.on('calendar.day', ({ jumped }) => (this.arrived ||= jumped));
     o.events.on('arcade.start', () => (this.frozen = true));
     o.events.on('arcade.close', () => (this.frozen = false));
     o.events.on('area.ready', () => this.shelter.refresh());
@@ -305,7 +311,15 @@ class LiveWeather implements Weather {
   setClock(hours: (() => number) | null, start: CalendarStart = FIRST_DAY): void {
     this.clock = hours;
     this.start = start;
-    this.cast = new Forecast(this.cast.seed, start);
+    this.cast = this.draws(this.cast.seed);
+  }
+
+  setDated(sky: (day: number) => DatedSky | null): void {
+    this.dated = sky;
+  }
+
+  private draws(seed: number): Forecast {
+    return new Forecast(seed, this.start, (day) => this.dated(day));
   }
 
   skip(hours: number): void {
@@ -324,8 +338,10 @@ class LiveWeather implements Weather {
     this.sim.drying = this.start.mild && seasonOf(this.cast.day(this.hours / 24).month) === 'winter' ? MILD_DRYING : 1;
     if (!this.byHand && !this.frozen) {
       const due = this.cast.stateAt(this.hours);
-      if (due !== this.sim.state) this.turnTo(due, false);
+      const now = this.arrived && this.dated(Math.floor(this.hours / 24)) !== null;
+      if (now || due !== this.sim.state) this.turnTo(due, now);
     }
+    this.arrived = false;
     for (let left = dt; left > 0; left -= 0.5) this.sim.step(Math.min(0.5, left));
   }
 
@@ -416,7 +432,7 @@ class LiveWeather implements Weather {
   private load(): void {
     const d = this.o.save?.get('weather') as { seed?: number; hours?: number; byHand?: boolean; sim?: unknown } | null | undefined;
     if (!d || typeof d.seed !== 'number' || typeof d.hours !== 'number' || !Number.isFinite(d.hours) || !this.sim.load(d.sim)) return;
-    this.cast = new Forecast(d.seed, this.start);
+    this.cast = this.draws(d.seed);
     this.hours = Math.max(0, d.hours);
     this.byHand = d.byHand === true;
     this.jump = true;
@@ -608,6 +624,7 @@ class NoWeather implements Weather {
   }
   skip(): void {}
   setClock(): void {}
+  setDated(): void {}
   setSnowCover(): void {}
   grip(): number {
     return 1;

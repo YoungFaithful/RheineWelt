@@ -1,6 +1,6 @@
 // The same six cars in one street by day, at dusk and in rain, and what a picture costs: for before and after a change of the paint.
-//   PORT=5183 node tools/assets/vehicles/carlook.mjs <folder> <name> [switches to leave off, by commas] [look|cost|tram|crash|drive|blow|camper]
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+//   PORT=5183 node tools/assets/vehicles/carlook.mjs <folder> <name> [switches to leave off, by commas] [look|cost|tram|crash|drive|blow|camper|glint]
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 
 const [out, name, off = '', what = 'look'] = process.argv.slice(2);
@@ -9,6 +9,8 @@ const browser = await chromium.launch({ channel: 'chromium', headless: true, arg
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
 page.on('pageerror', (e) => console.log('page error:', e.message));
 page.on('console', (m) => (m.type() === 'error' || m.type() === 'warning') && !/WebSocket|\[vite\]/.test(m.text()) && console.log(m.type(), m.text().slice(0, 1200)));
+// GLINT=<number>: the paint with another limit for the sun in it, for a before
+if (process.env.GLINT) await page.route('**/src/vehicles/paint.ts*', async (r) => { const a = await r.fetch(); await r.fulfill({ response: a, body: (await a.text()).replace(/const GLINT = [\d.]+/, `const GLINT = ${process.env.GLINT}`) }); });
 await page.routeWebSocket(/.*/, () => {});
 const parts = ['weather', 'streetKit', 'parkedCars', 'traffic', 'crash', 'carShade', 'carReflection', 'carGlass', 'trafficCoat', 'carDirt', 'carRims', 'carInteriors', 'airModels', 'planeModel', 'insideViews', 'perf', 'cabinLook', 'airCockpits', 'tramLook', 'rails'].filter((s) => !off.split(',').includes(s));
 // the same dice for every drive, so that two of them meet the same traffic
@@ -24,7 +26,7 @@ if (what === 'drive' || what === 'blow') await page.addInitScript(() => { let s 
   tap('readPixels', () => sent.reads++);
   tap('getBufferSubData', () => sent.reads++);
 });
-await page.goto(`http://127.0.0.1:${process.env.PORT || 5183}/?${what === 'camper' ? 'as=player&weather=clear&on=perf&off=blaulicht,cyclists' : what === 'blow' ? `as=player&weather=clear&on=perf&off=blaulicht,cyclists${off && `,${off}`}` : what === 'crash' ? 'as=player&weather=clear&off=blaulicht,cyclists' : what === 'drive' ? `as=player&weather=clear&on=perf&off=${off}` : `on=${parts.join()}`}`);
+await page.goto(`http://127.0.0.1:${process.env.PORT || 5183}/?${what === 'camper' ? 'start=schloss&as=player&weather=clear&on=perf&off=blaulicht,cyclists' : what === 'blow' ? `as=player&weather=clear&on=perf&off=blaulicht,cyclists${off && `,${off}`}` : what === 'crash' ? 'as=player&weather=clear&off=blaulicht,cyclists' : what === 'drive' ? `as=player&weather=clear&on=perf&off=${off}` : `on=${parts.join()}`}`);
 await page.waitForFunction(() => window.__game?.isReady(), null, { timeout: 400_000 });
 const AT = { x: 606, z: -392, heading: Math.PI };
 // CARS=<ids> and VIEWS=front,rear,wide,in,seat,eye and TIMES=day,dusk,rain,night pick others
@@ -524,6 +526,42 @@ if (what === 'drive') {
       }
     }
     break;
+  }
+} else if (what === 'glint') {
+  // the sun in the paint: once round each car, and of each round the two pictures with the most white in them; env CARS, TIMES
+  for (const time of (process.env.TIMES ?? 'day,dusk').split(',')) for (const id of CARS) {
+    await set(time, 'clear', 'high');
+    await put(id, 'front');
+    await page.waitForTimeout(4000);
+    const round = [];
+    for (let i = 0; i < 24; i++) {
+      await page.evaluate((i) => {
+        const g = window.__game;
+        const p = g.state().player.car;
+        const y = p.ground ?? p.y - 0.5;
+        const [a, far, up] = [(i / 12) * Math.PI * 2, 5.5, i < 12 ? 1.6 : 2.6];
+        g.freeCamera([p.x + Math.sin(a) * far, y + up, p.z + Math.cos(a) * far], [p.x, y + 0.7, p.z]);
+      }, i);
+      await page.waitForTimeout(500);
+      const shot = await page.screenshot({ type: 'jpeg', quality: 90 });
+      const white = await page.evaluate(async (data) => {
+        const img = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${data}`)).blob());
+        const c = new OffscreenCanvas(320, 180).getContext('2d');
+        c.drawImage(img, 0, 0, 320, 180);
+        const d = c.getImageData(60, 60, 200, 100).data;
+        let n = 0;
+        for (let k = 0; k < d.length; k += 4) if (Math.min(d[k], d[k + 1], d[k + 2]) > 215) n++;
+        return n / 200;
+      }, shot.toString('base64'));
+      round.push({ i, white, shot });
+    }
+    // the first run chooses the places, a later one into the same folder shows the same
+    const kept = `${out}/${id}-${time}-glint.json`;
+    const pick = existsSync(kept) ? JSON.parse(readFileSync(kept, 'utf8')) : null;
+    const best = pick ? pick.map((i) => round[i]) : [...round].sort((a, b) => b.white - a.white).slice(0, 2);
+    console.log('GLINT', name, `${id}-${time}`, JSON.stringify(best.map((r) => r.i)), 'white % in all 24:', round.map((r) => r.white.toFixed(1)).join(' '));
+    writeFileSync(kept, JSON.stringify(best.map((r) => r.i)));
+    for (const [n, r] of best.entries()) writeFileSync(`${out}/${id}-${time}-glint${n}-${name}.jpg`, r.shot);
   }
 } else if (what === 'look') {
   for (const [time, preset, weather] of [['day', 'day', 'fair'], ['dusk', 'dusk', 'fair'], ['rain', 'day', 'rain'], ['night', 'night', 'fair']].filter(([t]) => (process.env.TIMES ?? 'day,dusk,rain').split(',').includes(t))) {

@@ -76,7 +76,7 @@ describe('in the game', () => {
 
   function game(save: SaveService) {
     const events = createEvents();
-    trackExplored(events, save, { x: 0, z: 0 });
+    trackExplored(events, save, () => ({ x: 0, z: 0 }));
     events.emit('area.ready', { bounds: WORLD });
     return events;
   }

@@ -24,7 +24,7 @@ async function start(page: Page, traffic = true, more = ''): Promise<string[]> {
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(String(e)));
   page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
-  await page.goto(`/?on=street${more}${traffic ? '' : '&off=traffic'}`);
+  await page.goto(`/?start=schloss&on=street${more}${traffic ? '' : '&off=traffic'}`);
   await page.waitForFunction(() => (window as any).__game?.isReady(), null, { timeout: 180_000 });
   await page.evaluate(() => {
     const g = (window as any).__game;
@@ -371,7 +371,7 @@ test('with the crash system on: a hit shows on the car and in the bar, the garag
   test.setTimeout(240_000);
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(String(e)));
-  await page.goto('/?on=street,crash&off=traffic,blaulicht'); // without the police: a blow is heard and they would ask first
+  await page.goto('/?start=schloss&on=street,crash&off=traffic,blaulicht'); // without the police: a blow is heard and they would ask first
   await page.waitForFunction(() => (window as any).__game?.isReady(), null, { timeout: 180_000 });
   const garage = await page.evaluate(() => {
     const g = (window as any).__game;

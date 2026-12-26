@@ -12,7 +12,7 @@ test('from the pilot\'s seat', async ({ page }) => {
   page.on('console', (m) => (m.type() === 'error' || (m.type() === 'warning' && /shader|program|WebGL/i.test(m.text()))) && problems.push(m.text().slice(0, 400)));
   await page.routeWebSocket(/.*/, () => {});
   await page.addInitScript(() => localStorage.clear());
-  await page.goto('/?as=player&on=airCockpits');
+  await page.goto('/?start=schloss&as=player&on=airCockpits');
   await page.waitForFunction(() => (window as any).__game?.isReady(), null, { timeout: 400_000 });
   const shot = (name: string): Promise<unknown> => page.screenshot({ path: `${OUT}/${name}.jpg`, type: 'jpeg', quality: 88 });
   const seen: unknown[] = [];
@@ -87,7 +87,7 @@ test('the helicopter flown from the seat with the keys', async ({ page }) => {
   page.on('console', (m) => (m.type() === 'error' || (m.type() === 'warning' && /shader|program|WebGL/i.test(m.text()))) && problems.push(m.text().slice(0, 400)));
   await page.routeWebSocket(/.*/, () => {});
   await page.addInitScript(() => localStorage.clear());
-  await page.goto('/?as=player&on=airCockpits');
+  await page.goto('/?start=schloss&as=player&on=airCockpits');
   await page.waitForFunction(() => (window as any).__game?.isReady(), null, { timeout: 400_000 });
   await page.evaluate(() => {
     const g = (window as any).__game;

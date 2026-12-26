@@ -18,6 +18,16 @@ const STYLE = {
   car: { size: 2.6, spacing: 7, ahead: 5 },
   foot: { size: 1.1, spacing: 3.5, ahead: 1.5 },
 } as const satisfies Record<PlayerMode, unknown>;
+/** On the course of a race: closer in bends, larger and wider apart on the motorway. */
+const COURSE = { town: { size: 2.6, spacing: 7 }, motorway: { size: 3.8, spacing: 13 }, bend: 4.5, turn: 0.2 };
+
+/** The course of a race: its arrows run on past the next point and round the bends. */
+export interface CourseArrows {
+  track: RouteTrack;
+  /** Metres along it. */
+  progress: number;
+  wide: boolean;
+}
 const styleOf = (p: RoutePart) => STYLE[p.profile === 'walk' ? 'foot' : 'car'];
 /** Over open ground longer than this there are no arrows. */
 const ACROSS = 60;
@@ -37,6 +47,10 @@ export class RouteGuide {
   /** The stretch of the way that has its arrows. */
   private from = 0;
   private to = 0;
+  private progress = 0;
+  private course: CourseArrows | null = null;
+  /** Every arrow of the course, worked out once. */
+  private all: { s: number; size: number }[] = [];
   private color = new THREE.Color(GUIDE.way);
 
   constructor(
@@ -64,38 +78,63 @@ export class RouteGuide {
     scene.add(this.mesh);
   }
 
-  /** `plan`: the way to show, or null; `to`: whose way it is, in the colour the maps give it. */
-  update(pos: Vec3, mode: PlayerMode, plan: Plan | null, to: keyof typeof GUIDE): void {
+  /** `plan`: the way to show, or null; `to`: whose way it is, in the colour the maps give it; `course`: shown instead of the way. */
+  update(pos: Vec3, mode: PlayerMode, plan: Plan | null, to: keyof typeof GUIDE, course: CourseArrows | null = null): void {
     this.mode = mode;
     this.color.set(GUIDE[to]);
     unlit(this.mesh.material.color, this.color, 1.3);
     // at night the road shines in the headlights: nothing of it may come through and make the arrows pale
     this.mesh.material.opacity = 0.9 + 0.1 * Math.min(1, dark.open);
-    if ((plan?.track ?? null) !== this.track) {
-      this.track = plan?.track ?? null;
+    const track = course?.track ?? plan?.track ?? null;
+    this.progress = course?.progress ?? track?.progress ?? 0;
+    this.course = course;
+    if (track !== this.track) {
+      this.track = track;
       this.route = plan?.route ?? null;
+      if (course) this.all = this.alongCourse(course.wide);
       this.build();
-    } else if (this.track && (this.track.progress < this.from || (this.track.progress + LEFT > this.to && this.to < this.track.length))) this.build();
+    } else if (track && (this.progress < this.from || (this.progress + LEFT > this.to && this.to < track.length))) this.build();
     if (!plan || !this.track || !this.marks.length) {
       this.mesh.visible = false;
       return;
     }
-    const from = this.track.progress + STYLE[mode].ahead;
+    const from = this.progress + STYLE[mode].ahead;
     let first = 0;
     while (first < this.marks.length && this.marks[first]! < from) first++;
     this.mesh.geometry.setDrawRange(first * GRID * GRID * 6, Infinity);
-    this.mesh.visible = first < this.marks.length && apart(plan.target, pos) > NEAR_GOAL;
+    this.mesh.visible = first < this.marks.length && (course !== null || apart(plan.target, pos) > NEAR_GOAL);
   }
 
   debugState(): Record<string, unknown> | null {
     const r = this.route;
-    return r && { length: r.length, startGap: r.startGap, endGap: r.endGap, arrows: this.marks.length, progress: this.track?.progress ?? 0, visible: this.mesh.visible, use: this.mode };
+    return r && { length: r.length, startGap: r.startGap, endGap: r.endGap, arrows: this.marks.length, progress: this.progress, course: this.course !== null, visible: this.mesh.visible, use: this.mode };
+  }
+
+  private alongCourse(wide: boolean): { s: number; size: number }[] {
+    const { size, spacing } = wide ? COURSE.motorway : COURSE.town;
+    const out: { s: number; size: number }[] = [];
+    const way = (s: number): number => {
+      const [a, b] = [this.pointAt(Math.max(0, s - 2)), this.pointAt(s + 2)];
+      return Math.atan2(b.x - a.x, b.z - a.z);
+    };
+    for (let s = spacing; s < this.track!.length; ) {
+      out.push({ s, size });
+      const turn = way(s + spacing) - way(s);
+      s += Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) > COURSE.turn ? COURSE.bend : spacing;
+    }
+    return out;
   }
 
   private pointAt(s: number): XZ & { y: number | null } {
     const { points, at } = this.track!;
+    // the stretch that holds s
     let i = 0;
-    while (i + 2 < points.length && at[i + 1]! < s) i++;
+    let end = points.length - 2;
+    while (i < end) {
+      const mid = (i + end) >> 1;
+      if (at[mid + 1]! < s) i = mid + 1;
+      else end = mid;
+    }
     const a = points[i]!;
     const b = points[i + 1]!;
     const t = Math.max(0, Math.min(1, (s - at[i]!) / (at[i + 1]! - at[i]!)));
@@ -105,10 +144,11 @@ export class RouteGuide {
 
   private build(): void {
     const arrows: { s: number; size: number }[] = [];
-    this.from = this.track?.progress ?? 0;
+    this.from = this.progress;
     this.to = this.from + SHOWN;
     let begin = 0;
-    if (this.track && this.track.points.length > 1) {
+    if (this.course) arrows.push(...this.all.filter((a) => a.s >= this.from && a.s < this.to));
+    else if (this.track && this.track.points.length > 1) {
       for (const part of this.route!.parts) {
         const { size, spacing } = styleOf(part);
         if (!part.across || part.length <= ACROSS) for (let s = begin + Math.ceil(Math.max(0, this.from - begin) / spacing) * spacing; s < Math.min(begin + part.length, this.to); s += spacing) arrows.push({ s, size });

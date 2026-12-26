@@ -3,12 +3,15 @@
 import type { Vec3 } from '../../../core/types';
 import { boxDistance } from '../../sim';
 import type { Train } from '../train';
+import { samePlatform } from '../../../world/stations/plan';
 
-/** Metres from the train's side at which one can get in, and metres its floor may be above or below him. */
-const REACH = 4;
-const LEVEL = 3;
+/** Metres from the side of any coach at which one can get in, and metres the rail may be above or below him: most platforms are not raised, some track lies on a bank. Less than from a street under the bridge. */
+const REACH = 6;
+/** … and from anywhere on the platform it stands at: some are 12 m wide. */
+const ACROSS = 14;
+const LEVEL = 4;
 const STILL = 0.3;
-/** Not in the last moment before it leaves, seconds. */
+/** Seconds before it leaves the last stop at which everybody has to be out. */
 const SHUTS = 1;
 /** The front may be so far from its mark at a stop, metres. */
 const MARK = 8;
@@ -28,6 +31,8 @@ export interface Halt {
   metres: number;
   here: boolean;
   last: boolean;
+  /** Where the platform is, if that is known. */
+  side?: 'left' | 'right';
 }
 
 export class Seat {
@@ -41,12 +46,12 @@ export class Seat {
   offer(at: Vec3): { train: Train; body: number } | null {
     if (this.train) return null;
     let best: { train: Train; body: number } | null = null;
-    let least = REACH;
+    let least = ACROSS;
     for (const train of this.world.trains()) {
-      if (train.hand || train.v > STILL || train.staying <= SHUTS || this.haltOf(train)?.last) continue;
+      if (train.hand || train.v > STILL || train.staying <= 0 || this.haltOf(train)?.last) continue;
       train.boxes().forEach((b, body) => {
         const d = boxDistance(b, at.x, at.z);
-        if (d >= least || !b.solid || Math.abs((b.y ?? at.y) - at.y) > LEVEL) return;
+        if (d >= least || !b.solid || Math.abs((b.y ?? at.y) - at.y) > LEVEL || (d >= REACH && !this.across(at, b))) return;
         [best, least] = [{ train, body }, d];
       });
     }
@@ -54,9 +59,20 @@ export class Seat {
     return found && found.body === 0 && found.train.line.kind === 'tram' ? null : found;
   }
 
+  /** Does the coach stand at the platform he is on? */
+  private across(at: Vec3, b: ReturnType<Train['boxes']>[number]): boolean {
+    for (let f = 0.02; f < 1; f += 0.02) {
+      const [x, z] = [at.x + (b.x - at.x) * f, at.z + (b.z - at.z) * f];
+      // the first place beside the coach
+      if (boxDistance(b, x, z) < ASIDE) return samePlatform(at.x, at.z, x, z);
+    }
+    return false;
+  }
+
   board(train: Train, body: number): void {
     this.train = train;
-    this.body = body;
+    // nobody rides in the engine: he takes the coach next to it
+    this.body = train.parts[body]!.id === 'loco' ? body + (body ? -1 : 1) : body;
     train.carries = true;
   }
 
@@ -69,7 +85,7 @@ export class Seat {
     if (i < 0) return null;
     const metres = Math.max(0, marks[i]!.s - t.end);
     const here = stands && metres <= MARK;
-    return { name: marks[i]!.name, metres: here ? 0 : metres, here, last: i === marks.length - 1 };
+    return { name: marks[i]!.name, metres: here ? 0 : metres, here, last: i === marks.length - 1, side: t.line.stops[i]!.side };
   }
 
   /** The stop it stands at, or the next one; null = none is left. */
@@ -96,7 +112,7 @@ export class Seat {
     return p ? { x: p.x, y: p.y, z: p.z, heading: p.heading, halfWidth: this.train!.kind.width / 2 } : null;
   }
 
-  /** Beside his body, on the side of the platform: the higher ground; on the right where both are alike. */
+  /** Beside his body, on the side of the platform; where the line does not say which, the higher ground, and the right if both are alike. */
   beside(): Vec3 | null {
     const b = this.place();
     if (!b) return null;
@@ -107,6 +123,9 @@ export class Seat {
     };
     const [right, left] = [side(1), side(-1)];
     if (!right || !left) return right ?? left ?? { x: b.x, y: b.y, z: b.z };
+    const h = this.halt();
+    const platform = h?.here ? h.side : undefined;
+    if (platform) return platform === 'left' ? left : right;
     return left.y > right.y + 0.15 ? left : right;
   }
 

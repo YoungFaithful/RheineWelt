@@ -1,0 +1,14 @@
+{
+  "id": "radschlaeger-turnier",
+  "title": "Radschläger-Turnier",
+  "text": "Seit 1937 schlagen die Kinder der Stadt einmal im Jahr um die Wette Rad. Im letzten Lauf dürfen auch die Großen.",
+  "note": "The contest is real: first held in 1937, on the lower quay since 2006, in June. The day in 2006 was not found out, a Sunday is assumed. The heat for grown-ups, all names and the judges are invented.",
+  "days": ["2006-06-18"],
+  "hours": [11, 17],
+  "ahead": 2,
+  "after": 1,
+  "place": [-6709.9, -8250.6],
+  "radius": 220,
+  "minutes": 12,
+  "part": "cartwheel"
+}

@@ -1,27 +1,24 @@
-// The look of everything that shows while playing (docs/dev/hud.md): bare slanted type on a soft dark
-// at the edges of the picture, slanted bars, no boxes with round corners. Words stand upright, running
-// numbers lean. What one stops to read (a list, a talk) lies on a light card. Colours and typeface: look.ts.
-import { ACCENT, ALARM, FONT, GAIN, GAIN_ON_SHEET, HEADING, INK, KEY, LABEL, LAND, LOSS, LOSS_ON_SHEET, NITRO, NUMBER, QUIET, RIVER, SHEET, STAR, WARN, ink, land } from './look';
+// The look of everything that shows while playing (docs/dev/hud.md): plates on dark ground at the edges of the
+// picture, with the shapes of the project's site; lists and talks are dark cards. Colours and typeface: look.ts.
+import { ACCENT, ALARM, FONT, GAIN, HEADING, INK, KEY, LABEL, LAND, LOSS, NITRO, NUMBER, PILL_PLATE, PLATE, RIVER, SHEET, STAR, WARN, ink, land } from './look';
 
-const SHADE = ink(0.88);
-/** A dark strip with one leaning end that fades out to the other side. */
-const STRIP = `background: linear-gradient(90deg, ${SHADE} 45%, ${ink(0.4)}); clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); padding: 8px 30px 9px 14px;`;
+/** A card over the picture: opaque, with the river as its edge so that it stands out at night. */
+const CARD = `background: ${INK}; color: ${LAND}; border-radius: 6px; box-shadow: inset 0 0 0 2px ${RIVER};`;
 
 export const HUD_CSS = `
 #hud { font-family: ${FONT}; font-weight: 500; font-size: 18px; line-height: 1.3; }
-#ui #hud .panel { background: none; border-radius: 0; padding: 0; text-shadow: 0 1px 3px ${ink(0.95)}, 0 0 12px ${ink(0.6)}; }
+#ui #hud .panel { ${PLATE} padding: 8px 14px 9px; }
 #ui .dash { display: none; }
-#ui #hud kbd { margin: 0 8px 0 4px; padding: 1px 8px 2px; line-height: 1.25; ${KEY} }
+#ui #hud kbd { margin: 0 8px 0 4px; padding: 0 8px 1px; line-height: 1.25; ${KEY} }
 
 /* ---- top right: money, stars, what changed */
 #purse { position: absolute; right: 22px; top: 14px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; z-index: 3; }
-#purse::before, #dial::before, #hud.in-world #arcade-info::before { content: ''; position: absolute; z-index: -1; pointer-events: none; }
-#purse::before { inset: -14px -22px -50px -130px; background: radial-gradient(ellipse at 100% 0, ${ink(0.72)}, transparent 70%); }
+#ui #hud :is(#wallet, #pursuit, #effect, #money-notes .note, #hint, #arcade-keys) { ${PILL_PLATE} padding: 5px 16px 6px; }
 #wallet { ${NUMBER} font-size: 30px; color: ${LAND}; transition: color .3s; }
-#wallet.gain { color: ${GAIN}; }
-#wallet.loss { color: ${LOSS}; }
-#ui #pursuit { display: flex; gap: 4px; }
-#ui #pursuit.stars[data-stage="0"] { display: none; }
+#ui #hud #wallet.gain { color: ${GAIN}; }
+#ui #hud #wallet.loss { color: ${LOSS}; }
+#ui #hud #pursuit { display: flex; gap: 4px; }
+#ui #hud #pursuit.stars[data-stage="0"] { display: none; }
 #pursuit .lamp { width: 23px; height: 23px; display: block; }
 #pursuit svg { width: 100%; height: 100%; display: block; overflow: visible; }
 #pursuit.stars .lamp .star { fill: ${ink(0.6)}; stroke: ${land(0.6)}; stroke-width: 1; }
@@ -43,58 +40,55 @@ export const HUD_CSS = `
 @keyframes lamp-search { 50% { opacity: .25; } }
 @keyframes slam { from { transform: scale(1.8); opacity: 0; } }
 @keyframes from-right { from { transform: translateX(60px); opacity: 0; } }
-@keyframes to-right { to { transform: translateX(60px); opacity: 0; } }
+@keyframes to-right { to { transform: translateX(82px); opacity: 0; } }
 
 /* ---- messages: at the right edge, above the car radio */
-#toasts { position: absolute; right: 0; bottom: 326px; width: 300px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-#ui #hud .toast { box-sizing: border-box; max-width: 100%; font-size: 16px; padding: 8px 18px 9px 26px; background: linear-gradient(270deg, ${SHADE} 60%, ${ink(0.6)}); clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%); border-right: 5px solid ${LAND}; animation: from-right .2s ease-out, to-right .2s ease-in calc(var(--stay) - .2s) forwards; }
+#toasts { position: absolute; right: 22px; bottom: 326px; width: 300px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+#ui #hud .toast { box-sizing: border-box; max-width: 100%; font-size: 16px; padding: 9px 16px 10px; animation: from-right .2s ease-out, to-right .2s ease-in calc(var(--stay) - .2s) forwards; }
 
 /* ---- near bottom centre: what a key does here; a talk */
 #hint { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); font-size: 22px; white-space: nowrap; }
 /* from the driver's seat the middle belongs to the instruments; the dial's corner is free */
 #hud.from-seat #hint { left: auto; right: 22px; transform: none; }
-#ui #hud #dialogue { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); width: min(720px, 90%); box-sizing: border-box; padding: 18px 44px; background: ${SHEET}; color: ${INK}; text-shadow: none; clip-path: none; border-radius: 6px; }
-/* on a light card the keys are dark */
-#ui #hud :is(#dialogue, #menu) kbd { background: ${INK}; color: ${SHEET}; border-radius: 4px; transform: none; }
-#ui #hud :is(#dialogue, #menu) .pad-key.bare { color: inherit; }
+#ui #hud #dialogue { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); width: min(720px, 90%); box-sizing: border-box; padding: 18px 32px; ${CARD} }
 #dialogue .speaker { ${HEADING} font-size: 25px; }
 #dialogue .text { font-size: 20px; margin: 6px 0 10px; min-height: 2.7em; }
 #dialogue .keys { display: flex; gap: 26px; justify-content: flex-end; }
 
-/* ---- bottom right: speed, and the state of the car beside it; the car radio's display sits above (src/audio/panel.ts) */
-#dial { position: absolute; right: 22px; bottom: 16px; width: 250px; height: 142px; z-index: 0; pointer-events: none; text-shadow: 0 2px 6px ${ink(0.8)}; }
-#dial::before { inset: -70px -22px -16px -260px; background: radial-gradient(ellipse at 100% 100%, ${ink(0.8)}, transparent 70%); }
+/* ---- bottom right: the instruments of the car (dial.ts), beside them speed and gear in figures and the state of the car; the car radio's display sits above (src/audio/panel.ts) */
+#dial { position: absolute; right: 22px; bottom: 16px; pointer-events: none; }
 #hud.arcade:not(.in-world):not(.with-dial) #dial { display: none; }
-#dial .ladder { display: flex; align-items: flex-end; gap: 3px; height: 50px; transform: skewX(-16deg); }
-#dial .ladder i { flex: 1; background: ${LAND}; opacity: .25; }
-#dial .ladder i.on { opacity: 1; }
-#dial .ladder i.hot { background: ${ACCENT}; opacity: .4; }
-#dial .ladder i.hot.on { opacity: 1; }
-#dial .read { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: baseline; justify-content: flex-end; ${NUMBER} }
-#dial .kmh { font-size: 104px; line-height: .8; font-weight: 600; }
-#dial small { font-size: 20px; margin-left: 8px; }
-#dial .reverse, #dial .handbrake { position: absolute; left: 0; bottom: 0; font-size: 34px; opacity: 0; }
-#dial .handbrake { left: 30px; color: ${ALARM}; }
-#dial :is(.reverse, .handbrake).on { opacity: 1; }
+#dial .panel-of-car { position: relative; }
+#dial canvas { position: absolute; }
+#dial .still { filter: drop-shadow(0 3px 9px ${ink(0.7)}); }
+#dial .needle { will-change: transform; }
+#dial .lamp { opacity: .13; filter: grayscale(1); }
+#dial .lamp.on { opacity: 1; filter: none; }
+#dial .read { position: absolute; right: calc(100% + 8px); bottom: 62px; display: flex; align-items: baseline; justify-content: flex-end; gap: 7px; white-space: nowrap; ${NUMBER} ${PILL_PLATE} padding: 7px 16px 8px; }
+#dial .kmh { font-size: 34px; font-weight: 600; }
+#dial small { font-size: 16px; }
+#dial .gear { font-size: 22px; min-width: 14px; margin-right: 5px; text-align: center; color: ${land(0.85)}; }
+#dial .handbrake { display: none; align-self: center; width: 20px; height: 20px; border-radius: 50%; background: ${ALARM}; color: ${INK}; font-size: 15px; line-height: 20px; text-align: center; }
+#dial .handbrake.on { display: block; }
 #dial .reverse { display: none; }
-#dial .gear { position: absolute; left: 0; bottom: 44px; font-size: 40px; min-width: 26px; text-align: center; color: ${LAND}; }
 #hud:has(#wear:not([hidden])) #damage { display: none !important; } /* the free-roam game shows the state of the car in its own bar */
-#ui #wear { position: absolute; z-index: 1; right: 296px; bottom: 20px; width: 170px; font-size: 17px; line-height: 1.1; }
+#ui #wear { position: absolute; z-index: 1; right: calc(var(--dial, 270px) + 30px); bottom: 16px; min-width: 190px; white-space: nowrap; box-sizing: border-box; padding: 9px 14px 12px; font-size: 17px; line-height: 1.1; }
 #ui #hud.arcade:not(.in-world):not(.with-dial) #wear { display: none; }
 #wear .name { display: block; text-align: right; }
-#wear .bar { display: block; height: 9px; margin-top: 6px; background: ${land(0.28)}; transform: skewX(-16deg); overflow: hidden; }
+#wear .bar { display: block; height: 9px; margin-top: 6px; background: ${land(0.28)}; border-radius: 99px; overflow: hidden; }
 #wear .bar i { display: block; height: 100%; background: ${SHEET}; transform-origin: 0 0; transition: transform .2s; }
 #wear.low .bar i { background: ${WARN}; }
 #wear.dead .bar i { background: ${ALARM}; }
+#ui #wear:has(.nitro:not([hidden])) + #dial .read { bottom: 78px; }
 #wear .bar.nitro i { background: ${NITRO}; }
 #wear.blowing .bar.nitro { box-shadow: 0 0 14px ${NITRO}; }
 #wear.blowing .bar.nitro i { background: #d8f4ff; }
 #wear.blowing + #dial .kmh { color: #bfeaff; }
 
 /* ---- above the radar while the police are out */
-#pursuit-panel { position: absolute; left: 18px; bottom: 246px; width: 240px; font-size: 16px; line-height: 1.25; }
+#pursuit-panel { position: absolute; left: 18px; bottom: 240px; width: 240px; box-sizing: border-box; font-size: 16px; line-height: 1.25; }
 #pursuit-panel .title { ${HEADING} font-size: 23px; }
-#pursuit-panel .bar { height: 6px; margin: 7px 0; background: ${land(0.28)}; transform: skewX(-16deg); overflow: hidden; }
+#pursuit-panel .bar { height: 6px; margin: 7px 0; background: ${land(0.28)}; border-radius: 99px; overflow: hidden; }
 #pursuit-panel .bar i { display: block; height: 100%; background: #6fa8ff; transform-origin: 0 0; }
 #pursuit-panel .ok { color: ${GAIN}; }
 #pursuit-panel .bad { color: ${LOSS}; }
@@ -102,40 +96,41 @@ export const HUD_CSS = `
 #hud.arcade:not(.in-world) #pursuit-panel { display: none; }
 
 /* ---- lists: shop, bag, garage, the end of a race */
-#ui #hud #menu { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, 92%); max-height: 84%; box-sizing: border-box; padding: 22px 0 18px; background: ${SHEET}; color: ${INK}; text-shadow: none; clip-path: none; border-radius: 6px; display: flex; flex-direction: column; z-index: 2; }
-#menu > * { padding-left: 42px; padding-right: 42px; }
+#ui #hud #menu { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, 92%); max-height: 84%; box-sizing: border-box; padding: 22px 0 18px; ${CARD} display: flex; flex-direction: column; z-index: 2; }
+#menu > * { padding-left: 32px; padding-right: 32px; }
 #menu .head { display: flex; justify-content: space-between; align-items: baseline; gap: 20px; }
 #menu .head .title { ${HEADING} font-size: 36px; text-wrap: balance; }
 #menu .balance { ${NUMBER} font-size: 24px; white-space: nowrap; }
-#ui #menu .note { margin: 8px 0 0; font-size: 18px; opacity: 1; color: ${QUIET}; }
-#menu .rows { margin-top: 14px; padding: 0 20px; overflow: hidden auto; min-height: 0; scrollbar-width: none; scroll-padding-bottom: 30px; }
+#ui #menu .note { margin: 8px 0 0; font-size: 18px; opacity: 1; }
+#menu .rows { margin-top: 14px; padding: 0 14px; overflow: hidden auto; min-height: 0; scrollbar-width: none; scroll-padding-bottom: 30px; }
 /* what goes on below fades out (as in the menus, screens-style.ts) */
-#menu .rows::after { content: ''; position: sticky; bottom: 0; z-index: 1; display: block; height: 28px; background: linear-gradient(transparent, ${SHEET}); pointer-events: none; }
-#menu .row { position: relative; z-index: 0; display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 8px 22px; pointer-events: auto; cursor: pointer; }
-#menu .row.on::before { content: ''; position: absolute; inset: 1px 4px; z-index: -1; background: ${ACCENT}; border-radius: 6px; }
+#menu .rows::after { content: ''; position: sticky; bottom: 0; z-index: 1; display: block; height: 28px; background: linear-gradient(transparent, ${INK}); pointer-events: none; }
+#menu .row { position: relative; z-index: 0; display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 8px 18px; pointer-events: auto; cursor: pointer; }
+#menu .row.on { color: ${INK}; }
+#menu .row.on::before { content: ''; position: absolute; inset: 1px 0; z-index: -1; background: ${ACCENT}; border-radius: 6px; }
 #menu .row.off .what, #menu .row.off .price { opacity: .55; }
 #menu .row.off.on .what, #menu .row.off.on .price { opacity: .75; }
 #menu .label { ${LABEL} font-size: 21px; }
 #menu .owned { margin-left: 10px; font-size: 17px; opacity: .8; }
-#menu .detail { font-size: 16px; color: ${QUIET}; }
+#menu .detail { font-size: 16px; color: ${land(0.8)}; }
 #menu .row.on .detail { color: inherit; }
 #menu .right { text-align: right; flex: none; }
 #menu .price { ${NUMBER} font-size: 21px; }
-#menu .price.gain { color: ${GAIN_ON_SHEET}; }
-#menu .reason { font-size: 16px; color: ${LOSS_ON_SHEET}; }
+#menu .price.gain { color: ${GAIN}; }
+#menu .reason { font-size: 16px; color: ${LOSS}; }
 #menu .row.on :is(.price.gain, .reason) { color: inherit; }
 #menu .keys { display: flex; gap: 26px; justify-content: flex-end; }
 #menu[data-menu="race-result"] .balance { display: none; }
 #ui #menu .note ol { margin: 10px 0 0; padding: 0; list-style: none; counter-reset: place; }
-#ui #menu .note li { counter-increment: place; display: flex; gap: 14px; padding: 4px 12px; font-size: 20px; white-space: pre; background: ${LAND}; color: ${INK}; margin-top: 2px; }
+#ui #menu .note li { counter-increment: place; display: flex; gap: 14px; padding: 4px 12px; font-size: 20px; white-space: pre; border-radius: 6px; background: ${RIVER}; color: ${SHEET}; margin-top: 3px; }
 #ui #menu .note li::before { content: counter(place) '.'; width: 1.6em; opacity: .7; }
-#ui #menu .note li.me { background: ${ACCENT}; font-weight: 600; }
+#ui #menu .note li.me { background: ${ACCENT}; color: ${INK}; font-weight: 600; }
 /* the car stands while the result is read: no speed, no gear behind the plate */
 body:has(#menu[data-menu="race-result"]:not([hidden])) #dial { visibility: hidden; }
 /* the radio's display is one line while a list or a race is on the screen */
 body:has(#menu:not([hidden])) #radio, body:has(#arcade.race:not([hidden])) #radio { width: 230px; bottom: 176px; padding: 4px 6px; }
 body:has(#menu:not([hidden])) #radio :is(.station, .bars, .foot), body:has(#arcade.race:not([hidden])) #radio :is(.station, .bars, .foot) { display: none; }
-#menu[data-menu="race-result"] .title b { display: block; ${NUMBER} font-size: 84px; line-height: .95; color: ${RIVER}; animation: slam .3s ease-out; }
+#menu[data-menu="race-result"] .title b { display: block; ${NUMBER} font-size: 84px; line-height: .95; animation: slam .3s ease-out; }
 #menu[data-menu="race-result"] .title small { font-size: 28px; }
 
 /* ---- sitting by the fire: only what one asks for */
@@ -146,17 +141,17 @@ body:has(#menu:not([hidden])) #radio :is(.station, .bars, .foot), body:has(#arca
 #hud.arcade #effect { visibility: hidden; }
 #arcade { position: absolute; inset: 0; }
 #arcade .cover { position: absolute; inset: 0; background: ${INK}; opacity: 0; }
-#ui #hud #arcade-head { position: absolute; left: 0; top: 18px; max-width: 348px; box-sizing: border-box; ${STRIP} padding-left: 18px; }
+#ui #hud #arcade-head { position: absolute; left: 22px; top: 18px; max-width: 348px; box-sizing: border-box; padding: 11px 16px 12px; }
 #arcade-head .title { ${HEADING} font-size: 24px; }
 #arcade-head .rule { margin-top: 5px; }
 #arcade-head .tries { display: flex; gap: 6px; margin-top: 8px; }
 #arcade-head .tries:empty { display: none; }
-#arcade-head .tries i { width: 12px; height: 16px; background: ${LAND}; transform: skewX(-16deg); }
+#arcade-head .tries i { width: 12px; height: 16px; background: ${LAND}; border-radius: 99px; }
 #arcade-head .tries i.used { background: ${land(0.28)}; }
-#ui #hud #arcade-bars { position: absolute; left: 0; bottom: 32px; display: grid; gap: 7px; width: 340px; box-sizing: border-box; ${STRIP} padding-left: 18px; }
+#ui #hud #arcade-bars { position: absolute; left: 22px; bottom: 32px; display: grid; gap: 7px; width: 340px; box-sizing: border-box; padding: 11px 16px 12px; }
 #ui #hud #arcade-bars:empty { display: none; }
 #arcade-bars .bar-row { display: grid; grid-template-columns: 60px 1fr 84px; gap: 10px; align-items: center; font-size: 16px; }
-#arcade-bars .track { position: relative; height: 8px; background: ${land(0.28)}; transform: skewX(-16deg); overflow: hidden; }
+#arcade-bars .track { position: relative; height: 8px; background: ${land(0.28)}; border-radius: 99px; overflow: hidden; }
 #arcade-bars .track div { position: absolute; inset: 0; background: ${SHEET}; transform: scaleX(0); transform-origin: 0 0; }
 #arcade-bars .signed .track::after { content: ''; position: absolute; left: calc(50% - 1px); top: 0; width: 2px; height: 100%; background: ${ACCENT}; }
 #arcade-bars .alarm .track div { background: ${ALARM}; }
@@ -171,14 +166,13 @@ body:has(#menu:not([hidden])) #radio :is(.station, .bars, .foot), body:has(#arca
 #arcade-keys { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); display: flex; gap: 20px; font-size: 16px; white-space: nowrap; }
 
 /* in the open world the race stands in one block at the top left; the middle, with the car, stays free */
-#hud.in-world #arcade-info { position: absolute; left: 22px; top: 16px; width: 270px; z-index: 0; display: flex; flex-direction: column; gap: 6px; }
-#hud.in-world #arcade-info::before { inset: -16px -140px -60px -22px; background: radial-gradient(ellipse at 0 0, ${ink(0.78)}, transparent 70%); }
-#ui #hud.in-world :is(#arcade-head, #arcade-bars, #arcade-note) { position: static; width: auto; max-width: none; padding: 0; background: none; clip-path: none; transform: none; text-align: left; }
+#hud.in-world #arcade-info { position: absolute; left: 18px; top: 16px; width: 260px; box-sizing: border-box; padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 6px; ${PLATE} }
+#ui #hud.in-world :is(#arcade-head, #arcade-bars, #arcade-note) { position: static; width: auto; max-width: none; padding: 0; background: none; border-radius: 0; transform: none; text-align: left; }
 #hud.in-world .race:not(.counting) #arcade-head .rule { display: none; }
 #hud.in-world #arcade-note { font-size: 18px; color: ${LAND}; }
-#hud.in-world #arcade-bars .bar-row { grid-template-columns: 1fr auto; gap: 3px 10px; align-items: baseline; width: 210px; }
+#hud.in-world #arcade-bars .bar-row { grid-template-columns: 1fr auto; gap: 3px 10px; align-items: baseline; }
 #hud.in-world #arcade-bars em { grid-area: 1 / 2; font-size: 26px; }
-#hud.in-world #arcade-bars .track { grid-area: 2 / 1 / 3 / 3; height: 6px; }
+#hud.in-world #arcade-bars .track { grid-area: 2 / 1 / 3 / 3; height: 8px; }
 #hud.in-world #arcade-bars .bare .track { display: none; }
 #hud.in-world #arcade-bars [data-bar="place"] { display: block; }
 #hud.in-world #arcade-bars [data-bar="place"] > :not(em) { display: none; }
@@ -186,6 +180,8 @@ body:has(#menu:not([hidden])) #radio :is(.station, .bars, .foot), body:has(#arca
 #arcade-bars [data-bar="place"] b { font-size: 84px; line-height: .85; }
 #arcade-bars [data-bar="place"] small { font-size: 36px; }
 
-@media (max-width: 1180px) { #hud:not(.in-world) #arcade-keys { bottom: 170px; } }
+#ui #arcade-keys:empty { display: none; }
+@media (max-width: 1400px) { #hud.in-world #arcade-keys { bottom: 92px; } }
+@media (max-width: 1180px) { #hud.in-world #arcade-keys, #hint { bottom: 136px; } #hud:not(.in-world) #arcade-keys { bottom: 170px; } }
 @media (prefers-reduced-motion: reduce) { #hud *, #hud *::before { animation-duration: .01s !important; } }
 `;
