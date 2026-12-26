@@ -2,7 +2,7 @@
 // fences. The rules are those for the whole world at once (vegetation/plant.ts, furniture.ts); they
 // look at most `RIM` metres across the border, so nothing else has to be known. Pure.
 import type { BoxCollision, GroundAt, KeepOut, KerbLine, PostCollision, TileData } from '../../core/types';
-import { handOver, planBarriers, type BarrierPlan } from '../barriers/plan';
+import { handOver, planBarriers, type BarrierPlan, type BarrierRun } from '../barriers/plan';
 import { placeFurniture } from '../furniture';
 import { busNear } from '../line-ways';
 import { railBarriers } from '../roads';
@@ -50,6 +50,9 @@ export interface ThingsRules {
   classAt(x: number, z: number): number;
 }
 
+/** Surveyed fences and walls: what lies behind one stays closed. */
+const keepsOut = (r: BarrierRun): boolean => r.from === 'map' && !/^(guard|tube|low_rail)/.test(r.t);
+
 /** `round`: the tile and its neighbours, in the order of the manifest. */
 export function makeThings(id: string, round: readonly ThingsFrom[], o: ThingsRules): Things {
   const own = round.find((t) => t.id === id)!;
@@ -95,7 +98,7 @@ export function makeThings(id: string, round: readonly ThingsFrom[], o: ThingsRu
     props: furniture.instances,
     plants: planted?.placements ?? [],
     fences,
-    rails: own.data?.rails?.length ? railBarriers(own.data.rails, layers.flatMap((l) => l.roads), busNear) : [],
+    rails: own.data?.rails?.length ? railBarriers(own.data.rails, layers.flatMap((l) => l.roads), busNear, { groundAt: o.groundAt, fences: round.flatMap((t) => t.near?.fences?.runs ?? []).filter(keepsOut).map((r) => r.line) }) : [],
     whole: round.every((t) => t.near?.whole),
   };
 }

@@ -42,6 +42,7 @@ SOURCES = {  # option: what the part of that name says; --full becomes many part
     "full": {},
 }
 WORLD_LICENCE = "ODbL-1.0"
+EXCEPTIONS = ROOT / "tools/publish/world-exceptions.txt"
 sys.path.insert(0, str(ROOT / "tools/publish"))
 try:
     import scan
@@ -148,23 +149,45 @@ def private_patterns(private_list):
         raise Stop(f"{e} (to pack for yourself add --without-private-list)") from None
 
 
-def private_content(name, data, blocked, credited=()):
-    """What must not be public in a file or its name, one line each. `credited`: authors whose name is an e-mail address."""
+def reviewed_exceptions(path):
+    """`{(member, rule of the private list, sha256)}`: hits a person has looked at (tools/publish/world-exceptions.txt)."""
+    out = set()
+    for n, line in enumerate(path.read_text(encoding="utf8").splitlines() if path.exists() else [], 1):
+        if line.strip() and not line.startswith("#"):
+            m = re.fullmatch(r"([0-9a-f]{64}) +(\d+) +(\S.*)", line)
+            stop_if(not m, f"{path.name}:{n}: not `sha256 rule path`")
+            out.add((m[3], int(m[2]), m[1]))
+    return out
+
+
+def private_content(name, data, blocked, credited=(), excepted=(), waived=None):
+    """What must not be public in a file or its name, one line each. `credited`: authors whose name is an e-mail address.
+    Hits on private rules inside the file that `excepted` names go to the set `waived` instead."""
     out = [f"a path of this computer ({PRIVATE.decode()}…) is written in {name}"] if PRIVATE in data else []
     if not scan:
         return out
     text = scan.text_of(data)
+    sums = {(rule, sha) for path, rule, sha in excepted if path == name}
+    fine = {rule for rule, sha in sums if sha == hashlib.sha256(data).hexdigest()}
+
+    def reviewed(what):
+        m = re.fullmatch(rf"private string \({re.escape(scan.PRIVATE)}:(\d+)\)", what)
+        if m and int(m[1]) in fine:
+            waived.add((name, int(m[1])))
+            return True
+        return False
+
     for _, line, what, found in scan.scan_file(name, b"" if text is None else data, blocked):
-        if what != "file over 20 MB" and not (what == "e-mail address" and found in credited):
+        if what != "file over 20 MB" and not (what == "e-mail address" and found in credited) and not reviewed(what):
             out.append(f"{name}:{line}: {what}" + (f": {found[:100]}" if found else ""))
     if text is None:  # general patterns match by chance in models and heights, and would take hours
         out += [f"{name}: picture metadata: {note}" for note in scan.metadata(data)]
         loose = data.decode("utf-8", "replace")
-        out += [f"{name}: {what}" for what, p in blocked if scan.is_private(what) and p.search(loose)]
+        out += [f"{name}: {what}" for what, p in blocked if scan.is_private(what) and p.search(loose) and not reviewed(what)]
     return out
 
 
-def write_archive(files, target, blocked=(), credited=()):
+def write_archive(files, target, blocked=(), credited=(), excepted=(), waived=None):
     """A .tar.gz of `{name: file or bytes}`; returns (sha256, bytes). Nothing in it depends on when, where or by whom."""
     tmp, found = target.with_name(target.name + ".tmp"), []
     try:
@@ -172,7 +195,7 @@ def write_archive(files, target, blocked=(), credited=()):
             for name in sorted(files):
                 src = files[name]
                 data = src if isinstance(src, bytes) else Path(src).read_bytes()
-                found += private_content(name, data, blocked, credited)
+                found += private_content(name, data, blocked, credited, excepted, waived)
                 info = tarfile.TarInfo(name)
                 info.size, info.mode, info.mtime = len(data), 0o644, 0
                 tar.addfile(info, BytesIO(data))
@@ -245,13 +268,15 @@ def main():
     stop_if(a.upload and a.only, "--only is for trying out, not for --upload")
     stop_if(a.upload and a.without_private_list, "--without-private-list is for packs of your own, not for --upload")
     blocked = [] if a.dry_run else private_patterns(not a.without_private_list)
+    excepted = set() if a.dry_run or a.without_private_list else reviewed_exceptions(EXCEPTIONS)
 
     # resolved once: a link that is moved to another folder during the run does not mix two worlds
     src = {n: getattr(a, n).resolve(strict=True) for n in SOURCES if getattr(a, n)}
     stop_if(not src, "nothing to pack: give --centre, --overview, --sounds and/or --full")
     manifests = {n: (p / "manifest.json").read_bytes() for n, p in src.items()}
     worlds = [json.loads(manifests[n]) for n in ("centre", "full") if n in src]
-    stop_if(len({json.dumps([w["version"], w["origin"]]) for w in worlds}) > 1, "--centre and --full differ in format or origin")
+    # compared as numbers: one tool writes 351000, another 351000.0
+    stop_if(any((w["version"], w["origin"]) != (worlds[0]["version"], worlds[0]["origin"]) for w in worlds), "--centre and --full differ in format or origin")
 
     parts, credited = [], set()
     for n, folder in src.items():
@@ -292,11 +317,14 @@ def main():
         state = {"tag": tag, "parts": {}}
     old = {(p["id"], p["sha256"]): p for p in json.loads(a.previous.read_text(encoding="utf8"))["parts"]} if a.previous else {}
 
-    listed = []
+    listed, waived = [], set()
     # part of the mark: a part that was searched with other patterns is built and searched again
     rules = hashlib.sha256(repr([(w, x.pattern) for w, x in blocked]).encode()).hexdigest()
     for p in parts:
         file, mark = f"{p['id']}.tar.gz", fingerprint(p["from"]) + rules
+        reviewed = sorted(e for e in excepted if e[0] in p["from"])
+        if reviewed:
+            mark += hashlib.sha256(repr(reviewed).encode()).hexdigest()
         path, done = out / file, state["parts"].get(p["id"])
         here = path.exists() and done and path.stat().st_size == done["bytes"]
         if done and done["from"] == mark and (here or (a.upload and done.get("uploaded") == a.upload)):
@@ -304,10 +332,14 @@ def main():
         else:
             # what is still to come may be as large as the files themselves
             stop_if(shutil.disk_usage(out).free - p["unpackedBytes"] < LEAST_FREE, f"disk nearly full: {p['id']} could leave less than {LEAST_FREE / 1e9:.1f} GB free")
-            sha, size = write_archive(p["from"], path, blocked, credited if p["id"] == "sounds" else ())
-            stop_if(fingerprint(p["from"]) + rules != mark, f"files of {p['id']} changed while packing: start again")
-            done, word = {"from": mark, "sha256": sha, "bytes": size}, "built"
+            let = set()
+            sha, size = write_archive(p["from"], path, blocked, credited if p["id"] == "sounds" else (), reviewed, let)
+            stop_if(not mark.startswith(fingerprint(p["from"])), f"files of {p['id']} changed while packing: start again")
+            done, word = {"from": mark, "sha256": sha, "bytes": size} | ({"waived": sorted(let)} if let else {}), "built"
             state["parts"][p["id"]] = done
+        for member, rule in done.get("waived", []):
+            waived.add((member, rule))
+            print(f"  let through, reviewed: {member}, private rule {rule}")
         for n, folder in src.items():
             stop_if((folder / "manifest.json").read_bytes() != manifests[n], f"{folder / 'manifest.json'} changed while packing: start again")
         same = old.get((p["id"], done["sha256"]))
@@ -323,6 +355,12 @@ def main():
         print(f"{p['id']:<18}{p['files']:>7} files{done['bytes']:>12} bytes  {done['sha256'][:12]}  {word}{', as before' if same else ''}", flush=True)
         if done["bytes"] > LARGEST_PART:
             print(f"  note: larger than {LARGEST_PART // 1_000_000} MB, a long download to repeat")
+
+    packed = {r for p in parts for r in p["from"]}
+    for member, rule, _ in sorted(excepted):
+        # without the whole city most of the files are not here, which says nothing about their entries
+        if (member, rule) not in waived and (member in packed or ("full" in src and not a.only)):
+            print(f"  note: {EXCEPTIONS.name} has an entry that matches nothing: {member}, private rule {rule}")
 
     code = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
     sets = {"start": [p["id"] for p in listed if not p["id"].startswith("full-")]}

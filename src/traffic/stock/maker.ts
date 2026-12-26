@@ -94,7 +94,7 @@ export class Maker {
 
   /** What one sees through a window of a tram by day: the light of the windows across, seats before it, now and then a pole.
    *  Flat pieces on the pane, in its own material: no further mesh and no further draw call. `x` = half width at the pane. */
-  room(side: number, x: number, z0: number, z1: number, y0: number, y1: number, seats: boolean): void {
+  room(side: number, x: number, z0: number, z1: number, y0: number, y1: number, seats: readonly [string, string] | null): void {
     const plate = (a: number, b: number, low: number, high: number, off: number, colour: string, slant = 0): void => {
       const w = side * (x + off);
       if (b - a > 0.02) this.face([[w, low, a], [w, low, b], [w, high, b - slant], [w, high, a + slant]], { colour, surface: 'glass' }, [0, (low + high) / 2, (a + b) / 2]);
@@ -104,8 +104,8 @@ export class Maker {
     plate(a, b, sill, y1 - 0.12, 0.002, '#4b565c'); // the panes across
     plate(a, b, y1 - 0.2, y1 - 0.15, 0.003, '#8f928c'); // the row of lamps under the ceiling
     if (seats) for (let z = a + 0.12; z + 0.42 < b; z += 0.78) {
-      plate(z, z + 0.42, y0 + 0.02, y0 + (y1 - y0) * 0.44, 0.004, '#20262d', 0.035);
-      plate(z + 0.09, z + 0.33, y0 + (y1 - y0) * 0.44, y0 + (y1 - y0) * 0.55, 0.004, '#262d35', 0.03);
+      plate(z, z + 0.42, y0 + 0.02, y0 + (y1 - y0) * 0.44, 0.004, seats[0], 0.035);
+      plate(z + 0.09, z + 0.33, y0 + (y1 - y0) * 0.44, y0 + (y1 - y0) * 0.55, 0.004, seats[1], 0.03);
     }
     const pole = seats ? b - 0.1 : (a + b) / 2;
     plate(pole - 0.018, pole + 0.018, y0 + 0.02, y1 - 0.05, 0.005, '#a98a2c');

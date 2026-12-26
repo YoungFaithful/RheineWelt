@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { CAST } from '../../src/people/cast';
 import { gaitFor, gaitRate, HEAD, headTurn, type Gait } from '../../src/people/gait';
 import { BUDGET, LOOKS, pickPerson, sharesAt, wantedCount, Zones, type Zone } from '../../src/people/mix';
-import { dangerFrom, outOfBox, stepAside, type MovingBox } from '../../src/people/sense';
+import { dangerFrom, outOfBox, runsInto, stepAside, type MovingBox } from '../../src/people/sense';
 import { inSight, type Eye } from '../../src/people/sight';
 import { makeWay, pointOnWay, reversed, trackFinder, type OnWay, type WayWorld } from '../../src/people/ways';
 import type { RailLine, TileData } from '../../src/core/types';
@@ -213,5 +213,20 @@ describe('ways', () => {
     const closed: WayWorld = { ...world, free: (x, z, y) => world.free(x, z, y) && Math.abs(x - 80) > 1 };
     const way = makeWay(closed, { x: 0, z: 0 }, { x: 100, z: 0 }, 1)!;
     expect(way.x[way.n - 1]).toBeLessThan(79.5);
+  });
+});
+
+describe('a car runs into somebody', () => {
+  const car: MovingBox = { x: 0, z: 0, heading: 0, speed: 14, halfWidth: 0.9, halfLength: 2.1 }; // goes north, to -z
+  it('when its front or side reaches him within the step, not when it passes', () => {
+    expect(runsInto(car, 0, -2.5, 1 / 60)).toBe(true);
+    expect(runsInto(car, 1.1, 0, 1 / 60), 'its side').toBe(true);
+    expect(runsInto(car, 0, -4, 1 / 60), 'still in front').toBe(false);
+    expect(runsInto(car, 1.4, -2, 1 / 60), 'beside it').toBe(false);
+    expect(runsInto(car, 0, 2.5, 1 / 60), 'behind it').toBe(false);
+  });
+  it('backwards too, and never at a walking pace', () => {
+    expect(runsInto({ ...car, speed: -6 }, 0, 2.4, 1 / 60)).toBe(true);
+    expect(runsInto({ ...car, speed: 1.5 }, 0, -2.2, 1 / 60)).toBe(false);
   });
 });

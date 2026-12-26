@@ -4,7 +4,7 @@
 # ///
 """Draw the layers of a state tile over its aerial photo, to be looked at by a person.
 
-    uv run tools/bake/layers_check.py --tile 351_5669 --out docs/research/layers
+    uv run tools/bake/layers_check.py --tile 351_5669 --out test-results/layers
     uv run tools/bake/layers_check.py --tile 351_5669 --out /tmp/x --crop 0,-1000,250,250 --size 1500
 """
 import argparse

@@ -21,6 +21,7 @@ export const AIR = {
 };
 
 export abstract class Aircraft extends Car {
+  protected override unhooks = false;
   /** Metres between the wheels or skids and whatever is below. */
   height = 0;
   hardLandings = 0;

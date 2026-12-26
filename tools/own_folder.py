@@ -1,7 +1,9 @@
-"""An output folder that a tool empties before it writes: only one it made itself, never one of its inputs.
+"""Two guards for tools that write: an output folder is emptied only if the tool made it itself and it is no input (check, fresh), and
+a tool that repairs a finished world in place never writes through a link into another world (no_links).
 
 A tool leaves an empty file `.made-by-<tool>` in the folder it makes; a folder without it is not deleted.
 """
+import os
 import shutil
 import sys
 
@@ -27,3 +29,18 @@ def fresh(out, inputs, tool):
         shutil.rmtree(out)
     out.mkdir(parents=True)
     (out / f".made-by-{tool}").touch()
+
+
+def no_links(world, files):
+    """Stops the program if one of `files`, which it is about to write in `world`, is a link or lies behind one that leads out of `world`.
+
+    A joined world (mix_world.py) consists of links: writing there would change the world it was joined from."""
+    if world.is_symlink():
+        sys.exit(f"{world} is a link to {os.path.realpath(world)}: nothing written there. Name the real folder of a copy of your own")
+    real = os.path.realpath(world)
+    for f in files:
+        if f.is_symlink() or os.path.commonpath([real, os.path.realpath(f.parent)]) != real:
+            link = next((p for p in (f, *f.parents) if p.is_symlink()), f)
+            sys.exit(f"{f} not written: {link} is a link to {os.path.realpath(link)}, and the original there would change. "
+                     "Copy the file into the world first, in place of the link (if the link is a folder, the whole folder), or make the change "
+                     'in a copy of the original and join again: docs/extending-the-world.md, "c4) Join worlds" and "c5) Lay an addition over a world"')

@@ -1,6 +1,7 @@
 // The event bus and the fixed list of events (PLAN.md section 7, rule 10;
 // docs/contracts/runtime.md). Parts talk through these, never by reaching into each other.
 import type { ControllerSettings, InputDevice, PadAction, PadContext, RawBinding } from './controller';
+import type { Season } from '../world/weather/states';
 import type { RouteTrack } from '../world/routing/track';
 import type { Bounds, DriveInput, Movement, PlayerMode, RouteResult, VehicleGauge } from './types';
 
@@ -161,11 +162,14 @@ export interface GameEvents {
   'route.changed': { id: 'goal' | 'way'; route: RouteResult | null; track: RouteTrack | null; use: Movement };
   /** Short message at the top of the screen. */
   /** `context` = whose buttons the {action} marks mean; default: on foot. */
-  toast: { text: string; seconds?: number; context?: PadContext };
+  /** `onFoot`: only for somebody on foot; it goes when he gets into a vehicle. */
+  toast: { text: string; seconds?: number; context?: PadContext; onFoot?: boolean };
 
   // ---- maps
   /** Game: people and shops the maps show; raised again when that changes. `type` = kind of business (src/core/names.ts). */
-  'map.marks': { marks: { id: string; kind: 'shop' | 'garage' | 'dealer' | 'tuner' | 'race' | 'delivery' | 'taxi' | 'ambulance' | 'line' | 'flucht' | 'air' | 'camp' | 'jump'; name: string; type?: string; x: number; z: number }[] };
+  'map.marks': { marks: { id: string; kind: 'shop' | 'garage' | 'dealer' | 'tuner' | 'race' | 'delivery' | 'taxi' | 'ambulance' | 'line' | 'flucht' | 'air' | 'camp' | 'jump' | 'event'; name: string; type?: string; x: number; z: number }[] };
+  /** Any part: set the way-point here, as if the player had done it on the map. */
+  'waypoint.ask': { x: number; z: number };
   /** Interface: the player set a way-point, or cleared or reached it (null). Without a goal the arrows on the road lead there. */
   'waypoint.changed': { target: { x: number; z: number } | null };
 
@@ -215,6 +219,9 @@ export interface GameEvents {
   /** Where the sun stands by the game's calendar, in degrees (bearing from north, height above the horizon). */
   'look.sun': { bearing: number; elevation: number };
 
+  /** The calendar (src/game/calendar/) shows another day. `jumped`: the player chose it; otherwise midnight has passed. */
+  'calendar.day': { day: string; season: Season; jumped: boolean };
+
   // ---- weather (World)
   /** The sky turns to this state within minutes (`now`: at once). `label` is German. */
   'weather.changed': { state: string; label: string; now: boolean };
@@ -244,6 +251,10 @@ export interface GameEvents {
   'streich.view': { view: { streak: number; points: number; best: number; left: number; note: string; tone: 'wait' | 'good' | 'bad'; said: string | null } | null };
   /** The course of the race that runs, for both maps: corner points along the roads from start to finish (a circuit: one lap). null = no race. */
   'map.course': { points: { x: number; z: number }[] | null };
+  /** At every point passed in a race: the course from the next one on, the next few legs. null = no race. */
+  'map.legs': { legs: { x: number; z: number }[][] | null };
+  /** Every frame of a race: where the rivals are, each with the colour of its dot on the small map. null = no race. */
+  'race.field': { rivals: { x: number; z: number; color: string }[] | null };
 }
 
 type Handler<T> = (payload: T) => void;

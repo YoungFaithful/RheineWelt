@@ -6,7 +6,7 @@ the game hold for every region and lie in `content/`; everything else belongs to
 every file and refuses to start when something is wrong, listing all problems at once on the page, each with file and field
 (`content/items/kaffee.json, field "price": …`). The numbers of the career, its jobs and its messages are in
 `content/career.json` and `regions/<id>/content/phone.json` ([street.md](../dev/street.md)). Races, jobs, lines and the other
-files of a region are described in `docs/region-content.md`.
+files of a region are described in `docs/region-content.md`. Dated events: [calendar.md](calendar.md).
 
 File name = `id` + `.json`. All texts are shown to the player as written (German);
 `{interact}` and the other action names (`runtime.md`, "Keys") become the name of the key or the symbol of the controller. Money in

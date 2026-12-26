@@ -9,6 +9,11 @@ import type { TreePlacement } from './forest';
 import { alongLine, chainCells, fillArea, hedgeWidth, type HedgePiece } from './hedges';
 import { pickTree, pruneForStreet, type Setting, type VegetationManifest } from './pick-tree';
 
+/** Up to this height and trunk (radius, metres, as drawn) a tree counts as young and thin. */
+const YOUNG = { height: 9, trunk: 0.18 };
+/** `measured`: radius of the model's trunk with the 0.25 m the camera keeps from it. */
+const young = (h: number, measured = 0.25, wide = 1): { young?: number } => (h <= YOUNG.height && (measured - 0.25) * wide <= YOUNG.trunk ? { young: h } : {});
+
 const FOREST_FLOOR = 6;
 const DRIVEN = /^(residential|tertiary|secondary|primary|unclassified|living_street)/;
 /** Hedges mapped as an area carry no height. */
@@ -94,7 +99,7 @@ export function plantWorld(tiles: readonly PlantTile[], manifest: VegetationMani
       const wide = p.scale * (p.spread ?? 1);
       // the measured trunk of the model, without the extra 0.25 m the camera keeps from it
       const radius = Math.min(0.5, Math.max(0.2, ((shape.trunkRadius ?? 0) - 0.25) * wide));
-      made.posts.push({ x: t.x, z: t.z, y0: t.y - 0.5, y1: t.y + Math.min(4, t.h), radius });
+      made.posts.push({ x: t.x, z: t.z, y0: t.y - 0.5, y1: t.y + Math.min(4, t.h), radius, ...young(t.h, shape.trunkRadius, wide) });
       made.keepOut.push(crown(p, shape));
     }
 
@@ -181,7 +186,7 @@ export function plantGardens(plants: readonly GardenPlant[], manifest: Vegetatio
     const { camera } = manifest.species[p.species]!.variants[p.variant]!;
     const radius = Math.min(0.4, Math.max(0.1, ((camera.trunkRadius ?? 0) - 0.25) * p.scale * (p.spread ?? 1)));
     out.placements.push(p);
-    out.posts.push({ x: g.x, z: g.z, y0: y - 0.5, y1: y + Math.min(4, g.h), radius });
+    out.posts.push({ x: g.x, z: g.z, y0: y - 0.5, y1: y + Math.min(4, g.h), radius, ...young(g.h, camera.trunkRadius, p.scale * (p.spread ?? 1)) });
     out.keepOut.push(crown(p, camera));
   }
   return out;

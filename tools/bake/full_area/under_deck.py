@@ -18,6 +18,7 @@ from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import drive_check as dc
+import own_folder
 
 PLACES = [("-15_-15", (-7420, -7185, -7320, -7070))]  # tile, box x0 z0 x1 z1: plaza of the Stadttor
 # tile, lane [x, z, height] in order, half width: a bank reaching into the lane is cut down to the lane
@@ -27,6 +28,8 @@ ap.add_argument("--world", type=Path, required=True)
 ap.add_argument("--wide", type=int, default=5, help="grid cells of 2 m, odd")
 ap.add_argument("--dry", action="store_true")
 a = ap.parse_args()
+if not a.dry:
+    own_folder.no_links(a.world, [a.world / "tiles" / k[0] / "height.bin" for k in BANKS + PLACES])
 for t, line, half in BANKS:
     f = a.world / "tiles" / t / "height.bin"
     h = np.fromfile(f, "<f4").reshape(251, 251)

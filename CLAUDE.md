@@ -82,7 +82,7 @@ pnpm typecheck
 pnpm test
 ```
 
-Known red: `dressing.test.ts` (mapped posts, bins and benches); under load also `ground-plants.test.ts` and `water.test.ts` (timeouts). Anything else red is yours to explain.
+Known red: under load `ground-plants.test.ts` and `water.test.ts` (timeouts). Anything else red is yours to explain.
 
 ## More
 

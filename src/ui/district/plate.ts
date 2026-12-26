@@ -3,7 +3,7 @@
 // when: announcer.ts; where a point lies: lookup.ts. The pause menu gets a quiet line with the same words.
 import type { Events } from '../../core/events';
 import { h, show } from '../dom';
-import { FACE } from '../hud-style';
+import { FONT, HEADING, LAND, PILL_PLATE } from '../look';
 import { Announcer, type PlateText } from './announcer';
 import { Districts, Follower, type DistrictData, type Where } from './lookup';
 
@@ -16,18 +16,15 @@ const STROLL = 14;
 /** Seconds the middle of the picture stays free after a countdown ("Los!"). */
 const AFTER_COUNT = 1.5;
 
-const HEAVY = `font-family: ${FACE}, 'Arial Narrow', sans-serif; font-weight: 800; font-style: italic; text-transform: uppercase;`;
 const CSS = `
-#district-plate { position: absolute; left: 50%; top: 18px; width: max-content; max-width: min(540px, 44vw); box-sizing: border-box; padding: 11px 46px 12px 54px; text-align: center; color: #fff; pointer-events: none;
-  background: linear-gradient(90deg, rgba(6,9,13,.9) 55%, rgba(6,9,13,.7)); clip-path: polygon(22px 0, 100% 0, calc(100% - 22px) 100%, 0 100%); translate: -50% 0; transform-origin: 50% 0; }
-#district-plate::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 36px; background: #ff7a1a; clip-path: polygon(22px 0, 100% 0, 14px 100%, 0 100%); }
-#district-plate .title { ${HEAVY} font-size: 46px; line-height: .95; }
-#district-plate .line { font-family: ${FACE}, 'Arial Narrow', sans-serif; font-size: 21px; line-height: 1.15; margin-top: 3px; color: #ffd08a; }
-#district-plate.quarter { padding: 8px 40px 9px 48px; }
+#district-plate { position: absolute; left: 50%; top: 18px; width: max-content; max-width: min(540px, 44vw); box-sizing: border-box; padding: 10px 44px 13px; text-align: center; pointer-events: none;
+  ${PILL_PLATE} translate: -50% 0; transform-origin: 50% 0; }
+#district-plate .title { ${HEADING} font-size: 46px; }
+#district-plate .line { font: 500 21px/1.15 ${FONT}; margin-top: 3px; color: ${LAND}; }
+#district-plate.quarter { padding: 8px 32px 10px; }
 #district-plate.quarter .title { font-size: 28px; }
-#district-plate.landscape { padding: 7px 34px 9px 42px; }
-#district-plate.landscape::before { background: #6fae5c; }
-#district-plate.landscape .title { font-size: 25px; font-weight: 400; text-transform: none; }
+#district-plate.landscape { padding: 7px 28px 9px; box-shadow: inset 0 0 0 2px #6fae5c; }
+#district-plate.landscape .title { font-size: 25px; }
 #district-plate.race { scale: .7; }
 #ui #pause #pause-where { position: absolute; z-index: 1; left: 48px; top: 134px; width: 340px; margin: 0; font-size: 19px; line-height: 1.15; opacity: .8; }
 #ui #pause #pause-note:not([hidden]) ~ #pause-where { display: none; }

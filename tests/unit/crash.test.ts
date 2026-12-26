@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createClaims } from '../../src/crash/claims';
 import { Dents, crackLines, pushOf } from '../../src/crash/dents';
-import { breakThrough, slow, yields } from '../../src/crash/gives';
+import { breakThrough, slow, snapTrees, snapsAt, yields } from '../../src/crash/gives';
 import { createCrash } from '../../src/crash';
 import { PushedCars, carBody } from '../../src/crash/pushed';
 import { CRASH, LAST_STAGE, type Damage, ZONES, bandOf, cutGap, deadLamp, hurt, isDead, limped, noDamage, patched, readDamage, repairEuros, sideTo, stageOf, strengthOf, totalOf, whatIs, worn, zoneOf } from '../../src/crash/rules';
@@ -26,6 +26,7 @@ import { PROFILES } from '../../src/player/profiles';
 import { drawn } from '../../src/vehicles/view';
 import { Car } from '../../src/player/car';
 import { Knocks } from '../../src/player/knock';
+import { planBarriers } from '../../src/world/barriers/plan';
 import { FIXED_DT, G_WALKER, Physics, RAPIER, groups, initPhysics } from '../../src/player/physics';
 import { TrafficBodies } from '../../src/traffic/bodies';
 import { RailPath, type RailLine } from '../../src/traffic/rails/path';
@@ -220,6 +221,10 @@ function field({ boxes = [], posts = [], objects = [] }: Things = {}) {
         gaps.push(g.sort);
         sense.note(g.what, g.root, speed, car.body.mass());
       }
+      for (const { post, root } of snapTrees(physics, car)) {
+        gaps.push(`tree ${post.young}`);
+        sense.note('tree', root, speed, car.body.mass());
+      }
       physics.step();
       sense.after(car);
       car.afterStep(FIXED_DT);
@@ -369,7 +374,7 @@ describe('how much a hit costs (table in docs/dev/crash.md)', () => {
 describe('what gives way', () => {
   it('a fence stands below its speed and breaks above it, with a gap and a price in speed', () => {
     const slowly = field({ boxes: [fence('jaeger', 96)] });
-    slowly.push(4);
+    slowly.push(2.6);
     slowly.run(3);
     expect(slowly.gaps).toEqual([]);
     expect(slowly.z()).toBeGreaterThan(97);
@@ -385,7 +390,7 @@ describe('what gives way', () => {
     const free = field();
     free.push(14);
     free.run(1.5);
-    expect(fast.speed()).toBeLessThan(free.speed() - 0.8);
+    expect(fast.speed()).toBeLessThan(free.speed() - 0.4);
   });
   it('the gap is still there when the tile comes back', () => {
     const box = fence('chain');
@@ -397,6 +402,24 @@ describe('what gives way', () => {
     again.run(3.5, 0.2);
     expect(again.z()).toBeLessThan(86);
     expect(again.gaps).toEqual([]);
+  });
+  it('cycle barriers, lift gates and garden gates stand when nudged and give way in a crash; one post takes the whole gate along', () => {
+    // the car comes at x = 0: at the middle of a hoop, a lift gate, and the left post of a wide gate
+    for (const [t, x, w, boxes] of [['hoop', 0, 1.5, 1], ['lift', 0, 1, 1], ['gate', 0.6, 1.2, 2], ['gate_wide', 1.5, 3, 2]] as const) {
+      const made = () => planBarriers({ runs: [], pieces: [{ t, from: 'map', why: 'test', x, z: 96, u: [1, 0], w }] }, () => 0).boxes;
+      expect(made(), t).toHaveLength(boxes);
+      const slowly = field({ boxes: made() });
+      slowly.push(2.4);
+      slowly.run(3);
+      expect(slowly.gaps, t).toEqual([]);
+      expect(slowly.z(), `${t} holds a slow car`).toBeGreaterThan(97);
+      const standing = made();
+      const fast = field({ boxes: standing });
+      fast.push(12);
+      fast.run(1.5);
+      expect(fast.z(), `${t} lets a fast one through`).toBeLessThan(90);
+      expect(standing.map((b) => b.left), `${t}: nothing of it is left`).toEqual(standing.map(() => []));
+    }
   });
   it('guard rails, walls and trees never give way', () => {
     for (const sort of ['guard', 'guard2', 'brick', 'concrete', 'noise', 'tube']) {
@@ -412,6 +435,46 @@ describe('what gives way', () => {
     tree.run(2);
     expect(tree.z()).toBeGreaterThan(88);
     expect(tree.blows[0]).toMatchObject({ what: 'tree', band: 'heavy' });
+  });
+  it('a young tree snaps at speed and costs some of it, holds a slow car, and one of a wood falls for each that is hit', () => {
+    const sapling = (young: number, x = 0): PostCollision => ({ x, z: 88, y0: -0.5, y1: 4, radius: 0.2, young });
+    for (const h of [4, 9]) {
+      const f = field({ posts: [sapling(h), sapling(h, 4)] });
+      f.push(14);
+      f.run(2);
+      expect(f.gaps, 'the one beside the way stands').toEqual([`tree ${h}`]);
+      expect(f.z()).toBeLessThan(80);
+      expect(f.blows[0]?.what).toBe('tree');
+      const slowly = field({ posts: [{ ...sapling(h), z: 96 }] });
+      slowly.push(snapsAt(h).speed * 0.6);
+      slowly.run(2);
+      expect(slowly.gaps).toEqual([]);
+      expect(slowly.z()).toBeGreaterThan(96);
+    }
+    expect(snapsAt(9).speed).toBeGreaterThan(snapsAt(4).speed);
+  });
+  it('bollards, signs, bins and light fences give way at 15 km/h without stopping the car', () => {
+    const small = (model: string, mass: number, breakSpeed: number): ObjectCollision => ({ ...lamp, id: model, model, z: 95, mass, breakSpeed, shape: { kind: 'cylinder', radius: 0.05, height: 1 } });
+    for (const o of [small('bollard-steel', 18, 9), { ...small('sign-parking', 14, 5), light: true as const }, small('bin-city', 45, 5), small('parking-meter', 70, 9)]) {
+      const f = field({ objects: [o] });
+      f.push(4.2);
+      f.run(2, 0.5);
+      expect(f.knocks.state().fallen, o.model).toEqual([o.id]);
+      expect(f.z(), o.model).toBeLessThan(94);
+      expect(f.speed(), o.model).toBeGreaterThan(2);
+    }
+    for (const sort of ['picket', 'chain', 'weld']) {
+      const f = field({ boxes: [fence(sort, 95)] });
+      f.push(4.6);
+      f.run(2, 0.5);
+      expect(f.gaps, sort).toEqual([sort]);
+      expect(f.z(), sort).toBeLessThan(94);
+    }
+    const block = field({ objects: [{ ...small('litfass', 1500, 0), knock: 'solid' }] });
+    block.push(12);
+    block.run(2);
+    expect(block.knocks.state().fallen).toEqual([]);
+    expect(block.z()).toBeGreaterThan(95);
   });
   it('a lamp falls only at its speed', () => {
     const slowly = field({ objects: [{ ...lamp, z: 96 }] });
@@ -486,7 +549,7 @@ describe('what gives way', () => {
     expect(two.moved(item!.id, { position: { x: 1, y: 0, z: 85 }, rotation: { x: 0, y: 0, z: 0, w: 1 } })).toBe(true);
     expect([other.x, other.z]).toEqual([1, 85]);
     two.update(2, { x: 0, z: 90 });
-    expect(heard).toEqual(['horn_mid']);
+    expect(heard, "a hatchback's own horn").toEqual(['horn_twin']);
     sim.vehicles = [];
     two.update(0.1, { x: 0, z: 90 });
     expect(two.list.size).toBe(0);

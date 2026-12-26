@@ -219,9 +219,20 @@ interface Entry {
   first: THREE.Object3D | undefined;
 }
 
+/** Every mesh of a body that a blow can bend; `inner` = behind the paint and the glass. */
+function dentable(o: THREE.Object3D, found: (mesh: THREE.Mesh, inner: boolean) => void, within = false): void {
+  if (/^wheel_/.test(o.name) || /shadow/.test(o.name) || o.userData['cockpit'] || o.userData['whole']) return; // the driver's place (src/player/inside) and a roof tent stay whole
+  const inner = within || /^(cabin|steering_)/.test(o.name);
+  const mesh = o as THREE.Mesh;
+  if (mesh.isMesh && !(o as THREE.InstancedMesh).isInstancedMesh && !Array.isArray(mesh.material) && mesh.material.name !== 'contact_shadow') found(mesh, inner);
+  for (const c of o.children) dentable(c, found, inner);
+}
+
 export class Dents {
   private known = new WeakMap<THREE.Object3D, Entry>();
   /** Insides that have yet to follow the latest blow. */
+  /** Cars got ready for their first blow. */
+  private preparing = new WeakMap<Entry, Generator<undefined, void>>();
   private later = new Map<Entry, { parts: Part[]; bend: (p: Part) => void }>();
 
   /** Shows this damage on a vehicle; cheap when nothing changed. `body` = everything that can be dented. */
@@ -234,11 +245,18 @@ export class Dents {
     if (e && e.first !== body.children[0]) {
       e.extra.removeFromParent();
       this.later.delete(e);
+      this.preparing.delete(e);
       this.known.delete(body);
       e = undefined;
     }
     if (e) e.damage = damage;
     if (e?.signature === signature) return;
+    if (e) this.preparing.delete(e);
+    // read ahead of time (`prepare`): if anything of the car was changed since, read again
+    if (e && !e.signature && !this.fresh(e, body)) {
+      e.extra.removeFromParent();
+      e = undefined;
+    }
     if (!e) this.known.set(body, (e = this.read(body)));
     e.signature = signature;
     e.damage = damage;
@@ -248,6 +266,57 @@ export class Dents {
       p.bent?.dispose();
       p.bent = null;
     }
+  }
+
+  /**
+   * Once a picture for the car that is driven: works out in small steps what its first blow needs, and goes through a blow
+   * once without showing it, so that the first one costs what the later ones do.
+   */
+  prepare(body: THREE.Object3D): void {
+    let e = this.known.get(body);
+    if (e && e.first !== body.children[0] && !e.damage) {
+      e.extra.removeFromParent();
+      this.preparing.delete(e);
+      e = undefined;
+    }
+    if (!e) {
+      this.known.set(body, (e = this.read(body)));
+      this.preparing.set(e, this.steps(e));
+      return;
+    }
+    if (this.later.size) return;
+    if (this.preparing.get(e)?.next().done) this.preparing.delete(e);
+  }
+
+  private *steps(e: Entry): Generator<undefined, void> {
+    const outer = e.parts.filter((p) => !p.inner);
+    for (const p of outer) {
+      p.points ??= pointsOf(p);
+      yield;
+    }
+    const mark: Mark = { x: (e.box.min.x + e.box.max.x) / 2, z: e.box.min.z, nx: 0, nz: 1, deep: 0.1, wide: 0 };
+    const bend = this.bender(e, { front: 20, rear: 0, left: 0, right: 0, bent: { front: 0.1, rear: 0, left: 0, right: 0 }, marks: [mark] });
+    yield;
+    // three times: only then does the browser run these sums at full speed
+    for (let round = 0; round < 3; round++) {
+      for (const p of outer) {
+        if (p.mesh.geometry !== p.original) return;
+        bend(p);
+        p.mesh.geometry = p.original;
+        yield;
+      }
+      this.crack(e, 'front');
+      this.clear(e);
+      yield;
+    }
+  }
+
+  /** Whether the car still has the shapes that were read. */
+  private fresh(e: Entry, body: THREE.Object3D): boolean {
+    let n = 0;
+    let same = true;
+    dentable(body, (mesh) => (same &&= e.parts[n++]?.original === mesh.geometry));
+    return same && n === e.parts.length;
   }
 
   /** Once a picture: seats and dashboard follow a blow part by part, so that it does not hold up the picture in which it is seen. */
@@ -268,20 +337,14 @@ export class Dents {
     const home = body.matrixWorld.clone().invert();
     const parts: Part[] = [];
     const box = new THREE.Box3();
-    const visit = (o: THREE.Object3D, within: boolean): void => {
-      if (/^wheel_/.test(o.name) || /shadow/.test(o.name) || o.userData['cockpit']) return; // the driver's place (src/player/inside) stays whole
-      const inner = within || /^(cabin|steering_)/.test(o.name);
-      const mesh = o as THREE.Mesh;
-      if (mesh.isMesh && !(o as THREE.InstancedMesh).isInstancedMesh && !Array.isArray(mesh.material) && mesh.material.name !== 'contact_shadow') {
-        const into = home.clone().multiply(mesh.matrixWorld);
-        mesh.geometry.computeBoundingBox();
-        const room = mesh.geometry.boundingBox!.clone().applyMatrix4(into);
-        parts.push({ mesh, original: mesh.geometry, bent: null, into, room, inner, points: null, name: `${mesh.material.name} ${lampSide(mesh.material) === 'front' ? 'head' : ''}` });
-        box.union(room);
-      }
-      for (const c of o.children) visit(c, inner);
-    };
-    visit(body, false);
+    dentable(body, (mesh, inner) => {
+      const into = home.clone().multiply(mesh.matrixWorld);
+      mesh.geometry.computeBoundingBox();
+      const room = mesh.geometry.boundingBox!.clone().applyMatrix4(into);
+      const { name } = mesh.material as THREE.Material;
+      parts.push({ mesh, original: mesh.geometry, bent: null, into, room, inner, points: null, name: `${name} ${lampSide(mesh.material as THREE.Material) === 'front' ? 'head' : ''}` });
+      box.union(room);
+    });
     const extra = new THREE.Group();
     extra.name = 'cracks';
     const first = body.children[0];
@@ -293,6 +356,10 @@ export class Dents {
     this.later.delete(e);
     // insides stay bent till their turn comes, or they would show through the dents
     for (const p of e.parts) if (!p.inner || !e.damage) this.whole(p);
+    this.clear(e);
+  }
+
+  private clear(e: Entry): void {
     for (const c of [...e.extra.children]) {
       (c as THREE.LineSegments).geometry.dispose();
       c.removeFromParent();
@@ -304,7 +371,8 @@ export class Dents {
     p.mesh.geometry = p.original;
   }
 
-  private apply(e: Entry, d: Damage): void {
+  /** What bends one part by this damage. */
+  private bender(e: Entry, d: Damage): (p: Part) => void {
     const out = deadLamp(d);
     const middle = (e.box.min.x + e.box.max.x) / 2;
     const length = (e.box.min.z + e.box.max.z) / 2;
@@ -315,7 +383,7 @@ export class Dents {
     const hangs = isOn('looseBumper');
     const hit = reaches(e.box, d, marks);
     const broken = isOn('crashGlass') ? (d.marks ?? []).filter(paneOf) : [];
-    const bend = (p: Part): void => {
+    return (p) => {
       const lamp = / head$/.test(p.name) && e.box.max.x - e.box.min.x > 1.2; // a motorbike has only one
       const pane = broken.length > 0 && /^glass/.test(p.name);
       if (!pane && !(lamp && out) && !hit(p.room.min.x, p.room.max.x, p.room.min.z, p.room.max.z)) return;
@@ -388,6 +456,10 @@ export class Dents {
       g.computeBoundingBox();
       p.mesh.geometry = g;
     };
+  }
+
+  private apply(e: Entry, d: Damage): void {
+    const bend = this.bender(e, d);
     for (const p of e.parts) if (!p.inner) bend(p);
     const inside = e.parts.filter((p) => p.inner);
     if (inside.length) this.later.set(e, { parts: inside, bend });
@@ -504,3 +576,6 @@ export function crackLines(triangles: readonly THREE.Triangle[], look: THREE.Vec
   }
   return out;
 }
+
+/** Cracks too small to be seen, to be drawn once while the game loads (as in burst.ts). */
+export const crackTwin = (): THREE.LineSegments => new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, -500, 0, 0, -500.001, 0], 3)), CRACK);

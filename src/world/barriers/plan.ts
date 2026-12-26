@@ -69,7 +69,7 @@ export interface Panel {
 
 export interface BarrierPlan {
   panels: Panel[];
-  pieces: (BarrierPiece & { y: number })[];
+  pieces: (BarrierPiece & { y: number; /** Broken down: as for a panel. */ down?: 1 | -1 })[];
   boxes: BoxCollision[];
   posts: PostCollision[];
 }
@@ -135,9 +135,10 @@ export function planBarriers(file: Pick<BarrierFile, 'runs' | 'pieces'>, groundA
     if (y === null) continue;
     out.pieces.push({ ...p, y });
     const h = p.h ?? 1;
-    if (p.t === 'hoop') out.boxes.push({ x: p.x, z: p.z, y0: y - 0.3, y1: y + 1, hx: p.w / 2, hz: THICK, rotation: Math.atan2(-p.u[1], p.u[0]) });
-    else if (p.t === 'lift') out.posts.push({ x: p.x, z: p.z, y0: y - 0.3, y1: y + 1.1, radius: 0.18 });
+    if (p.t === 'hoop') out.boxes.push({ x: p.x, z: p.z, y0: y - 0.3, y1: y + 1, hx: p.w / 2, hz: THICK, rotation: Math.atan2(-p.u[1], p.u[0]), sort: 'hoop' });
+    else if (p.t === 'lift') out.boxes.push({ x: p.x, z: p.z, y0: y - 0.3, y1: y + 1.1, hx: 0.17, hz: 0.17, rotation: Math.atan2(-p.u[1], p.u[0]), sort: 'lift' });
     // only the posts of a gate are solid; its leaves stand open
+    else if (p.t === 'gate' || p.t === 'gate_wide') for (const s of [-1, 1]) out.boxes.push({ x: p.x + (p.u[0] * p.w * s) / 2, z: p.z + (p.u[1] * p.w * s) / 2, y0: y - 0.3, y1: y + h, hx: 0.06, hz: 0.06, rotation: Math.atan2(-p.u[1], p.u[0]), sort: 'gate', falls: `${p.x},${p.z}` });
     else for (const s of [-1, 1]) out.posts.push({ x: p.x + (p.u[0] * p.w * s) / 2, z: p.z + (p.u[1] * p.w * s) / 2, y0: y - 0.3, y1: y + h, radius: 0.07 });
   }
   return out;

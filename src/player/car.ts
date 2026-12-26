@@ -11,7 +11,7 @@ import type { VehicleLook } from '../vehicles/street';
 import type { GroundAt } from '../core/types';
 import { floorNear } from './floor';
 import { PROFILES, type CarProfile, type Frame, type Point } from './profiles';
-import { FIXED_DT, G_ALL, G_BARRIER, G_CAR, G_KERB_FACE, G_WALKER, Physics, RAPIER, groups } from './physics';
+import { FIXED_DT, G_ALL, G_BARRIER, G_BUILDING, G_CAR, G_KERB_FACE, G_WALKER, Physics, RAPIER, groups } from './physics';
 import { AxleLock } from './tyres';
 import { solidOf } from '../vehicles/solids';
 import { isOn } from '../core/switches';
@@ -154,6 +154,12 @@ export interface Pose {
 /** m/s lost within one step: only a wall does that. */
 const WALL_BLOW = 8;
 
+/**
+ * Hooked: he gives gas, but with two wheels or fewer on the ground it stays within `within` metres for `after` seconds, or rides
+ * along on top for `rides` seconds. Then it slides off, `reach` metres at most, to where `room` metres are free round it.
+ */
+const HOOK = { after: 1, rides: 2.2, gas: 0.3, within: 0.4, level: 1.5, reach: 3.8, room: 0.4, speed: 3, most: 1.8 };
+
 /** No ditch, bank or steep edge within 3 m, on the storey of the height `from`. */
 export function isLevelGround(groundAt: GroundAt, x: number, z: number, from?: number): boolean {
   const g = groundAt(x, z, from);
@@ -206,6 +212,12 @@ export class Car {
   /** How well tyres hold at a point: 1 = dry asphalt. Set by Player from World; default: asphalt everywhere. */
   gripAt: (x: number, z: number) => number = () => 1;
   private safeTimer = 0;
+  /** Vehicles that stand on four wheels: they come free when they lie on a guard rail or a wall. */
+  protected unhooks = true;
+  private hookedFor = 0;
+  private hookedAt: { x: number; z: number; since: number } | null = null;
+  /** Where it slides off to, and the seconds it has left for that. */
+  private off: { x: number; z: number; y: number; left: number } | null = null;
   /** Where the car righted itself last, until it has driven on level ground again. */
   private rightedAt: { x: number; z: number } | null = null;
   private prev: Pose;
@@ -531,6 +543,8 @@ export class Car {
         }
         righted = true;
       }
+      if (this.unhooks && !lying) this.comeFree(dt);
+      else [this.hookedFor, this.hookedAt, this.off] = [0, null, null];
       this.safeTimer += dt;
       if (this.safeTimer > 0.5 && this.onSafeGround()) {
         this.safeTimer = 0;
@@ -539,6 +553,62 @@ export class Car {
       }
     }
     return righted;
+  }
+
+  /**
+   * A car that came down on a guard rail lies there upright with its wheels in the air: it neither drives nor counts as
+   * fallen over. It slides off sideways, to the side it came from if that is not much further.
+   */
+  private comeFree(dt: number): void {
+    const p = this.curr;
+    if (this.off) {
+      const [dx, dz] = [this.off.x - p.x, this.off.z - p.z];
+      const way = Math.hypot(dx, dz);
+      this.off.left -= dt;
+      if (way < 0.15) this.off = null;
+      else if (this.off.left > 0) {
+        const k = Math.min(HOOK.speed, way * 6) / way;
+        // lifted a little first, so that it does not scrape along what it lies on
+        this.body.setLinvel({ x: dx * k, y: this.off.left > HOOK.most - 0.3 ? 0.6 : this.body.linvel().y, z: dz * k }, true);
+        // and levelled: leaning on the rail it would only slide along it
+        const [q, turning] = [this.body.rotation(), this.body.angvel().y];
+        this.body.setAngvel({ x: -8 * (q.y * q.z + q.w * q.x), y: turning * 0.9, z: 8 * (q.x * q.y - q.w * q.z) }, true);
+      } else {
+        this.body.setTranslation({ x: this.off.x, y: this.off.y + this.rideHeight + 0.1, z: this.off.z }, true);
+        this.body.setRotation(yawQuat(this.heading()), true);
+        this.off = null;
+      }
+      return;
+    }
+    if (Math.abs(this.throttle) <= HOOK.gas || this.wheelsOnGround() > 2 || Math.abs(this.body.linvel().y) > HOOK.level) {
+      [this.hookedFor, this.hookedAt] = [0, null];
+      return;
+    }
+    this.hookedFor += dt;
+    if (!this.hookedAt || Math.hypot(this.hookedAt.x - p.x, this.hookedAt.z - p.z) > HOOK.within) this.hookedAt = { x: p.x, z: p.z, since: this.hookedFor };
+    if (this.hookedFor - this.hookedAt.since < HOOK.after && this.hookedFor < HOOK.rides) return;
+    [this.hookedFor, this.hookedAt] = [0, null];
+    this.off = this.beside();
+  }
+
+  /** The nearest free ground for a hooked car, on about the same height. */
+  private beside(): { x: number; z: number; y: number; left: number } | null {
+    const p = this.curr;
+    const { rideHeight } = this.frame;
+    const half = { x: this.frame.half.x + HOOK.room, y: this.frame.half.y, z: this.frame.half.z + HOOK.room };
+    const floor = p.y - rideHeight;
+    let [best, least] = [null as { x: number; z: number; y: number; left: number } | null, Infinity];
+    for (let r = 0.4; r <= HOOK.reach; r += 0.2) {
+      for (let a = 0; a < 16; a++) {
+        const [dx, dz] = [Math.cos(a * 0.3927) * r, Math.sin(a * 0.3927) * r];
+        const cost = r + (dx * (this.safe.x - p.x) + dz * (this.safe.z - p.z) < 0 ? 1 : 0);
+        if (cost >= least) continue;
+        const y = this.groundAt(p.x + dx, p.z + dz, floor);
+        if (y === null || Math.abs(y - floor) > 1.2 || !this.physics.standsFree(p.x + dx, y + rideHeight + 0.1, p.z + dz, half, yawQuat(this.heading()))) continue;
+        [best, least] = [{ x: p.x + dx, z: p.z + dz, y, left: HOOK.most }, cost];
+      }
+    }
+    return best;
   }
 
   /**
@@ -687,6 +757,13 @@ export class Car {
     this.load = boxes.map(({ half, at }) =>
       this.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z).setTranslation(at.x, at.y, at.z).setDensity(0).setFriction(0.4).setCollisionGroups(this.collider.collisionGroups()), this.body),
     );
+  }
+
+  /** Metres from a point of the body's frame straight up to a roof or a bridge, at most `most`; null = nothing there. */
+  headroom(at: Point, most: number): number | null {
+    const p = this.position();
+    const [s, c] = [Math.sin(this.heading()), Math.cos(this.heading())];
+    return this.physics.castRay(p.x + c * at.x + s * at.z, p.y + at.y, p.z - s * at.x + c * at.z, 0, 1, 0, most, G_BUILDING | G_BARRIER);
   }
 
   setParkedCollisions(walkerCollides: boolean): void {

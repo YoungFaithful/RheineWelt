@@ -6,9 +6,9 @@ import { aeroplaneView } from '../../../src/vehicles/models/aeroplane';
 it('keeps the view from the pilot\'s eye to his instruments free', () => {
   const view = aeroplaneView();
   view.body.updateMatrixWorld(true);
-  const eye = new THREE.Vector3(-0.25, 1.67, -0.4);
+  const eye = new THREE.Vector3(-0.2, 1.71, -0.44);
   // what the live instruments take the place of
-  const gone = new THREE.Box3(new THREE.Vector3(-0.48, 1.15, -1.25), new THREE.Vector3(0.46, 1.53, -0.8));
+  const gone = new THREE.Box3(new THREE.Vector3(-0.435, 1.15, -1.125), new THREE.Vector3(0.435, 1.53, -0.8));
   const meshes: THREE.Mesh[] = [];
   view.body.traverse((o) => {
     const m = o as THREE.Mesh;

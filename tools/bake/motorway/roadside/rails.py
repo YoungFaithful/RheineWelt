@@ -5,11 +5,14 @@ from scipy import ndimage as ndi
 
 from way import even, smooth
 
-PORTAL = 90.0  # a rail begins so far before a tunnel: at full height from 76 m on
+PORTAL = 75.0  # a rail is wanted so far before a tunnel; MORE comes on top, so it is at the paving's edge from 60 m on
 STEP = 1.0  # stations of a run, metres
 OUT = 0.06  # metres outside the paving at most, so that the solid's front is the asphalt's edge: a car that leans on the rail must keep its wheels on the asphalt
 FACE = 0.08  # its front stands this far before the line of its posts
-END = 14.0  # the last metres of a run that ends in the open turn away from the road and go down into the ground
+END = 14.0  # the last metres of a run that ends in the open go down into the ground
+AWAY = 1.6  # so far a run turns away from the road at such an end: outside the line of a car pressed to the edge
+RUN = 1.5 / np.tan(np.radians(2.9))  # metres of road per metre aside: nowhere steeper than 2.9 degrees, or the car is knocked round
+MORE = 34.0  # so much longer is a run at a free end, for the turn
 W = [(0.75, 0.0), (0.68, 0.08), (0.60, 0.01), (0.52, 0.08), (0.44, 0.0)]  # height, metres before the posts
 CONCRETE = [(0.81, -0.24), (0.81, -0.06), (0.33, 0.0), (0.08, 0.11), (-0.1, 0.11)]
 LOW, HIGH = -0.45, 1.05  # the solid, from the road: src/world/motorway/guard.ts
@@ -19,6 +22,8 @@ class Run:
     def __init__(self, line, sign, p, y, n, concrete, free, s):
         self.line, self.sign, self.p, self.y, self.n, self.concrete, self.free, self.s = line, sign, p, y, n, concrete, list(free), s
         self.sink = np.zeros(len(p))
+        self.open = [False, False]  # ends that stop at another road's paving and are joined to nothing
+        self.aside = 9.0  # metres its worse end stands off the road
         self.near = None  # the rail behind it, back to back
 
     def cut(self, end, c):
@@ -50,8 +55,8 @@ def median(W_, l, s):
     return gap, free, who
 
 
-def build(ways, need, concrete):
-    """`need(line, sign, s)` / `concrete(line, sign, s, q)`: more places that want a rail, and a concrete one."""
+def build(ways, need, concrete, legs):
+    """`need(line, sign, s)` / `concrete(line, sign, s, q)`: more places that want a rail, and a concrete one. `legs` (n, 2): what must stay behind its rail."""
     out = []
     for l in ways.paved:
         if not l.fast:
@@ -79,7 +84,9 @@ def build(ways, need, concrete):
                 want |= ndi.binary_closing(np.pad(gap < 25, 200, mode="edge"), np.ones(int(150 / ds) | 1))[200:-200]
             pad = 200
             want = ndi.binary_closing(np.pad(want, pad, mode="edge"), np.ones(int(100 / ds) | 1))
-            want = ndi.binary_opening(want, np.ones(int(45 / ds) | 1))[pad:-pad]
+            want = ndi.binary_opening(want, np.ones(int(45 / ds) | 1))
+            want = ndi.binary_dilation(want, iterations=int(MORE / ds))
+            want = ndi.binary_closing(want, np.ones(int(60 / ds) | 1))[pad:-pad]
             # nothing in anybody's paving: from here the runs open at slip roads and close again
             ok = ways.room(q, y, (l.id, *others)) > 0.28
             ok &= (ways.room(q, y, (l.id,), lanes=True) > 0.13) & (lanes > 0.3)
@@ -93,11 +100,13 @@ def build(ways, need, concrete):
                 free = [a > 0 and not want[max(0, a - 2)], b < len(s) and not want[min(len(s) - 1, b + 1)]]
                 r = Run(l, sign, q[a:b].copy(), y[a:b].copy(), n, stone[a:b], free, s[a:b])
                 r.gap = lanes[a:b]
+                r.open = [a > 0 and not free[0], b < len(s) and not free[1]]
                 out.append(r)
     joins(ways, out)
     for r in out:
-        ends(ways, r)
-    return out
+        ends(ways, r, legs)
+    # a short piece between two roads that finds no room to turn away would only be a blunt end beside the lane
+    return [r for r in out if not (len(r.p) < 30 and r.sign > 0 and all(r.free[e] or r.open[e] for e in (0, 1)) and r.aside < 0.6)]
 
 
 def joins(ways, runs):
@@ -116,7 +125,7 @@ def joins(ways, runs):
         if d > 0.6 and (ways.room(m, np.full(len(m), (ya + yb) / 2)) < 0.1).any():
             continue
         done |= {i, j}
-        a.free[ea] = b.free[eb] = False
+        a.free[ea] = b.free[eb] = a.open[ea] = b.open[eb] = False
         if ea == eb and d < 0.9 and a is not b:  # a nose that runs to a point: cut back to where it is wide enough to be round
             most = min(len(a.p), len(b.p), 40) - 12
             c = next((c for c in range(1, most) if np.hypot(*(a.p[-1 - c if ea else c] - b.p[-1 - c if eb else c])) >= 0.9), 0)
@@ -135,8 +144,8 @@ def joins(ways, runs):
             r, e = (a, ea) if aside < 0 else (b, eb)  # the narrower road's rail swings out to the wider one's
             if abs(aside) > 0.3:
                 far = np.hypot(*(r.p - r.p[-e]).T)
-                new = r.p - r.n * (abs(aside) * smooth(1 - far / max(25.0, abs(aside) * 14)))[:, None]
-                moved = far < max(25.0, abs(aside) * 14)
+                new = r.p - r.n * (abs(aside) * smooth(1 - far / max(25.0, abs(aside) * RUN)))[:, None]
+                moved = far < max(25.0, abs(aside) * RUN)
                 if (ways.room(new[moved], r.y[moved], (r.line.id,)) > 0.1).all():
                     r.p = new
             pa, pb = a.p[-ea], b.p[-eb]
@@ -162,18 +171,53 @@ def joins(ways, runs):
             a.s = put(a.s, np.full(len(u), a.s[-ea]))
 
 
-def ends(ways, r):
+def ends(ways, r, legs):
+    """An end that is joined to nothing turns away from the road, gently, and its last metres go down into the ground."""
     for e in (0, 1):
-        if not r.free[e]:
+        if not (r.free[e] or r.open[e]):
             continue
-        s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(r.p, axis=0).T))])
-        d = s if e == 0 else s[-1] - s
-        w = smooth(1 - d / END)
-        turned = r.p - r.n * (w * 1.6)[:, None]
-        if (ways.room(turned[w > 0], r.y[w > 0], (r.line.id,)) > 0.3).all():
+        both = all(r.free[k] or r.open[k] for k in (0, 1))
+        best = None
+        # legs of gantries and noise walls behind the rail as it is: none may come to stand before it or beyond its end
+        legs = legs[((legs > r.p.min(0) - 5) & (legs < r.p.max(0) + 5)).all(1)]
+        k = np.array([int(np.hypot(*(r.p - g).T).argmin()) for g in legs], int)
+        back = np.array([-(g - r.p[i]) @ r.n[i] for g, i in zip(legs, k)])
+        near = np.array([np.hypot(*(g - r.p[i])) < 5 for g, i in zip(legs, k)], bool)
+        k, back = k[near & (back > 0)] if len(k) else k, back[near & (back > 0)] if len(k) else back
+        # between two roads there is room for the turn only further on; the middle between two carriageways stays shut
+        cuts = range(0, 57, 8) if r.open[e] and not (r.sign < 0 and r.line.kind == "main") else (0,)
+        for c in cuts:
+            i = slice(None, len(r.p) - c) if e else slice(c, None)
+            p, y, n = r.p[i], r.y[i], r.n[i]
+            if len(p) < 30 and c:
+                break
+            s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
+            d = s if e == 0 else s[-1] - s
+            for aside in (AWAY, 1.3, 1.0, 0.7, 0.4):
+                aside = min(aside, s[-1] / (2 if both else 1) / RUN)
+                w = smooth(1 - d / (aside * RUN))
+                turned = p - n * (w * aside)[:, None]
+                other = float(ways.room(turned[w > 0], y[w > 0], (r.line.id,)).min())
+                worth = min(aside, other)  # as far from the other road as from its own
+                m = k - (0 if e else c)
+                held = ((m >= 0) & (m < len(p))).all() and (back > (w * aside)[np.clip(m, 0, len(p) - 1)] + 0.35 * (w[np.clip(m, 0, len(p) - 1)] > 0)).all() if len(k) else True
+                if held and other > 0.3 and (best is None or worth > best[0] + 0.1):
+                    best = worth, c, turned, w, d
+            if best and best[0] >= 1.0:
+                break
+        if best:
+            worth, c, turned, w, d = best
+            r.aside = min(r.aside, worth)
+            if c:
+                r.cut(e, c)
             r.p = turned
+        else:
+            s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(r.p, axis=0).T))])
+            d = s if e == 0 else s[-1] - s
+            w = smooth(1 - d / END)
+            r.aside = 9.0 if len(k) else 0.0
         g = ways.ground(r.p)
-        r.sink = np.maximum(r.sink, w * 0.85)
+        r.sink = np.maximum(r.sink, smooth(1 - d / END) * 0.85)
         r.y = np.where(np.isnan(g), r.y, r.y * (1 - w) + np.clip(g + 0.1, r.y - 0.25, r.y) * w)
 
 

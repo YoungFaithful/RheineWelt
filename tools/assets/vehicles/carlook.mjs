@@ -1,6 +1,6 @@
 // The same six cars in one street by day, at dusk and in rain, and what a picture costs: for before and after a change of the paint.
-//   PORT=5183 node tools/assets/vehicles/carlook.mjs <folder> <name> [switches to leave off, by commas] [look|cost|tram|crash|drive]
-import { mkdirSync, writeFileSync } from 'node:fs';
+//   PORT=5183 node tools/assets/vehicles/carlook.mjs <folder> <name> [switches to leave off, by commas] [look|cost|tram|crash|drive|blow|camper]
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 
 const [out, name, off = '', what = 'look'] = process.argv.slice(2);
@@ -10,9 +10,9 @@ const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, de
 page.on('pageerror', (e) => console.log('page error:', e.message));
 page.on('console', (m) => (m.type() === 'error' || m.type() === 'warning') && !/WebSocket|\[vite\]/.test(m.text()) && console.log(m.type(), m.text().slice(0, 1200)));
 await page.routeWebSocket(/.*/, () => {});
-const parts = ['weather', 'streetKit', 'parkedCars', 'traffic', 'crash', 'carShade', 'carReflection', 'carGlass', 'trafficCoat', 'carDirt', 'carRims', 'carInteriors', 'airModels', 'planeModel', 'insideViews', 'airCockpits', 'tramLook', 'rails'].filter((s) => !off.split(',').includes(s));
+const parts = ['weather', 'streetKit', 'parkedCars', 'traffic', 'crash', 'carShade', 'carReflection', 'carGlass', 'trafficCoat', 'carDirt', 'carRims', 'carInteriors', 'airModels', 'planeModel', 'insideViews', 'perf', 'cabinLook', 'airCockpits', 'tramLook', 'rails'].filter((s) => !off.split(',').includes(s));
 // the same dice for every drive, so that two of them meet the same traffic
-if (what === 'drive') await page.addInitScript(() => { let s = 0x2005; Math.random = () => { s = (Math.imul(s, 1664525) + 1013904223) | 0; return (s >>> 0) / 4294967296; };
+if (what === 'drive' || what === 'blow') await page.addInitScript(() => { let s = 0x2005; Math.random = () => { s = (Math.imul(s, 1664525) + 1013904223) | 0; return (s >>> 0) / 4294967296; };
   // what goes to the graphics chip
   const sent = (window.__sent = { mb: 0, shapes: 0, pictures: 0, programs: 0, reads: 0 });
   const G = WebGL2RenderingContext.prototype;
@@ -20,11 +20,11 @@ if (what === 'drive') await page.addInitScript(() => { let s = 0x2005; Math.rand
   tap('bufferData', ([, d]) => { sent.mb += (d?.byteLength ?? d ?? 0) / 1e6; sent.shapes++; });
   tap('bufferSubData', ([, , d]) => (sent.mb += (d?.byteLength ?? 0) / 1e6));
   for (const n of ['texSubImage2D', 'texImage2D', 'texStorage2D', 'compressedTexSubImage2D']) if (G[n]) tap(n, () => sent.pictures++);
-  tap('linkProgram', () => sent.programs++);
+  tap('linkProgram', () => { sent.programs++; (window.__linked ??= []).push(window.__game?.perf?.drawing || 'not while drawing'); });
   tap('readPixels', () => sent.reads++);
   tap('getBufferSubData', () => sent.reads++);
 });
-await page.goto(`http://127.0.0.1:${process.env.PORT || 5183}/?${what === 'crash' ? 'as=player&weather=clear&off=blaulicht,cyclists' : what === 'drive' ? `as=player&weather=clear&on=perf&off=${off}` : `on=${parts.join()}`}`);
+await page.goto(`http://127.0.0.1:${process.env.PORT || 5183}/?${what === 'camper' ? 'as=player&weather=clear&on=perf&off=blaulicht,cyclists' : what === 'blow' ? `as=player&weather=clear&on=perf&off=blaulicht,cyclists${off && `,${off}`}` : what === 'crash' ? 'as=player&weather=clear&off=blaulicht,cyclists' : what === 'drive' ? `as=player&weather=clear&on=perf&off=${off}` : `on=${parts.join()}`}`);
 await page.waitForFunction(() => window.__game?.isReady(), null, { timeout: 400_000 });
 const AT = { x: 606, z: -392, heading: Math.PI };
 // CARS=<ids> and VIEWS=front,rear,wide,in,seat,eye and TIMES=day,dusk,rain,night pick others
@@ -42,7 +42,34 @@ const set = (preset, weather, quality) => page.evaluate(([preset, weather, quali
   g.setPreset(preset);
   g.weather.setWeather(weather, { now: true });
 }, [preset, weather, quality]);
-const place = (id, view) => page.evaluate(({ id, AT, view }) => {
+const place = async (id, view) => {
+  if (view !== 'eye') return put(id, view);
+  // first from outside: what the seat adds in shader programs would stop the picture
+  const programs = () => page.evaluate(async () => {
+    for (let i = 0; i < 20; i++) await new Promise((done) => requestAnimationFrame(done));
+    return window.__game.perf.programs().length;
+  });
+  await put(id, 'in');
+  const before = await programs();
+  await put(id, view);
+  const light = parts.includes('cabinLook') ? await page.evaluate(lightIn) : 'plain';
+  console.log(id, 'light of the cabin:', light, '| programs', before, '->', await programs());
+};
+// until the cabin's light is worked out and faded in (src/vehicles/cabin-look/)
+const lightIn = async () => {
+  const g = window.__game;
+  const from = performance.now();
+  for (let pictures = 1; performance.now() - from < 60_000; pictures++) {
+    await new Promise((done) => requestAnimationFrame(done));
+    g.advance(1 / 60);
+    let now = null;
+    g.scene.traverse((o) => { now ??= o.material?.userData?.roomUniforms?.uRoomIn.value ?? null; });
+    if (now === 1) return `${pictures} pictures, ${Math.round(performance.now() - from)} ms`;
+    if (now === null && pictures > 20) return 'no cabin material found';
+  }
+  return 'not ready after 60 s';
+};
+const put = (id, view) => page.evaluate(({ id, AT, view }) => {
   const g = window.__game;
   g.freeCamera(null);
   if (g.player.driven?.()?.profile.id !== id) {
@@ -157,7 +184,7 @@ if (what === 'drive') {
   console.log(name, off || 'all on', JSON.stringify(r));
   writeFileSync(`${out}/drive-${name}.txt`, JSON.stringify({ off, ...r }) + '\n');
   await page.screenshot({ path: `${out}/drive-${name}.jpg`, type: 'jpeg', quality: 85 });
-} else if (what === 'crash') {
+} else if (what === 'crash' || what === 'blow') {
   // straight at a house wall at 60 and at 100 km/h: the moment, then the driver's place and the outside; env CARS, SPEEDS
   const go = (f, a) => page.evaluate(f, a);
   await go(() => { window.__game.holdTime(true); window.__game.teleport(610, -392); window.__game.advance(1); });
@@ -200,6 +227,78 @@ if (what === 'drive') {
     await page.screenshot({ path: `${out}/place.jpg`, type: 'jpeg', quality: 85 });
   }
   if (!wall) throw new Error('no wall');
+  if (what === 'blow') {
+    // the first blows after the page has loaded, in the game's own time: what each picture round them costs; then the shapes and pictures anew
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Profiler.enable');
+    await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
+    await go((wall) => { const g = window.__game; g.freeCamera(null); g.teleport(wall.x + 3, wall.z); g.player.swapCar('estate', wall); }, wall);
+    // env EARLY=milliseconds: the first blow so soon after getting in (and half a second of driving)
+    const early = process.env.EARLY === undefined ? null : Number(process.env.EARLY);
+    if (early === null) await go(() => { const g = window.__game; g.player.enterCar(g.player.cars()[0].id); g.player.setView('chase'); g.advance(0.5); });
+    await page.waitForTimeout(6000);
+    for (let n = 1; n <= Number(process.env.BLOWS ?? 4); n++) {
+      if (n > 1 || early === null) await go((wall) => { const g = window.__game; g.holdTime(true); g.player.placeCar(wall.x, wall.z, wall.heading); g.advance(0.6); g.player.mendVehicle(null); g.advance(0.2); }, wall);
+      await page.waitForTimeout(3000);
+      await cdp.send('Profiler.start');
+      const r = await go(async ({ kmh, early }) => {
+        const g = window.__game;
+        const got = performance.now();
+        if (early !== null) { g.player.enterCar(g.player.cars()[0].id); g.player.setView('chase'); }
+        const h = g.player.getHeading();
+        const mark = performance.now();
+        (function __calibration() { while (performance.now() < mark + 40); })();
+        await new Promise((r) => setTimeout(r, early ?? 300));
+        g.perf.slowDraws.length = 0;
+        window.__linked = [];
+        const known = new Set(g.perf.programs());
+        g.player.car.body.setLinvel({ x: (-Math.sin(h) * kmh) / 3.6, y: 0, z: (-Math.cos(h) * kmh) / 3.6 }, true);
+        g.holdTime(false);
+        const was = JSON.stringify(g.crash().last);
+        const list = [];
+        let [last, at, sent] = [performance.now(), -1, { ...window.__sent }];
+        await new Promise((done) => {
+          const tick = () => {
+            const now = performance.now();
+            const s = window.__sent;
+            list.push({ from: last, ms: Math.round(now - last), script: Math.round(g.perf.last.ms), sent: Object.entries(s).filter(([k, v]) => v - sent[k] > 0.05).map(([k, v]) => `${k} ${Math.round((v - sent[k]) * 10) / 10}`).join(', '), systems: Object.entries(g.perf.last.systems).filter(([, v]) => v > 3).map(([k, v]) => `${k} ${Math.round(v)}`).join(', ') });
+            [last, sent] = [now, { ...s }];
+            if (at < 0 && JSON.stringify(g.crash().last) !== was) at = list.length - 1;
+            if (list.length > 400 || (at >= 0 && list.length > at + 40)) done();
+            else requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+        });
+        g.holdTime(true);
+        const round = list.slice(Math.max(0, at - 2), at + 40);
+        return { mark, after: Math.round((list[at]?.from ?? 0) - got), strength: g.crash().last?.strength, worst: Math.max(...round.map((x) => x.ms)), slow: round.map((x, i) => ({ i: i - 2, ...x })).filter((x) => x.ms > 24), programs: g.perf.programs().filter((k) => !known.has(k)).map((k) => k.slice(0, 40)), linked: window.__linked, slowDraws: g.perf.slowDraws.map((d) => `${d.ms} ms ${d.part} | ${d.object} | ${d.material}${d.shadow ? ' (shadow)' : ''}`) };
+      }, { kmh: 60, early: n === 1 ? early : null });
+      const { profile } = await cdp.send('Profiler.stop');
+      const nodes = new Map(profile.nodes.map((x) => [x.id, x]));
+      const parent = new Map(profile.nodes.flatMap((x) => (x.children ?? []).map((c) => [c, x.id])));
+      const t = [];
+      let at = profile.startTime;
+      for (const d of profile.timeDeltas) t.push((at += d));
+      const mark = profile.samples.findIndex((id) => nodes.get(id).callFrame.functionName === '__calibration');
+      const shift = t[mark] / 1000 - r.mark;
+      console.log(`BLOW ${name} ${n}: worst ${r.worst} ms, ${r.after} ms after the start, strength ${r.strength?.toFixed(1)}, new programs ${r.programs.length} ${JSON.stringify(r.programs)}, linked for ${JSON.stringify(r.linked)}\n   ${r.slowDraws.join('\n   ')}`);
+      for (const x of r.slow.sort((a, b) => b.ms - a.ms).slice(0, 4)) {
+        const [own, under] = [{}, {}];
+        for (let i = 1; i < t.length; i++) {
+          const when = t[i] / 1000 - shift;
+          if (when < x.from || when > x.from + x.ms) continue;
+          const names = [];
+          for (let id = profile.samples[i]; id !== undefined; id = parent.get(id)) names.push(nodes.get(id).callFrame.functionName || '?');
+          own[names[0]] = (own[names[0]] ?? 0) + profile.timeDeltas[i] / 1000;
+          for (const k of new Set(names)) under[k] = (under[k] ?? 0) + profile.timeDeltas[i] / 1000;
+        }
+        const top = (m, k) => Object.entries(m).filter(([a, v]) => v > 1.5 && a !== '(root)').sort((a, b) => b[1] - a[1]).slice(0, k).map(([a, v]) => `${a} ${v.toFixed(0)}`).join(', ');
+        console.log(`   picture ${x.i}: ${x.ms} ms, script ${x.script}, sent ${x.sent}, ${x.systems}\n      own ${top(own, 10)}\n      under ${top(under, 24)}`);
+      }
+    }
+    await browser.close();
+    process.exit(0);
+  }
   const shoot = async (file) => { await page.waitForTimeout(1200); await page.screenshot({ path: `${out}/${file}.jpg`, type: 'jpeg', quality: 90 }); };
   const eye = async (file) => { await go(() => { const g = window.__game; g.freeCamera(null); g.player.setView('seat'); g.advance(0.3); }); await shoot(file); };
   const outside = async (file) => {
@@ -246,6 +345,133 @@ if (what === 'drive') {
       await outside(`${id}-${kmh}`);
       console.log(id, kmh, 'afterwards', await go(() => window.__game.player.mode));
     }
+  }
+} else if (what === 'camper') {
+  // the camping estate at the first camp: its tent by the player's own key, shut, half way, open, day and night, black and brown, and from the seat
+  const go = (f, a) => page.evaluate(f, a);
+  const hint = () => go(() => window.__game.state().game?.hint ?? window.__game.state().hint);
+  const shot = async (n) => { await page.waitForTimeout(1500); await page.screenshot({ path: `${out}/camper-${n}-${name}.jpg`, type: 'jpeg', quality: 90 }); };
+  if (process.env.CAMP) {
+    // CAMP=1: at the camps where one stands ready (needs the larger world): come on foot, look, get in, make camp with its tent, sleep place, drive off
+    const { stands } = JSON.parse(readFileSync('regions/de-0211-duesseldorf/content/camp/campers.json', 'utf8'));
+    await go(() => { document.querySelector('#ui').style.display = ''; });
+    for (const s of stands) {
+      await go((s) => { const g = window.__game; g.freeCamera(null); if (g.player.mode === 'car') g.player.exitVehicle(); g.teleport(s.x + 60, s.z + 25); g.holdTime(false); }, s);
+      await page.waitForTimeout(12000);
+      await go((s) => window.__game.teleport(s.x + 3, s.z + 1), s);
+      await page.waitForTimeout(6000);
+      const id = `camper-${s.id}`;
+      const at = () => go((id) => { const g = window.__game; const c = g.player.cars().find((c) => c.id === id); const p = c?.car.position(); return c && { x: +p.x.toFixed(1), z: +p.z.toFixed(1), up: +c.car.upY().toFixed(3), road: g.nearestRoad(p.x, p.z, { for: 'car', maxDistance: 80 }) }; }, id);
+      console.log(s.id, 'stands', JSON.stringify(await at()), 'hint', await hint());
+      const look = (n, dx, up, dz) => go(([id, dx, up, dz]) => { const g = window.__game; const p = g.player.cars().find((c) => c.id === id).car.position(); g.freeCamera([p.x + dx, p.y + up, p.z + dz], [p.x, p.y + 0.7, p.z]); }, [id, dx, up, dz]).then(() => shot(`${s.id}-${n}`));
+      await look('1-stands', 7, 3, 7);
+      await look('2-stands', -9, 4, 6);
+      await go(() => window.__game.freeCamera(null));
+      await go(() => window.__game.press('interact'));
+      await page.waitForTimeout(3000);
+      console.log('in', await go(() => window.__game.player.mode), await hint());
+      await go(() => window.__game.press('interact'));
+      await page.waitForTimeout(4000);
+      const camp = () => go(() => window.__game.state().game.street.camp.camp);
+      console.log('camp', JSON.stringify(await camp()), await hint());
+      await shot(`${s.id}-3-camp`);
+      await go(() => window.__game.press('interact'));
+      await page.waitForTimeout(1200);
+      await shot(`${s.id}-6-menu`);
+      await go(() => window.__game.press('decline'));
+      await page.waitForTimeout(800);
+      await look('4-camp', -8, 3.5, 7);
+      await set('night', 'fair', 'high');
+      await page.waitForTimeout(3000);
+      await look('5-camp-night', -8, 3.5, 7);
+      await set('day', 'fair', 'high');
+      await go((id) => { const g = window.__game; g.freeCamera(null); g.player.enterCar(id); }, id);
+      await page.waitForTimeout(1500);
+      const lid = () => go((id) => +window.__game.player.pictureOf(id).root.getObjectByName('lid').rotation.x.toFixed(2), id);
+      console.log('in the car, lid', await lid());
+      await go(() => window.__game.setInput({ forward: 1, right: 0 }));
+      for (let i = 0; i < 5; i++) { await page.waitForTimeout(400); console.log('drives', await go(() => window.__game.player.getSpeed().toFixed(1)), 'lid', await lid()); }
+      await go(() => window.__game.setInput(null));
+      await page.waitForTimeout(2500);
+      console.log('camp afterwards', JSON.stringify(await camp()));
+    }
+    await browser.close();
+    process.exit(0);
+  }
+  const S = JSON.parse(process.env.AT ?? '{"x":606,"z":-392,"heading":3.14159}');
+  await go((S) => { const g = window.__game; document.querySelector('#ui').style.display = ''; g.teleport(S.x + 3, S.z); g.player.swapCar('estate_camper', S); g.player.enterCar(g.player.cars()[0].id); g.player.setView('chase'); g.advance(1); }, S);
+  await page.waitForTimeout(5000);
+  const cam = (x, up, z, tx = 0, ty = 1.2, tz = 0.6) => go(([x, up, z, tx, ty, tz]) => {
+    const g = window.__game;
+    const p = g.player.car.position();
+    const h = g.player.car.heading();
+    const y = p.y - g.player.car.rideHeight;
+    const [s, c] = [Math.sin(h), Math.cos(h)];
+    const w = (x, up, z) => [p.x + c * x + s * z, y + up, p.z - s * x + c * z];
+    g.freeCamera(w(x, up, z), w(tx, ty, tz));
+  }, [x, up, z, tx, ty, tz]);
+  // real time for the key: the hint, then the time and the pictures it takes
+  await go(() => { window.__game.freeCamera(null); window.__game.holdTime(false); });
+  await page.waitForTimeout(2500);
+  console.log('hint in the car:', await hint());
+  await shot('1-hint');
+  const pop = () => go(async () => {
+    const g = window.__game;
+    const sent = window.__game.perf?.programs?.().length;
+    const list = [];
+    g.press('decline');
+    const t0 = performance.now();
+    let last = t0;
+    await new Promise((done) => { const tick = () => { const now = performance.now(); list.push(now - last); last = now; now - t0 > 2600 ? done() : requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+    return { up: g.player.pictureOf(g.player.cars()[0].id)?.root.getObjectByName('lid')?.rotation.x, worst: Math.round(Math.max(...list)), mean: +(list.reduce((a, b) => a + b, 0) / list.length).toFixed(1), programs: [sent, g.perf?.programs?.().length] };
+  });
+  console.log('open', JSON.stringify(await pop()), await hint());
+  await shot('2-chase-open');
+  console.log('shut', JSON.stringify(await pop()), await hint());
+  console.log('open again', JSON.stringify(await pop()));
+  // drives off with it
+  const drive = await go(async () => {
+    const g = window.__game;
+    g.setInput({ forward: 1, right: 0 });
+    await new Promise((r) => setTimeout(r, 2500));
+    const r = { speed: g.player.getSpeed(), lid: g.player.pictureOf(g.player.cars()[0].id)?.root.getObjectByName('lid')?.rotation.x };
+    g.setInput({ handbrake: true });
+    await new Promise((r) => setTimeout(r, 3500));
+    g.setInput(null);
+    return r;
+  });
+  console.log('drives off', JSON.stringify(drive), 'then', await hint());
+  // on foot beside it
+  await go(() => window.__game.player.exitVehicle());
+  await page.waitForTimeout(1500);
+  console.log('hint on foot:', await hint());
+  console.log('open on foot', JSON.stringify(await pop()));
+  await shot('3-on-foot');
+  await pop();
+  await go((S) => { const g = window.__game; g.player.enterCar(g.player.cars()[0].id); g.player.placeCar(S.x, S.z, S.heading); }, S);
+  await page.waitForTimeout(1500);
+  const views = { side: [4.6, 1.9, 1.6, 0, 1.4, 0.7], rear: [3.2, 2.2, 5.6, 0, 1.4, 0.9], front: [-3.4, 1.7, -4.4, 0, 1.2, 0.2], letters: [2, 1.75, 1.2, 0.3, 1.62, 1.1] };
+  await go(() => { document.querySelector('#ui').style.display = 'none'; });
+  for (const [time, preset] of [['day', 'day'], ['night', 'night']]) {
+    await set(preset, 'fair', 'high');
+    await page.waitForTimeout(3000);
+    for (const state of ['shut', 'open']) {
+      if (state === 'open') await pop();
+      for (const [v, at] of Object.entries(views)) { await cam(...at); await shot(`${time}-${state}-${v}`); }
+      await go(() => { const g = window.__game; g.freeCamera(null); g.player.setView('seat'); });
+      await shot(`${time}-${state}-seat`);
+      await cam(-0.05, 1.25, 1.0, -0.1, 1.3, -1);
+      await shot(`${time}-${state}-lining`);
+      await go(() => { const g = window.__game; g.freeCamera(null); g.player.setView('chase'); });
+      await page.waitForTimeout(500);
+    }
+    if (time === 'day') {
+      await go(() => { const g = window.__game; g.player.lookOf(g.player.cars()[0].id, { tent: 'brown' }); });
+      await cam(...views.side);
+      await shot('day-brown');
+      await go(() => { const g = window.__game; g.player.lookOf(g.player.cars()[0].id, {}); });
+    }
+    await pop();
   }
 } else if (what === 'tram') {
   // the first trams that come by near the start of the line, by day and at dusk

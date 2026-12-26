@@ -38,6 +38,7 @@ it('letters the bodies with the name of the operator and their numbers', () => {
   const notes = canvases();
   const scene = new THREE.Scene();
   const view = new StockView(scene);
+  notes.length = 0; // what is drawn once while loading
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 200);
   const parts = (['low_head', 'old_front', 'bus'] as PartId[]).map((id) => ({ ...part(id), z: -20 }));
   for (let i = 0; i < 400 && !notes.some((n) => n.startsWith('6870')); i++) view.update([{ parts, braking: false, display: '701' }], camera);
@@ -49,6 +50,6 @@ it('letters the bodies with the name of the operator and their numbers', () => {
     `2673|218x64|none|#ffffff|${wide}|109|34|214`,
     `6870|218x64|none|#ffffff|${wide}|109|34|214`,
   ].sort());
-  const maps = view.group.children.map((o) => ((o as THREE.Mesh).material as THREE.MeshStandardMaterial).map).filter((m) => m !== null && m !== undefined);
+  const maps = view.group.children.filter((o) => o.name !== 'once while loading').map((o) => ((o as THREE.Mesh).material as THREE.MeshStandardMaterial).map).filter((m) => m !== null && m !== undefined);
   expect(maps.filter((m) => m.anisotropy === 4)).toHaveLength(5);
 });

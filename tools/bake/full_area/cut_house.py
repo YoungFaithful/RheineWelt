@@ -14,7 +14,9 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.append(str(Path(__file__).resolve().parents[2]))
 import bake
+import own_folder
 
 # building, square, tile, box: centre, along, half lengths [along, across], from this height up
 CUTS = [("DENW20AL0000rPgf", "343_5676", "-15_-16", (-7041.5, -7614.0), (-0.622, -0.783), (26.0, 9.0), 45.2)]  # theatre below the Rheinkniebruecke
@@ -39,6 +41,8 @@ def split(poly, n, d):
     return [np.array(v) if len(v) > 2 else None for v in out]
 
 
+if not a.dry:
+    own_folder.no_links(a.world, [a.world / "manifest.json"] + [a.world / f for k in CUTS for f in (f"tiles/{k[2]}/buildings_col.bin", f"bridges/{k[2]}/edit.json")])
 for bid, km, tile, c, u, half, y0 in CUTS:
     planes = []
     for b, _fn, roofs, walls, _r in bake.read_buildings(next(a.raw.glob(f"LoD2_32_{km}_*.gml"))):

@@ -59,6 +59,8 @@ export interface Message {
   now?: boolean;
   /** Comes also while he drives Stevie's bus. */
   shift?: boolean;
+  /** About an event of the town (its id, content/events/): comes only when it can be shown, and carries the way to its day. */
+  event?: string;
   /** Comes again whenever its moment does: then it is new and at the top once more. */
   again?: boolean;
 }
@@ -83,6 +85,8 @@ export interface Facts {
   stevie(what: StevieNews): boolean;
   streich?(what: 'on' | StreichNews): boolean;
   camp?(what: CampNews): boolean;
+  /** This event of the town can be shown, and has a day ahead. */
+  event?(id: string): boolean;
 }
 
 /** What the phone shows. */
@@ -91,6 +95,8 @@ export interface Sms {
   from: string;
   text: string;
   read: boolean;
+  /** Id of the event it is about. */
+  event?: string;
 }
 
 interface Got {
@@ -134,7 +140,7 @@ export class Story {
     this.since += dt;
     if (this.since < PACE.now) return null;
     const f = facts();
-    const due = this.messages.filter((m) => (!shift || m.shift) && (m.again || !this.got.some((g) => g.id === m.id)) && this.holds(m.when ?? {}, f) && !(m.until && this.holds(m.until, f)));
+    const due = this.messages.filter((m) => (!shift || m.shift) && (m.again || !this.got.some((g) => g.id === m.id)) && this.holds(m.when ?? {}, f) && (m.event === undefined || !!f.event?.(m.event)) && !(m.until && this.holds(m.until, f)));
     const m = due.find((o) => o.now) ?? (this.since >= PACE.gap ? due[0] : undefined);
     if (!m) return null;
     const street = m.text.includes('{rennen}') ? race() : undefined;
@@ -152,7 +158,7 @@ export class Story {
         const m = this.messages.find((o) => o.id === g.id);
         if (!m) return [];
         const text = m.text.replace(/\{(\w+)\}/g, (_, mark: string) => (mark === 'rennen' ? (g.race ?? '') : this.fill(mark as 'wagen' | 'finale', m)));
-        return [{ id: g.id, from: contactName(m.from, CONTACTS[m.from] ?? m.from), text, read: g.read }];
+        return [{ id: g.id, from: contactName(m.from, CONTACTS[m.from] ?? m.from), text, read: g.read, ...(m.event && { event: m.event }) }];
       })
       .reverse();
   }

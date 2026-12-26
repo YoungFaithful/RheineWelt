@@ -1,6 +1,5 @@
 """Motorway roadside: roadworks. The right lane and the hard shoulder are closed; the other lanes stay where they are."""
 import json
-from pathlib import Path
 
 import numpy as np
 
@@ -12,9 +11,9 @@ TAPER, OUT = 160.0, 50.0  # metres in which the lane closes and opens again
 BEFORE = 850.0  # the first sign stands so far before the taper
 
 
-def find(R, refs_of):
-    """Puts the sites of works.json on the lines of this stretch → R.works"""
-    for w in json.loads((Path(__file__).parent / "works.json").read_text())["sites"]:
+def find(R, refs_of, sites):
+    """Puts the sites of `sites` (the region's works.json) on the lines of this stretch → R.works"""
+    for w in json.loads(sites.read_text())["sites"]:
         p, t = np.array([w["at"]], float), np.array(w["towards"], float)
         best = None
         for l in R.w.paved:

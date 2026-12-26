@@ -159,7 +159,7 @@ class GlbWriter {
 /** Not used: kerbs are real geometry already; no parcel lockers, charging and LED tables in 2005; loose advertising boards. */
 const LEFT_OUT = /^(kerb|parcel-locker|pavement-board|rail-low|decal-puddle|sign-bikes-free|sign-residents-free)/;
 /**
- * What happens when a vehicle hits it (docs/TODO.md, item 23): `solid` never gives way, `breaks` gives way above
+ * What happens when a vehicle hits it: `solid` never gives way, `breaks` gives way above
  * `breakSpeed` m/s, `loose` whenever it is hit. Masses are estimates of the real objects in kg.
  */
 const KNOCK = [

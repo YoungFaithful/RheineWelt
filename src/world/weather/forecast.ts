@@ -22,7 +22,7 @@ export interface ForecastDay {
 export interface CalendarStart {
   month: number;
   date: number;
-  /** Winters as they are on the lower Rhine: grey, damp, no snow (that only comes by hand). */
+  /** Winters as they are on the lower Rhine: grey, damp, snow only on a few days of January and February. */
   mild?: boolean;
 }
 
@@ -54,6 +54,8 @@ const MILD_WINTER: Partial<Record<WeatherState, number>> = { clear: 0.45, fair: 
 /** Chance of fog in the early morning. */
 const FOG: Record<Season, number> = { winter: 0.25, spring: 0.15, summer: 0.06, autumn: 0.45 };
 const MILD_FOG = 0.4;
+/** Chance that a day has snow in a mild winter: none in December (the story's Christmas is grey), a few days after New Year. */
+const MILD_SNOW: Partial<Record<number, number>> = { 1: 0.12, 2: 0.1 };
 
 export function seasonOf(month: number): Season {
   return month === 12 || month <= 2 ? 'winter' : month <= 5 ? 'spring' : month <= 8 ? 'summer' : 'autumn';
@@ -128,7 +130,7 @@ export class Forecast {
     // a new game begins under the sky it has always had, unless it must snow
     const mild = this.start.mild === true && season === 'winter';
     const calm = !before && (mild || snowChance(month, date) < 1);
-    const white = !calm && !mild && rnd() < snowChance(month, date);
+    const white = !calm && (mild ? !!MILD_SNOW[month] && rnd() < MILD_SNOW[month]! : rnd() < snowChance(month, date));
     if (white) {
       high = Math.min(high, 0.4);
       low = Math.min(low, high - 3);

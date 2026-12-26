@@ -11,6 +11,7 @@ import { nobodyStands, standing } from '../people/street';
 import { RAPIER, type Physics } from '../player/physics';
 import type { Player } from '../player/player';
 import { boxesOf } from '../vehicles/boxes';
+import { kindOf } from '../vehicles/kinds';
 import { PEOPLE, clearOf, type Traffic } from '../traffic';
 import type { RoadGraph } from '../traffic/lanes';
 import type { Quality } from '../world/look';
@@ -77,7 +78,8 @@ export function createCyclists(o: { scene: THREE.Scene; camera: THREE.Perspectiv
       sound('crash_light', r.v.x, r.v.z, 0.35);
       if (!own) return; // a rival's doing
       // the game's own way to trouble; it counts while the police are switched on (`blaulicht`)
-      events.emit('deed.done', { deed: 'krach', x: r.v.x, z: r.v.z });
+      const bicycle = player.car && kindOf(player.car.profile.id).group === 'cycle';
+      events.emit('deed.done', { deed: bicycle ? 'krach' : 'mensch', x: r.v.x, z: r.v.z });
     },
     onScold: (_, words) => events.emit('toast', { text: `„${words}“`, seconds: 4 }),
   });

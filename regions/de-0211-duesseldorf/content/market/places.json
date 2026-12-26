@@ -1,6 +1,7 @@
 {
   "about": "Christmas markets, state of 2005 as far as known. x, z in world metres; `to` = compass degrees the counter looks at; tables = x, z in turn; strings = strings of lights from … to (h0 = first hut, tree).",
   "sources": "Which squares have a market today: visitduesseldorf.de and schloss-benrath.de (2022 to 2026), koeln.de, bahn.de; for 2005 no source was found. Squares, houses, lamps, trees kept clear of: OpenStreetMap (ODbL). Number, goods and exact place of the huts are invented.",
+  "season": ["11-22", "12-30"],
   "markets": [
     {
       "id": "benrath-markt",
