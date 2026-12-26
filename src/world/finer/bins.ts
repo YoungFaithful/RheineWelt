@@ -1,7 +1,8 @@
-// Wheelie bins, litter bins and letter boxes in the place of the kit's plain ones (tools/assets/finer/bins.py). They stand
+// Wheelie bins, litter bins, letter boxes and traffic lights in the place of the kit's plain ones (tools/assets/finer/bins.py). They stand
 // where the rules put them; which look one has (clean, worn, 240 litres, lid ajar) comes from its place and is chosen only
 // when it is drawn, so that planning, collisions and what a car knocks over know nothing of it. The same file holds the bin,
-// the letter box and the bell plate that the houses carry at their doors.
+// the letter box, the bell plate and the plant tub that the houses carry at their doors. The traffic lights keep the lenses where
+// src/signals/lenses.ts lays the light.
 import * as THREE from 'three';
 import { isOn } from '../../core/switches';
 import type { Placed, StreetCatalogue } from '../dressing/catalogue';
@@ -14,8 +15,10 @@ const TWO: [string, number][] = [['', 0.6], ['-b', 1]];
 const LOOKS: Record<string, [string, number][]> = {
   'wheelie-rest': WHEELIE, 'wheelie-paper': WHEELIE, 'wheelie-bio': WHEELIE, 'wheelie-yellow': WHEELIE,
   'bin-green-single': TWO, 'bin-green-pole': TWO, 'bin-city': TWO, 'post-box': TWO,
+  'traffic-light-red': TWO, 'traffic-light-green': TWO,
 };
 const TRIS: Record<string, { near: number; far: number }> = {
+  traffic: { near: 4000, far: 500 },
   wheelie: { near: 1820, far: 150 }, 'bin-green-single': { near: 1036, far: 100 }, 'bin-green-pole': { near: 1962, far: 190 }, 'bin-city': { near: 1698, far: 146 }, 'post-box': { near: 1042, far: 102 },
 };
 
@@ -36,7 +39,7 @@ export function withFinerBins(kit: StreetCatalogue): StreetCatalogue {
     const m = models[id];
     if (!m) continue;
     // `tall`: the simple shape throws the shadow where the nearest band ends
-    for (const [end] of looks) models[id + end] = { ...m, tris: TRIS[id.startsWith('wheelie') ? 'wheelie' : id]!, near: 16, tall: true };
+    for (const [end] of looks) models[id + end] = { ...m, tris: TRIS[/^(wheelie|traffic)/.exec(id)?.[0] ?? id]!, near: id.startsWith('traffic') ? 26 : 16, tall: true };
   }
   return { ...kit, models };
 }

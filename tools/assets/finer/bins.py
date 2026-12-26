@@ -1,4 +1,5 @@
-"""Household wheelie bins, litter bins and letter boxes for the street, and the bin, letter box and bell plate at house doors.
+"""Household wheelie bins, litter bins, letter boxes and traffic lights for the street, and the bin, letter box, bell plate and
+plant tub at house doors.
   blender -b --python tools/assets/finer/bins.py      -> public/models/finer/bins.glb
 Street models follow tools/assets/street: foot = origin, front = -z, uv in the cells of kit_color.jpg (neutral grain only),
 colour, dirt and wear in the vertex colours. Names `<model>.<near|far>.opaque`; a letter at the end of a model is another look of it.
@@ -365,5 +366,171 @@ bell.put(box((0.090, 0.150, 0.022), (0, 0.67, 0.011), 0.004, 1), lin('#3a3d3f'),
 bell.put(lathe([(0.030, 0.585), (0.056, 0.600), (0.060, 0.640), (0.056, 0.700), (0.030, 0.722)], 10, (0, 0, 0.080)), lin('#efeadb'), None, 0, angle=60)
 bell.put(lathe([(0, 0.722), (0.068, 0.722), (0.050, 0.745), (0, 0.750)], 10, (0, 0, 0.075)), lin('#3a3d3f'), None, 0)
 PARTS.append(bell)
+
+tub = Part('house.planter')                                            # 0.52 x 0.96 x 0.52 m: a tub with a clipped box ball
+r = rng(77)
+tub.put(loft([ring(a, -a, a, .03, y, 2) for a, y in ((.165, 0), (.17, .012), (.205, .30), (.215, .305), (.215, .345), (.190, .345), (.186, .310))], high=False), worn(lin('#8d8a83'), 0.7, 3, 0.25, 0.34))
+tub.put(loft([ring(.187, -.187, .187, .03, .318, 2)] * 1 + [ring(.02, -.02, .02, .005, .335, 2)], low=False), (.045, .030, .020))
+tub.put(tube([(0, .32, 0), (.008, .48, .004)], .013, 6), (.10, .075, .05))
+ball = bpy.data.meshes.new('ball')
+b = bmesh.new()
+bmesh.ops.create_icosphere(b, subdivisions=2, radius=1)
+for v in b.verts:
+    q = G(v.co)
+    k = .220 * (1 + .07 * rough(q, 2.6, 5))
+    v.co = B((q[0] * k, .675 + q[1] * k * 1.05, q[2] * k))
+b.to_mesh(ball)
+b.free()
+tub.put(ball, lambda p, n: tuple(c * (.55 + .5 * max(0, n[1])) for c in (.018, .036, .008)), angle=180)
+for i in range(620):                                                     # its leaves, each a small folded-out diamond
+    y = 1 - 2 * (i + .5) / 620
+    a, w = i * 2.39996 + r.uniform(-.2, .2), math.sqrt(1 - y * y)
+    n = Vector((math.cos(a) * w, y, math.sin(a) * w))
+    c = Vector((0, .675, 0)) + Vector((n.x, n.y * 1.05, n.z)) * (.236 * (1 + .05 * rough(tuple(n), 2.6, 5)) + r.uniform(-.012, .012))
+    lean = (n + Vector((r.uniform(-1, 1), r.uniform(-1, 1), r.uniform(-1, 1))) * .55).normalized()
+    u = (lean.cross(Vector((r.uniform(-1, 1), r.uniform(-1, 1), r.uniform(-1, 1))))).normalized() * r.uniform(.022, .034)
+    v = lean.cross(u) * .62
+    k = r.uniform(.60, 1.35) * (.62 + .38 * (y * .5 + .5))
+    base = len(tub.v)
+    for q in (c - u, c + v, c + u, c - v):
+        tub.v.append(B(tuple(q)))
+        tub.nor.append(B(tuple(n)))
+        tub.col.append((.075 * k, .140 * k, .030 * k, 0))
+        tub.uv.append((0, 0))
+        tub.wind.append((0, 0, 0))
+    flip = (tub.v[base + 1] - tub.v[base]).cross(tub.v[base + 2] - tub.v[base]).dot(tub.nor[base]) < 0
+    tub.f.append(tuple(base + q for q in ((3, 2, 1, 0) if flip else (0, 1, 2, 3))))
+for i, v in enumerate(tub.v):                                            # it stands a hand's breadth before the wall
+    tub.v[i] = v + B((0, 0, .25))
+PARTS.append(tub)
+
+# ---------------------------------------------------------------- traffic lights
+# The lenses keep the places of tools/assets/street/edges_signs.py: src/signals/lenses.ts lays the light on them.
+HOUSING, INSIDE, SIGNAL = lin('#2c3533'), lin('#0f1211'), {'red': ((1, .022, .010), lin('#3a0f0c')), 'amber': ((1, .434, 0), lin('#3a2a08')), 'green': ((.014, 1, .323), lin('#0a3022'))}
+LENS = -0.2436
+# people on the walking lights: standing with the feet together, and striding out
+STAND = [(-.016, .044), (.016, .044), (.025, .034), (.030, -.012), (.022, -.014), (.017, .016), (.015, -.066), (.002, -.066), (0, -.014), (-.002, -.066), (-.015, -.066), (-.017, .016), (-.022, -.014), (-.030, -.012), (-.025, .034)]
+WALK = [(-.012, .044), (.012, .044), (.022, .032), (.040, .004), (.033, -.002), (.014, .018), (.012, -.012), (.032, -.040), (.036, -.066), (.022, -.066), (.018, -.044), (-.001, -.022), (-.018, -.048), (-.040, -.064), (-.046, -.052), (-.030, -.040), (-.014, -.010), (-.014, .018), (-.030, .000), (-.036, .006), (-.022, .034)]
+
+
+def stencil(figure):
+    """A round dark sheet with a person cut out of it."""
+    cu = bpy.data.curves.new('stencil', 'CURVE')
+    cu.dimensions, cu.fill_mode = '2D', 'BOTH'
+    rim = [(.104 * math.cos(math.tau * k / 28), .104 * math.sin(math.tau * k / 28)) for k in range(28)]
+    head = [(.0135 * math.cos(math.tau * k / 12), .062 + .0135 * math.sin(math.tau * k / 12)) for k in range(12)]
+    for line_ in (rim, head, figure):
+        s = cu.splines.new('POLY')
+        s.points.add(len(line_) - 1)
+        for p, (x, y) in zip(s.points, line_):
+            p.co = (x, y, 0, 1)
+        s.use_cyclic_u = True
+    o = bpy.data.objects.new('stencil', cu)
+    bpy.context.scene.collection.objects.link(o)
+    bpy.context.view_layer.update()
+    m = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(o)
+    b = bmesh.new()
+    b.from_mesh(m)
+    bmesh.ops.dissolve_degenerate(b, dist=1e-6, edges=b.edges)
+    bmesh.ops.triangulate(b, faces=b.faces)
+    for f in list(b.faces):                                              # one side only, towards the reader
+        if f.normal.z < 0:
+            f.normal_flip()
+    seen = set()
+    for f in list(b.faces):
+        key = tuple(sorted((round(v.co.x, 5), round(v.co.y, 5)) for v in f.verts))
+        if key in seen:
+            b.faces.remove(f)
+        seen.add(key)
+    b.to_mesh(m)
+    b.free()
+    return m
+
+
+def signal_head(part, near, low, lamps, lit, dirt, seed, walk):
+    """Chambers one above the other, each with door, hinges, lens and hood. It looks along -z, or along -x for people on foot."""
+    way = Matrix.Rotation(math.radians(-90), 4, 'Z') if walk else Matrix.Identity(4)
+
+    def put(m, colour, cell='plastic', kind=0, angle=40):
+        m.transform(way)
+        part.put(m, colour, cell, kind, angle)
+    paint = worn(HOUSING, dirt * .8, seed, foot=0.01, top=low + len(lamps) * .27 + .03)
+    high = low + len(lamps) * .27 + .03
+    n = 3 if near else 1
+    if near:
+        put(loft([ring(e, -.170 - g, -.080 + g, .022, y, n) for e, g, y in ((.120, -.012, low), (.132, 0, low + .012), (.132, 0, high - .012), (.118, -.014, high))]), paint)
+    else:
+        put(box((.27, high - low, .16), (0, (low + high) / 2, -.16)), HOUSING)
+    for i, lamp in enumerate(lamps):
+        cy = high - .15 - i * .27
+        bright, off = SIGNAL[lamp]
+        if near:
+            put(loft([[(x, y, z) for x, y in square] for z, square in (((-.170), [(-.135, cy - .132), (.135, cy - .132), (.135, cy + .132), (-.135, cy + .132)]), ((-.228), [(-.135, cy - .132), (.135, cy - .132), (.135, cy + .132), (-.135, cy + .132)]), ((-.238), [(-.125, cy - .122), (.125, cy - .122), (.125, cy + .122), (-.125, cy + .122)]))]), paint)   # the door
+            for y in (-.09, .09):
+                put(tube([(-.138, cy + y - .018, -.200), (-.138, cy + y + .018, -.200)], .008, 6, True), HOUSING)
+            put(box((.012, .030, .020), (.139, cy, -.205), .003, 1), ZINC, 'galv')
+            m = lathe([(.101, 0), (.104, .009), (.112, .009), (.117, 0)], 24)
+            m.transform(Matrix.Translation(B((0, cy, -.238))) @ Matrix.Rotation(math.radians(90), 4, 'X'))
+            put(m, INSIDE)
+        sides = 24 if near else 8
+        d = bpy.data.meshes.new('lens')
+        b = bmesh.new()
+        b.faces.new([b.verts.new(B((.102 * math.cos(math.tau * k / sides), cy + .102 * math.sin(math.tau * k / sides), LENS))) for k in range(sides)])
+        b.normal_update()
+        for f in b.faces:
+            if f.normal.dot(B((0, 0, -1))) < 0:
+                f.normal_flip()
+        b.to_mesh(d)
+        b.free()
+        put(d, bright if i == lit else off, 'flat', 3 if i == lit else 0)
+        # the hood: long above, cut back towards the lower edge
+        rows = []
+        for a in [math.radians(-24 + 228 * k / (14 if near else 5)) for k in range(15 if near else 6)]:
+            long = .045 + .090 * max(0, math.sin(a)) ** .8 if near else .11 * (.35 + .65 * max(0, math.sin(a)))
+            rows.append([(q * math.cos(a), cy + q * math.sin(a), z) for q, z in ((.119, -.236), (.119, -.238 - long), (.1155, -.238 - long), (.1135, -.236))])
+        put(loft(rows), (lambda p, q, cy=cy: INSIDE if (p[0] * q[0] if not walk else p[2] * q[2]) + (p[1] - cy) * q[1] < 0 else paint(p, q)))
+        if near and walk:
+            m = stencil(STAND if lamp == 'red' else WALK)
+            m.transform(Matrix.Translation(B((0, cy, LENS - .0045))) @ Matrix.Rotation(math.radians(90), 4, 'X'))
+            put(m, INSIDE, 'flat')
+    # arms that hold it to the post, with their straps
+    for y in (low + .05, high - .05):
+        if near:
+            put(tube([(0, y, -.045), (0, y, -.095)], .021, 8), worn(ZINC, dirt, seed, .01), 'galv')
+            put(lathe([(.056, y - .022), (.061, y - .020), (.061, y + .020), (.056, y + .022)], 14), worn(ZINC, dirt, seed, .01), 'galv')
+        else:
+            put(box((.04, .04, .06), (0, y, -.065)), ZINC, 'galv')
+    if near:
+        put(tube([(.035, low - .10, -.040), (.040, low - .115, -.075), (.045, low - .070, -.110), (.045, low + .004, -.120)], .008, 6), INSIDE)
+
+
+def traffic_light(part, near, lit, walks, dirt, seed):
+    zinc = worn(lin('#a3a8a7'), dirt, seed, foot=.35, top=3.2)
+    if near:
+        part.put(lathe([(.057, -.06), (.057, .4), (.057, .9), (.057, 1.6), (.056, 2.3), (.056, 3.225), (.061, 3.228), (.061, 3.250), (.040, 3.266), (0, 3.270)], 16), zinc, 'galv')
+        part.put(lathe([(.080, -.02), (.080, .010), (.060, .022)], 16), worn(ZINC, 1.5, seed, .1), 'galv')
+        part.put(box((.075, .30, .014), (0, .55, -.057), .005, 1), zinc, 'galv')
+        part.put(tube([(0, .64, -.060), (0, .64, -.068)], .009, 6, True), ZINC, 'steel')
+        # the box one presses: yellow, a dark sunk field, a pale plate to touch
+        yellow = worn(lin('#e0ad08'), dirt, seed + 4, .01, 1.14)
+        part.put(loft([ring(e, -.112 - g, -.040, .012, y, 3, .004) for e, g, y in ((.040, -.008, .955), (.048, 0, .963), (.048, 0, 1.137), (.038, -.010, 1.147))]), yellow, 'paint')
+        part.put(box((.066, .085, .006), (0, 1.075, -.1165), .003, 1), INSIDE, 'flat')
+        part.put(tube([(0, 1.075, -.117), (0, 1.075, -.124)], .024, 16, True), lin('#c9ccca'), 'steel')
+        part.put(tube([(0, 1.005, -.113), (0, 1.005, -.118)], .008, 8, True), lin('#5a1410'), 'flat')
+        for y in (.985, 1.115):
+            part.put(lathe([(.057, y - .008), (.060, y - .007), (.060, y + .007), (.057, y + .008)], 14), ZINC, 'steel')
+        part.put(box((.060, .085, .055), (-.020, 2.20, .080), .008, 1), HOUSING, 'plastic')            # what clicks for the blind
+    else:
+        part.put(lathe([(.057, -.05), (.057, 1.6), (.056, 3.25), (0, 3.27)], 6), zinc, 'galv', angle=60)
+        part.put(box((.09, .18, .07), (0, 1.05, -.08)), lin('#e0ad08'), 'paint')
+    signal_head(part, near, 2.35, ('red', 'amber', 'green'), lit, dirt, seed + 1, False)
+    signal_head(part, near, 2.25, ('red', 'green'), walks, dirt, seed + 2, True)
+
+
+for name, lit, walks in (('traffic-light-red', 0, 1), ('traffic-light-green', 2, 0)):
+    for letter, dirt, seed in (('', .5, 61), ('-b', 1.4, 67)):
+        for p, near in zip(pair(name + letter), (True, False)):
+            traffic_light(p, near, lit, walks, dirt, seed)
 
 export_small(OUT, PARTS, fine_normals=True)

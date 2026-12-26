@@ -7,6 +7,7 @@ import { brightens } from '../night/beams';
 import { isOn } from '../../core/switches';
 import { reflectStreet } from '../../vehicles/paint';
 import { shadeOfCopies } from '../../vehicles/shade';
+import { agePosts } from '../finer/posts';
 
 const PART = 'floor(vColor.a * 4. + .5)';
 /** The part that is a light. */
@@ -61,6 +62,7 @@ export async function kitMaterials(base: string, night: { value: number }, aniso
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (part > .5) metalnessFactor = 0.;')
       .replace('#include <normal_fragment_maps>', 'vec3 plainNormal = normal;\n#include <normal_fragment_maps>\nif (part > .5) normal = plainNormal;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (part > 2.5) totalEmissiveRadiance += vColor.rgb * (.12 + 5. * lampNow(uNight, vSeed) * vStands);');
+    if (isOn('finerProps')) agePosts(s);
   };
   opaque.customProgramCacheKey = () => 'street-kit';
 

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { vegetationUniforms } from '../../vegetation/foliage';
 import type { WeedLook } from '../weed-layer';
+import { isOn } from '../../../core/switches';
 
 /** Colour numbers of the shader below; SUMMER or WINTER is added to what is there only then. */
 const enum C { box = 0, conifer = 1, leaf = 2, stalk = 3, dry = 4, bloom = 5, grey = 6, heath = 7, straw = 8, cover = 9, kale = 10, red = 11 }
@@ -26,7 +27,7 @@ class Plant {
     return this.p.length / 3 - 1;
   }
   /** A lump of leaves, uneven, darker below. */
-  lump(x: number, y: number, z: number, w: number, h: number, colour: number, detail = 1, rough = 0.12): void {
+  lump(x: number, y: number, z: number, w: number, h: number, colour: number, detail = 1, rough = 0.12, light = 1): void {
     const g = new THREE.IcosahedronGeometry(1, detail);
     const at = g.getAttribute('position');
     for (let i = 0; i < at.count; i += 3) {
@@ -34,11 +35,29 @@ class Plant {
       const three = [0, 1, 2].map((k) => {
         const [a, b, c] = [at.getX(i + k), at.getY(i + k), at.getZ(i + k)];
         const f = 1 + rough * Math.sin(a * 9.1 + b * 5.3 + this.p.length * 0) * Math.cos(c * 8.7 - b * 4.1);
-        return this.point(x + a * w * f, Math.max(0, y + b * h * f), z + c * w * f, a, b + 0.35, c, own * (0.62 + 0.38 * (b * 0.5 + 0.5)), colour);
+        return this.point(x + a * w * f, Math.max(0, y + b * h * f), z + c * w * f, a, b + 0.35, c, light * own * (0.62 + 0.38 * (b * 0.5 + 0.5)), colour);
       });
       this.index.push(...three);
     }
     g.dispose();
+  }
+  /** Small leaves over the outside of a lump, each its own way; `long` in metres of the plant's own size. */
+  coat(x: number, y: number, z: number, w: number, h: number, colour: number, count: number, long: number): void {
+    const [n, u, v] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    for (let i = 0; i < count; i++) {
+      const up = 1 - (2 * (i + 0.5)) / count;
+      const [a, r] = [i * 2.39996 + 0.4 * this.r(), Math.sqrt(1 - up * up)];
+      n.set(Math.cos(a) * r, up, Math.sin(a) * r);
+      const out = 0.93 + 0.13 * this.r();
+      const c = [x + n.x * w * out, Math.max(0.01, y + n.y * h * out), z + n.z * w * out] as const;
+      v.set(this.r() - 0.5, this.r() - 0.5, this.r() - 0.5).multiplyScalar(1.3).add(n).normalize();
+      u.set(this.r() - 0.5, this.r() - 0.5, this.r() - 0.5).cross(v).normalize();
+      v.cross(u);
+      const [l, b, light] = [long * (0.75 + 0.5 * this.r()), long * 0.55, (0.6 + 0.75 * this.r()) * (0.64 + 0.36 * (up * 0.5 + 0.5))];
+      const at = (p: number, q: number): number => this.point(c[0] + u.x * p + v.x * q, Math.max(0, c[1] + u.y * p + v.y * q), c[2] + u.z * p + v.z * q, n.x, n.y + 0.35, n.z, light, colour);
+      const [s, e, f, g] = [at(-l, 0), at(0, b), at(l, 0), at(0, -b)];
+      this.index.push(s, e, f, f, g, s);
+    }
   }
   /** A leaf or blade from the foot outwards; bent, seen from both sides. */
   leaf(x: number, y: number, z: number, turn: number, length: number, width: number, up: number, drop: number, light: number, colour: number): void {
@@ -72,20 +91,41 @@ class Plant {
 
 function ball(): Plant {
   const p = new Plant(11);
+  if (isOn('finerProps')) {
+    p.lump(0, 0.48, 0, 0.45, 0.46, C.box, 1, 0.05, 0.3);
+    p.coat(0, 0.5, 0, 0.485, 0.5, C.box, 420, 0.052);
+    return p;
+  }
   p.lump(0, 0.5, 0, 0.5, 0.5, C.box, 1, 0.05);
   return p;
 }
 function cone(): Plant {
   const p = new Plant(23);
+  if (isOn('finerProps')) {
+    for (let i = 0; i < 6; i++) {
+      const [y, w] = [0.1 + 0.155 * i, 0.235 * Math.pow(1 - i / 6.6, 0.8)];
+      p.lump(0, y, 0, w * 0.86, 0.13, C.conifer, 0, 0.1, 0.3);
+      p.coat(0, y, 0, w, 0.13, C.conifer, Math.round(95 * (1 - i / 9)), 0.036);
+    }
+    return p;
+  }
   for (const [y, w, h] of [[0.24, 0.23, 0.26], [0.5, 0.19, 0.26], [0.74, 0.12, 0.26]] as const) p.lump(0, y, 0, w, h, C.conifer, 1, 0.1);
   return p;
 }
 function hydrangea(): Plant {
   const p = new Plant(37);
-  p.lump(0, 0.42, 0, 0.52, 0.4, C.leaf + SUMMER);
+  const fine = isOn('finerProps');
+  if (fine) p.lump(0, 0.38, 0, 0.42, 0.34, C.leaf + SUMMER, 1, 0.12, 0.35), p.coat(0, 0.42, 0, 0.5, 0.4, C.leaf + SUMMER, 150, 0.1);
+  else p.lump(0, 0.42, 0, 0.52, 0.4, C.leaf + SUMMER);
   for (let i = 0; i < 9; i++) {
     const [a, d] = [i * 2.4, 0.16 + 0.3 * Math.sqrt((i + 0.5) / 9)];
     const [x, y, z] = p.stalk(Math.cos(a) * 0.1, Math.sin(a) * 0.1, a, d, 0.95 - 0.55 * d + 0.08 * p.r(), 0.012, C.stalk);
+    if (fine) {
+      // heads of many small petals; in winter the dry ones stay on
+      p.lump(x, y, z, 0.095, 0.07, C.bloom + SUMMER, 0, 0, 0.6), p.coat(x, y, z, 0.115, 0.085, C.bloom + SUMMER, 34, 0.026);
+      p.lump(x, y - 0.02, z, 0.07, 0.05, C.dry + WINTER, 0, 0, 0.45), p.coat(x, y - 0.02, z, 0.095, 0.07, C.dry + WINTER, 30, 0.022);
+      continue;
+    }
     p.lump(x, y, z, 0.12, 0.09, C.bloom + SUMMER, 0);
     p.lump(x, y - 0.02, z, 0.1, 0.07, C.dry + WINTER, 0);
   }

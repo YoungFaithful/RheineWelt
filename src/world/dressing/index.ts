@@ -32,6 +32,7 @@ import { gardenItems, gardenModels } from './gardens/look';
 import { type TilePart } from './tile-plan';
 import { isOn } from '../../core/switches';
 import type { PlanAnswer, PlanRequest } from './worker';
+import { isPost, markPost } from '../finer/posts';
 import { finerLampShapes, withFinerLamps } from '../finer/lamps';
 import { finerBinShapes, finerLook, withFinerBins } from '../finer/bins';
 
@@ -479,6 +480,7 @@ export class Dressing {
       this.signs ? this.addSigns(this.signs, anisotropy) : null,
     ]);
     for (const [name, g] of [...lamps, ...bins]) kitMeshes.set(name, g);
+    if (isOn('finerProps')) for (const [name, g] of kitMeshes) if (isPost(name)) markPost(g);
     this.addKit(kitMeshes, kitLook);
     if (on.graffiti) this.layer(new InstanceLayer('graffiti', graffitiModels(graffitiSheet(anisotropy)), { name: 'iPaint', size: 4 }), (p) => graffitiItems(p.graffiti));
     if (on.posters) this.layer(new InstanceLayer('posters', posterModels(posterSheet(anisotropy)), { name: 'iRect', size: 4 }), (p) => posterItems(p.posters));

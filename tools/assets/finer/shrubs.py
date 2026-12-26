@@ -21,17 +21,17 @@ KINDS = {
     'forsythia': dict(leaf=(.085, .026, .45, 1.3), sit='pairs', card=(.22, .42), n=(13, 78), green=(.155, .235, .050), rib=1.25,
                       wood=(.36, .27, .14), high=2.0, wide=1.05, stems=11, lean=.42, arch=.38, cards=760, bare=True),
     'lilac': dict(leaf=(.085, .062, .30, 1.5), sit='pairs', card=(.26, .46), n=(10, 54), green=(.100, .185, .060), rib=1.3,
-                  wood=(.25, .22, .18), high=2.7, wide=1.05, stems=7, lean=.24, arch=.10, cards=700, bare=True),
+                  wood=(.25, .22, .18), high=2.7, wide=1.05, stems=7, lean=.24, arch=.10, cards=900, bare=True),
     'dogwood': dict(leaf=(.080, .045, .42, 1.4), sit='pairs', card=(.24, .44), n=(11, 62), green=(.125, .215, .060), rib=1.35,
                     wood=(.42, .055, .035), high=1.9, wide=1.0, stems=16, lean=.36, arch=.16, cards=700, bare=True),
     'rhododendron': dict(leaf=(.115, .036, .50, 1.1), sit='rosette', card=(.25, .46), n=(10, 60), green=(.040, .088, .030), rib=1.7,
-                         wood=(.20, .16, .12), high=1.55, wide=1.05, stems=7, lean=.62, arch=.05, cards=620, core=.60, bare=False),
+                         wood=(.20, .16, .12), high=1.55, wide=1.05, stems=7, lean=.62, arch=.05, cards=860, core=.44, bare=False),
     'laurel': dict(leaf=(.115, .044, .50, 1.2), sit='turns', card=(.27, .48), n=(11, 62), green=(.075, .165, .032), rib=1.35,
-                   wood=(.18, .17, .10), high=1.9, wide=.95, stems=8, lean=.34, arch=.06, cards=680, core=.62, bare=False),
+                   wood=(.18, .17, .10), high=1.9, wide=.95, stems=8, lean=.34, arch=.06, cards=900, core=.48, bare=False),
     'box': dict(leaf=(.021, .012, .50, .9), sit='turns', card=(.095, .20), n=(30, 170), green=(.080, .150, .030), rib=1.15,
                 wood=(.20, .18, .12), high=.95, wide=.47, stems=9, lean=.50, arch=0, cards=1050, core=.80, ball=True, bare=False),
     'yew': dict(leaf=(.028, .0036, .50, 1.0), sit='comb', card=(.17, .32), n=(52, 380), green=(.034, .075, .022), rib=1.1,
-                wood=(.24, .13, .09), high=1.9, wide=.85, stems=8, lean=.30, arch=.04, cards=820, core=.66, bare=False),
+                wood=(.24, .13, .09), high=1.9, wide=.85, stems=8, lean=.30, arch=.04, cards=1250, core=.46, bare=False),
     'thuja': dict(leaf=(.040, .0075, .55, .8), sit='fan', card=(.20, .36), n=(56, 330), green=(.060, .120, .034), rib=1.05,
                   wood=(.26, .16, .10), high=2.3, wide=.46, stems=4, lean=.08, arch=0, cards=860, core=.72, cone=True, bare=False),
 }
@@ -40,10 +40,12 @@ CELL = 0.25                                              # four by four; two upp
 
 
 # ---------------------------------------------------------------- the leaf sheet
-def leaf_at(b, layer, x, y, a, size, spec, tone, z):
-    """One leaf from its stalk at (x, y) along direction a, pointed, a lighter midrib, darker towards the stalk."""
+def leaf_at(b, layer, x, y, a, size, spec, tone, z, shade=False):
+    """One leaf from its stalk at (x, y) along direction a, pointed, a lighter midrib, darker towards the stalk; under it its own shade."""
+    if not shade:
+        leaf_at(b, layer, x, y, a, size * 1.05, spec, .34, z - .0003, True)
     long, wide, belly, point = spec['leaf']
-    long, wide = long * size, wide * size
+    long, wide = long * size, wide * size * (1.10 if shade else 1)
     ca, sa = math.cos(a), math.sin(a)
     outline = []
     for k in range(9):
@@ -62,7 +64,7 @@ def leaf_at(b, layer, x, y, a, size, spec, tone, z):
             f = b.faces.new([p for p, _ in pts])
             for loop in f.loops:
                 loop[layer] = (*c, 1)
-    if wide > .008:
+    if wide > .008 and not shade:
         r = max(.0007, wide * .022)
         f = b.faces.new([b.verts.new((x + ca * u - sa * v, y + sa * u + ca * v, z + .0004)) for u, v in ((0, -r), (long * .93, 0), (0, r))])
         for loop in f.loops:
@@ -91,7 +93,7 @@ def sprig(b, layer, r, spec, cx, y0, reach, across, count):
         t = .06 + .92 * (k + .5) / main
         x, y = spine(t)
         s = 1 if k % 2 else -1
-        tone, size = r.uniform(.78, 1.22), r.uniform(.72, 1.08) * (1 - .25 * t * (sit != 'rosette'))
+        tone, size = r.uniform(.62, 1.34), r.uniform(.72, 1.08) * (1 - .25 * t * (sit != 'rosette'))
         if sit == 'rosette':                                  # a whorl round the end of the twig
             x, y = spine(.42)
             a = math.pi / 2 + (k - (main - 1) / 2) * (4.6 / main) + r.uniform(-.12, .12)
@@ -270,12 +272,12 @@ def core(part, seed, spec, H, W, level):
         q = G(v.co)
         t = .5 + .5 * q[1]
         s = form(spec, t) if not spec.get('ball') else 1
-        f = k * (1 + .14 * rough(q, 1.6, seed))
+        f = k * (1 + .22 * rough(q, 2.4, seed))
         y = (.5 + .5 * q[1] * (.93 if k < .75 else .97)) * H * (.90 if not spec.get('ball') else .98)
         v.co = B((q[0] * W * f * s, max(.02, y - (.06 if spec.get('ball') else 0) * (1 - k)), q[2] * W * f * s))
     b.to_mesh(m)
     b.free()
-    part.put(m, tuple(q * .30 for q in spec['green']), None, None, angle=180, uvs=lambda q, n: (q[0] * 2, q[1] * 2))
+    part.put(m, tuple(q * .17 for q in spec['green']), None, None, angle=180, uvs=lambda q, n: (q[0] * 2, q[1] * 2))
 
 
 def form(spec, t):
@@ -345,12 +347,18 @@ def shrub(kind, number):
             d = unit(V((math.cos(b_), r.uniform(.35, 1.1), math.sin(b_))) + out * .35)
             long = (.18 + .26 * (1 - t)) * H * r.uniform(.6, 1.05) * (.55 if spec.get('cone') or spec.get('ball') else 1)
             e = at + d * long
+            if spec.get('cone') or spec.get('ball'):                 # clipped: nothing reaches out of the outline
+                e.y = min(e.y, H * .93)
+                far_ = W * (form(spec, e.y / H) if spec.get('cone') else math.sqrt(max(.04, 1 - (2 * e.y / H - 1) ** 2))) * .80
+                k_ = math.hypot(e.x, e.z)
+                if k_ > far_:
+                    e.x, e.z = e.x * far_ / k_, e.z * far_ / k_
             m = at.lerp(e, .5) + V((0, .06 * long, 0))
             branches.append(([at, m, e], thick * .48))
             for l in range(3):
                 s = at.lerp(e, .38 + .28 * l)
                 g = unit(d + V((r.uniform(-1, 1), r.uniform(-.2, .8), r.uniform(-1, 1))) * .75)
-                twigs.append(([s, s + g * r.uniform(.10, .22) * min(1.2, H / 1.7)], thick * .24))
+                twigs.append(([s, s + g * r.uniform(.10, .22) * min(1.2, H / 1.7) * (.35 if spec.get('cone') or spec.get('ball') else 1)], thick * .24))
     middle = V((0, H * (.5 if spec.get('ball') or spec.get('cone') else .55), 0))
     ends = [t[0][1] for t in twigs] + [b_[0][2] for b_ in branches] + [s[0][5] for s in stems]
     for level in range(3):
@@ -360,7 +368,7 @@ def shrub(kind, number):
         if 'core' in spec:
             core(wood, seed, spec, H, W, level)
         for pts, w in stems:
-            rod(wood, pts if level == 0 else [pts[0], pts[2], pts[5]] if level == 1 else [pts[0], pts[3], pts[5]], w, w * .42, (5, 3, 2)[level], spec['wood'], H)
+            rod(wood, pts if level == 0 else [pts[0], pts[2], pts[5]] if level == 1 else [pts[0], pts[3], pts[5]], w, w * .22, (5, 3, 2)[level], spec['wood'], H)
         if 'core' not in spec or level == 0:
             for pts, w in branches:
                 rod(wood, pts if level == 0 else [pts[0], pts[2]], w * (1, 1.2, 1.6)[level], w * .45, 3 if level == 0 else 2, spec['wood'], H)
@@ -383,8 +391,8 @@ def shrub(kind, number):
                     out, grow = unit(q), unit(q * .55 + V((0, 1, 0)))
                     deep = f / max(.05, form(spec, t))
                 else:
-                    q = unit(V((r.gauss(0, 1), r.gauss(.15 if not spec.get('ball') else 0, 1), r.gauss(0, 1))))
-                    deep = r.uniform(.80, 1.0)
+                    q = unit(V((r.gauss(0, 1), r.gauss(-.12 if not spec.get('ball') else 0, 1), r.gauss(0, 1))))
+                    deep = r.uniform(.80, 1.0) if spec.get('ball') else 1 - .50 * r.random() ** 1.5
                     f = swell(q) * deep
                     high = H - middle.y
                     at = V((q.x * W * f, middle.y + q.y * (high if q.y > 0 else middle.y * .96) * f, q.z * W * f * oval))
