@@ -59,9 +59,31 @@ export async function loadSpecies(base: string, id: string, manifest: Vegetation
   return { id, variants: m.variants.map((v) => ({ ...v, lods: v.nodes.map((name) => parts.get(name)!) })) }
 }
 
+/**
+ * How a plant gives way to the wind, metres at its top; also for the far cards, so that nothing jumps where they take over.
+ * Gusts run over the land with the wind; each plant has its own moment, pace and stiffness, large ones are slower.
+ * `size` 1 = as modelled (about 20 m). Bare crowns catch little wind.
+ */
+export const SWAY = /* glsl */ `
+uniform float uTime; uniform vec3 uWind; uniform float uWinter;
+float plantGust(vec3 at) {
+  float run = dot(at.xz, vec2(0.8, 0.6)) - uTime * 7.0; // the wind keeps its direction (weather/index.ts)
+  float side = dot(at.xz, vec2(-0.6, 0.8));
+  return 0.62 + 0.25 * sin(run * 0.062 + sin(side * 0.031) * 1.4) + 0.13 * sin(run * 0.151 + side * 0.043);
+}
+vec3 plantSway(vec3 at, float size, float limb) {
+  vec3 own = fract(sin(vec3(dot(at.xz, vec2(12.9898, 78.233)), dot(at.xz, vec2(39.346, 11.135)), dot(at.xz, vec2(73.156, 52.235)))) * 43758.5453);
+  float force = length(uWind), pace = 1.35 / sqrt(clamp(size, 0.2, 1.6)) * (0.85 + 0.3 * own.x), t = uTime * pace + own.y * 6.2832;
+  float most = 0.2 * pow(force, 1.35) * clamp(size, 0.15, 1.3) * (0.7 + 0.6 * own.z) * mix(1.0, 0.45, uWinter);
+  float along = 0.45 + 0.4 * sin(t - limb) + 0.2 * sin(t * 1.61 - limb * 1.7 + 1.0);
+  float across = 0.22 * sin(t * 0.83 - limb * 1.3 + 2.0);
+  return (vec3(0.8, 0.0, 0.6) * along + vec3(-0.6, 0.0, 0.8) * across) * (most * plantGust(at));
+}
+`
+
 const VERT_HEAD = /* glsl */ `
 attribute vec3 _wind;        // x sway of the limb, y flutter of the leaf, z phase
-uniform float uTime; uniform vec3 uWind;
+${SWAY}
 varying vec3 vPlant;         // its colour factor: its own number for the year's colours
 #ifdef USE_INSTANCING
 attribute vec4 aTree;        // xyz colour factor, w fade (0 gone .. 1 solid, negative = the other half of the dither, 2 = solid and withered: greyer than the picture)
@@ -81,14 +103,12 @@ const WIND = /* glsl */ `
 #endif
 {
   float s2 = dot(toWorld[0], toWorld[0]);
-  vec3 w = (uWind * toWorld) / s2;                        // wind in tree space
-  float force = length(uWind);
-  float gust = 0.6 + 0.4 * sin(uTime * 0.45 - dot(origin.xz, normalize(uWind.xz + 1e-4)) * 0.045);
-  float ph = dot(origin.xz, vec2(0.37, 0.53));
-  float slow = sin(uTime * 1.1 + ph) * 0.55 + sin(uTime * 1.73 + ph * 1.7 + position.y * 0.25) * 0.3 + 0.55;
-  transformed += w * (_wind.x * _wind.x * slow * gust * 0.55);
-  float f = uTime * (3.2 + 2.6 * _wind.z) + _wind.z * 40.0 + ph;
-  transformed += vec3(sin(f), cos(f * 1.23) * 0.7, sin(f * 0.83 + 2.0)) * (_wind.y * force * gust * 0.045);
+  float bend = _wind.x * _wind.x;
+  // limbs answer one after the other, not the whole crown at once; what grows together stays together
+  float limb = (dot(position, vec3(0.31, 0.06, 0.23)) + _wind.x) * smoothstep(0.0, 0.5, _wind.x);
+  transformed += (plantSway(origin, sqrt(s2), limb) * toWorld) / s2 * bend;
+  float f = uTime * (2.0 + 1.6 * _wind.z) + _wind.z * 40.0 + dot(origin.xz, vec2(0.37, 0.53));
+  transformed += vec3(sin(f), cos(f * 1.23) * 0.7, sin(f * 0.83 + 2.0)) * (_wind.y * length(uWind) * plantGust(origin) * mix(0.035, 0.012, uWinter));
 }
 `
 const FADE = /* glsl */ `
@@ -97,7 +117,8 @@ const FADE = /* glsl */ `
   if (interleaved(gl_FragCoord.xy) >= smoothstep(0.6, 2.4, vViewPosition.z)) discard;
   if (abs(vTree.w) < 0.999) {   // interleaved gradient noise: one level fades out exactly where the next fades in
     float dn = interleaved(gl_FragCoord.xy);
-    if (vTree.w >= 0.0 ? dn >= vTree.w : dn < 1.0 + vTree.w) discard;
+    float keep = min(1.0, 2.0 * abs(vTree.w)); // the finer level stays whole until the coarser one is, so no sky shows through the pattern
+    if (vTree.w >= 0.0 ? dn >= keep : dn < 1.0 - keep) discard;
   }
 #endif
 `
@@ -119,10 +140,10 @@ export const thinOut = (uv: string, seed: string, keep: string) => /* glsl */ `
 /** Leaves right in front of the lens thin out the same way. */
 const LEAF_FADE = `
 #ifdef USE_INSTANCING
-${thinOut('vMapUv * 40.0', 'vTree.rgb', 'min(min(abs(vTree.w), 1.0), mix(0.06, 1.0, smoothstep(1.0, 4.4, vViewPosition.z)))')}
+${thinOut('vMapUv * 40.0', 'vTree.rgb', 'min(min(2.0 * abs(vTree.w), 1.0), mix(0.06, 1.0, smoothstep(1.0, 4.4, vViewPosition.z)))')}
 #endif
 `
-/** Thin twigs are blended, not cut: they fade by getting paler. */
+/** Thin twigs are blended, not cut: they fade by getting paler, one level as much as the other gets darker. */
 const SOFT_FADE = `
 #ifdef USE_INSTANCING
   diffuseColor.a *= min(min(abs(vTree.w), 1.0), mix(0.06, 1.0, smoothstep(1.0, 4.4, vViewPosition.z)));
@@ -184,7 +205,7 @@ function patch(m: THREE.MeshLambertMaterial, foliage: boolean) {
     diffuseColor.a *= 1.0 + ${soft ? '0.0' : '0.1'} * lod;
     // A card seen edge-on would show as a line: let it dissolve.
     vec3 face = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
-    diffuseColor.a *= smoothstep(0.06, 0.32, abs(dot(face, normalize(vViewPosition))));
+    diffuseColor.a *= smoothstep(${soft ? '0.0, 0.18' : '0.06, 0.32'}, abs(dot(face, normalize(vViewPosition))));
   }`)
         // The normals describe the crown, not the card: a card's back side must not turn them round.
         .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;'))

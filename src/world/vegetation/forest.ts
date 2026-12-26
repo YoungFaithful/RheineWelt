@@ -8,7 +8,7 @@
 // with what stands there at the same time, not with the world.
 import * as THREE from 'three';
 import { LEAF_YEAR } from '../season';
-import { depthMaterial, LEAF_CUT, keepCanvasOpaque, thinOut, vegetationUniforms, type Species } from './foliage';
+import { depthMaterial, LEAF_CUT, keepCanvasOpaque, SWAY, thinOut, vegetationUniforms, type Species } from './foliage';
 import { leanOf, varied } from './variety';
 
 export interface TreePlacement {
@@ -567,7 +567,7 @@ export class Forest extends THREE.Group {
         const dist = metres * k;
         // the camera sits in this crown: let most of it dissolve instead of filling the picture
         const h = cam.y - t.y;
-        const solid = flat < wide * 0.95 && h > Math.max(kind.crown.from * t.scale, t.stem ?? 0) && h < top ? 0.22 : 1;
+        const solid = flat < wide * 0.95 && h > Math.max(kind.crown.from * t.scale, t.stem ?? 0) && h < top ? 0.16 : 1;
 
         if (!kind.impostor && dist > LEVELS.d1) {
           const f = Math.min(1, (c.reach - metres) / (c.reach * 0.25));
@@ -588,9 +588,9 @@ export class Forest extends THREE.Group {
             break;
           }
         }
-        // the finer level stays whole until the coarser one is, so no sky shows through the pattern
-        const going = Math.min(1, 2 * fade, solid);
-        const coming = Math.min(1, 2 - 2 * fade, solid);
+        // the shaders make of it how solid parts overlap and blended ones cross over
+        const going = Math.min(fade, solid);
+        const coming = Math.min(1 - fade, solid);
         // the far card always stands upright: a tree that lies keeps its last mesh
         if (lies && level + (fade < 1 ? 1 : 0) > 2) [level, fade] = [2, 1];
         for (let l = level; l <= (fade < 1 ? level + 1 : level); l++) {
@@ -753,6 +753,7 @@ function farMaterial(atlas: Atlas, soft = false): THREE.MeshLambertMaterial {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, vegetationUniforms, { uNormals: normals, uEvergreen: { value: atlas.evergreen }, uGrid: { value: new THREE.Vector2(atlas.views, atlas.rows) } })
     s.vertexShader = s.vertexShader.replace('#include <common>', /* glsl */ `#include <common>
+      ${SWAY}
       attribute vec4 aFar; attribute vec4 aTint; attribute vec2 aStem; uniform vec2 uGrid; uniform int uEvergreen; varying float vTurns;
       varying vec4 vUv2; varying float vBlend; varying float vFade; varying vec3 vTint; varying float vRot;`)
       .replace('#include <begin_vertex>', /* glsl */ `
@@ -761,6 +762,7 @@ function farMaterial(atlas: Atlas, soft = false): THREE.MeshLambertMaterial {
       bool middle = abs(position.y - 0.5) < 0.1; // the row at the foot of the crown, higher for a street tree
       float up = middle ? aStem.y : position.y, seen = middle ? aStem.x : uv.y;
       vec3 transformed = side * position.x * aFar.y * aTint.w + vec3(0.0, up * aFar.y, 0.0) + to * aFar.y * 0.12;
+      transformed += plantSway(origin, aFar.y / 22.0, up) * (0.6 * up * up);
       float turn = (atan(to.x, to.z) - aFar.z) / 6.2831853 * uGrid.x;
       float i0 = floor(turn); vBlend = turn - i0;
       vec2 cell = vec2(clamp(uv.x, 0.004, 0.996), (1.0 - seen) * 0.992 + 0.004);
@@ -770,7 +772,7 @@ function farMaterial(atlas: Atlas, soft = false): THREE.MeshLambertMaterial {
       vFade = aFar.w; vTint = aTint.rgb; vRot = aFar.z;`)
     s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */ `#include <common>
       uniform sampler2D uNormals; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uLeafFill; uniform float uWinter; uniform vec3 uYear; varying float vTurns; ${LEAF_YEAR} varying vec4 vUv2; varying float vBlend; varying float vFade; varying vec3 vTint; varying float vRot;`)
-      .replace('#include <alphatest_fragment>', soft ? 'diffuseColor.a = min(diffuseColor.a * min(abs(vFade), 1.0), 1.0); if (diffuseColor.a < 0.012) discard;' : `#include <alphatest_fragment>\n${thinOut('vUv2.xy * vec2(textureSize(map, 0)) / 4.0', 'vTint', 'min(abs(vFade), 1.0) * (vTurns > 0.5 && uWinter < 0.5 ? uYear.z : 1.0)')}`)
+      .replace('#include <alphatest_fragment>', soft ? 'diffuseColor.a = min(diffuseColor.a * min(abs(vFade), 1.0), 1.0); if (diffuseColor.a < 0.012) discard;' : `#include <alphatest_fragment>\n${thinOut('vUv2.xy * vec2(textureSize(map, 0)) / 4.0', 'vTint', 'min(2.0 * abs(vFade), 1.0) * (vTurns > 0.5 && uWinter < 0.5 ? uYear.z : 1.0)')}`)
       .replace('#include <map_fragment>', /* glsl */ `
       float bl = smoothstep(0.3, 0.7, vBlend);
       vec4 texA = texture2D(map, vUv2.xy), texB = texture2D(map, vUv2.zw);

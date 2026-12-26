@@ -198,12 +198,13 @@ const REACH_BIRCH = 1.3;
 /** Pieces of a branch. */
 const BENDS = 3;
 
-/** Points on trunk and boughs that a branch can start from. */
+/** Points on trunk and boughs that a branch can start from: place, and how far the bough gives way there. */
 export function boughPoints(src: THREE.BufferGeometry, most = 2600): Float32Array {
   const at = src.getAttribute('position');
   const step = Math.max(1, Math.ceil(at.count / most));
-  const out = new Float32Array(Math.ceil(at.count / step) * 3);
-  for (let i = 0, k = 0; i < at.count; i += step) (out[k++] = at.getX(i)), (out[k++] = at.getY(i)), (out[k++] = at.getZ(i));
+  const wind = src.getAttribute('_wind');
+  const out = new Float32Array(Math.ceil(at.count / step) * 4);
+  for (let i = 0, k = 0; i < at.count; i += step) (out[k++] = at.getX(i)), (out[k++] = at.getY(i)), (out[k++] = at.getZ(i)), (out[k++] = wind?.getX(i) ?? 0);
   return out;
 }
 
@@ -215,10 +216,10 @@ export function sprays(src: THREE.BufferGeometry, share: number, boughs: Float32
   const index: number[] = [];
   const [at, uv] = [src.getAttribute('position'), src.getAttribute('uv')];
   let count = 0;
-  const vertex = (i: number, change: { position?: number[]; uv?: number[] } = {}): number => {
+  const vertex = (i: number, change: { position?: number[]; uv?: number[]; _wind?: number[] } = {}): number => {
     for (const n of names) {
       const a = src.getAttribute(n);
-      const own = change[n as 'position' | 'uv'];
+      const own = change[n as 'position' | 'uv' | '_wind'];
       for (let k = 0; k < a.itemSize; k++) lists.get(n)!.push(own ? own[k]! : a.getComponent(i, k));
     }
     return count++;
@@ -247,13 +248,17 @@ export function sprays(src: THREE.BufferGeometry, share: number, boughs: Float32
     // the nearest place on a bough, rather behind and below the spray than beside it
     tip.sub(base).normalize();
     let [best, near] = [-1, Infinity];
-    for (let k = 0; k < boughs.length; k += 3) {
+    for (let k = 0; k < boughs.length; k += 4) {
       const [dx, dy, dz] = [base.x - boughs[k]!, base.y - boughs[k + 1]!, base.z - boughs[k + 2]!];
       const d = Math.hypot(dx, dy, dz);
       const cost = d * (1.6 - 0.6 * ((dx * tip.x + dy * tip.y + dz * tip.z) / (d + 1e-3))) + 0.4 * Math.max(0, -dy);
       if (cost < near) [near, best] = [cost, k];
     }
     from.set(boughs[best]!, boughs[best + 1]!, boughs[best + 2]!);
+    // it moves with the bough at its foot and with the spray at its tip, and does not tremble
+    const wind = src.getAttribute('_wind');
+    const feet = corners.filter((_, k) => Math.abs(vs[k]! - low) < 1e-3);
+    const sway = wind ? [boughs[best + 3]!, feet.reduce((sum, i) => sum + wind.getX(i), 0) / feet.length] as const : null;
     const long = from.distanceTo(base);
     if (long > reach || long < 0.12) continue;
     // the strip shows the foot of the spray: the stem below its first side twigs
@@ -268,8 +273,9 @@ export function sprays(src: THREE.BufferGeometry, share: number, boughs: Float32
       const arch = 4 * f * (1 - f);
       const [x, y, z] = [from.x + (base.x - from.x) * f, from.y + (base.y - from.y) * f + arch * bend, from.z + (base.z - from.z) * f];
       const [ox, oz] = [(-(base.z - from.z) / long) * arch * aside, ((base.x - from.x) / long) * arch * aside];
-      const n = vertex(corners[0]!, { position: [x + ox - side.x, y - side.y, z + oz - side.z], uv: [mid - 0.014, foot - 0.04 * f] });
-      vertex(corners[0]!, { position: [x + ox + side.x, y + side.y, z + oz + side.z], uv: [mid + 0.014, foot - 0.04 * f] });
+      const w = sway && { _wind: [sway[0] + (sway[1] - sway[0]) * f, 0, 0] };
+      const n = vertex(corners[0]!, { ...w, position: [x + ox - side.x, y - side.y, z + oz - side.z], uv: [mid - 0.014, foot - 0.04 * f] });
+      vertex(corners[0]!, { ...w, position: [x + ox + side.x, y + side.y, z + oz + side.z], uv: [mid + 0.014, foot - 0.04 * f] });
       if (k) index.push(n - 2, n - 1, n + 1, n - 2, n + 1, n);
     }
   }
