@@ -234,6 +234,8 @@ const DEFAULTS = {
   loadingPictures: PLAYER,
   /** The key "again" also before a missed drift and to the start of a race. Off: nobody has seen it in the game yet. Needs `stuntJumps`. */
   againKey: false,
+  /** Schloss Benrath: pale rose plaster, light stone steps and figures, stone edges at the pond and the lawns (src/world/landmark-finish.ts). */
+  palaceLook: PLAYER,
   /** Shows and measures what each picture costs, by system (docs/dev/perf.md). */
   perf: false,
 };

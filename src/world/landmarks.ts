@@ -6,7 +6,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { LandmarkEntry } from '../core/types';
+import { dataUrl } from '../core/base';
 import { measureBounds } from '../core/bounds';
+import { isOn } from '../core/switches';
+import { finishOf, recolour, type Finish } from './landmark-finish';
 import { LAMPS } from './light-clock';
 import { LAYER_DETAIL } from './look';
 import { farCaster, meshesOf, trianglesOf } from './meshes';
@@ -131,6 +134,8 @@ export class Landmark {
   private glass: THREE.Material;
   private casterMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   private info: LandmarkInfo | null = null;
+  /** Corrections of the region (switch `palaceLook`). */
+  private finish: Finish | null;
 
   constructor(
     private base: string,
@@ -141,6 +146,7 @@ export class Landmark {
     private passages: Passages | null = null,
   ) {
     this.glass = glassMaterial(night);
+    this.finish = isOn('palaceLook') ? finishOf(entry.name) : null;
     this.group.name = `landmark ${entry.name}`;
     this.group.position.set(entry.anchor[0], entry.anchor[1], entry.anchor[2]);
     this.near.visible = false;
@@ -153,10 +159,10 @@ export class Landmark {
     return this.info?.skyline === true;
   }
 
-  private async level(files: string[], into: THREE.Group, detail: boolean): Promise<void> {
+  private async level(files: string[], into: THREE.Group, detail: boolean, from = `${this.base}/${this.entry.path}`): Promise<void> {
     const info = this.info!;
     for (const f of files) {
-      const gltf = await this.loader.loadAsync(`${this.base}/${this.entry.path}/${f}`);
+      const gltf = await this.loader.loadAsync(`${from}/${f}`);
       gltf.scene.updateMatrixWorld(true);
       measureBounds(gltf.scene); // the files' own sizes read as zero: parts vanished when their middle left the picture
       for (const o of meshesOf(gltf.scene)) {
@@ -172,7 +178,8 @@ export class Landmark {
           o.renderOrder = 2; // after the basin below it
         } else {
           o.material = this.mats[info.materials[name]?.textures ?? 'trim'] ?? this.mats.trim!;
-          if (name === 'stone') liftSteps(o.geometry);
+          if (this.finish) recolour(o.geometry, o.name.endsWith(name) ? o.name.slice(0, -name.length) : o.name, name, this.finish.colours);
+          if (name === 'stone' && !this.finish?.keepSteps) liftSteps(o.geometry);
           // the file's own tree starts at the landmark's origin
           this.passages?.fit(o, o.geometry.boundingBox!.clone().applyMatrix4(o.matrixWorld).translate(this.group.position));
         }
@@ -195,6 +202,8 @@ export class Landmark {
   async loadFar(): Promise<void> {
     this.info = (await (await fetch(`${this.base}/${this.entry.path}/manifest.json`)).json()) as LandmarkInfo;
     await this.level(this.entry.far, this.far, false);
+    // parts of their own names without a detailed level: they show at every distance
+    if (this.finish?.extra) await this.level(this.finish.extra, this.far, false, dataUrl('/models/landmarks'));
   }
 
   /** Files name a mesh by part and material ("wing_weststone"); the part decides the level. */
