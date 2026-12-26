@@ -33,6 +33,11 @@ export interface Strike {
 export const PACE = { wind: 25, cloud: 70, light: 60, haze: 75, rain: 30, soak: 45, dry: 170, fill: 130, drain: 420, settle: 260, melt: 300 };
 /** Switch `puddlesGrow`: seconds from dry to full puddles in steady rain, and back again in still, dull air. */
 export const GROW = { fill: 480, drain: 900 };
+/**
+ * What the shader is told of puddles that grow: the first of the rain already stands in the lowest spots and the gutters, from there it
+ * spreads evenly, and at the end a little further than it does without the switch.
+ */
+export const spread = (puddles: number): number => (puddles <= 0.01 ? 0 : 0.5 * Math.min(1, puddles / 0.08) + 0.6 * puddles);
 /** Seconds after a change of state before light, haze and drops begin to follow the clouds. */
 const LAG = { light: 12, haze: 20 };
 const SOUND = 340;

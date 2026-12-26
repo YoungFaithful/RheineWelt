@@ -335,6 +335,11 @@ const SHEET_LOOK = `
             c *= mix( 1.0, 0.5, bankWet );
             groundRough = mix( groundRough, 0.4, bankWet );
           }
+          if ( sheetK < 0.5 && clsHere == 8.0 && vWaterOver.x > 0.0 && bankK < 1.0 ) { // a wave that has just run up the bank: a thin film
+            c = mix( mix( bedColour, vec3( 0.42, 0.43, 0.4 ), shoreLine * 0.5 ), c, bankK );
+            groundRough = mix( 0.3, groundRough, bankK );
+            groundShine = mix( 0.45, groundShine, bankK );
+          }
           if ( sheetK > 0.5 ) {
             // small waves of the wind, and those of a stream drift with it: two copies fade into each other
             vec2 drift = vWaterSheet.yz;
