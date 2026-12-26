@@ -58,6 +58,8 @@ function letters(text: string, aspect: number, ground?: string): THREE.Texture |
   return t;
 }
 const lettering = (text: string, aspect: number): THREE.Material => new THREE.MeshStandardMaterial({ map: letters(text, aspect), vertexColors: true, transparent: true, depthWrite: false, roughness: 0.6 });
+/** Length of a tram driver's place, metres. */
+const CAB = 1.7;
 /** On a bus: matt black foil under the name, or the sky in the shiny side washes it out. */
 const nameOnFoil = (): THREE.Material => new THREE.MeshStandardMaterial({ map: letters(operatorName(), 4.9, '#0c0d0e'), vertexColors: true, roughness: 0.95 });
 
@@ -187,7 +189,7 @@ export class StockView {
         for (const [surface, g] of Object.entries(shape) as [Surface, THREE.BufferGeometry][]) this.put(id, surface, g, v.display, lamp, tail);
         if (night > 0 && shiny(id) && shape.glass) {
           let lit = this.lit.get(id);
-          if (!lit) this.lit.set(id, (lit = litWindows(shape.glass)));
+          if (!lit) this.lit.set(id, (lit = litWindows(shape.glass, /^(low_head|new_head|old_front)$/.test(id) ? CAB : 0)));
           const mesh = this.mesh(`${id} lit`, lit, () => this.lamp, 'none');
           if (mesh.count < MOST) {
             mesh.setMatrixAt(mesh.count, this.m);

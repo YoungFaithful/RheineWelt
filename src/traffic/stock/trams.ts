@@ -65,6 +65,10 @@ function modern({ length, cab, doors, sides, bogie, collector = false, round = f
     if (y < 0.42) return '#8b9093';
     return y > 3 ? ROOF : SILVER;
   });
+  for (const s of [-1, 1]) {
+    for (const [a, b] of sides.includes(s) ? windows : blind) m.room(s, 1.2, a, b, 1.32, 2.55, true);
+    if (sides.includes(s)) for (const d of doors) for (const [a, b] of [[d - DOOR, d - 0.04], [d + 0.04, d + DOOR]] as const) m.room(s, 1.2, a, b, 1.22, 2.55, false);
+  }
   if (cab) {
     const s = nose[0]!;
     m.cap(LOW, s, 1.2, 1, (y) => (y > 1.22 && y < (round ? 3.2 : 3)) ? GLASS : y < 1.22 ? PALE : ROOF);
@@ -143,6 +147,7 @@ function old(length: number, end: 'front' | 'middle' | 'rear'): Shape {
     if (y < 0.6) return z < start ? DARK : CREAM;
     return y > 2.66 ? OLD_ROOF : CREAM;
   });
+  for (const side of [-1, 1]) for (const [a, b] of side === s ? beside : all) m.room(side, 1.171, a, b, 1.76, 2.52, true);
   if (cab) {
     const f = nose[0]!;
     m.cap(OLD, f, 1.7, 1, (y) => (y < 0.6 ? DARK : y < 0.94 ? STRIPE : y > 1.76 && y < 2.52 ? GLASS : y > 1.58 && y < 1.7 ? STRIPE : y > 2.66 ? OLD_ROOF : CREAM));
