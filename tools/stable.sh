@@ -56,7 +56,7 @@ FULL=${FULL_WORLD:-$HOME/game-world-full-stable-6}
 # city-3p is 3o with the A46 left lane freed in squares -14_-6 and -14_-7 (game-world-city-3o-a46, 4 files) (since playable-101); 3o is the way back
 # city-3r is 3p joined with the first motorway squares (tools/mix_world.py --centre <3p> --around <motorway part>; 891 squares
 # with the south) (since playable-109); 3p is the way back. Its traffic lanes are added further down (finish.sh)
-CITY=${CITY_WORLD:-$HOME/game-world-city-3r}
+CITY=${CITY_WORLD:-$HOME/game-world-city-3s}
 [ -f "$CITY/manifest.json" ] || [ "$CITY" = none ] || CITY=$HOME/game-world-city-3p
 [ -f "$CITY/manifest.json" ] || [ "$CITY" = none ] || CITY=$HOME/game-world-city-3o
 [ -f "$CITY/manifest.json" ] || [ "$CITY" = none ] || CITY=$HOME/game-world-city-3n

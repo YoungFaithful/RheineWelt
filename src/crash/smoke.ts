@@ -33,6 +33,11 @@ export class Smoke {
     scene.add(this.points);
   }
 
+  /** As in burst.ts. */
+  twin(): THREE.Points {
+    return new THREE.Points(this.points.geometry, this.material);
+  }
+
   /** `from` = where it rises, or null; `thick` 0..1. */
   update(dt: number, from: THREE.Vector3 | null, thick: number): void {
     this.strength += ((from ? thick : 0) - this.strength) * Math.min(1, dt * 1.5);

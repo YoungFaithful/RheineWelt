@@ -1,7 +1,10 @@
 // Box lorry, tipper and articulated bus, made here: plain but in proportion.
 import * as THREE from 'three';
 import type { Car } from '../../player/car';
+import { isOn } from '../../core/switches';
+import { LINING, buildCabin } from '../cabin';
 import { MORE_PROFILES } from '../profiles';
+import { roomLight } from '../room-light';
 import { MAT, Sketch, groundShadow, paint, truckWheel, type V3 } from '../sketch';
 import { REAR, type ArticulatedBus, type Tipper } from '../truck';
 import { drawn, type VehicleView } from '../view';
@@ -21,17 +24,17 @@ interface Cab {
 }
 
 /** A forward-control cab one can look into: walls below the windows, posts, roof, dashboard, seats, steering wheel. */
-function cab(s: Sketch, c: Cab): void {
+function cab(s: Sketch, c: Cab): THREE.Group | null {
   const { z0, z1, floor, roof, half: w, col } = c;
   const sill = floor + 0.78;
   const len = z1 - z0;
+  const furnished = isOn('carInteriors');
   s.box(col, [w * 2, 0.62, 0.1], [0, floor + 0.36, z0 + 0.05], undefined, 0.04)
     .box(MAT.black, [w * 1.7, 0.2, 0.03], [0, floor + 0.32, z0 - 0.005], undefined, 0.01)
     .box(MAT.black, [w * 2 + 0.02, 0.3, 0.16], [0, floor - 0.12, z0 + 0.04], undefined, 0.05)
     .box(MAT.interior, [w * 2 - 0.1, 0.06, len], [0, floor, (z0 + z1) / 2])
     .box(col, [w * 2, 0.07, len], [0, roof, (z0 + z1) / 2], undefined, 0.035)
     .box(col, [w * 2, roof - floor, 0.06], [0, (floor + roof) / 2, z1], undefined, 0.02)
-    .box(MAT.interior, [w * 1.9, 0.26, 0.4], [0, sill - 0.16, z0 + 0.28], undefined, 0.05)
     .box(MAT.glass, [w * 1.88, roof - sill - 0.04, 0.012], [0, (sill + roof) / 2, z0 + 0.06], [0.04, 0, 0])
     .box(MAT.plate, [0.52, 0.11, 0.01], [0, floor - 0.12, z0 - 0.045]);
   for (const x of [-1, 1]) {
@@ -45,11 +48,36 @@ function cab(s: Sketch, c: Cab): void {
       .box(MAT.lampAmber, [0.09, 0.17, 0.035], [x * (w - 0.05), floor + 0.13, z0], undefined, 0.015)
       .tube(MAT.black, [x * w, roof - 0.12, z0 + 0.12], [x * (w + 0.2), roof - 0.16, z0 - 0.02], 0.014).tube(MAT.black, [x * w, sill + 0.05, z0 + 0.12], [x * (w + 0.2), sill + 0.12, z0 - 0.02], 0.014)
       .box(MAT.black, [0.2, 0.42, 0.05], [x * (w + 0.2), (roof + sill) / 2 + 0.02, z0 - 0.03], undefined, 0.02)
-      .box(MAT.seat, [0.5, 0.12, 0.48], [x * 0.6, c.wheel[1] - 0.52, c.wheel[2] + 0.42], undefined, 0.04)
-      .box(MAT.seat, [0.48, 0.66, 0.12], [x * 0.6, c.wheel[1] - 0.18, c.wheel[2] + 0.66], [-0.12, 0, 0], 0.04)
       .box(MAT.dullSteel, [0.4, 0.04, 0.24], [x * (w - 0.22), floor - 0.42, (z0 + z1) / 2 - 0.35]);
   }
+  if (furnished) return furnish(s, c, sill);
+  s.box(MAT.interior, [w * 1.9, 0.26, 0.4], [0, sill - 0.16, z0 + 0.28], undefined, 0.05);
+  for (const x of [-1, 1]) s.box(MAT.seat, [0.5, 0.12, 0.48], [x * 0.6, c.wheel[1] - 0.52, c.wheel[2] + 0.42], undefined, 0.04).box(MAT.seat, [0.48, 0.66, 0.12], [x * 0.6, c.wheel[1] - 0.18, c.wheel[2] + 0.66], [-0.12, 0, 0], 0.04);
   steering(s, c.wheel);
+  return null;
+}
+
+const CLOTH = roomLight(new THREE.MeshStandardMaterial({ color: 0x3d4a5c, roughness: 0.9 }));
+
+/** The cabin of the cars at the measures of a lorry, and what only a lorry has: a shelf over the screen, a lined back wall with a net of straps, grips to climb in. */
+function furnish(s: Sketch, c: Cab, sill: number): THREE.Group {
+  const { roof, floor, half } = c;
+  const [z0, z1, w] = [c.z0 + 0.08, c.z1 - 0.04, half - 0.055];
+  const moving = buildCabin(s, {
+    steering: c.wheel, seats: { mat: CLOTH, rear: null, high: 0.68 }, trim: { wheel: 'thin', board: 'van' },
+    body: { front: c.z0, rear: c.z1, belt: [[z0, sill], [z1, sill]], sill: [[z0, floor - 0.01], [0, floor - 0.01]], half: [[z0, half], [z1, half]] },
+    cabin: { low: [[z0, w], [z1, w]], roof: [[z0, roof], [z1, roof]], bow: [0.01, 0] },
+  }, z0, z1, (a, b, k) => [a * w, sill + (roof - sill) * b, z0 + (z1 - z0) * k], (a, _b, k) => [a * half, sill, c.z0 + (c.z1 - c.z0) * k]);
+  moving.getObjectByName('steering_wheel')!.rotation.x = -0.75;
+  s.box(LINING, [w * 2, 0.02, z1 - z0], [0, roof - 0.045, (z0 + z1) / 2]).box(LINING, [w * 2, roof - floor - 0.05, 0.02], [0, (roof + floor) / 2, z1 - 0.005])
+    .box(LINING, [w * 1.96, 0.02, 0.34], [0, roof - 0.125, z0 + 0.2], undefined, 0.012).box(LINING, [w * 1.96, 0.05, 0.02], [0, roof - 0.11, z0 + 0.37], undefined, 0.008)
+    .box(MAT.frame, [0.18, 0.036, 0.02], [c.wheel[0] + 0.62, roof - 0.108, z0 + 0.378], undefined, 0.006).box(MAT.lampWhite, [0.24, 0.016, 0.1], [0, roof - 0.06, (z0 + z1) / 2], undefined, 0.006);
+  for (const x of [-1, 1]) {
+    s.box(LINING, [0.012, roof - sill - 0.05, 0.38], [x * (w - 0.003), (roof + sill) / 2, z1 - 0.19]).box(LINING, [0.075, roof - sill - 0.06, 0.02], [x * (half - 0.045), (roof + sill) / 2, c.z0 + 0.112]).box(LINING, [0.012, roof - sill - 0.06, 0.085], [x * (half - 0.082), (roof + sill) / 2, c.z0 + 0.062])
+      .pipe(MAT.black, [[x * (w - 0.02), sill + 0.1, z1 - 0.42], [x * (w - 0.07), sill + 0.14, z1 - 0.42], [x * (w - 0.07), sill + 0.42, z1 - 0.42], [x * (w - 0.02), sill + 0.46, z1 - 0.42]], 0.012, 6)
+      .box(MAT.black, [0.5, 0.012, 0.13], [x * 0.6, roof - 0.142, z0 + 0.17], [0.12, 0, 0], 0.005);
+  }
+  return moving;
 }
 
 function steering(s: Sketch, at: V3): void {
@@ -64,11 +92,13 @@ function chassis(s: Sketch, z0: number, z1: number, y: number, axle: number): vo
 
 const wheelsOf = (id: 'lorry' | 'tipper' | 'bus', width: number): THREE.Object3D[] => MORE_PROFILES[id].wheels.map((w, i) => truckWheel(MORE_PROFILES[id].wheelRadius, width, i > 1, Math.sign(w.x)));
 
+const axlesOf = (id: 'lorry' | 'tipper' | 'bus'): number[] => [...new Set(MORE_PROFILES[id].wheels.map((w) => w.z))].sort((a, b) => a - b);
+
 export function lorryView(): VehicleView {
   const col = paint(0x2f5f86, 0.1);
   const brakeLamp = MAT.lampRed.clone();
   const s = new Sketch();
-  cab(s, { z0: -3.75, z1: -2.05, floor: 1.02, roof: 2.55, half: 1.1, col, wheel: [-0.6, 1.88, -3.02] });
+  const wheel = cab(s, { z0: -3.75, z1: -2.05, floor: 1.02, roof: 2.55, half: 1.1, col, wheel: [-0.6, 1.88, -3.02] });
   chassis(s, -3.5, 3.6, 0.82, 1.75);
   // the box: 3.35 m is its real clear height
   s.box(MAT.white, [2.4, 2.3, 5.45], [0, 2.2, 1.02]).box(MAT.dullSteel, [2.42, 0.1, 5.47], [0, 1.03, 1.02]);
@@ -83,14 +113,16 @@ export function lorryView(): VehicleView {
       .box(MAT.lampRed, [0.26, 0.12, 0.03], [x * 0.95, 0.7, 3.76]).box(brakeLamp, [0.12, 0.1, 0.035], [x * 0.82, 0.7, 3.76]).box(MAT.lampAmber, [0.1, 0.1, 0.035], [x * 1.07, 0.7, 3.76]);
   }
   s.box(MAT.dullSteel, [2.2, 0.1, 0.08], [0, 0.5, 3.68]).box(MAT.plate, [0.52, 0.11, 0.01], [0, 0.72, 3.755]).box(MAT.dullSteel, [0.42, 0.42, 0.75], [-0.88, 0.72, -1.15], undefined, 0.08);
-  return drawn({ body: s.build('lorry'), wheels: wheelsOf('lorry', 0.24), shadow: groundShadow(3.2, 8.4), lamps: { brake: brakeLamp } }, { leanHeight: 0.8 });
+  const body = s.build('lorry');
+  if (wheel) body.add(wheel);
+  return drawn({ body, wheels: wheelsOf('lorry', 0.24), shadow: groundShadow(3.2, 8.4, axlesOf('lorry')), lamps: { brake: brakeLamp } }, { leanHeight: 0.8 });
 }
 
 export function tipperView(): VehicleView {
   const col = paint(0xc9741a, 0.1);
   const brakeLamp = MAT.lampRed.clone();
   const s = new Sketch();
-  cab(s, { z0: -3.3, z1: -1.55, floor: 1.1, roof: 2.72, half: 1.18, col, wheel: [-0.6, 1.98, -2.52] });
+  const wheel = cab(s, { z0: -3.3, z1: -1.55, floor: 1.1, roof: 2.72, half: 1.18, col, wheel: [-0.6, 1.98, -2.52] });
   chassis(s, -3.1, 3.1, 0.9, 1.65);
   for (const x of [-1, 1]) {
     s.slab(MAT.black, [[0.98, 1.1], [2.32, 1.1], [2.32, 0.8], [2.24, 1.06], [1.06, 1.06], [0.98, 0.8]], 0.6, x * 0.95)
@@ -111,9 +143,10 @@ export function tipperView(): VehicleView {
   const ram = new Sketch().tube(MAT.steel, [0, 0, 0], [0, 1, 0], 0.07, 12).build('ram');
   const body = s.build('tipper');
   body.add(bed, ram);
+  if (wheel) body.add(wheel);
   const foot = new THREE.Vector3(0, 0.95, -1.2);
   return drawn(
-    { body, wheels: wheelsOf('tipper', 0.27), shadow: groundShadow(3.3, 7.5), lamps: { brake: brakeLamp } },
+    { body, wheels: wheelsOf('tipper', 0.27), shadow: groundShadow(3.3, 7.5, axlesOf('tipper')), lamps: { brake: brakeLamp } },
     {
       leanHeight: 0.8,
       animate(car: Car) {
@@ -164,7 +197,7 @@ export function soloBusView(): VehicleView {
   busCab(s, -6, [-0.68, 1.36, -5.21]);
   const body = s.build('bus');
   const signs = signsOf([{ group: body, section }]);
-  return lightInside(drawn({ body, wheels: SOLO_BUS.wheels.map((w, i) => truckWheel(SOLO_BUS.wheelRadius, 0.27, i > 1, Math.sign(w.x))), shadow: groundShadow(3.3, 12.8), lamps }, { leanHeight: 0.7, animate: signs }));
+  return lightInside(drawn({ body, wheels: SOLO_BUS.wheels.map((w, i) => truckWheel(SOLO_BUS.wheelRadius, 0.27, i > 1, Math.sign(w.x))), shadow: groundShadow(3.3, 12.8, [-3.3, 2.6]), lamps }, { leanHeight: 0.7, animate: signs }));
 }
 
 export function busView(): VehicleView {
@@ -186,7 +219,7 @@ export function busView(): VehicleView {
   const rear = b.build('bus rear');
   const rearWheels = [-1, 1].map((side) => truckWheel(REAR.radius, 0.27, true, side));
   const second = new THREE.Group();
-  second.add(rear, ...rearWheels, groundShadow(3.3, 7.6));
+  second.add(rear, ...rearWheels, groundShadow(3.3, 7.6, [0]));
 
   // bellows: rings between the two parts, each turned and moved a share of the way
   const RINGS = 9;
@@ -198,7 +231,7 @@ export function busView(): VehicleView {
   const rings = Array.from({ length: RINGS }, () => fold.build('fold'));
   for (const [i, r] of rings.entries()) r.scale.setScalar(i % 2 ? 1 : 0.97);
 
-  const view = drawn({ body: front, wheels: wheelsOf('bus', 0.27), shadow: groundShadow(3.3, 11.2), lamps });
+  const view = drawn({ body: front, wheels: wheelsOf('bus', 0.27), shadow: groundShadow(3.3, 11.2, axlesOf('bus')), lamps });
   const holder = new THREE.Group();
   view.root.add(holder);
   holder.add(second, ...rings);

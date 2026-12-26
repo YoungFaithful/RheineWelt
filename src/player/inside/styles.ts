@@ -25,7 +25,7 @@ export interface Style {
 
 const GREEN: DialLook = { ink: '#eef0ea', night: '#a9e88a', needle: 0xe8542a, face: '#0c0e0f' };
 const AMBER: DialLook = { ink: '#f2efe6', night: '#ffa04a', needle: 0xff5a1f, face: '#0b0c0e' };
-const WHITE: DialLook = { ink: '#ffffff', night: '#dfe8ff', needle: 0xff2d1a, face: '#090a0c' };
+const WHITE: DialLook = { ink: '#ffffff', night: '#78d8ff', needle: 0xff2d1a, face: '#090a0c' };
 const BLUE: DialLook = { ink: '#e8f1ff', night: '#8fc0ff', needle: 0xff3a22, face: '#08090c' };
 const DOWN = -Math.PI / 2;
 

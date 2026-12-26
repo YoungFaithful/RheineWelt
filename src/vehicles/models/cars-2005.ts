@@ -1,8 +1,10 @@
 // Ten cars of the years around 2005, made in code like those of cars.ts: no badge, no lettering, no maker's grille.
 // Outline, lamps, wings and scoops say what kind of car each one is.
 import * as THREE from 'three';
+import { WOOD } from '../cabin';
 import { CAR_PROFILES, STEERING } from '../car-profiles';
 import { ALLOY, CHROME, GAP, alloyWheel, buildCar, bumper, onSkin } from '../coachwork';
+import { roomLight } from '../room-light';
 import { even, oval, rect, rounded, shell, strip, type Bend, type Cut, type Face, type P2 } from '../shell';
 import { CarMetal } from '../paint';
 import { MAT, type Sketch } from '../sketch';
@@ -13,17 +15,17 @@ type Options = { colour?: number };
 const metal = (color: number, roughness: number, metalness: number): THREE.MeshStandardMaterial => (roughness < 0.5 ? new CarMetal({ color, roughness, metalness }) : new THREE.MeshStandardMaterial({ color, roughness, metalness }));
 const GOLD = metal(0xb08a3a, 0.35, 0.65);
 const GUNMETAL = metal(0x4c5054, 0.35, 0.7);
-const GLOSS = metal(0x0a0b0d, 0.08, 0);
+export const GLOSS = metal(0x0a0b0d, 0.08, 0);
 const WHITE = metal(0xeceded, 0.16, 0);
 const SMOKED = metal(0x2b2f33, 0.05, 0.3);
-const seats = (color: number, rear: number | null, high = 0.62) => ({ mat: metal(color, 0.85, 0), rear, high });
+export const seats = (color: number, rear: number | null, high = 0.62) => ({ mat: roomLight(new THREE.MeshStandardMaterial({ color, roughness: 0.85 })), rear, high });
 
 /** Tail pipes ending at `z`; `twin` = the same again on the other side. */
-function pipes(s: Sketch, xs: readonly number[], y: number, z: number, r: number, twin = true): void {
+export function pipes(s: Sketch, xs: readonly number[], y: number, z: number, r: number, twin = true): void {
   for (const x of twin ? xs.flatMap((v) => [-v, v]) : xs) s.tube(CHROME, [x, y, z - 0.45], [x, y, z], r, 16).tube(GAP, [x, y, z - 0.1], [x, y, z + 0.004], r * 0.82, 14);
 }
 /** Door handles standing on the metal. */
-function handles(s: Sketch, side: (z: number, y: number) => number, mat: THREE.Material, zs: readonly number[], y: number): void {
+export function handles(s: Sketch, side: (z: number, y: number) => number, mat: THREE.Material, zs: readonly number[], y: number): void {
   for (const x of [-1, 1]) for (const z of zs) s.box(mat, [0.022, 0.03, 0.17], [x * (side(z, y) + 0.01), y, z], undefined, 0.01);
 }
 /** Honeycomb: dark cells in rows; `half` = half the width at that height. */
@@ -35,11 +37,11 @@ function honeycomb(y0: number, y1: number, half: (y: number) => number, r: numbe
   return out;
 }
 /** Level bars across an opening. */
-const bars = (face: Face, ys: readonly number[], half: number, width: number, mat: THREE.Material): Cut[] => ys.map((y) => one(face, strip([-half, y], [half, y], width), mat));
+export const bars = (face: Face, ys: readonly number[], half: number, width: number, mat: THREE.Material): Cut[] => ys.map((y) => one(face, strip([-half, y], [half, y], width), mat));
 /** Gaps round one door: from its front edge to its rear edge, top at `high`. */
-const door = (front: P2, rear: P2, low: number, high: number): Cut[] => [one('side', strip([front[0], low], [front[1], high]), GAP), one('side', strip([rear[0], low], [rear[1], high]), GAP), one('side', strip([front[0], low + 0.004], [rear[0], low + 0.004]), GAP)];
+export const door = (front: P2, rear: P2, low: number, high: number): Cut[] => [one('side', strip([front[0], low], [front[1], high]), GAP), one('side', strip([rear[0], low], [rear[1], high]), GAP), one('side', strip([front[0], low + 0.004], [rear[0], low + 0.004]), GAP)];
 /** Gaps of the bonnet: [half width in front, behind], [z in front, behind]. */
-const bonnet = (x: P2, z: P2): Cut[] => [...both('top', strip([x[0], z[0]], [x[1], z[1]], 0.008), GAP), one('top', strip([-x[0], z[0]], [x[0], z[0]], 0.008), GAP)];
+export const bonnet = (x: P2, z: P2): Cut[] => [...both('top', strip([x[0], z[0]], [x[1], z[1]], 0.008), GAP), one('top', strip([-x[0], z[0]], [x[0], z[0]], 0.008), GAP)];
 /** The wing's section, nose at 0: [z, y] in shares of its depth. */
 const AERO: readonly P2[] = [[0, 0.02], [0.1, 0.12], [0.45, 0.19], [1, 0.27], [1, 0.22], [0.45, 0.01], [0.12, -0.05]];
 const wing = (s: Sketch, mat: THREE.Material, z: number, y: number, deep: number, width: number, bevel = 0): void => void s.slab(mat, AERO.map(([u, v]) => [z + u * deep, y + v * deep] as const), width, 0, bevel);
@@ -129,7 +131,7 @@ export function miniRetroView(o: Options = {}): VehicleView {
       one('side', strip([-0.66, 0.966], [1.6, 0.98], 0.012), CHROME),
       ...(['side', 'front', 'rear'] as const).map((f) => one(f, rect(-1.1, 0.915, 1.1, 1.1), WHITE, true)), one('top', rect(-1.1, -0.1, 1.1, 1.1), WHITE, true),
     ],
-    steering: STEERING.mini_retro, seats: seats(0x2a2c30, 0.95),
+    steering: STEERING.mini_retro, trim: { board: 'small', wheel: 'sport', accent: paint }, seats: seats(0x2a2c30, 0.95),
     wheel: (side) => alloyWheel({ r: 0.305, rim: 0.215, width: 0.2, spokes: 8, arm: 0.036, mat: WHITE, side }),
     more: (s, { side }) => {
       for (const x of [-1, 1]) {
@@ -194,7 +196,7 @@ export function hatchTurboView(o: Options = {}): VehicleView {
       ...pane([[-0.79, 0.995], [0.13, 1.0], [0.13, 1.355], [-0.33, 1.345]], 0.03, [[GLOSS, 0.024]]),
       ...pane([[0.22, 1.0], [0.92, 1.01], [1.06, 1.06], [0.98, 1.34], [0.22, 1.36]], 0.04, [[GLOSS, 0.024]]),
     ],
-    steering: STEERING.hatch_turbo, seats: seats(0x3a3b3f, 1.1),
+    steering: STEERING.hatch_turbo, trim: { board: 'small' }, seats: seats(0x3a3b3f, 1.1),
     wheel: (side) => alloyWheel({ r: 0.317, rim: 0.235, width: 0.225, spokes: 5, arm: 0.085, calliper: MAT.red, side }),
     more: (s, { side }) => {
       s.box(paint, [1.12, 0.035, 0.22], [0, 1.408, 1.6], [0.13, 0, 0], 0.016).box(lamps.brake, [0.3, 0.014, 0.01], [0, 1.393, 1.71]);
@@ -248,7 +250,7 @@ export function roadsterView(o: Options = {}): VehicleView {
       one('front', rect(-0.94, 0.0, 0.94, 0.9, 0.04), MAT.glass, true),
       one('side', [[-0.875, 0.45], [2, 0.45], [2, 1.5], [0.36, 1.5]], null), one('top', rect(-1.1, 0.055, 1.1, 1.1), null, true), one('rear', rect(-1.1, -0.1, 1.1, 1.1), null, true),
     ],
-    steering: STEERING.roadster, seats: seats(0x6d4a2c, null, 0.58),
+    steering: STEERING.roadster, trim: { board: 'sport', wheel: 'sport' }, seats: seats(0x6d4a2c, null, 0.58),
     wheel: (side) => alloyWheel({ r: 0.295, rim: 0.205, width: 0.195, spokes: 5, arm: 0.06, side }),
     more: (s, { side, body }) => {
       for (const x of [-1, 1]) {
@@ -312,7 +314,7 @@ export function rallyAwdView(o: Options = {}): VehicleView {
       ...pane([[-0.69, 0.985], [0.2, 0.985], [0.2, 1.335], [-0.21, 1.325]], 0.03, [[MAT.black, 0.024]]),
       ...pane([[0.3, 0.985], [1.0, 0.995], [1.18, 1.05], [0.98, 1.31], [0.3, 1.34]], 0.03, [[MAT.black, 0.024]]),
     ],
-    steering: STEERING.rally_awd, seats: seats(0x1d3f8c, 1.1),
+    steering: STEERING.rally_awd, trim: { wheel: 'sport', accent: MAT.frame }, seats: seats(0x1d3f8c, 1.1),
     wheel: (side) => alloyWheel({ r: 0.322, rim: 0.24, width: 0.235, spokes: 6, arm: 0.03, pairs: true, mat: GOLD, calliper: MAT.red, side }),
     more: (s, { side }) => {
       // the scoop: open in front, falling to the windscreen
@@ -376,7 +378,7 @@ export function coupeV6View(o: Options = {}): VehicleView {
       ...pane([[-0.5, 0.925], [0.6, 0.955], [0.68, 1.18], [0.4, 1.215], [0.1, 1.2]], 0.05, [[GLOSS, 0.018]]),
       ...pane([[0.74, 0.96], [1.18, 0.985], [0.82, 1.14]], 0.03, [[GLOSS, 0.016]]),
     ],
-    steering: STEERING.coupe_v6, seats: seats(0x8a4a22, null),
+    steering: STEERING.coupe_v6, trim: { board: 'sport', wheel: 'sport' }, seats: seats(0x8a4a22, null),
     wheel: (side, i) => alloyWheel({ r: 0.33, rim: 0.25, width: i > 1 ? 0.26 : 0.235, spokes: 6, arm: 0.05, side }),
     more: (s, { body }) => {
       pipes(s, [0.52], 0.28, 2.0, 0.055);
@@ -432,7 +434,7 @@ export function muscleV8View(o: Options = {}): VehicleView {
       ...pane([[-0.5, 0.99], [0.68, 1.0], [0.62, 1.285], [0.02, 1.28]], 0.03, [[MAT.black, 0.022]]),
       ...pane([[0.8, 1.05], [1.12, 1.075], [0.86, 1.23], [0.76, 1.24]], 0.02, [[MAT.black, 0.018]]),
     ],
-    steering: STEERING.muscle_v8, seats: seats(0x1c1d20, 1.12),
+    steering: STEERING.muscle_v8, trim: { board: 'sport', wheel: 'sport' }, seats: seats(0x1c1d20, 1.12),
     wheel: (side) => alloyWheel({ r: 0.345, rim: 0.24, width: 0.25, spokes: 5, arm: 0.075, mat: CHROME, side }),
     more: (s, { side, body }) => {
       for (const x of [-1, 1]) {
@@ -494,7 +496,7 @@ export function coupeSixView(o: Options = {}): VehicleView {
       ...pane([[-0.58, 0.955], [0.57, 0.97], [0.57, 1.25], [-0.05, 1.25]], 0.03, [[GLOSS, 0.022]]),
       ...pane([[0.65, 0.97], [1.05, 0.985], [1.18, 1.03], [0.93, 1.21], [0.65, 1.25]], 0.03, [[GLOSS, 0.022]]),
     ],
-    steering: STEERING.coupe_six, seats: seats(0x2a2b2f, 1.05),
+    steering: STEERING.coupe_six, trim: { board: 'sport' }, seats: seats(0x2a2b2f, 1.05),
     wheel: (side, i) => alloyWheel({ r: 0.327, rim: 0.25, width: i > 1 ? 0.265 : 0.235, spokes: 7, arm: 0.024, pairs: true, side }),
     more: (s, { side, body }) => {
       dome(s, paint, body, { across: 0.46, from: 0.035, to: 0.28, high: 0.034 }); // over the engine
@@ -549,7 +551,7 @@ export function coupeBiturboView(o: Options = {}): VehicleView {
       ...pane([[-0.52, 0.89], [0.62, 0.925], [0.66, 1.14], [0.4, 1.17], [0.1, 1.155]], 0.05, [[GLOSS, 0.018]]),
       ...pane([[0.73, 0.93], [1.36, 0.96], [0.98, 1.08], [0.76, 1.13]], 0.05, [[GLOSS, 0.016]]),
     ],
-    steering: STEERING.coupe_biturbo, seats: seats(0x232427, null),
+    steering: STEERING.coupe_biturbo, trim: { board: 'sport', wheel: 'sport', accent: MAT.frame }, seats: seats(0x232427, null),
     wheel: (side, i) => alloyWheel({ r: 0.325, rim: 0.245, width: i > 1 ? 0.265 : 0.235, spokes: 5, arm: 0.07, mat: GUNMETAL, calliper: MAT.red, side }),
     more: (s, { side, body }) => {
       for (const x of [-1, 1]) {
@@ -621,7 +623,7 @@ export function saloonV8View(o: Options = {}): VehicleView {
       ...pane([[0.31, 1.02], [1.12, 1.03], [1.1, 1.31], [0.31, 1.345]], 0.03, [[CHROME, 0.026], [GLOSS, 0.016]]),
       ...pane([[1.19, 1.03], [1.45, 1.05], [1.17, 1.28]], 0.02, [[CHROME, 0.024], [GLOSS, 0.014]]),
     ],
-    steering: STEERING.saloon_v8, seats: seats(0x8a8174, 1.2, 0.64),
+    steering: STEERING.saloon_v8, trim: { automatic: true, accent: WOOD }, seats: seats(0x8a8174, 1.2, 0.64),
     wheel: (side, i) => alloyWheel({ r: 0.338, rim: 0.25, width: i > 1 ? 0.265 : 0.245, spokes: 5, arm: 0.036, pairs: true, side }),
     more: (s, { side, body }) => {
       handles(s, side, CHROME, [0.1, 1.04], 0.86);
@@ -677,7 +679,7 @@ export function wedgeV10View(o: Options = {}): VehicleView {
       ...[0.14, 0.23, 0.32, 0.41, 0.5, 0.59].map((v) => one('rear', rect(-0.74, v, 0.74, v + 0.05), paint, true)),
       ...pane([[-0.72, 0.79], [0.5, 0.845], [0.42, 1.04], [0.0, 1.055]], 0.03, [[GLOSS, 0.018]]), ...pane([[0.58, 0.86], [0.98, 0.885], [0.56, 1.01], [0.51, 1.015]], 0.02, [[GLOSS, 0.014]]),
     ],
-    steering: STEERING.wedge_v10, seats: seats(0x1a1a1c, null, 0.62),
+    steering: STEERING.wedge_v10, trim: { board: 'sport', wheel: 'sport', accent: MAT.frame }, seats: seats(0x1a1a1c, null, 0.62),
     wheel: (side, i) => alloyWheel({ r: 0.335, rim: 0.26, width: i > 1 ? 0.3 : 0.245, spokes: 5, arm: 0.04, pairs: true, mat: GUNMETAL, calliper: MAT.lampAmber, side }),
     more: (s, { body }) => {
       pipes(s, [0.4, 0.52], 0.29, 2.03, 0.05);
@@ -753,7 +755,7 @@ export function hatch2000View(o: Options = {}): VehicleView {
       ...pane([[0.625, 0.988], [1.47, 1.008], [1.36, 1.285], [0.85, 1.315], [0.6, 1.315]], 0.04, [[MAT.black, 0.027]]),
       ...both('top', strip([0.535, -0.2], [0.53, 1.4], 0.012), GAP),
     ],
-    steering: STEERING.hatch_2000, seats: seats(0x2d2f33, 1.05),
+    steering: STEERING.hatch_2000, trim: { board: 'small' }, seats: seats(0x2d2f33, 1.05),
     wheel: (side) => alloyWheel({ r: 0.317, rim: 0.214, width: 0.22, spokes: 6, arm: 0.075, side }),
     more: (s, { side }) => {
       handles(s, side, paint, [0.46], 0.8);

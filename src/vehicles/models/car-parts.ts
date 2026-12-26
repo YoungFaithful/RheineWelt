@@ -60,7 +60,7 @@ export const mirror = (s: Sketch, mat: THREE.Material, x: number, y: number, z: 
     const cx = d * (x + size[0] / 2 + 0.035);
     s.add(mat, cup, [cx, y, z + size[2] * 0.15]).tube(MAT.black, [d * (x - 0.03), y - size[1] * 0.42, z + 0.02], [cx - d * size[0] * 0.2, y - size[1] * 0.34, z + 0.01], 0.02, 10);
     const back = z + size[2] * 0.48;
-    s.box(MAT.black, [size[0] * 0.92, size[1] * 0.86, 0.008], [cx, y, back], undefined, 0.003).box(MAT.steel, [size[0] * 0.82, size[1] * 0.74, 0.006], [cx, y, back + 0.004]);
+    s.box(MAT.black, [size[0] * 0.92, size[1] * 0.86, 0.008], [cx, y, back], undefined, 0.003).box(MAT.darkGlass, [size[0] * 0.82, size[1] * 0.74, 0.006], [cx, y, back + 0.004]);
   }
 };
 /** Nobody's: the number on a real plate never begins with a nought. */
