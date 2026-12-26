@@ -103,20 +103,28 @@ export function varietyPars(layers: readonly string[]): string {
       }
       // Lawn and meadow. cause: x = trampled, y = shade, z = slope.
       vec3 vGreen( vec3 c, vec3 slow, vec3 cause ) {
-        // a lawn is never blue: that is the sky in the photo's shadows
+        // a lawn is never blue or beige: that is the sky in the photo's shadows, or the path beside it. Such places take a lawn's own colour.
         float l = vLum( c );
+        l = min( l, 0.15 + ( l - 0.15 ) * 0.3 );
+        float off = smoothstep( 0.0, 0.35, max( c.r / max( c.g, 0.001 ) - 0.8, c.b / max( c.g, 0.001 ) - 0.5 ) );
         c.b = min( c.b, c.g * 0.5 ); c.r = clamp( c.r, c.g * 0.55, c.g * 0.86 );
         c *= l / max( vLum( c ), 0.001 );
+        c = mix( c, vec3( 0.74, 1.13, 0.4 ) * l, off * 0.8 );
         float dry = clamp( 1.0 - slow.x + cause.z * 0.7 - cause.y * 0.5, 0.0, 1.0 );
-        c *= mix( vec3( 0.74, 0.93, 0.7 ), vec3( 1.24, 1.08, 0.95 ), dry ) * mix( 0.78, 1.22, slow.y );
+        c *= mix( vec3( 0.78, 1.0, 0.8 ), vec3( 1.5, 1.32, 1.2 ), dry ) * mix( 0.7, 1.46, slow.y );
         c *= mix( vec3( 1.0 ), vec3( 0.74, 0.84, 0.6 ), cause.y * smoothstep( 0.3, 0.7, slow.z ) );
         float bare = smoothstep( 0.55, 0.85, cause.x + ( slow.z - 0.5 ) * 0.9 );
         return mix( c, vec3( 0.15, 0.118, 0.07 ) * ( 0.75 + 0.5 * slow.y ), bare * 0.6 );
       }
+      // Under trees: bare floor with green in patches.
+      vec3 vPlain( vec3 c, vec3 slow, vec3 cause, float loose );
+      vec3 vFloor( vec3 c, vec3 slow, vec3 cause ) {
+        return mix( vPlain( c, slow, cause, 1.0 ), vGreen( c, slow, cause ), 0.2 + 0.6 * smoothstep( 0.35, 0.65, slow.z * 0.6 + slow.x * 0.4 ) );
+      }
       // Everything else: brightness and a breath of warmth; earth and gravel more than laid ground.
       vec3 vPlain( vec3 c, vec3 slow, vec3 cause, float loose ) {
         float l = vLum( c ); // no blue on earth and gravel either
-        c.b = mix( c.b, min( c.b, c.g * 0.84 ), loose ); c.g = mix( c.g, min( c.g, c.r * 1.02 ), loose );
+        c.r = mix( c.r, max( c.r, c.g ), loose ); c.b = mix( c.b, min( c.b, c.g * 0.84 ), loose );
         c *= l / max( vLum( c ), 0.001 );
         c *= 1.0 + ( slow.y - 0.5 ) * mix( 0.14, 0.34, loose ) + ( slow.z - 0.5 ) * mix( 0.08, 0.16, loose );
         c *= mix( vec3( 0.97, 1.0, 1.035 ), vec3( 1.035, 1.0, 0.95 ), slow.x );
@@ -127,7 +135,21 @@ export function varietyPars(layers: readonly string[]): string {
 /** GLSL for surfaces.ts, at any distance: tone of the place; the photo further away takes the same colours as the material near the eye. */
 export const GROUND_TONE = /* glsl */ `
           vSlowHere = vSlow( vGroundXZ );
-          if ( nearK < 1.0 && clsHere > 2.5 && clsHere < 7.5 ) c = clsHere == 4.0 || clsHere == 5.0 ? vGreen( c, vSlowHere, vec3( 0.0 ) ) : vPlain( c, vSlowHere, vec3( 0.0 ), 1.0 );`;
+          if ( nearK < 1.0 && clsHere > 2.5 && clsHere < 7.5 ) {
+            // the class picture has steps of half a metre: the tones run into each other over some two metres
+            vec3 share = vec3( 0.0 ); // green, under trees, loose
+            vec2 at = floor( st + ( vSlowHere.zx - 0.5 ) * 4.0 ) + 0.5;
+            for ( int i = 0; i < 9; i ++ ) {
+              vec2 o = vec2( float( i % 3 - 1 ), float( i / 3 - 1 ) );
+              float k = floor( texture2D( uSurface, ( at + o * 1.5 ) / 1024.0 ).r * 255.0 + 0.5 );
+              share += ( k == 4.0 || k == 5.0 ? vec3( 1.0, 0.0, 0.0 ) : k == 6.0 ? vec3( 0.0, 1.0, 0.0 ) : k == 3.0 || k == 7.0 ? vec3( 0.0, 0.0, 1.0 ) : vec3( 0.0 ) ) / 9.0;
+            }
+            vec3 was = c;
+            c = was * ( 1.0 - share.x - share.y - share.z );
+            if ( share.x > 0.0 ) c += share.x * vGreen( was, vSlowHere, vec3( 0.0 ) );
+            if ( share.y > 0.0 ) c += share.y * vFloor( was, vSlowHere, vec3( 0.0 ) );
+            if ( share.z > 0.0 ) c += share.z * vPlain( was, vSlowHere, vec3( 0.0 ), 1.0 );
+          }`;
 
 /** GLSL for surfaces.ts, near the eye: why the ground looks as it does here. `st` = place in the class picture, half a metre a pixel. */
 export const GROUND_CAUSES = /* glsl */ `

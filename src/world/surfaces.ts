@@ -357,7 +357,7 @@ export function makePhotoMaterial(
           vec3 base = nominal * clamp( lp / ln, tint.x, tint.y );
           base = mix( base, photoLow * ( kitLum( base ) / lp ), tint.z );
           ${varies ? `bool green = ci == 4 || ci == 5;
-          base = green ? vGreen( base, vSlowHere, vCause ) : vPlain( base, vSlowHere, vCause, ci == 3 || ci == 6 || ci == 7 ? 1.0 : 0.0 );
+          base = green ? vGreen( base, vSlowHere, vCause ) : ci == 6 ? vFloor( base, vSlowHere, vCause ) : vPlain( base, vSlowHere, vCause, ci == 3 || ci == 7 ? 1.0 : 0.0 );
           if ( green ) t = mix( vec3( kitLum( t ) / kitLum( mean ) ) * mean, t, 0.35 );` : ''}
           colour = base * mix( vec3( 1.0 ), t / mean, 0.85 );
           // painted lines on roads are much lighter than the road around them: keep those
