@@ -1,5 +1,6 @@
 // Turns one real tree into a model, following the rule table in public/vegetation/manifest.json.
 import type { TreePlacement } from './forest';
+import { varied } from './variety';
 
 export type Setting = 'clipped' | 'avenue' | 'forest' | 'park' | 'street' | 'garden';
 
@@ -60,8 +61,10 @@ export function pickTree(manifest: VegetationManifest, t: RealTree, setting: Set
   const v = variants[variant]!;
   const scale = t.h / v.height;
   const spread = Math.min(1.2, Math.max(0.8, t.r / (v.crownRadius * scale)));
-  const k = 0.9 + 0.2 * hash(`${t.id}k`);
-  const w = 0.12 * (hash(`${t.id}w`) - 0.5);
+  // lighter and darker, yellower and bluer trees
+  const [light, hue] = varied() ? [0.17, 0.24] : [0.1, 0.12];
+  const k = 1 - light + 2 * light * hash(`${t.id}k`);
+  const w = hue * (hash(`${t.id}w`) - 0.5);
   return { species: id, variant, x: t.x, y: t.y, z: t.z, rotation: hash(`${t.id}a`) * 6.283, scale, spread, tint: [k * (1 + w), k, k * (1 - w)] };
 }
 

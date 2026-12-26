@@ -8,6 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { DECIDUOUS, LEAF_YEAR, leaf, winter } from '../season'
 import type { VariantInfo, VegetationManifest } from './pick-tree'
+import { barkTone, VARY_BARK, VARY_FRAG_HEAD, VARY_HEAD, VARY_LEAF, VARY_VERTEX, varied } from './variety'
 
 export interface Part { geometry: THREE.BufferGeometry; material: THREE.MeshLambertMaterial }
 export interface Variant extends VariantInfo { lods: Part[][] }
@@ -121,6 +122,14 @@ const LEAF_FADE = `
 ${thinOut('vMapUv * 40.0', 'vTree.rgb', 'min(min(abs(vTree.w), 1.0), mix(0.06, 1.0, smoothstep(1.0, 4.4, vViewPosition.z)))')}
 #endif
 `
+/** Thin twigs are blended, not cut: they fade by getting paler. */
+const SOFT_FADE = `
+#ifdef USE_INSTANCING
+  diffuseColor.a *= min(min(abs(vTree.w), 1.0), mix(0.06, 1.0, smoothstep(1.0, 4.4, vViewPosition.z)));
+#endif
+  diffuseColor.a = min(diffuseColor.a, 1.0);
+  if (diffuseColor.a < 0.012) discard;
+`
 /** Few leaves in April and in November. */
 const FEWER = thinOut('vMapUv * 40.0', 'vPlant', 'uTurns > 0.5 ? uYear.z : 1.0')
 const FRAG_HEAD = /* glsl */ `
@@ -151,12 +160,19 @@ const matte = (src: THREE.MeshStandardMaterial) => {
 function patch(m: THREE.MeshLambertMaterial, foliage: boolean) {
   const leafyFace = m.name === 'hedge_face' // the closed picture of leaves behind the loose ones
   const uThin = { value: m.userData.translucency ?? (leafyFace ? 0.45 : 1) } // 1 = leaves of a crown, near 0 = litter on the ground
+  const vary = varied(), soft = !!m.userData.soft
+  const uTone = { value: new THREE.Vector3(...barkTone(m.name)) }, uHedge = { value: m.name.startsWith('hedge') ? 1 : 0 }
   m.onBeforeCompile = (s) => {
     const uTurns = { value: m.userData.turns ? 1 : 0 } // its leaves follow the year (season.ts)
-    Object.assign(s.uniforms, vegetationUniforms, { uThin, uTurns })
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERT_HEAD}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${WIND}`)
+    Object.assign(s.uniforms, vegetationUniforms, { uThin, uTurns }, vary && { uTone, uHedge })
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERT_HEAD}${vary ? VARY_HEAD : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${WIND}${vary ? VARY_VERTEX : ''}`)
     let f = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAG_HEAD}uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uLeafFill; uniform float uThin;`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n#ifdef USE_INSTANCING\n diffuseColor.rgb *= vTree.rgb;\n\n if (vTree.w > 1.5) diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), diffuseColor.rgb, 0.45);\n#endif`)
+    if (vary) {
+      f = f.replace('#include <common>', `#include <common>\nuniform float uWinter;${foliage ? '' : ' uniform float uTurns;'} ${VARY_FRAG_HEAD}`)
+      // behind what the plant's own number does to it
+      if (!soft) f = f.replace('#include <normal_fragment_begin>', `${foliage || leafyFace ? VARY_LEAF : VARY_BARK}\n#include <normal_fragment_begin>`)
+    }
     if (foliage) {
       f = f.replace('#include <common>', `#include <common>\nvarying vec3 vPlant; uniform vec3 uYear; uniform float uTurns; ${LEAF_YEAR}`)
         .replace('#include <color_fragment>', `#include <color_fragment>\n if (uTurns > 0.5) diffuseColor.rgb = leafYear(diffuseColor.rgb, fract(dot(vPlant, vec3(17.3, 31.7, 11.9))), uYear);`)
@@ -190,10 +206,10 @@ function patch(m: THREE.MeshLambertMaterial, foliage: boolean) {
   }`)
     }
     s.fragmentShader = foliage
-      ? f.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>\n${FEWER}${LEAF_FADE}`)
+      ? f.replace('#include <alphatest_fragment>', soft ? SOFT_FADE : `#include <alphatest_fragment>\n${FEWER}${LEAF_FADE}`)
       : f.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${FADE}`)
   }
-  m.customProgramCacheKey = () => `vegetation-${foliage}-${leafyFace}`
+  m.customProgramCacheKey = () => `vegetation-${foliage}-${leafyFace}${vary ? '-varied' : ''}${soft ? '-soft' : ''}`
   return m
 }
 
@@ -214,6 +230,18 @@ export function foliageMaterial(src: THREE.MeshStandardMaterial) {
   keepCanvasOpaque(m)
   if (m.map) m.map.anisotropy = 4
   m.userData.foliage = true
+  return patch(m, true)
+}
+
+/** Twigs, thinner than a pixel from a few metres on: blended with what is behind them. Cut out, they would be a grain of dots. */
+export function twigsMaterial(src: THREE.MeshStandardMaterial) {
+  const m = matte(src)
+  m.side = THREE.DoubleSide; m.transparent = true; m.depthWrite = false; m.forceSinglePass = true
+  m.blending = THREE.CustomBlending
+  m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor
+  m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor
+  if (m.map) m.map.anisotropy = 4
+  Object.assign(m.userData, { foliage: true, soft: true })
   return patch(m, true)
 }
 

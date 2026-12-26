@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { LEAF_YEAR } from '../season';
 import { depthMaterial, LEAF_CUT, keepCanvasOpaque, thinOut, vegetationUniforms, type Species } from './foliage';
+import { leanOf, varied } from './variety';
 
 export interface TreePlacement {
   species: string;
@@ -28,6 +29,8 @@ export interface TreePlacement {
 }
 
 export interface Atlas {
+  /** Broadleaf rows without leaves. */
+  bare: boolean;
   color: THREE.Texture;
   normal: THREE.Texture;
   views: number;
@@ -58,9 +61,11 @@ const CELL = 40;
 /** Least room in a list of copies. The lists grow with what is in the picture, not with what stands there. */
 const ROOM = 128;
 /** Numbers kept of how a plant stands: the columns of its matrix without what is always 0; its place is in the plant. */
-const POSE = 5;
+const POSE = 7;
 /** A snapped tree lies on its crown: so far over, radians. */
 const LIES = 1.42;
+/** Blended twigs come after everything solid, far levels first. */
+const SOFT_ORDER = 1.5;
 
 /** One mesh level of one model: its parts share the list of copies. */
 interface Batch {
@@ -69,6 +74,8 @@ interface Batch {
   tree: THREE.InstancedBufferAttribute;
   stem: THREE.InstancedBufferAttribute;
   n: number;
+  /** Holds twigs that are blended: drawn from far to near. */
+  soft: boolean;
 }
 
 /** The same plant in a light level, drawn only into the shadow maps. */
@@ -181,6 +188,10 @@ export class Forest extends THREE.Group {
   /** Tiles whose plants are drawn, by the number `tileAt` gives; null = all (the far view has plants of its own). */
   shown: ReadonlySet<number> | null = null;
   private farStem!: THREE.InstancedBufferAttribute;
+  /** Far cards of bare trees, blended (switch `plantVariety`). It has the lists' form of `far`; empty while the trees are in leaf. */
+  private farSoft: THREE.InstancedMesh | null = null;
+  private evergreen = 0;
+  private bare = false;
   drawn = { near: 0, mid: 0, low: 0, far: 0, casters: 0, updateMs: 0 };
 
   constructor(
@@ -206,6 +217,16 @@ export class Forest extends THREE.Group {
     this.far.renderOrder = 4;
     this.far.userData.shadow = 'none';
     this.add(this.far);
+    this.evergreen = atlas.evergreen;
+    this.bare = atlas.bare;
+    if (!varied()) return;
+    const soft = (this.farSoft = new THREE.InstancedMesh(quad.clone(), farMaterial(atlas, true), 0));
+    soft.name = 'far twigs';
+    soft.frustumCulled = false; // never hidden: its program is there from the first picture
+    soft.renderOrder = SOFT_ORDER;
+    soft.userData.shadow = 'none';
+    this.farRoom(ROOM);
+    this.add(soft);
   }
 
   /** The number of a kind; made when it is new. */
@@ -236,10 +257,10 @@ export class Forest extends THREE.Group {
     const old = this.species;
     this.species = species;
     // the same materials with other pictures: new ones would be compiled anew
-    const far = this.far.material as THREE.MeshLambertMaterial;
+    const cards = [this.far, ...(this.farSoft ? [this.farSoft] : [])].map((m) => m.material as THREE.MeshLambertMaterial);
     this.undressed = [
-      () => (far.map = atlas.color),
-      () => ((far.userData.normals as { value: THREE.Texture }).value = atlas.normal),
+      () => (cards.forEach((m) => (m.map = atlas.color)), (this.bare = atlas.bare)),
+      () => cards.forEach((m) => ((m.userData.normals as { value: THREE.Texture }).value = atlas.normal)),
       // evergreens stay as they are
       ...[...this.index].flatMap(([key, n]) => (old.get(key.split('/')[0]!) === species.get(key.split('/')[0]!) ? [] : [() => this.dressKind(key, this.kinds[n]!)])),
       () => this.refresh(),
@@ -254,7 +275,8 @@ export class Forest extends THREE.Group {
       m.geometry = p.geometry.clone();
       m.material = p.material;
     };
-    k.levels.forEach((b, level) => b.meshes.forEach((m, i) => (put(m, v.lods[level]![i]!), lists(m, b.matrix, b.tree, b.stem))));
+    k.levels.forEach((b, level) => b.meshes.forEach((m, i) => (put(m, v.lods[level]![i]!), order(m, level), lists(m, b.matrix, b.tree, b.stem))));
+    k.levels.forEach((b) => (b.soft = b.meshes.some(isSoft)));
     const c = k.caster;
     const none = ones(c.matrix.count);
     c.meshes.forEach((m, i) => {
@@ -285,7 +307,7 @@ export class Forest extends THREE.Group {
   /** Lists for so many far cards; what is in them stays. */
   private farRoom(n: number): void {
     const g = this.far.geometry;
-    free([this.far]);
+    free(this.farSoft ? [this.far, this.farSoft] : [this.far]);
     const more = (from: THREE.InstancedBufferAttribute | undefined, size: number): THREE.InstancedBufferAttribute => {
       const to = dynamic(n, size);
       if (from) (to.array as Float32Array).set(from.array as Float32Array);
@@ -296,6 +318,40 @@ export class Forest extends THREE.Group {
     g.setAttribute('aStem', (this.farStem = more(this.farStem, 2)));
     this.far.instanceMatrix = more(this.farMost ? this.far.instanceMatrix : undefined, 16);
     this.farMost = n;
+    if (!this.farSoft) return;
+    const h = this.farSoft.geometry;
+    for (const [name, size] of [['aFar', 4], ['aTint', 4], ['aStem', 2]] as const) h.setAttribute(name, dynamic(n, size));
+    this.farSoft.instanceMatrix = dynamic(n, 16);
+  }
+
+  /** Moves the bare trees' far cards out of the common list, farthest first. Returns how many are left in it. */
+  private parted(n: number): number {
+    const soft = this.farSoft;
+    if (!soft) return n;
+    const lists = [['aFar', 4], ['aTint', 4], ['aStem', 2]] as const;
+    const from = lists.map(([name]) => this.far.geometry.getAttribute(name).array);
+    const to = lists.map(([name]) => soft.geometry.getAttribute(name).array);
+    const move = (a: ArrayLike<number>, b: { [i: number]: number }, i: number, k: number, size: number): void => {
+      for (let e = 0; e < size; e++) b[k * size + e] = a[i * size + e]!;
+    };
+    let gone = 0;
+    if (this.bare)
+      for (let i = n - 1; i >= 0; i--) {
+        if ((this.evergreen >> from[0]![i * 4]!) & 1) continue;
+        lists.forEach(([, size], l) => move(from[l]!, to[l]!, i, gone, size));
+        move(this.far.instanceMatrix.array, soft.instanceMatrix.array, i, gone++, 16);
+      }
+    let left = gone ? 0 : n;
+    if (gone)
+      for (let i = 0; i < n; i++) {
+        if (!((this.evergreen >> from[0]![i * 4]!) & 1)) continue;
+        lists.forEach(([, size], l) => move(from[l]!, from[l]!, i, left, size));
+        move(this.far.instanceMatrix.array, this.far.instanceMatrix.array, i, left++, 16);
+      }
+    soft.count = gone;
+    for (const [name] of lists) upload(soft.geometry.getAttribute(name) as THREE.InstancedBufferAttribute, gone);
+    upload(soft.instanceMatrix, gone);
+    return left;
   }
 
   /** Books plants under the numbers `at` gives them and sorts them into cells. */
@@ -306,6 +362,7 @@ export class Forest extends THREE.Group {
     const size = new THREE.Vector3();
     const up = new THREE.Vector3(0, 1, 0);
     const cells = new Map<string, Cell>();
+    const lean = varied();
     plants.forEach((t, k) => {
       const i = at(k);
       this.kindOf[i] = this.kind(`${t.species}/${t.variant}`);
@@ -318,6 +375,9 @@ export class Forest extends THREE.Group {
       this.poses[o + 2] = e[5]!;
       this.poses[o + 3] = e[8]!;
       this.poses[o + 4] = e[10]!;
+      const [lx, lz] = lean ? leanOf(t) : [0, 0];
+      this.poses[o + 5] = lx * t.scale;
+      this.poses[o + 6] = lz * t.scale;
       const v = this.species.get(t.species)!.variants[t.variant]!;
       this.height[i] = v.height * t.scale;
       const group = v.impostor ? 'tree' : t.species === 'hedge' ? 'hedge' : 'shrub';
@@ -405,12 +465,12 @@ export class Forest extends THREE.Group {
       mesh.name = `${name}:${level}`;
       mesh.frustumCulled = false;
       mesh.visible = false;
-      mesh.renderOrder = level + 1;
+      order(mesh, level);
       mesh.userData.shadow = 'receive';
       this.add(mesh);
       return mesh;
     });
-    return { meshes, matrix, tree, stem, n: 0 };
+    return { meshes, matrix, tree, stem, n: 0, soft: meshes.some(isSoft) };
   }
 
   private makeCaster(parts: { geometry: THREE.BufferGeometry; material: THREE.MeshLambertMaterial }[], n: number, name: string): Caster {
@@ -548,6 +608,8 @@ export class Forest extends THREE.Group {
             const o = nf * 16;
             const a = this.far.instanceMatrix.array;
             a[o] = a[o + 5] = a[o + 10] = a[o + 15] = 1;
+            a[o + 4] = this.poses[i * POSE + 5]! / t.scale;
+            a[o + 6] = this.poses[i * POSE + 6]! / t.scale;
             a[o + 12] = t.x;
             a[o + 13] = t.y;
             a[o + 14] = t.z;
@@ -560,6 +622,7 @@ export class Forest extends THREE.Group {
 
     for (const k of this.kinds) {
       for (const b of k.levels) {
+        if (b.soft) farFirst(b);
         for (const m of b.meshes) {
           m.count = b.n;
           m.visible = b.n > 0;
@@ -572,6 +635,7 @@ export class Forest extends THREE.Group {
       upload(k.caster.matrix, k.caster.n);
       upload(k.caster.stem, k.caster.n);
     }
+    nf = this.parted(nf);
     this.far.count = nf;
     this.far.visible = nf > 0;
     upload(this.far.instanceMatrix, nf);
@@ -606,7 +670,9 @@ export class Forest extends THREE.Group {
     a[o + 14] = t.z;
     a[o + 15] = 1;
     // the lists are filled anew all the time: what a fallen tree wrote there must go again
-    a[o + 1] = a[o + 4] = a[o + 6] = a[o + 9] = 0;
+    a[o + 1] = a[o + 9] = 0;
+    a[o + 4] = from[k + 5]!;
+    a[o + 6] = from[k + 6]!;
     const f = this.fallen.size ? this.fallen.get(i) : undefined;
     if (!f) return;
     turn.makeRotationAxis(axis.set(f.z, 0, -f.x), f.angle).multiply(stood.fromArray(a, o).setPosition(0, 0, 0)).setPosition(t.x, t.y, t.z).toArray(a, o);
@@ -618,6 +684,19 @@ const [turn, stood, axis] = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE
 function setStem(a: THREE.InstancedBufferAttribute, n: number, t: TreePlacement, k: Kind): void {
   if (t.stem) a.setXYZ(n, k.crown.leaf, t.stem / t.scale, k.crown.to);
   else a.setXYZ(n, 0, 0, 0);
+}
+
+const isSoft = (m: THREE.InstancedMesh): boolean => !!(m.material as THREE.Material).userData.soft;
+/** Solid levels from near to far, so that near ones hide the rest; blended ones the other way round. */
+const order = (m: THREE.InstancedMesh, level: number): void => void (m.renderOrder = isSoft(m) ? SOFT_ORDER + 0.1 * (3 - level) : level + 1);
+
+/** Turns the lists of one level round: they were filled from near to far. */
+function farFirst(b: Batch): void {
+  for (const list of [b.matrix, b.tree, b.stem]) {
+    const a = list.array;
+    const s = list.itemSize;
+    for (let i = 0, j = b.n - 1; i < j; i++, j--) for (let e = 0; e < s; e++) [a[i * s + e], a[j * s + e]] = [a[j * s + e]!, a[i * s + e]!];
+  }
 }
 
 const ones = (n: number): THREE.InstancedBufferAttribute => new THREE.InstancedBufferAttribute(new Float32Array(n * 4).fill(1), 4);
@@ -662,9 +741,11 @@ function upload(a: THREE.BufferAttribute, n: number): void {
 }
 
 /** Card turned to the camera about the upright axis; blends the two nearest of the baked views. */
-function farMaterial(atlas: Atlas): THREE.MeshLambertMaterial {
-  const m = new THREE.MeshLambertMaterial({ map: atlas.color, alphaTest: 0.38, alphaToCoverage: true, side: THREE.DoubleSide })
+function farMaterial(atlas: Atlas, soft = false): THREE.MeshLambertMaterial {
+  const m = new THREE.MeshLambertMaterial(soft ? { map: atlas.color, transparent: true, depthWrite: false, forceSinglePass: true, side: THREE.DoubleSide } : { map: atlas.color, alphaTest: 0.38, alphaToCoverage: true, side: THREE.DoubleSide })
   keepCanvasOpaque(m)
+  if (soft) [m.blendSrc, m.blendDst] = [THREE.SrcAlphaFactor, THREE.OneMinusSrcAlphaFactor]
+  m.customProgramCacheKey = () => `far-cards${soft ? '-soft' : ''}`
   const normals = (m.userData.normals = { value: atlas.normal })
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, vegetationUniforms, { uNormals: normals, uEvergreen: { value: atlas.evergreen }, uGrid: { value: new THREE.Vector2(atlas.views, atlas.rows) } })
@@ -686,7 +767,7 @@ function farMaterial(atlas: Atlas): THREE.MeshLambertMaterial {
       vFade = aFar.w; vTint = aTint.rgb; vRot = aFar.z;`)
     s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */ `#include <common>
       uniform sampler2D uNormals; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uLeafFill; uniform float uWinter; uniform vec3 uYear; varying float vTurns; ${LEAF_YEAR} varying vec4 vUv2; varying float vBlend; varying float vFade; varying vec3 vTint; varying float vRot;`)
-      .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>\n${thinOut('vUv2.xy * vec2(textureSize(map, 0)) / 4.0', 'vTint', 'min(abs(vFade), 1.0) * (vTurns > 0.5 && uWinter < 0.5 ? uYear.z : 1.0)')}`)
+      .replace('#include <alphatest_fragment>', soft ? 'diffuseColor.a = min(diffuseColor.a * min(abs(vFade), 1.0), 1.0); if (diffuseColor.a < 0.012) discard;' : `#include <alphatest_fragment>\n${thinOut('vUv2.xy * vec2(textureSize(map, 0)) / 4.0', 'vTint', 'min(abs(vFade), 1.0) * (vTurns > 0.5 && uWinter < 0.5 ? uYear.z : 1.0)')}`)
       .replace('#include <map_fragment>', /* glsl */ `
       float bl = smoothstep(0.3, 0.7, vBlend);
       vec4 texA = texture2D(map, vUv2.xy), texB = texture2D(map, vUv2.zw);

@@ -3,11 +3,14 @@
 // their own (textures/impostors_bare*.webp, baked with this very code by tools/assets/vegetation-viewer/bare.mjs).
 import * as THREE from 'three';
 import { DECIDUOUS } from '../season';
-import { foliageMaterial, type Part, type Species } from './foliage';
+import { foliageMaterial, twigsMaterial, type Part, type Species } from './foliage';
+import { TWIGS, twigStyle, varied, type TwigStyle } from './variety';
 
 export { DECIDUOUS };
 /** Share of the cards that is left per level, near to far. */
 const CARDS = [0.45, 0.42, 0.5] as const;
+/** The same for blended twigs: thinner ones, so more of them. */
+const SOFT_CARDS = [0.62, 0.58, 0.66] as const;
 /** Triangles for trunk and boughs of the middle level. */
 const BOUGHS = 1900;
 const SIZE = 1024;
@@ -104,6 +107,58 @@ export function twigTexture(): THREE.DataTexture {
   return t;
 }
 
+/** One spray in the soft picture: a bough that tapers to nothing, side twigs left and right, twigs on those. */
+function spray(g: CanvasRenderingContext2D, x0: number, y0: number, size: number, style: TwigStyle, seed: number): void {
+  const R = random(seed);
+  const grow = (x: number, y: number, a: number, length: number, w: number, left: number): void => {
+    const steps = Math.max(4, Math.round(length / 11));
+    let side = R() < 0.5 ? 1 : -1;
+    for (let i = 0; i < steps; i++) {
+      const t = i / steps;
+      a += (R() - 0.5) * style.crooked - a * style.hang;
+      const [nx, ny] = [x + (Math.sin(a) * length) / steps, y - (Math.cos(a) * length) / steps];
+      const light = 0.82 + 0.4 * R();
+      g.strokeStyle = `rgb(${style.colour.map((c) => Math.round(c * light)).join(',')})`;
+      g.lineWidth = Math.max(1.1, w * (1 - 0.82 * t));
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(nx, ny);
+      g.stroke();
+      [x, y] = [nx, ny];
+      if (left > 0 && t > 0.08 && i % style.every === 0) {
+        side = -side;
+        const reach = length * style.reach * Math.sin(Math.PI * Math.min(1, 0.22 + 0.74 * t)) * (0.6 + 0.5 * R());
+        if (reach > 16) grow(x, y, a + side * (style.angle + 0.36 * R()), reach, Math.max(1.1, w * 0.5), left - 1);
+      }
+    }
+  };
+  g.save();
+  g.beginPath();
+  g.rect(x0 + 3, y0 + 1, size - 6, size - 1);
+  g.clip();
+  g.lineCap = 'round';
+  grow(x0 + size / 2, y0 + size, 0, size * 0.86, style.thick, 3);
+  g.restore();
+}
+
+/** Four sprays with their true coverage; smaller levels are plain averages, for these twigs are blended. */
+export function softTwigTexture(style: TwigStyle, seed: number): THREE.DataTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = SIZE;
+  const g = canvas.getContext('2d', { willReadFrequently: true })!;
+  const T = SIZE / 2;
+  for (let k = 0; k < 4; k++) spray(g, (k % 2) * T, k < 2 ? 0 : T, T, style, seed + k * 13);
+  const px = new Uint8Array(g.getImageData(0, 0, SIZE, SIZE).data.buffer);
+  for (let i = 0; i < px.length; i += 4) if (px[i + 3]! < 40) [px[i], px[i + 1], px[i + 2]] = style.colour; // no dark rim
+  const t = new THREE.DataTexture(px, SIZE, SIZE);
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.needsUpdate = true;
+  return t;
+}
+
 /** The pieces of a mesh that hang together (a card, a bough): each a list of triangles, named by one of its corners. */
 function pieces(src: THREE.BufferGeometry): Map<number, number[]> {
   const index = src.index!.array;
@@ -152,10 +207,25 @@ function twigMaterial(like: THREE.MeshLambertMaterial): THREE.MeshLambertMateria
   return (twigs = foliageMaterial({ name: 'twigs', map: twigTexture(), normalMap: flat, normalScale: like.normalScale, userData: { foliage: true, translucency: 0, shadowCut: 0.04 } } as unknown as THREE.MeshStandardMaterial));
 }
 
+const softTwigs = new Map<string, THREE.MeshLambertMaterial>();
+/** Switch `plantVariety`: a picture of twigs for each habit, blended; one program for all of them. */
+function softTwigMaterial(species: string, like: THREE.MeshLambertMaterial): THREE.MeshLambertMaterial {
+  const habit = twigStyle(species);
+  let m = softTwigs.get(habit);
+  if (!m) {
+    const flat = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1);
+    flat.needsUpdate = true;
+    m = twigsMaterial({ name: `twigs_${habit}`, map: softTwigTexture(TWIGS[habit], 31 + habit.length * 7), normalMap: flat, normalScale: like.normalScale, userData: { translucency: 0, shadowCut: 0.16 } } as unknown as THREE.MeshStandardMaterial);
+    softTwigs.set(habit, m);
+  }
+  return m;
+}
+
 /** A species without its leaves; evergreens come back as they are. */
 export function bareSpecies(s: Species): Species {
   if (!DECIDUOUS.has(s.id)) return s;
-  const twig = (p: Part, level: number): Part => ({ geometry: fewerCards(p.geometry, CARDS[level]!), material: twigMaterial(p.material) });
+  const soft = varied();
+  const twig = (p: Part, level: number): Part => ({ geometry: fewerCards(p.geometry, (soft ? SOFT_CARDS : CARDS)[level]!), material: soft ? softTwigMaterial(s.id, p.material) : twigMaterial(p.material) });
   return {
     id: s.id,
     variants: s.variants.map((v) => ({
