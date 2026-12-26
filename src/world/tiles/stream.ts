@@ -988,7 +988,7 @@ export class TileStream {
     if (streets && files.road) {
       const shore = shoreGeometry(t.data?.water ?? [], level.now ? (x, z) => level.now!.groundAt(x, z) ?? host.field.groundAt(x, z) : host.field.groundAt, { x0: t.x0, z0: t.z0, size: m.tileSize });
       streets.into = root;
-      await streets.loadTile({ id: t.id, x0: t.x0, z0: t.z0, size: m.tileSize, photo, ground, hide: files.road.hide, openings, rails: t.data?.rails ?? [] }, shore ? [{ geometry: shore, kind: 'path_gravel_edge' }] : [], leaveOut(bridges?.edit(t.id) ?? null, streetEdit(t.id)));
+      await streets.loadTile({ id: t.id, x0: t.x0, z0: t.z0, size: m.tileSize, photo, ground, hide: files.road.hide, openings, rails: t.data?.rails ?? [], roads: t.data?.roads }, shore ? [{ geometry: shore, kind: 'path_gravel_edge' }] : [], leaveOut(bridges?.edit(t.id) ?? null, streetEdit(t.id)));
       streets.into = null;
       await breathe();
     }

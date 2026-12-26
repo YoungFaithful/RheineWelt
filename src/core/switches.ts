@@ -218,6 +218,8 @@ const DEFAULTS = {
   carInteriors: PLAYER,
   /** Wheels with a tread, a deep rim and a vented brake disc (src/vehicles/rims.ts). */
   carRims: PLAYER,
+  /** Road paint worn where the wheels run, and asphalt with wheel tracks, age, repairs and sealed cracks by rule (src/world/street-wear/). */
+  markingWear: PLAYER,
   /** Trams with the paint, the mirroring windows and the lit windows of the buses (src/traffic/stock/view.ts). */
   tramLook: PLAYER,
   /** Car windows tinted and clear instead of grey (src/vehicles/paint.ts). */
