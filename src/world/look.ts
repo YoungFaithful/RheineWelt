@@ -25,6 +25,8 @@ import { FOG_FRAGMENT } from './weather/shading';
 import { NIGHT_EXPOSURE, dark } from './night/dark';
 import { fireShader } from './night/fire-light';
 import { headlightShader } from './night/headlight';
+import { isOn } from '../core/switches';
+import { addGroundContact } from './ground-contact';
 import { BANDS, ShadowBands, type BandSpec } from './shadow-bands';
 
 /**
@@ -505,6 +507,7 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene): L
     p.setQualityMode(quality === 'high' ? 'Low' : 'Performance');
     p.setSize(sceneTarget.width, sceneTarget.height);
     p.renderToScreen = false;
+    if (isOn('groundContact')) addGroundContact(p, camera);
     aoPass = p;
     aoCamera = camera;
   }
