@@ -20,6 +20,8 @@ const DEFAULTS = {
   walkers: PLAYER,
   /** Moving cars, taxis, vans and buses. */
   traffic: PLAYER,
+  /** Clean twigs without speckles, lean, bark and colours that differ from plant to plant, uneven hedges (src/world/vegetation/variety.ts). */
+  plantVariety: PLAYER,
   /** Cyclists on cycle ways and at the edge of the smaller streets (src/cyclists/); works with and without `traffic`. */
   cyclists: PLAYER,
   /** Traffic lights that change, for lamps, cars, bus and cyclists alike (src/signals/); the lamps need `streetKit`. */
