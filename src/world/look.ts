@@ -82,7 +82,7 @@ const GRADE_CONTRAST = 0.18;
  * and what counts as black: the tone curve never comes down to it by itself. The curve turns at a quarter of white
  * (old: at half), so that shadows get deeper and the road in the middle stays as bright as it was.
  */
-const CLEAR_CONTRAST = { day: 0.45, night: 0.32 } as const;
+const CLEAR_CONTRAST = { day: 0.45, night: 0.2 } as const;
 const CLEAR_BLACK = { day: 0.0015, night: 0.0008 } as const;
 /** Haze: share of the far colour after 1 km is 1 − exp(−1000 · HAZE). */
 const HAZE = 0.00022;
