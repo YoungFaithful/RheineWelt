@@ -52,7 +52,7 @@ export class Wear {
   /** Has dents or a broken lamp, however little that cost. */
   marred(id: string): boolean {
     const d = this.stateOf(id);
-    return !!(d?.bent || d?.marks || d?.lamp);
+    return !!(d?.bent || d?.marks || d?.lamp || d?.flat);
   }
 
   private stateOf(id: string): Damage | null {

@@ -1,0 +1,73 @@
+{
+  "about": "The fireworks over the river, invented for the game: acts, four racks of mortars each, and beats (two steps to a beat, 1 to 4 = a rack, [14] = two at once, * = all, which the player is never asked for). Colours and sorts: src/game/events/japan-day/shells.ts.",
+  "pause": 2.2,
+  "acts": [
+    {
+      "name": "Willkommen am Rhein", "bpm": 84,
+      "racks": [
+        {"sort": "kiku", "a": "gold", "b": "red"},
+        {"sort": "botan", "a": "blue", "b": "white", "high": 260},
+        {"sort": "botan", "a": "green", "b": "lemon", "high": 260},
+        {"sort": "kiku", "a": "gold", "b": "blue"}
+      ],
+      "beats": ["1.......4.......|2.......3.......|1.......4.......|2...3...1...4...|", "1.......[23].......|4...2...3...1...|[14]..............."]
+    },
+    {
+      "name": "Kirschblüte", "bpm": 92,
+      "racks": [
+        {"sort": "botan", "a": "pink", "b": "white", "core": "lemon", "high": 290},
+        {"sort": "picture", "picture": "blossom", "a": "pink", "high": 280},
+        {"sort": "picture", "picture": "fan", "a": "violet", "high": 290},
+        {"sort": "kiku", "a": "white", "b": "pink", "high": 310}
+      ],
+      "beats": ["2.......1.......|2.......4.......|1...2...4...2...|3.......1.......|", "2...1...2...4...|3.......2...1...|1...4...2...2...|[14]..............."]
+    },
+    {
+      "name": "Ringe und Herzen", "bpm": 104,
+      "racks": [
+        {"sort": "ring", "a": "turquoise", "b": "white", "core": "orange", "high": 270},
+        {"sort": "picture", "picture": "heart", "a": "red", "high": 290},
+        {"sort": "picture", "picture": "smile", "a": "lemon", "high": 280},
+        {"sort": "ring", "a": "violet", "b": "pink", "core": "green", "high": 270}
+      ],
+      "beats": ["1...4...2.......|1...4...3.......|1.4.1...2...2...|4.1.4...3.......|", "1...2...4...2...|1.4.1.4.3...2...|2...2...[14].......|2..............."]
+    },
+    {
+      "name": "Tausend Blüten", "bpm": 116,
+      "racks": [
+        {"sort": "senrin", "a": "red", "high": 300},
+        {"sort": "botan", "a": "violet", "b": "turquoise", "core": "white", "high": 250},
+        {"sort": "botan", "a": "orange", "b": "green", "core": "blue", "high": 250},
+        {"sort": "senrin", "a": "silver", "high": 300}
+      ],
+      "beats": ["1.....2...3.....|4.....3...2.....|1...2...3...4...|2.3.....1.......|", "4.....2.3.......|1...4...2.3.2...|3...2...1...4...|2.3.2.3.[14]......."]
+    },
+    {
+      "name": "Goldregen", "bpm": 72,
+      "racks": [
+        {"sort": "yanagi", "a": "gold", "high": 290},
+        {"sort": "kamuro", "a": "gold", "high": 340},
+        {"sort": "kamuro", "a": "silver", "high": 340},
+        {"sort": "yanagi", "a": "orange", "high": 290}
+      ],
+      "beats": ["2.......3.......|1...4...2.......|3.......1...4...|2...3...2.......|[14]..............."]
+    },
+    {
+      "name": "Finale", "bpm": 126,
+      "racks": [
+        {"sort": "fan", "a": "gold", "b": "red"},
+        {"sort": "kiku", "a": "gold", "b": "red", "core": "blue", "high": 330},
+        {"sort": "kiku", "a": "gold", "b": "violet", "core": "green", "high": 330},
+        {"sort": "fan", "a": "silver", "b": "turquoise"}
+      ],
+      "all": [
+        {"sort": "kamuro", "a": "gold", "high": 330, "size": 1.05},
+        {"sort": "kiku", "a": "red", "b": "gold", "core": "blue", "high": 250},
+        {"sort": "kamuro", "a": "gold", "high": 380, "size": 1.25},
+        {"sort": "kiku", "a": "blue", "b": "silver", "core": "red", "high": 250},
+        {"sort": "kamuro", "a": "gold", "high": 330, "size": 1.05}
+      ],
+      "beats": ["1.4.1.4.2.......|4.1.4.1.3.......|1.4.2...4.1.3...|2...3...1.4.1.4.|", "2...3...2...3...|1.4.1.4.[23].......|1.2.4.3.1.2.4.3.|[23]...[14]...[23]...[14]...|*.......*.......|*..............."]
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import { useRealNames } from '../../src/core/names';
 import { canWrite } from '../../src/world/dressing/graffiti-look';
 import { CLUB_COLOURS, words } from '../../src/world/dressing/graffiti-words';
 import { CELLS, CLUB, SHEET, SLOGANS, placeGraffiti } from '../../src/world/dressing/place-graffiti';
+import { shelterOutlines } from '../../src/world/dressing/place-kit';
 import { quarterOf } from '../../src/world/dressing/quarter';
 import { Site, type SiteTile } from '../../src/world/dressing/site';
 import { SurfaceMap } from '../../src/world/dressing/surface-map';
@@ -44,6 +45,9 @@ describe('graffiti', () => {
     expect(club.length / list.length).toBeLessThan(0.3);
     expect(slogans.length).toBeGreaterThan(3);
     for (const g of club) expect(CLUB_COLOURS).toContain(g.a);
+    // under a bridge most of it is large enough to be read from the road, and slogans have not faded away
+    expect(list.filter((g) => g.w > 1.5).length / list.length).toBeGreaterThan(0.6);
+    expect(Math.max(...slogans.map((g) => g.worn))).toBeLessThan(0.4);
     // never stretched
     for (const g of [...club, ...slogans]) expect(g.w / g.h).toBeCloseTo(CELLS[g.cell]![2] / CELLS[g.cell]![3], 5);
   });
@@ -61,5 +65,18 @@ describe('graffiti', () => {
     for (const w of [...plain, ...real]) expect(canWrite(w), w).toBe(true);
     expect(plain.join()).not.toMatch(/F95|FORTUNA|NPD/);
     expect(real.join()).toMatch(/F95.*NPD/);
+  });
+});
+
+describe('canopies of the land survey at a stop', () => {
+  const canopy = (x: number, length = 4.1, wide = 1.4) => ({ fn: '51009_1610', ring: [x, 0, x + length, 0, x + length, wide, x, wide] });
+  const shelter = (id: string, x: number, type = 'public_transport') => ({ id, kind: 'shelter', x, z: 0.7, type }) as never;
+  it('are the shelters of the map, also when those are drawn some metres on', () => {
+    const [old, near, port] = [canopy(0), canopy(7), canopy(-12, 5.5, 5)];
+    // two mapped, two measured, one of them 21 m away; a carport between them stays
+    const got = shelterOutlines([{ points: [shelter('far', 23), shelter('near', 10)], buildings: [old, near, port] }]);
+    expect(got.get('near')).toBe(near.ring);
+    expect(got.get('far')).toBe(old.ring);
+    expect(shelterOutlines([{ points: [shelter('hut', 20, 'picnic_shelter')], buildings: [old] }]).size).toBe(0);
   });
 });

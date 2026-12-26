@@ -19,6 +19,11 @@ export interface ForecastDay {
   high: number;
   spells: Spell[];
 }
+/** The weather that a dated event asks for (docs/contracts/calendar.md): from midnight of its day for `until` hours, 24 or more. */
+export interface DatedSky {
+  state: WeatherState;
+  until: number;
+}
 export interface CalendarStart {
   month: number;
   date: number;
@@ -94,9 +99,22 @@ export function dateOf(start: CalendarStart, day: number): { month: number; date
 export class Forecast {
   private days: ForecastDay[] = [];
 
-  constructor(readonly seed: number, readonly start: CalendarStart) {}
+  /** `dated`: what the town's events ask for on a day. The drawn days stay as they are, so that the days around it do not change. */
+  constructor(readonly seed: number, readonly start: CalendarStart, private dated: (day: number) => DatedSky | null = () => null) {}
 
   day(n: number): ForecastDay {
+    const drawn = this.drawn(n);
+    const today = this.dated(drawn.day);
+    if (today) return { ...drawn, spells: [{ from: 0, state: today.state }] };
+    const before = this.dated(drawn.day - 1);
+    if (!before || before.until <= 24) return drawn;
+    // an event of yesterday that lasts past midnight keeps its weather until it is taken down
+    const until = before.until - 24;
+    const then = drawn.spells.filter((s) => s.from <= until).at(-1)!.state;
+    return { ...drawn, spells: [{ from: 0, state: before.state }, { from: until, state: then }, ...drawn.spells.filter((s) => s.from > until)] };
+  }
+
+  private drawn(n: number): ForecastDay {
     const want = Math.max(0, Math.floor(n));
     while (this.days.length <= want) this.days.push(this.draw(this.days.length, this.days[this.days.length - 1] ?? null));
     return this.days[want]!;

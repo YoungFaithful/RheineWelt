@@ -1,10 +1,24 @@
 // Nobody in an event's crowd ever stretches an arm out: it would look like a Nazi salute. Every movement, every picture.
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { MOVES, stretched, wrongMoments, type Move } from '../../../src/game/events/shared/crowd/moves';
+import { MOVES, seenBent, straightViews, stretched, wrongMoments, type Move } from '../../../src/game/events/shared/crowd/moves';
+import { MOVES as MARKET } from '../../../src/world/market/people/moves';
 
 describe('arms of the crowd', () => {
   it.each(Object.entries(MOVES))('%s: no raised arm is straight, at any moment', (_name, move) => expect(wrongMoments(move)).toEqual([]));
+
+  it.each(Object.entries(MOVES))('%s: no arm looks straight in a picture, from wherever it is taken', (_name, move) => expect(straightViews(move)).toEqual([]));
+  it.each(Object.entries(MARKET))('people at the Christmas market, %s: neither in space nor in a picture', (_name, move) => {
+    expect(wrongMoments(move as unknown as Move)).toEqual([]);
+    expect(straightViews(move)).toEqual([]);
+  });
+
+  it('a right angle at the elbow is a straight arm in a picture when the elbow is as high as the shoulder', () => {
+    // the cheer and the camera of before
+    expect(seenBent([0.92, 0.1, -0.3], [-0.12, 1, -0.15])).toBeLessThan(10);
+    expect(seenBent([0.4, -0.25, -0.88], [-0.8, 0.95, -0.1])).toBeLessThan(10);
+    expect(seenBent([0.1, -1, 0], [0, -1, -0.2])).toBe(180);
+  });
 
   it('knows such an arm: forwards, slanting up, upright, to the side; right and left', () => {
     for (const k of [-1, 1]) for (const way of [[0, 0, -1], [0, 0.6, -0.8], [k * 0.3, 0.8, -0.5], [0, 1, 0], [k, 0.1, 0]] as const) expect(stretched(way, way)).toBe(true);
@@ -39,11 +53,13 @@ describe('arms of the crowd', () => {
     expect(Math.abs(near)).toBeLessThan(0.05); // they meet
   });
 
-  it('leaves performers alone, and none of the common movements is one', () => {
+  it('leaves performers alone, and of the common movements only the horns of the band are one', () => {
     const drummer: Move = { clip: 'idle', seconds: 1, arms: (aim) => (aim('R_UpperArm', 0.1, 1, -0.2), aim('R_Forearm', 0.1, 1, -0.2)) };
     expect(wrongMoments(drummer).length).toBeGreaterThan(0);
     expect(wrongMoments({ ...drummer, stage: true })).toEqual([]);
-    expect(Object.values(MOVES).some((m: Move) => m.stage)).toBe(false);
+    expect(straightViews({ ...drummer, stage: true })).toEqual([]);
+    expect(Object.entries(MOVES).filter(([, m]: [string, Move]) => m.stage).map(([name]) => name)).toEqual(['horn']);
+    expect(wrongMoments({ ...MOVES.horn, stage: false })).toEqual([]);
   });
 
   it('finds it in a movement that is wrong for a moment only', () => {

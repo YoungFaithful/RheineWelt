@@ -63,6 +63,12 @@ export interface MarketPlace {
   huts: Hut[];
   /** Standing tables: x and z in turn. */
   tables: number[];
+  /** Old gas lanterns: x, z. */
+  lanterns?: [number, number][];
+  /** The arch over the way in: its middle, compass degrees it looks at, metres between the pillars. */
+  arch?: { x: number; z: number; to: number; w: number };
+  /** House fronts lit warm from below: x and z from, x and z to (the square lies on the right hand going along), height of the row of bulbs, which is for pictures only. */
+  fronts?: [number, number, number, number, number][];
   /** Free posts that carry strings of lights: x, z, height. */
   posts?: [number, number, number][];
   /** Strings of lights between two of them: `h0` = first hut, `p0` = first post, `tree`; `star` = with a large star in the middle. */
@@ -100,9 +106,16 @@ export function extent(m: MarketPlace): { x: number; z: number; r: number } {
 }
 const mid = (v: number[]): number => (Math.min(...v) + Math.max(...v)) / 2;
 
+/** The two feet of the arch. */
+export function pillars(m: MarketPlace): { x: number; z: number }[] {
+  if (!m.arch) return [];
+  const a = compassToHeading(m.arch.to);
+  return [-1, 1].map((k) => ({ x: m.arch!.x + (Math.cos(a) * k * m.arch!.w) / 2, z: m.arch!.z - (Math.sin(a) * k * m.arch!.w) / 2 }));
+}
+
 /** Every place something stands on; the market shows only when the ground is there under all of them. */
 export function parts(m: MarketPlace): { x: number; z: number }[] {
-  const out: { x: number; z: number }[] = [...m.huts, ...(m.tree ? [m.tree] : []), ...(m.carousel ? [m.carousel] : []), ...(m.pyramid ? [m.pyramid] : []), ...(m.wheel ? [m.wheel] : []), ...(m.posts ?? []).map(([x, z]) => ({ x, z }))];
+  const out: { x: number; z: number }[] = [...m.huts, ...(m.tree ? [m.tree] : []), ...(m.carousel ? [m.carousel] : []), ...(m.pyramid ? [m.pyramid] : []), ...(m.wheel ? [m.wheel] : []), ...(m.posts ?? []).map(([x, z]) => ({ x, z })), ...(m.lanterns ?? []).map(([x, z]) => ({ x, z })), ...pillars(m)];
   for (let i = 0; i < m.tables.length; i += 2) out.push({ x: m.tables[i]!, z: m.tables[i + 1]! });
   return out;
 }
@@ -110,7 +123,7 @@ export function parts(m: MarketPlace): { x: number; z: number }[] {
 /** Metres round one of the `parts` that is no hut in which nobody can stand. */
 export function reachOf(m: MarketPlace, p: { x: number; z: number }): number {
   const at = (o?: { x: number; z: number }): boolean => o?.x === p.x && o.z === p.z;
-  return at(m.tree) ? 1.5 : at(m.carousel) ? m.carousel!.r + 0.4 : at(m.pyramid) ? m.pyramid!.h * 0.2 + 0.5 : at(m.wheel) ? 5 : (m.posts ?? []).some(([x, z]) => at({ x, z })) ? 0.3 : TABLE.radius;
+  return at(m.tree) ? 1.5 : at(m.carousel) ? m.carousel!.r + 0.4 : at(m.pyramid) ? m.pyramid!.h * 0.2 + 0.5 : at(m.wheel) ? 5 : [...(m.posts ?? []), ...(m.lanterns ?? [])].some(([x, z]) => at({ x, z })) || pillars(m).some(at) ? 0.4 : TABLE.radius;
 }
 
 /** What stands fast: huts, the foot of the tree, the carousel. */
@@ -129,6 +142,8 @@ export function solids(m: MarketPlace, standAt: GroundAt): BoxCollision[] {
   if (m.pyramid) round(m.pyramid.x, m.pyramid.z, m.pyramid.h * 0.2, m.pyramid.h * 0.6);
   if (m.wheel) out.push(box(m.wheel.x, m.wheel.z, 2.2, m.wheel.r * 0.55, 2, compassToHeading(m.wheel.to)));
   for (const [x, z, h] of m.posts ?? []) out.push(box(x, z, 0.12, 0.12, h, 0));
+  for (const [x, z] of m.lanterns ?? []) out.push(box(x, z, 0.12, 0.12, 3.8, 0));
+  for (const { x, z } of pillars(m)) out.push(box(x, z, 0.3, 0.3, 3.4, 0));
   return out;
 }
 

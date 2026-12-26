@@ -3,6 +3,8 @@ import * as THREE from 'three';
 
 /** Corners of one box that lie further apart than this on the skin's picture (its width = 1) stay two corners. */
 const SEAM = 0.05;
+/** From this box size on an arm or a leg fits into one box: its corners are told apart by the way they face, or it would shrink to a line. */
+const LIMB = 0.08;
 
 /**
  * `cell` = size of the boxes in metres, or one for each corner (a face needs smaller ones than a coat). Keeps parts of
@@ -22,7 +24,7 @@ export function coarse(g: THREE.BufferGeometry, cell: number | ((corner: number)
   for (let i = 0; i < p.count; i++) {
     const paint = wear ? [0, 1, 2].map((k) => Math.round(wear.getComponent(i, k) * 5)).join() : '';
     const c = typeof cell === 'number' ? cell : cell(i);
-    const key = [c, Math.floor(p.getX(i) / c), Math.floor(p.getY(i) / c), Math.floor(p.getZ(i) / c), j.getW(i), paint].join();
+    const key = [c, Math.floor(p.getX(i) / c), Math.floor(p.getY(i) / c), Math.floor(p.getZ(i) / c), j.getW(i), paint, c < LIMB ? 0 : (n.getX(i) > 0 ? 1 : 0) + (n.getZ(i) > 0 ? 2 : 0)].join();
     let list = boxes.get(key);
     if (!list) boxes.set(key, (list = [])), middle.push([0, 0, 0, 0]);
     const box = list.length ? boxOf[list[0]!]! : middle.length - 1;

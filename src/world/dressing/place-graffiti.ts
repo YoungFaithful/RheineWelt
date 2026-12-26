@@ -58,6 +58,9 @@ export function facesOf(bridges: ArrayBuffer): Faces {
 
 const FILLS: readonly (readonly [number, number])[] = [[0xc9ccd0, 0x101114], [0xc9ccd0, 0x1b2a6b], [0x7fb4d8, 0x14204a], [0xd97fa6, 0x151216], [0xe0c23a, 0x8c1a1a], [0x7fb06a, 0x12240f], [0xd8d4c8, 0x7a1414], [0x9a7fc2, 0x1a1030]];
 const INKS = [0x111214, 0x111214, 0x1a2350, 0x7c1518, 0x2a2c30, 0x174024, 0xb9bcc0, 0x4a1a55];
+/** Slogans are there to be read: strong colours, and light ones on brick. */
+const LOUD = [0x111214, 0x111214, 0x1a2350, 0x7c1518];
+const CHALK = 0xe2e2dc;
 const GREYS = [0x8d8f8e, 0x9b9a95, 0x7f8384, 0xa7a49a];
 /** Garages, transformer houses and the like by the key of the land survey; works only where all is works. */
 const SHEDS = /^31001_(246|25)/;
@@ -95,8 +98,8 @@ export function placeGraffiti(site: Site, tiles: readonly SiteTile[], objects: r
     return far === null ? close : close !== null && close > far && close < far + 0.8 ? close : far;
   };
 
-  /** `fits`: does the wall reach round this rectangle? Sizes in metres; `room` = the height there is to paint on. */
-  const spray = (x: number, z: number, nx: number, nz: number, foot: number, room: number, wide: number, big: number, fits: (w: number, h: number, y: number) => boolean): boolean => {
+  /** `fits`: does the wall reach round this rectangle? Sizes in metres; `room` = the height there is to paint on; `under` a bridge people write larger. */
+  const spray = (x: number, z: number, nx: number, nz: number, foot: number, room: number, wide: number, big: number, fits: (w: number, h: number, y: number) => boolean, { under = false, brick = false } = {}): boolean => {
     if (!here(x, z) || room < 0.7 || loose.has(`${Math.floor(x)}_${Math.floor(z)}`)) return false;
     const front = [x + nx * 0.7, z + nz * 0.7] as const;
     if (site.houses.has(...front)) return false;
@@ -105,10 +108,10 @@ export function placeGraffiti(site: Site, tiles: readonly SiteTile[], objects: r
     const theme = hash(x * 3.3, z * 5.9);
     const club = theme < CLUB_SHARE;
     const slogan = !club && theme < CLUB_SHARE + SLOGAN_SHARE;
-    for (const large of h1 < big ? [true, false] : [false]) {
+    for (const [large, times] of [...(h1 < big ? [[true, 1]] : []), ...(under ? [[false, 1.7]] : []), [false, 1]] as [boolean, number][]) {
       const r = Math.atan2(nx, nz);
       const long = slogan && large ? 4 : 2; // times as wide as high
-      const w = Math.min(wide * 0.94, large ? 2.3 + 1.9 * h2 : (slogan ? 1.1 : 0.75) + 0.95 * h2, (room - 0.25) * long);
+      const w = Math.min(wide * 0.94, large ? 2.3 + 1.9 * h2 : ((slogan ? 1.4 : 0.75) + 0.95 * h2) * times, (room - 0.25) * long);
       if (w < (large ? 1.9 : 0.6)) continue;
       const h = w / long;
       const y = foot + 0.15 + h / 2 + Math.min(room - 0.25 - h, large ? 0.55 : 1) * hash(x + 3, z + 5);
@@ -116,8 +119,8 @@ export function placeGraffiti(site: Site, tiles: readonly SiteTile[], objects: r
       const pick = hash(x + 13, z * 3.1);
       const lot = hash(x, z * 7.7);
       const [dark, light] = CLUB_COLOURS;
-      const [a, b] = club ? (pick < 0.65 ? [dark, light] : [light, dark]) : large && !slogan ? FILLS[Math.floor(pick * FILLS.length)]! : [INKS[Math.floor(pick * INKS.length)]!, 0];
-      const worn = hash(z, x * 5.1) ** 2;
+      const [a, b] = club ? (pick < 0.65 ? [dark, light] : [light, dark]) : large && !slogan ? FILLS[Math.floor(pick * FILLS.length)]! : slogan ? [brick ? CHALK : LOUD[Math.floor(pick * LOUD.length)]!, 0] : [INKS[Math.floor(pick * INKS.length)]!, 0];
+      const worn = hash(z, x * 5.1) ** 2 * (slogan ? 0.35 : 1);
       const id = `spray ${x.toFixed(1)} ${z.toFixed(1)} ${Math.round(r * 10)}`;
       const base = { x: x + nx * 0.012, z: z + nz * 0.012, y, r, w, h };
       const of = (first: number, n: number): number => first + Math.floor(lot * n);
@@ -182,7 +185,7 @@ export function placeGraffiti(site: Site, tiles: readonly SiteTile[], objects: r
         if (foot === null) continue;
         let top = foot + 0.4;
         while (top < foot + 2.6 && on(m, top + 0.2)) top += 0.2;
-        spray(x, z, nx, nz, foot, top - foot, 9, 0.5, (w, h, y) => [-0.5, 0, 0.5].every((s) => [-0.5, 0.5].every((t) => on(m + s * w, y + t * h))));
+        spray(x, z, nx, nz, foot, top - foot, 9, 0.5, (w, h, y) => [-0.5, 0, 0.5].every((s) => [-0.5, 0.5].every((t) => on(m + s * w, y + t * h))), { under: true });
       }
     }
   }
@@ -209,7 +212,7 @@ export function placeGraffiti(site: Site, tiles: readonly SiteTile[], objects: r
             const foot = footOf(x + nx * half, z + nz * half, nx, nz) ?? g;
             const top = b.retain ? Math.max(g, site.standAt(x - nx * 1.2, z - nz * 1.2) ?? g) + 0.05 : g + b.h - 0.12;
             const wide = 2 * Math.min(s, l - s);
-            spray(x + nx * (half + 0.005), z + nz * (half + 0.005), nx, nz, foot, Math.min(2.6, top - foot), wide, 0.3, () => true);
+            spray(x + nx * (half + 0.005), z + nz * (half + 0.005), nx, nz, foot, Math.min(2.6, top - foot), wide, 0.3, () => true, { brick: b.t === 'brick' });
           }
         }
       }
