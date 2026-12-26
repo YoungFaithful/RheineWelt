@@ -108,3 +108,23 @@ it('off the bicycle he is like everybody else, and on it again as before', async
   s.view.update([], new THREE.PerspectiveCamera(), 0);
   expect([s.view.shown.size, s.view.group.children.length, s.figure]).toEqual([0, 0, s.figure]);
 });
+
+// The simple body, shown beyond 16 m times the quality's share, has fewer joints than the detailed one (no fingers).
+for (const kind of RIDERS) for (const look of kind.looks) {
+  it(`${look}: on the saddle with the simple body too, and he rides along`, async () => {
+    const s = await stage(kind, look);
+    s.camera.position.set(40, 1.4, 0);
+    s.camera.lookAt(0, 0.9, 0);
+    s.v.x = 6; // ridden on since the detailed body showed
+    let [low, high] = [9, 0];
+    for (let i = 0; i < 90; i++) {
+      s.draw(1 / 30);
+      expect(s.figure().level).toBe('far');
+      expect(s.joint('Pelvis').distanceTo(new THREE.Vector3(6, 0.955, 0.315)), 'hips from the saddle').toBeLessThan(0.08);
+      for (const [n, x] of [['L_Hand', -1], ['R_Hand', 1]] as const) expect(s.joint(n).distanceTo(new THREE.Vector3(6 + x * 0.2655, 1.017, -0.027)), n).toBeLessThan(0.12);
+      low = Math.min(low, s.joint('L_Foot').y);
+      high = Math.max(high, s.joint('L_Foot').y);
+    }
+    expect(high - low, 'metres the foot goes up and down').toBeGreaterThan(0.2);
+  });
+}
