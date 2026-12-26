@@ -489,9 +489,9 @@ export class Forest extends THREE.Group {
       // there for the shadow maps, empty for the picture itself
       mesh.onBeforeShadow = (_r, _o, _c, _s, _g, depth) => {
         mesh.count = caster.n;
-        // three.js has just laid the drawn material's picture and cut over the shadow's own
+        // three.js has just laid the drawn material's picture and cut over the shadow's own; the shelter picture of the rain calls this without a material
         const own = (mesh.material as THREE.Material).userData;
-        if (own.shadowMap) Object.assign(depth, { map: own.shadowMap, alphaTest: own.shadowCut });
+        if (depth && own.shadowMap) Object.assign(depth, { map: own.shadowMap, alphaTest: own.shadowCut });
       };
       mesh.onAfterShadow = () => {
         mesh.count = 0;
