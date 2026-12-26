@@ -26,6 +26,7 @@ from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
 from shapely.ops import unary_union
 
 import roads_common as rc
+from lane_lines import WIDTH as LINE_W, lane_lines, town
 from roads_mesh import Bag, drape, miter, polys, strip
 
 # ---------------------------------------------------------------- rules (metres)
@@ -425,6 +426,7 @@ def main():
     ap.add_argument("--out", type=Path, default=rc.OUT)
     ap.add_argument("--plan-only", action="store_true", help="stop after the plan, write plan.json for the overlay picture")
     ap.add_argument("--note-small", action="store_true", help="single small faults of the checks are printed, not a failure")
+    ap.add_argument("--line-patterns", action="store_true", help="lane lines of town roads by the German patterns (lane_lines.py)")
     ap.add_argument("--km", help="another state tile, E_N; needs --out, --layers and --world")
     ap.add_argument("--layers", type=Path)
     ap.add_argument("--world", type=Path, help="tiles folder of a baked world: heights and building outlines")
@@ -1010,7 +1012,7 @@ def main():
 
     # ---------------------------------------------------------------- markings, parking, files
     ctx = {k: v for k, v in locals().items() if k in ("C", "crossings", "main_w", "open_w", "bays", "jt", "junc", "T", "lots", "drive_w", "w", "runs", "level", "tram", "solid_u", "raised")}
-    items = markings(ctx)
+    items = markings(ctx, a.line_patterns)
     for it in items:
         o, ang = np.array(it["at"]), np.radians(it["dir"])
         fwd, rgt = np.array([np.sin(ang), -np.cos(ang)]), np.array([np.cos(ang), np.sin(ang)])
@@ -1103,19 +1105,20 @@ def compass(d):
     return float(np.degrees(np.arctan2(d[0], -d[1])) % 360)
 
 
-def markings(c):
+def markings(c, patterns=False):
+    """patterns: lane lines of town roads by the German patterns (lane_lines.py) instead of 3 m on, 6 m off everywhere"""
     C, jt = c["C"], c["jt"]
     out = []
     shapely.prepare(C)
     rng = lambda p: 0.65 + 0.3 * ((np.sin(p[0] * 12.9898 + p[1] * 78.233) * 43758.5453) % 1)
 
-    def add(kind, tex, pl, at, d, size=(1, 1), on="road", inside=True, **more):
+    def add(kind, tex, pl, at, d, size=(1, 1), on="road", inside=True, seed=None, **more):
         if inside:
             pl = pl.intersection(C if on == "road" else pl)
         pl = only_polys(pl)
         if pl.area < 0.03:
             return
-        out.append({"kind": kind, "texture": tex, "at": [round(float(at[0]), 2), round(float(at[1]), 2)], "dir": round(compass(d), 1), "size": size, "on": on, "alpha": round(float(rng(at)), 2), "poly": pl} | more)
+        out.append({"kind": kind, "texture": tex, "at": [round(float(at[0]), 2), round(float(at[1]), 2)], "dir": round(compass(d), 1), "size": size, "on": on, "alpha": round(float(rng(at if seed is None else seed)), 2), "poly": pl} | more)
 
     def dash(kind, v, t, s0, s1, w, dsh, gap):
         s = s0
@@ -1156,7 +1159,7 @@ def markings(c):
         lanes = v.lanes or (2 if width >= 5.5 and not v.oneway else 1)
         for k0, k1 in spans(ok, 10):
             s0, s1 = ss[k0], ss[k1 - 1]
-            if busy and not zone30:
+            if busy and not zone30 and not (patterns and town(v)):
                 for i in range(1, lanes):
                     f = i / lanes
                     t = lambda el, er, f=f: -el + (el + er - hard) * f
@@ -1214,6 +1217,15 @@ def markings(c):
                             f = (i + 0.5) / n
                             tx = (["arrow_left"] + ["arrow_straight"] * (n - 2) + ["arrow_straightright"])[i if sg > 0 or v.oneway else n - 1 - i]
                             symbol("arrow", tx, q[0] + m[0] * (lo + (hi - lo) * f), v.at([s + sg])[0][0] - q[0], 1.0, 5.0)
+
+    if patterns:
+        stops = []
+        for m in out:
+            if m["kind"] == "stop_line":
+                a = np.radians(m["dir"])
+                stops.append((np.array(m["at"]), np.array([np.sin(a), -np.cos(a)]), m["size"][0] / 2))
+        lane_lines(c["main_w"], c["open_w"], c["crossings"], stops,
+                   lambda kind, pl, at, d, length, seed: add(kind, "line", pl, at, d, (LINE_W, length), seed=seed))
 
     # side streets that have to wait: a dashed line across their mouth
     rank = {"motorway": 5, "trunk": 4, "primary": 3, "secondary": 3, "tertiary": 2, "unclassified": 1, "residential": 1, "living_street": 0, "service": 0}

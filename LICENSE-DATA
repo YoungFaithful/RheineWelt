@@ -28,6 +28,7 @@ Outside the region folders:
 
   public/models/signs/south/signs.json   which traffic signs stand where
   public/models/street/street.json       which gas lamp stands where
+  public/models/street/lines/            road marks of the start squares
   tests/fixtures/world/**                two baked tiles for the tests
   tests/fixtures/motorway-pilot.json     motorway lines for the tests
   tests/unit/data/tram-tracks.json       tram tracks for the tests

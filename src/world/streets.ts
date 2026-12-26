@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { settleStreets, type BridgeEdit } from './bridges';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { dataUrl } from '../core/base';
+import { isOn } from '../core/switches';
 import type { WaterShape } from '../core/types';
 import { LAYER_DETAIL } from './look';
 import { pushTo } from './lines';
@@ -432,6 +433,13 @@ export function shoreGeometry(water: readonly WaterShape[], heightAt: (x: number
   return geometryOf({ position: [pos, 3], normal: [nrm, 3], uv: [uv, 2], uv1: [mask, 2] }, idx);
 }
 
+/** Road marks by the German line patterns, for tiles baked before `roads_geom.py --line-patterns` (tools/bake/lane_lines.py). */
+const LINES = '/models/street/lines';
+async function patternTiles(): Promise<string[]> {
+  const r = await fetch(dataUrl(`${LINES}/index.json`)).catch(() => null);
+  return r?.ok ? ((await r.json()) as { tiles: string[] }).tiles : [];
+}
+
 export class Streets {
   readonly group = new THREE.Group();
   /** Where a tile's meshes go while it is being loaded piece by piece; null = straight into `group`. */
@@ -442,12 +450,14 @@ export class Streets {
   private covered: Pick<StreetTileInput, 'id' | 'x0' | 'z0' | 'size' | 'hide'>[] = [];
   private loader = new GLTFLoader();
 
-  private constructor(private base: string, private kit: GroundKit, private marks: THREE.DataArrayTexture) {
+  /** `lines`: tiles whose road marks are taken from public/models/street/lines/ instead of the baked world. */
+  private constructor(private base: string, private kit: GroundKit, private marks: THREE.DataArrayTexture, private lines: ReadonlySet<string>) {
     this.group.name = 'streets';
   }
 
   static async create(base: string, kit: GroundKit): Promise<Streets> {
-    return new Streets(base, kit, await loadStack(dataUrl('/textures/streets/marks.webp'), 256, 512, MARKS.length - 1, false));
+    const [marks, lines] = await Promise.all([loadStack(dataUrl('/textures/streets/marks.webp'), 256, 512, MARKS.length - 1, false), isOn('lanePatterns') ? patternTiles() : []]);
+    return new Streets(base, kit, marks, new Set(lines));
   }
 
   /**
@@ -476,7 +486,8 @@ export class Streets {
   async loadTile(t: StreetTileInput, extra: { geometry: THREE.BufferGeometry; kind: string }[] = [], edit: BridgeEdit | null = null): Promise<void> {
     const leaveOut = edit?.hideRoads ?? [];
     const dir = `${this.base}/${t.id}`;
-    const [roads, marks] = await Promise.all([this.loader.loadAsync(`${dir}/roads.glb`), this.loader.loadAsync(`${dir}/markings.glb`)]);
+    const own = this.lines.has(t.id) ? dataUrl(`${LINES}/${t.id}.glb`) : null;
+    const [roads, marks] = await Promise.all([this.loader.loadAsync(`${dir}/roads.glb`), this.loader.loadAsync(own ?? `${dir}/markings.glb`)]);
     const parts: Record<StreetPart, Piece[][]> = { solid: [], edge: [], mark: [] };
     for (const k of Object.keys(parts) as StreetPart[]) for (let i = 0; i < PER * PER; i++) parts[k].push([]);
     const sort = (geometry: THREE.BufferGeometry, name: string): void => {

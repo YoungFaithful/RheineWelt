@@ -44,6 +44,9 @@ const DEFAULTS = {
   signs: PLAYER,
   /** Parked cars and bicycles; needs streetKit. */
   parkedCars: PLAYER,
+  /** Lane lines by the German patterns: dense before junctions, solid before stop lines, dashed through at side streets
+   *  (`Streets` in src/world/streets.ts, tools/bake/lane_lines.py). Off = the marks of the baked world. */
+  lanePatterns: PLAYER,
   /** Graves in the cemeteries, drawn and solid (src/world/dressing/place-graves.ts); needs streetKit. */
   graves: PLAYER,
   /** Weeds at kerbs, walls, posts, paths, tracks and under guard rails (src/world/dressing/place-weeds.ts); needs streetKit. */
