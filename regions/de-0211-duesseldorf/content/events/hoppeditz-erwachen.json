@@ -1,0 +1,14 @@
+{
+  "id": "hoppeditz-erwachen",
+  "title": "Hoppeditz Erwachen",
+  "text": "11.11., 11 Uhr 11: Der Hoppeditz steigt auf dem Marktplatz aus dem Mostertpott und liest der Stadt die Leviten.",
+  "days": ["11-11"],
+  "hours": [11, 12],
+  "ahead": 1.5,
+  "after": 0.5,
+  "place": [-6581, -8303],
+  "radius": 160,
+  "minutes": 6,
+  "part": "carnival",
+  "closed": {"areas": [[-6602, -8334, -6540, -8334, -6540, -8272, -6602, -8272]]}
+}

@@ -6,6 +6,7 @@ import { hut, IRON, ridgeOf, shadowOf, styleOf, WARM, type Bulb } from './hut';
 import { PICTURE } from './look';
 import * as pieces from './pieces';
 import { HUT, KINDS, tables, type MarketPlace } from './plan';
+import { dressPlace } from './photo';
 import { rgb, Shape, type Rgb } from './shape';
 
 const BULB = 5;
@@ -41,10 +42,11 @@ export interface Built {
   pools: { x: number; z: number; r: number }[];
 }
 
-/** Everything is built round `origin`, so that the numbers stay small. */
-export function* buildMarket(m: MarketPlace, origin: { x: number; y: number; z: number }, standAt: GroundAt): Generator<void, Built> {
+/** Everything is built round `origin`, so that the numbers stay small. `photo`: with the detail for pictures (photo.ts). */
+export function* buildMarket(m: MarketPlace, origin: { x: number; y: number; z: number }, standAt: GroundAt, photo = false): Generator<void, Built> {
   const s = new Shape(PICTURE.white);
   const l = new Shape(PICTURE.white);
+  s.fine = l.fine = photo;
   const cast = new Shape(PICTURE.white);
   const halos: number[] = [];
   const steam: number[] = [];
@@ -77,7 +79,7 @@ export function* buildMarket(m: MarketPlace, origin: { x: number; y: number; z: 
     hut(into, h, style, i);
     shadowOf(cast, h, style);
     const [fx, fz] = [-Math.sin(heading), -Math.cos(heading)];
-    pools.push({ x: h.x + fx * 2.4, z: h.z + fz * 2.4, r: 4 });
+    pools.push({ x: h.x + fx * 2.2, z: h.z + fz * 2.2, r: 5.2 });
     yield;
   }
   small(m, put, into);
@@ -150,6 +152,18 @@ export function* buildMarket(m: MarketPlace, origin: { x: number; y: number; z: 
     pieces.post(s, l, h, bulb);
   }
 
+  for (const [x, z] of m.lanterns ?? []) {
+    put(x, z);
+    pieces.lantern(s, l, bulb);
+    pools.push({ x, z, r: 4.5 });
+  }
+  if (m.arch) {
+    put(m.arch.x, m.arch.z, compassToHeading(m.arch.to));
+    pieces.arch(s, l, m.arch.w, bulb);
+    pools.push({ x: m.arch.x, z: m.arch.z, r: 5 });
+  }
+  if (photo) dressPlace(m, put, into);
+
   // strings of lights, before the tables: those stay last in the list
   const anchor = (name: string): pieces.End => {
     const n = Number(name.slice(1));
@@ -167,7 +181,11 @@ export function* buildMarket(m: MarketPlace, origin: { x: number; y: number; z: 
     const e = anchor(i);
     s.box(e.x, e.y - POLE / 2 - 0.1, e.z, 0.05, POLE + 0.2, 0.05, IRON);
   }
-  for (const [from, to, large] of m.strings) pieces.string(l, anchor(from), anchor(to), m.tree?.h ?? 0, bulb, !!large);
+  for (const [from, to, large] of m.strings) {
+    const [a, b] = [anchor(from), anchor(to)];
+    pieces.string(l, a, b, m.tree?.h ?? 0, bulb, !!large);
+    pools.push({ x: (a.x + b.x) / 2 + origin.x, z: (a.z + b.z) / 2 + origin.z, r: 4 });
+  }
   yield;
 
   const stands = tables(m, standAt).map((o) => {

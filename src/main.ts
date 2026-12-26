@@ -28,6 +28,7 @@ import { Steady } from './core/steady';
 import { createGame } from './game';
 import { doorFor } from './game/street/door';
 import { createStunts } from './game/street/stunts';
+import { clearTrail, createTrail } from './game/trail';
 import type { ConcertEvening } from './game/events/concert/evening';
 import { EVENT_PARTS } from './game/events';
 import { createClosures } from './game/events/closures';
@@ -42,6 +43,7 @@ import { createSignals, type SignalLights } from './signals';
 import { createTraffic, type Traffic } from './traffic';
 import { TramDriver } from './traffic/rails/drive';
 import { Rider, either } from './traffic/rails/ride';
+import { Coach } from './traffic/rails/ride/coach';
 import { stepStreet } from './traffic/street';
 import { FIXED_DT } from './player/physics';
 import { Knocks } from './player/knock';
@@ -67,10 +69,17 @@ import { fireLight } from './world/night/fire-light';
 import { Headlight } from './world/night/headlight';
 import { dark, lampOn } from './world/night/dark';
 import { Markets } from './world/market';
+import type { Carnival } from './game/events/carnival';
+import { Riverside } from './world/riverside';
+import { lowQuay } from './world/riverside/square';
+import { keepFree as riverGround } from './world/riverside/tile';
 import { Pubs } from './game/events/pubs';
 import { peopleFor, tickPeople } from './world/market/people';
 import { Stations } from './world/stations';
+import { Ships } from './water/ships';
 import { keepFree as stationGround } from './world/stations/plan';
+import { openings } from './world/stations/ways';
+import { Trackside } from './world/trackside';
 import { keepFree as marketGround, setMarketDay } from './world/market/plan';
 import { World } from './world/world';
 import { createWeather } from './world/weather';
@@ -180,6 +189,7 @@ async function boot(): Promise<void> {
   const models = new Models();
   await models.load();
   if (isOn('riverLevel')) await loadRiverLevel();
+  if (level.now && isOn('riverside')) level.now.river.dug = lowQuay;
   const world = new World(scene, events, renderer, models);
   models.figures.groundAt = world.standAt;
   const player = await Player.create({ scene, camera, dom: canvas, events, save, content, groundAt: world.standAt, gripAt: world.gripAt, roadLiftAt: world.roadLiftAt, secure: world.secure, isSolid: world.isSolid, builtAt: (x, z) => !world.stream || world.stream.tileAt(x, z) !== null, firmAt: (x, z) => !['water', 'unknown'].includes(SURFACE_CLASSES[world.surfaceAt(x, z)] ?? 'unknown'), waterShapes: () => world.mapTiles.flatMap((t) => t.water), models });
@@ -187,7 +197,12 @@ async function boot(): Promise<void> {
   const rotorWind = isOn('rotorWind') ? new RotorWind({ scene, world, player, weather, share: () => (look.quality === 'low' ? 0.5 : 1) }) : null;
   const tyres = isOn('tyreEffects') ? new TyreEffects({ scene, world, player, weather, share: () => (look.quality === 'low' ? 0.5 : 1) }) : null;
   const markets = isOn('xmas') ? new Markets(scene, world, player.physics, 8, peopleFor(scene, models.figures, world.night), () => ({ ...player.getPosition(), r: player.mode === 'foot' ? 0.55 : 1.6 + Math.min(3, Math.abs(player.getSpeed()) * 0.3) })) : null;
+  const riverside = isOn('riverside') ? new Riverside(scene, world, player.physics, models.figures, () => {
+    const date = game.street?.date();
+    return { month: date?.month ?? 6, hour: date ? date.hour + date.minute / 60 : lampOn(0.5) ? 21 : 15, rain: ['rain', 'storm', 'snow'].includes(weather.getWeather().state) };
+  }) : null;
   const stations = isOn('stations') ? new Stations(scene, world, player.physics) : null;
+  const trackside = isOn('trackside') ? new Trackside(scene, world, player.physics) : null;
   let knocks: Knocks | null = null;
   const parked = new ParkedCars({ physics: player.physics, dressing: () => world.dressing, knocks: () => knocks, save });
   const hoist = isOn('winch') ? new Hoist({ scene, events, player, parked, save, world, ground: (x, z) => SURFACE_CLASSES[world.surfaceAt(x, z)] ?? 'unknown', people: (x, z, r) => traffic?.people(x, z, r).length ?? 0 }) : null;
@@ -196,6 +211,13 @@ async function boot(): Promise<void> {
   const ui = createUi({ root: uiRoot, events, save, world, street: () => game.street?.overview() ?? null, career: () => game.street?.career ?? null, calendar: () => game.calendar, cheats: () => cheats });
   const stunts = createStunts({ scene, events, root: uiRoot, world, player, save, street: game.street, prompts: ui.prompts, tellMarks: game.tellMarks });
   if (stunts) game.moreMarks.push(() => stunts.marks());
+  const trail = createTrail({ scene, events, root: uiRoot, world, player, save, prompts: ui.prompts, weather, anisotropy: 8, streets: { close: (id, s) => closures.close(id, s), open: (id) => closures.open(id) }, busy: () => player.frozen || game.street?.racing === true, season: () => game.calendar?.season() ?? null });
+  if (trail) {
+    game.moreActions.push((e) => trail.action(e));
+    game.moreMarks.push(() => trail.marks());
+    game.hideWay.push(() => trail.riding);
+    game.tellMarks();
+  }
   const pubs = isOn('pubs') ? new Pubs({ scene, camera, events, world, player, models, save, root: uiRoot, quality: () => look.quality, date: () => game.street?.date() ?? null, calendar: () => game.calendar, openList: game.openList, closeList: game.closeList, pay: game.cheat.money, tellMarks: game.tellMarks, people: peopleFor(scene, models.figures, world.night) }) : null;
   if (pubs) game.moreMarks.push(() => pubs.marks()), game.moreActions.push((e) => pubs.action(e));
   createFade(events, uiRoot);
@@ -230,7 +252,7 @@ async function boot(): Promise<void> {
   let traffic: Traffic | null = null;
   const crowd = isOn('passengers') && isOn('traffic') ? new Crowd(scene, models.figures, world.roadLiftAt) : null;
   const tram = isOn('rails') ? new TramDriver(player, events, { trains: () => traffic?.trains() ?? [], trackOf: (t) => traffic?.trackOf(t) ?? null, turn: (t) => traffic?.turn(t) ?? null, ground: world.standAt, sound: (id) => sounds?.pack?.shot(id, 0.8) }, uiRoot) : null;
-  const rider = tram && isOn('railRide') ? new Rider(player, events, { trains: () => traffic?.trains() ?? [], ground: world.standAt }, uiRoot) : null;
+  const rider = tram && isOn('railRide') ? new Rider(player, events, { trains: () => traffic?.trains() ?? [], ground: world.standAt }, uiRoot, new Coach(scene, world.night, 4)) : null;
   const inRails = tram && rider ? either(tram, rider) : tram;
   /** Who rides with him on a line, for the picture. */
   const aboard = (): Own | null => {
@@ -262,6 +284,7 @@ async function boot(): Promise<void> {
       cyclists?.setHour(preset === 'night' ? 23 : 15.5);
     });
   }
+  const ships = isOn('ships') ? new Ships({ scene, world, player, desk: () => radio.desk }) : null;
   const sounds = isOn('worldSounds') ? new WorldSounds(() => radio.desk, events, (x, z) => SURFACE_CLASSES[world.surfaceAt(x, z)] ?? 'unknown') : null;
   player.gearing = () => sounds?.gearing() ?? null;
   instruments.air = () => {
@@ -281,6 +304,7 @@ async function boot(): Promise<void> {
     if (isOn('winterTrees')) world.setSeason(game.street?.date() ?? FIRST, bare);
   };
   dressTrees();
+  weather.setDated((day) => game.calendar?.sky(day) ?? null);
   if (game.calendar) setMarketDay(game.calendar.today());
   events.on('calendar.day', ({ day }) => setMarketDay(day));
   events.on('game.start', () => dressTrees());
@@ -298,13 +322,16 @@ async function boot(): Promise<void> {
   const highWater = level.now && flooded.roads ? new HighWater({
     scene, level: level.now, roads: flooded.roads, standAt: world.standAt, waters: () => player.waters(), closures,
     solid: (id, boxes) => player.addObstacles(id, boxes), clear: (test) => walkers?.clear(test),
+    quay: (open) => riverside?.setQuay(open),
   }) : null;
   const eventParts: Record<string, EventPart> = {};
   for (const [name, p] of Object.entries(EVENT_PARTS)) {
     if (!isOn(p.switch)) continue;
     eventParts[name] = p.make({
       scene, camera, events, world, player, models, save, quality: () => look.quality, desk: () => radio.desk,
-      actions: game.moreActions, pay: game.pay, openList: game.openList, closeList: game.closeList, markets: () => markets, streets: closures,
+      actions: game.moreActions, pay: game.pay, earn: game.earn, openList: game.openList, closeList: game.closeList, markets: () => markets, streets: closures,
+      keepOff: (who, rings, more) => riverside?.keepOff(who, rings, more),
+      marks: game.moreMarks, calendar: () => game.calendar, bound: () => game.street?.bound() ?? null,
     });
     game.calendar?.register(name, closures.around(eventParts[name]));
   }
@@ -337,15 +364,19 @@ async function boot(): Promise<void> {
       const d = game.street?.date();
       if (d) level.now.day({ month: d.month, day: d.day, hour: d.hour + d.minute / 60 });
       level.now.update();
-      highWater?.update(started && !paused && !held ? dt : 0, camera.position);
+      highWater?.update(started && !paused && !held && !game.still ? dt : 0, camera.position);
     }
     if (started) riverMap?.update(camera.position);
     tickPeople(dt);
     pubs?.draw(camera.position, dt);
     markets?.update(camera.position, dt);
+    riverside?.update(dt, camera);
     stations?.update(camera.position);
-    game.calendar?.draw();
-    const drawn = Object.values(eventParts).map((p) => p.picture?.(started && !paused && !held ? dt : 0, camera));
+    trackside?.update(camera.position);
+    ships?.update(camera);
+    if (game.calendar) game.calendar.draw();
+    else for (const p of Object.values(eventParts)) p.draw?.(); // shown by hand, for pictures
+    const drawn = Object.values(eventParts).map((p) => p.picture?.(started && !paused && !held && !game.still ? dt : 0, camera));
     models.figures.nearShare = d.people;
     models.figures.nearPixels = look.quality === 'high' && !qualityPending ? 1024 : 512;
     models.figures.beforeDraw(scene, camera);
@@ -376,17 +407,25 @@ async function boot(): Promise<void> {
     for (const g of signs.list()) obey(g, signs.shown(g).limit); // the traffic's lanes may have come after the signs
   };
 
+  let stood = false;
   /** Everything of one picture. */
   const picture = (dt: number): void => {
     player.updateInput(dt);
+    if (game.still !== stood) {
+      stood = game.still;
+      acc = 0;
+      hush('card', stood);
+    }
     // in the middle of a jump everything runs slower for a moment
-    if (started && !paused && !held) dt *= stunts?.pace(dt) ?? 1;
-    if (started && !paused && !held) {
+    if (started && !paused && !held && !game.still) dt *= stunts?.pace(dt) ?? 1;
+    if (started && !paused && !held && !game.still) {
       acc += dt;
       let n = 0;
       while (acc >= FIXED_DT && n < 6) {
+        ships?.step(FIXED_DT);
         player.fixedUpdate(FIXED_DT);
-        stunts?.step(FIXED_DT);
+        if (!trail?.riding) stunts?.step(FIXED_DT); // the trail counts its jumps itself
+        trail?.step(FIXED_DT);
         acc -= FIXED_DT;
         n++;
       }
@@ -396,6 +435,7 @@ async function boot(): Promise<void> {
       game.update(dt);
       pubs?.update(dt);
       stunts?.update(dt);
+      trail?.update(dt);
       crash?.update(dt);
       sounds?.update(dt, player.soundState());
       weather.update(dt);
@@ -407,15 +447,15 @@ async function boot(): Promise<void> {
       camera.position.set(...freeCam.pos);
       camera.lookAt(...freeCam.lookAt);
     }
-    if (started && !paused && !held) {
+    if (started && !paused && !held && !game.still) {
       const date = game.street?.date();
       if (date) traffic?.setHour(date.hour + date.minute / 60);
       stepStreet(dt, player.getPosition(), { walkers, signals, traffic, cyclists, patrol: game.police });
     }
     signals?.draw(camera.position, dt);
-    traffic?.draw(started && !paused ? dt : 0);
-    if (traffic) crowd?.update(traffic, camera, lampOn(0.2) > 0.5, aboard());
-    cyclists?.draw(started && !paused && !held ? dt : 0);
+    traffic?.draw(started && !paused && !game.still ? dt : 0);
+    if (traffic) crowd?.update(traffic, camera, lampOn(0.2) > 0.5, aboard(), rider?.coach?.now);
+    cyclists?.draw(started && !paused && !held && !game.still ? dt : 0);
     if (ready && qualityPending && !document.hidden) {
       // measured when the first tiles are in, not while they load (8 s at most)
       qualityFrom ||= performance.now();
@@ -453,8 +493,12 @@ async function boot(): Promise<void> {
       perf.watch('furniture', world.props, 'update');
       perf.watch('barriers', world.barriers, 'update');
       perf.watch('christmas markets', markets, 'update');
+      perf.watch('riverside', riverside, 'update');
       perf.watch('pubs', pubs, 'update', 'draw');
       perf.watch('stations', stations, 'update');
+      perf.watch('trackside', trackside, 'update');
+      perf.watch('trail', trail, 'step', 'update');
+      perf.watch('ships', ships, 'step', 'update');
       for (const [name, part] of Object.entries(eventParts)) perf.watch(name, part, 'update', 'draw', 'picture');
       perf.watch('street kit', world.dressing, 'update');
       perf.watch('look', look, 'render');
@@ -548,12 +592,20 @@ async function boot(): Promise<void> {
     highWater,
     /** Christmas markets (switch `xmas`), or null. */
     markets,
+    /** Carnival (switch `carnival`): `state()`; for pictures `show('opening' | 'parade', options)` and `hide()`; or null. */
+    carnival: (eventParts.carnival as Carnival | undefined) ?? null,
+    /** The casemates (switch `riverside`): `state()`, `bank`; or null. */
+    riverside,
     /** Breweries and pub lanes (switch `pubs`), or null. */
     pubs,
     /** The concert in the arena (switch `concert`): `state()`, `hall()` = the hall for pictures (`setOn`, `seek`, `world(x, y, z)` from its frame); or null. */
     concert: (eventParts.concert as ConcertEvening | undefined) ?? null,
+    /** The parts that show dated events, by name (src/game/events/index.ts). */
+    eventParts,
     /** Platforms of the railway stations (switch `stations`), or null. */
     stations,
+    /** Ships on the Rhine (switch `ships`), or null. */
+    ships,
     /** Damage, the last blow and pushed cars (switch `crash`), or null. */
     crash: () => crash?.state() ?? null,
     /** Electronic signs over the motorways (src/world/motorway/displays.ts): `list()`, `set(id, limit | null | undefined, warning?)`. */
@@ -591,18 +643,21 @@ async function boot(): Promise<void> {
     },
     /** Run the simulation for some seconds at once, independent of the drawing speed. */
     advance: (seconds: number) => {
-      if (!started) return;
+      if (!started || game.still) return;
       const steps = Math.round(seconds / FIXED_DT);
       for (let i = 0; i < steps; i++) {
         if (i % 2 === 0) player.updateInput(FIXED_DT * 2);
+        ships?.step(FIXED_DT);
         player.fixedUpdate(FIXED_DT);
-        stunts?.step(FIXED_DT);
+        if (!trail?.riding) stunts?.step(FIXED_DT); // the trail counts its jumps itself
+        trail?.step(FIXED_DT);
         if (i % 2 === 1) {
           stunts?.pace(FIXED_DT * 2); // the camera's way only: `advance` counts in the game's own time
           player.render(1, FIXED_DT * 2);
           game.update(FIXED_DT * 2);
           pubs?.update(FIXED_DT * 2);
           stunts?.update(FIXED_DT * 2);
+          trail?.update(FIXED_DT * 2);
           crash?.update(FIXED_DT * 2);
           if (freeCam) {
             camera.position.set(...freeCam.pos);
@@ -627,7 +682,7 @@ async function boot(): Promise<void> {
       }
       signals?.draw(camera.position, 1);
       traffic?.draw(FIXED_DT);
-      if (traffic) crowd?.update(traffic, camera, lampOn(0.2) > 0.5, aboard());
+      if (traffic) crowd?.update(traffic, camera, lampOn(0.2) > 0.5, aboard(), rider?.coach?.now);
       cyclists?.draw(FIXED_DT);
       draw();
     },
@@ -667,6 +722,8 @@ async function boot(): Promise<void> {
     crowd,
     /** Jumps: what is going on, the last one, the best ones. */
     stunts: () => stunts?.state() ?? null,
+    /** The downhill trail (switch `trail`), or null. */
+    trail: () => trail?.state() ?? null,
     /** Measuring only: the table of world detail per quality level; changes apply with the next picture. */
     detail: DETAIL,
     /** Measuring only: single values of the quality level in use, until the next setQuality. */
@@ -717,8 +774,13 @@ async function boot(): Promise<void> {
   // nothing is placed where the player, people and vehicles start (src/world/dressing/)
   world.keepFree = [...content.places.values()].map((p) => ({ ax: p.x, az: p.z, bx: p.x, bz: p.z, r: 3.5 }));
   if (markets) world.keepFree.push(...marketGround());
-  if (stations) world.keepFree.push(...stationGround());
+  if (riverside) world.keepFree.push(...riverGround());
+  if (stations) {
+    world.keepFree.push(...stationGround());
+    world.openings = openings();
+  }
   if (isOn('camping')) world.keepFree.push(...campGround());
+  world.keepFree.push(...clearTrail());
   try {
     // a copy of the game without the larger world still starts: the four first tiles
     const listed = (base: string): Promise<Manifest | null> => fetch(`${base}/manifest.json`).then((r) => (r.ok && /json/.test(r.headers.get('content-type') ?? '') ? r.json() : null), () => null);

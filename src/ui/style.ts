@@ -55,6 +55,7 @@ export const CSS = `
 #map-legend .row.on { background: ${LAND}; color: ${INK}; } /* not orange: that is the route */
 #map-legend .row canvas { width: 24px; height: 24px; flex: none; }
 #map-legend .label { flex: 1; }
+@media (max-height: 880px) { #map-legend .row { padding-top: 2px; padding-bottom: 2px; line-height: 1.15; } #map-legend .title { padding-bottom: 5px; } }
 #map-legend .count { opacity: .7; font-variant-numeric: tabular-nums; }
 #map-way { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); font-weight: 600; font-variant-numeric: tabular-nums; border: 2px solid ${GUIDE.way}; pointer-events: none; }
 #map-note { position: absolute; left: 50%; top: 74px; transform: translateX(-50%); font-weight: 600; pointer-events: none; }

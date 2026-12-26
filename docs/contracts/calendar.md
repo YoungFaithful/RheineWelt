@@ -41,6 +41,7 @@ One file per event, so that two people never edit the same one.
 | `minutes` | minutes of play | no | how long it lasts for a player who is there (10) |
 | `part` | text | yes | the name in `EVENT_PARTS` that shows it |
 | `closed` | object | no | streets without traffic from when it is set up until it is taken down: [closed-streets.md](closed-streets.md) |
+| `weather` | text | no | the weather of its days, from midnight until it is taken down: a state of `src/world/weather/states.ts`, such as `clear` or `fair` |
 
 What else a part needs (set list, floats, route) goes into files of its own in the region's content, not into this one.
 
@@ -59,6 +60,10 @@ What else a part needs (set list, floats, route) goes into files of its own in t
 **Why `minutes`:** an hour on the clock lasts about one minute of play, so a concert of three hours would be over in three minutes.
 While the player is within `radius` between `hours`, the clock goes slower, so that the whole event takes `minutes`.
 
+**`weather`:** the forecast obeys it (`calendar.sky`, `Forecast.day`), so the paper and the radio tell the same. Who jumps to the day finds it so
+at once, the ground too; who lives up to it sees the sky change at midnight. The days around it keep the weather they would have had.
+Only events that can be shown count; of several on one day the first file by name decides. Weather by hand (cheat) goes before it.
+
 ## A part that shows events
 
 1. Its own switch in `src/core/switches.ts`, its own folder `src/game/events/<part>/`, and one line in `EVENT_PARTS`:
@@ -76,6 +81,11 @@ While the player is within `radius` between `hours`, the clock goes slower, so t
    called after the picture. A place of its own hides the town in this way.
 7. For what a player does there the part gets `actions` (what E does; asked before the game's own), `pay`, `openList`, `closeList` and
    `save` (section `events`: event id → day of the ticket). `player.savedAt` says where a save made in such a place puts him.
+   `calendar().offer(id)` opens the list that leads to the event's day: for a sign or a post that stands there all year; `marks` shows
+   such a place on the maps, `bound()` says why nothing can begin now, and `ArrivalCard` (`src/game/events/arrival.ts`) tells who arrives what it is.
+   `keepOff(who, outlines)` keeps the river wall's own guests and strollers out of the event's place, `null` lets them back. With
+   `{ things: true }` as third argument its lamps, benches, bicycles, tables and awnings go too, also as solids, and come back with `null`; walls,
+   steps, paving and trees stay. A thing goes when its middle lies in an outline: draw it a metre wider than the place.
 8. Other parts ask `calendar.isOn(id)` (between its hours), `calendar.isToday(id)` or `calendar.run(id)`.
 
 An event whose part is missing or switched off is offered nowhere: no player is sent to an empty place.

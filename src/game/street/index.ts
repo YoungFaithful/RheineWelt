@@ -33,12 +33,13 @@ import { frameOf } from '../../player/car';
 import { CLOCK, KEEN, LEVEL_NAMES, TOP, levelMarks, levelOf, prizeFactor, recordKey, type Level } from './races/levels';
 import { APART, between, shareOf } from './races/contact';
 import { dotColours } from './races/colours';
+import { kindsOf, looksOf, type RivalLook } from './races/lineup';
 import { lanesAt, laneSide } from './races/lanes';
 import { RouteTrack } from '../../world/routing/track';
 import type { CourseArrows } from '../route';
 import { Line, SPACING, bendsOf, overlap, type Bend, type Corner } from './races/line';
 import { Rival, type Obstacle, type Pace } from './races/rival';
-import { Race, TYPE_NAMES, TYPE_RULES, type Me, type RaceDef, type Result } from './races/rules';
+import { OVERLOOKED, Race, TYPE_NAMES, TYPE_RULES, startAnewBar, type Me, type RaceDef, type Result } from './races/rules';
 import { showTime } from '../../world/light-clock';
 import { dateOfDay } from '../../world/sun';
 import { Clock, type GameDate } from './clock';
@@ -65,6 +66,8 @@ export interface StreetContext {
   commit(): void;
   /** Tells the police of a running job (PursuitApi.setJob). */
   police(job: JobHook | null): void;
+  /** Id of his vehicle that stands on the police pound: the garage does not hand it out. */
+  impounded?(): string | null;
 }
 
 export interface StreetSave {
@@ -137,6 +140,10 @@ export interface Street {
   readonly clock: Clock | null;
   /** Goes to a day (its number) and hour: the clock, the sky and the ground under it. */
   goTo(day: number, hour: number): void;
+  /** So many hours go by at once (a night at the police station): the clock, the sky, the ground. */
+  later(hours: number): void;
+  /** This vehicle was bought, not taken. */
+  owns(id: string): boolean;
   /** Why the date cannot be changed just now, in German; null = it can. */
   bound(): string | null;
   save(): StreetSave;
@@ -174,6 +181,8 @@ interface Running {
   phase: 'count' | 'run';
   count: number;
   rivalKinds: string[];
+  /** Paint and plate of each, no two alike. */
+  rivalLooks: RivalLook[];
   /** The car's condition when the race began (0 … 1), for a restart. */
   health: number;
   /** Gives the car the state it had at the start; null without the crash system. */
@@ -194,7 +203,7 @@ const COUNT = 3.2;
 const AGAIN = { start: 20, twice: 2.5 };
 const TAXI = 1500; // cents
 /** Rivals by tier, slowest first: kinds that exist in src/vehicles/kinds.ts. */
-const FIELD: Record<1 | 2 | 3, string[]> = { 1: ['hatch', 'mini_retro', 'saloon_80s', 'roadster'], 2: ['hatch_turbo', 'muscle_v8', 'rally_awd', 'coupe_biturbo'], 3: ['coupe_six', 'saloon_v8', 'gt_track', 'wedge_v10'] };
+export const FIELD: Record<1 | 2 | 3, string[]> = { 1: ['hatch', 'mini_retro', 'saloon_80s', 'roadster'], 2: ['hatch_turbo', 'muscle_v8', 'rally_awd', 'coupe_biturbo'], 3: ['coupe_six', 'saloon_v8', 'gt_track', 'wedge_v10'] };
 const DEEDS: Record<Deed, string> = { drift: 'Quer', pass: 'Knapp vorbei', draft: 'Windschatten', jump: 'Abgehoben' };
 
 const GRID = [
@@ -477,6 +486,7 @@ export function createStreet(c: StreetContext): Street | null {
   function fetch(kind: string, at: Spot, label: string): boolean {
     if (!door) return false;
     const id = ownedId(kind);
+    if (c.impounded?.() === id) return toast('Der steht auf dem Abschlepphof. Erst auslösen.'), false;
     const spot = door.put(id, kind, at);
     if (!spot) {
       toast('Hier ist gerade kein Platz dafür.');
@@ -506,7 +516,7 @@ export function createStreet(c: StreetContext): Street | null {
           const id = ownedId(kind);
           const h = healthOf(id);
           const out = door?.has(id) ?? false;
-          const state = !out ? `steht in der Garage${asItIs && h < 0.995 ? `, Zustand ${Math.max(25, Math.round(h * 100))} %` : ''}` : h <= 0 ? 'ist hin' : h < 0.995 ? `unterwegs, Zustand ${Math.round(h * 100)} %` : 'unterwegs';
+          const state = c.impounded?.() === id ? 'steht auf dem Abschlepphof' : !out ? `steht in der Garage${asItIs && h < 0.995 ? `, Zustand ${Math.max(25, Math.round(h * 100))} %` : ''}` : h <= 0 ? 'ist hin' : h < 0.995 ? `unterwegs, Zustand ${Math.round(h * 100)} %` : 'unterwegs';
           return {
             id: `fetch:${kind}`, label: nameOf(kind), detail: `${wordsOf(kindOf(kind))} · ${state}`, enabled: true,
             run: () => {
@@ -800,8 +810,8 @@ export function createStreet(c: StreetContext): Street | null {
       const rivals = def.rivals && def.rivals > 1 && level === 1 && def.type !== 'duel' ? def.rivals - 1 : def.rivals;
       def = { ...def, level, ...(rivals !== undefined && { rivals }), ...(def.clock && { clock: { ...def.clock, pace: def.clock.pace * CLOCK[level] } }) };
     }
-    const rivalKinds = Array.from({ length: def.rivals ?? 0 }, (_, i) => (def.type === 'duel' ? field[field.length - 1]! : field[(i + 1) % field.length]!)).filter((k) => KINDS.has(k));
-    running = { def, line, race: null as unknown as Race, phase: 'count', count: COUNT, rivalKinds, moved: false, health: mine ? healthOf(mine.id) : 1, asBefore: (asItIs && mine && door.wear?.snapshot?.(mine.id)) || null };
+    const rivalKinds = kindsOf(def, field, (k) => KINDS.has(k));
+    running = { def, line, race: null as unknown as Race, phase: 'count', count: COUNT, rivalKinds, rivalLooks: looksOf(rivalKinds), moved: false, health: mine ? healthOf(mine.id) : 1, asBefore: (asItIs && mine && door.wear?.snapshot?.(mine.id)) || null };
     askedAgain = -Infinity;
     guided = true;
     bends = bendsOf(line, def.motorway ? 65 : 40);
@@ -810,7 +820,8 @@ export function createStreet(c: StreetContext): Street | null {
     kept = (world as { keep?: (points: { x: number; z: number }[], margin?: number) => { ready(): boolean; release(): void } }).keep?.(line.points.map((p) => ({ x: p.x, z: p.z })), 250) ?? null;
     keptWait = 0;
     // the very first race of a game is not ended by the police: nothing he does in it counts (stars he brought along stay)
-    if (def.first) c.police({ excused: () => true });
+    // in every other one bumps bring no stars
+    c.police({ excused: (deed) => def.first === true || OVERLOOKED.includes(deed) });
     lane = line.points.filter((_, i, all) => i % 3 === 0 || i === all.length - 1).map((p) => ({ x: p.x, z: p.z }));
     // nothing new is put on the course ahead of whoever leads (the next 600 m of it)
     door.setCourse(() => {
@@ -834,16 +845,28 @@ export function createStreet(c: StreetContext): Street | null {
   // somebody stops the player for a talk in the middle of a race (the police have him): the race is over, it does not run on behind the talk
   let talk = false;
   let heldPlate: (() => void) | null = null;
-  events.on('dialogue.show', () => {
+  /** Seconds since the last word was said. */
+  let quietFor = 0;
+  events.on('dialogue.show', ({ speaker }) => {
     talk = true;
-    if (running?.phase === 'run' && running.race) finish(running.race.abandon('Angehalten – das Rennen ist vorbei.'));
+    if (running?.phase === 'run' && running.race) {
+      const caught = speaker.startsWith('Wachtmeister');
+      finish(running.race.abandon(caught ? 'Das Rennen zählt nicht.' : 'Angehalten – das Rennen ist vorbei.', caught));
+    }
   });
   events.on('dialogue.hide', () => {
     talk = false;
+    quietFor = 0;
+  });
+  /** The plate that had to wait: one talk may follow right after the other, it comes when all of them are over. */
+  function showHeld(dt: number, quiet: boolean): void {
+    if (!heldPlate) return;
+    quietFor = talk || quiet || c.pursuit().arresting?.() ? 0 : quietFor + dt;
+    if (quietFor < 0.6) return;
     const plate = heldPlate;
     heldPlate = null;
-    plate?.();
-  });
+    plate();
+  }
 
   /** The race whose plate is up, for "again". */
   let plated: RaceDef | null = null;
@@ -876,6 +899,19 @@ export function createStreet(c: StreetContext): Street | null {
     void begin(r.def);
   }
 
+  /** After an arrest he is on foot somewhere else: his vehicle comes back, and both stand at the start. */
+  function startAnew(def: RaceDef): void {
+    const at = wayOf(def).corners[0];
+    const mine = door?.current();
+    if (!at || !door || !mine) return;
+    const police = c.pursuit();
+    const bar = startAnewBar({ arresting: police.arresting?.() ?? false, own: owned.some((kind) => ownedId(kind) === mine.id), freed: () => police.freeVehicle?.() ?? false });
+    if (bar) return void toast(bar);
+    player.placeCar(at.x, at.z, 0, at.y ?? undefined);
+    door.enter(mine.id);
+    if (!begin(def)) toast('Das Rennen kann gerade nicht starten.');
+  }
+
   /** `silent`: no plate, no prize, no entry in the records (a restart). */
   function finish(result: Result, silent = false): void {
     const r = running;
@@ -889,7 +925,7 @@ export function createStreet(c: StreetContext): Street | null {
     openStart();
     door?.setCourse(null);
     if (r.def.motorway) door?.setMotorway?.(null);
-    if (r.def.first) c.police(null);
+    c.police(null);
     ended++;
     door?.wear?.setSpared(false);
     kept?.release();
@@ -917,18 +953,20 @@ export function createStreet(c: StreetContext): Street | null {
       ? [...r.race.rivals.map((v, i) => ({ name: kindOf(r.rivalKinds[i]!).name, t: v.finished })), { name: 'du', t: r.race.time as number | null }].sort((a, b) => (a.t ?? Infinity) - (b.t ?? Infinity))
       : [];
     const order = field.map((f, i) => `${i + 1}. ${f.name}  ${f.t === null ? 'nicht im Ziel' : clock(f.t)}`).join('\n');
-    const title = result.medal ? { gold: 'Gold', silver: 'Silber', bronze: 'Bronze' }[result.medal] : result.place ? `${result.place}. Platz` : 'Nicht gewertet';
+    const title = result.medal ? { gold: 'Gold', silver: 'Silber', bronze: 'Bronze' }[result.medal] : result.place ? `${result.place}. Platz` : result.caught ? 'Rennen vorbei: Die Polizei hat dich' : 'Nicht gewertet';
     plated = def;
     const plate = (): void =>
       menu.show({
         id: 'race-result',
-        title: `${title} – ${def.name}`,
+        title: result.caught ? title : `${title} – ${def.name}`,
         note: `${result.text.replace(/\.\s*$/, '')} · ${cents ? `Preisgeld ${formatEuro(cents)}` : 'kein Preisgeld'}${better ? (before.best !== null ? ' · neuer Rekord!' : ' · erste Bestzeit') : ''}${order ? `\n${order}` : ''}`,
         verb: 'wählen',
         back: 'weiter',
         rows: () => [
           { id: 'on', label: 'Weiterfahren', detail: '', enabled: true, run: () => menu.close() },
-          { id: 'again', label: 'Nochmal', detail: isOn('againKey') ? `zurück an den Start (Taste ${KEY_LABELS.again})` : 'zurück an den Start', enabled: player.mode === 'car', run: () => (menu.close(), void begin(def)) },
+          result.caught && player.mode !== 'car'
+            ? { id: 'again', label: 'Neustart', detail: 'zurück an den Start, mit deinem Wagen', enabled: !!c.pursuit().freeVehicle, ...(!c.pursuit().freeVehicle && { reason: 'Dein Wagen ist nicht hier.' }), run: () => (menu.close(), startAnew(def)) }
+            : { id: 'again', label: result.caught ? 'Neustart' : 'Nochmal', detail: isOn('againKey') ? `zurück an den Start (Taste ${KEY_LABELS.again})` : 'zurück an den Start', enabled: player.mode === 'car', run: () => (menu.close(), void begin(def)) },
         ],
       });
     // somebody is talking to him (the officer who stopped him): the plate comes when he has finished, not on top of the talk
@@ -1020,7 +1058,7 @@ export function createStreet(c: StreetContext): Street | null {
       player.body.moveBox(`street-${v.id}`, { x: v.x, y, z: v.z, heading: v.heading, hx: 0.9, hy: 0.6, hz: 2.2, soft: true }, dt);
       touch(v, sizeOf(r.rivalKinds[race.rivals.indexOf(v)]!), dt);
     }
-    rivalCars.update(race.rivals.map((v, i) => ({ id: v.id, kind: r.rivalKinds[i]!, x: v.x, z: v.z, y: v.y, heading: v.heading, steer: v.steer, rolled: v.rolled, speed: v.speed })), player.getPosition());
+    rivalCars.update(race.rivals.map((v, i) => ({ id: v.id, kind: r.rivalKinds[i]!, look: r.rivalLooks[i]!, x: v.x, z: v.z, y: v.y, heading: v.heading, steer: v.steer, rolled: v.rolled, speed: v.speed })), player.getPosition());
     if (r.toldLegs !== race.leg * 1000 + race.next) {
       r.toldLegs = race.leg * 1000 + race.next;
       events.emit('map.legs', { legs: race.legs(3) });
@@ -1266,8 +1304,10 @@ export function createStreet(c: StreetContext): Street | null {
           title: `Rennen – ${r.def.name}`,
           verb: 'wählen',
           back: 'weiterfahren',
+          // closing a list lets the car go: not before the countdown is over
+          onClose: () => running === r && r.phase === 'count' && events.emit('input.freeze', { frozen: true, reason: 'race' }),
           rows: () => [
-            { id: 'go-on', label: 'Weiterfahren', detail: 'das Rennen läuft weiter', enabled: true, run: () => menu.close() },
+            { id: 'go-on', label: 'Weiterfahren', detail: 'das Rennen steht, solange diese Karte offen ist', enabled: true, run: () => menu.close() },
             {
               id: 'restart', label: 'Neustart', detail: 'zurück an den Start, dieselben Gegner, der Wagen wie am Start', enabled: player.mode === 'car',
               run: () => {
@@ -1283,6 +1323,7 @@ export function createStreet(c: StreetContext): Street | null {
       guard(() => {
         if (!door) return;
         sites ??= build();
+        showHeld(dt, quiet);
         if (unsettled.length && (settleIn -= dt) <= 0) {
           settleIn = 2;
           for (let i = unsettled.length - 1; i >= 0; i--) if (unsettled[i]!()) (unsettled.splice(i, 1), settled++);
@@ -1389,6 +1430,13 @@ export function createStreet(c: StreetContext): Street | null {
       door?.freeSky();
       door?.passHours?.(24); // the ground is as that day leaves it: no snow of January in July
     },
+    later(hours) {
+      if (!clock) return;
+      clock.seconds = clock.secondsFor(clock.hours() + hours);
+      tellSky();
+      door?.passHours?.(hours);
+    },
+    owns: (id) => owned.some((kind) => ownedId(kind) === id),
     bound: () =>
       running ? 'Erst das Rennen zu Ende fahren.' : stevie?.riding ? 'Erst die Schicht zu Ende fahren.' : jobs.running ? 'Erst den Auftrag zu Ende bringen.' : camp?.seated ? 'Erst aufstehen.' : c.pursuit().state().stage > 0 ? 'Nicht, solange die Polizei hinter dir her ist.' : null,
     save: () => ({ owned: [...owned], health: health.toJSON(), races: results, tune: Object.fromEntries(tunes), guided, ...(clock && { calendar: Math.round(clock.seconds), ...(clock.shift && { shift: clock.shift }) }), jobs: jobs.save(), ...(career && { career: career.save() }), ...(stevie && { stevie: stevie.save() }), ...(streich && { streich: streich.save() }), ...(camp && { camp: camp.save() }) }),

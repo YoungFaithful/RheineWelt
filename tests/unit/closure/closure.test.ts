@@ -11,6 +11,7 @@ import { KINDS } from '../../../src/traffic/kinds';
 import { RailRuns } from '../../../src/traffic/rails/runs';
 import type { RailLine } from '../../../src/traffic/rails/path';
 import { RoadNetwork } from '../../../src/world/roads';
+import { rng } from '../helpers';
 
 // a town of 5 × 5 streets, 100 m apart, cut at every crossing
 const road = (id: string, name: string, line: number[], more: object = {}): RoadLine => ({ id, name, class: 'residential', width: 7, line, ...more }) as unknown as RoadLine;
@@ -84,9 +85,10 @@ describe('lanes and cycle ways', () => {
 });
 
 describe('traffic', () => {
-  it('whoever is inside is gone, and in ten minutes nobody drives in', () => {
+  /** Traffic for 20 s, then the street is closed, then `seconds` more. The same seed gives the same traffic. */
+  const closing = (seed: number, seconds: number): { sim: TrafficSim; inside: number } => {
     const lanes = new Lanes(net, bounds);
-    const sim = new TrafficSim(lanes, KINDS, () => 0);
+    const sim = new TrafficSim(lanes, KINDS, () => 0, undefined, rng(seed));
     const env = { x: 200, z: 200, budget: 25, bodies: [], people: [], sees: () => false } as unknown as Parameters<TrafficSim['step']>[1];
     sim.fill(env);
     for (let i = 0; i < 600; i++) sim.step(1 / 30, env);
@@ -95,13 +97,22 @@ describe('traffic', () => {
     sim.closed = (x, z) => middle.inside(x, z);
     sim.clearClosed();
     let inside = 0;
-    for (let i = 0; i < 18000; i++) {
+    for (let i = 0; i < seconds * 30; i++) {
       sim.step(1 / 30, env);
-      if (i % 10 === 0) inside += sim.vehicles.filter((v) => middle.inside(v.x, v.z)).length;
+      inside += sim.vehicles.filter((v) => middle.inside(v.x, v.z)).length;
     }
+    return { sim, inside };
+  };
+  // 15: a nose was over the edge when the street closed; 32: one was too fast to stop before it. Both drove through
+  it.each([15, 32])('whoever is inside is gone, and in ten minutes nobody drives in (seed %i)', (seed) => {
+    const { sim, inside } = closing(seed, 600);
     expect(inside).toBe(0);
     expect(sim.vehicles.length).toBeGreaterThan(8);
     expect(sim.vehicles.some((v) => v.v > 2)).toBe(true);
+  });
+  it('nor does anybody in the first seconds, whatever the traffic was like', () => {
+    const wrong = Array.from({ length: 40 }, (_, i) => i + 1).filter((seed) => closing(seed, 10).inside > 0);
+    expect(wrong).toEqual([]);
   });
   it('the way for a car goes round it, on foot straight through, and as before when it is open', () => {
     const [from, to] = [{ x: 105, z: 200 }, { x: 295, z: 200 }];

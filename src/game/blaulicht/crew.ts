@@ -63,6 +63,10 @@ export interface Unit {
   look: 'young' | 'older';
   /** Helicopter: where its light is. */
   light?: Vec3 & { on: boolean };
+  /** An officer: what he puts his right hand on (the one he arrests). */
+  reach?: Vec3;
+  /** An officer, or the one at the window of a car: what he aims at. */
+  aim?: Vec3;
 }
 
 export interface Report {
