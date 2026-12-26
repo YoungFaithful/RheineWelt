@@ -130,9 +130,14 @@ def lay_out(q, h, name, flags, tracks, roofs, houses):
 
     items, taken = [], []
 
+    stairs = [Polygon(i) for i in q.interiors]
+
     def put(kind, t, u, turn=0, room=1.2):
         """turn: 0 = looks along the axis, 90 = to the right of it."""
         x, z = ax.at(t, u)
+        # who comes up the stairs needs room
+        if kind in ("bench", "shelter", "case", "bin") and any(h.distance(Point(x, z)) < 3.0 for h in stairs):
+            return False
         if not q.buffer(-0.9).contains(Point(x, z)) or any(b.distance(Point(x, z)) < room for b in houses) or any(math.hypot(t - a, u - b) < room + r for a, b, r in taken):
             return False
         items.append([kind, round(t, 2), round(u, 2), turn])

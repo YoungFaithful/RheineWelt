@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { PICTURE } from './look';
 import { HUT, KINDS, type Goods, type Hut, type Style } from './plan';
+import { capOn, dressHut, folded, scarfHung } from './photo';
 import { rgb, type Rgb, type Shape } from './shape';
 
 export const WARM: Rgb = [1, 0.86, 0.62];
@@ -44,7 +45,6 @@ const PAINT: Record<Style, Paint> = {
 export const styleOf = (h: Hut, market: Style): Style => h.style ?? market;
 const FOOT = -0.4;
 const SILL = 1.02;
-const SNOW = rgb(0xdfe6ee);
 /** Edge of the roof in front: height, distance. */
 const EDGE = { y: 2.5, z: -(HUT.half + HUT.front) };
 const TOP = 2.42;
@@ -106,13 +106,6 @@ export function hut(into: Into, h: Hut, style: Style, number: number): void {
     const up = (q: P3): P3 => [q[0], q[1] + t, q[2]];
     s.quad(up(a), up(b), up(c), up(d), cover, 0.05, tiles);
     s.quad(b, a, d, c, trim, 0.22);
-    // a little snow has stayed under the ridge, with a ragged edge
-    const mix = (u: P3, v: P3, k: number): P3 => [u[0] + (v[0] - u[0]) * k, u[1] + (v[1] - u[1]) * k + 0.02, u[2] + (v[2] - u[2]) * k];
-    const n = 30;
-    const low = (i: number): number => 0.07 + 0.07 * Math.sin(i * 0.37 + number * 1.7) ** 2 + 0.035 * Math.abs(Math.sin(i * 2.3 + number));
-    const top = (k: number): P3 => mix(up(d), up(c), k);
-    const edge = (i: number): P3 => mix(top(i / n), mix(up(a), up(b), i / n), low(i));
-    for (let i = 0; i < n; i++) s.quad(edge(i), edge(i + 1), top((i + 1) / n), top(i / n), SNOW, 0.02);
   };
   const back = z + 0.2;
   if (shape === 'slope') {
@@ -140,12 +133,16 @@ export function hut(into: Into, h: Hut, style: Style, number: number): void {
         s.strip([0, TOP, face], [0, ridge - 0.1, face], [0, 0, -1], 0.11, trim, 0.35);
       }
       if (style === 'star') star(l, 0, 3.12, face - 0.06, 0.24, rgb(0xffd98a), 2.2);
-      const n = Math.round(Math.hypot(span, ridge - 2.4) / 0.17);
+      // one thick line of light along the gable, as in photographs of these markets; the bulbs give it its halo
+      for (const k of [-1, 1]) l.strip([k * span, gableAt(span) - 0.13, front - 0.04], [0, ridge - 0.13, front - 0.04], [0, 0, -1], 0.05, WARM, 5);
+      const n = Math.round(Math.hypot(span, ridge - 2.4) / 0.3);
       for (const k of [-1, 1]) for (let i = 0; i <= n; i++) bulb(k * span * (1 - i / n), gableAt(span * (1 - i / n)) - 0.13, front - 0.05, i % 2 === 0);
     }
   } else tent(into, h.w, cover, number);
 
   // ── the lit room: shelves at the back, sides, ceiling, floor behind the counter ──
+  // far brighter than the evening outside: whoever stands before it is dark against it
+  s.gain = l.gain = 1.9;
   const [ix, iz] = [x - 0.06, z - 0.12];
   s.quad([ix, SILL - 0.1, iz], [-ix, SILL - 0.1, iz], [-ix, 2.35, iz], [ix, 2.35, iz], [1, 1, 1], 0.95, PICTURE.goods[kind.goods]);
   const room = style === 'timber' || style === 'house' ? rgb(0xb98a55) : wall;
@@ -163,7 +160,16 @@ export function hut(into: Into, h: Hut, style: Style, number: number): void {
   s.quad([-ix, SILL - 0.1, iz], [ix, SILL - 0.1, iz], [ix, SILL - 0.1, -z], [-ix, SILL - 0.1, -z], trim, 0.3);
   s.box(0, SILL, -z - 0.12, h.w - 0.1, 0.06, 0.62, rgb(0x9a6a3c), 0.55);
   counter(into, kind.goods, h.w, number);
-  for (const at of h.w > 3.3 ? [-0.9, 0.9] : [-0.55, 0.55]) bulb(at, 2.2, -0.45, true, WARM, 0.07);
+  s.gain = l.gain = 1;
+  for (const at of h.w > 3.3 ? [-0.9, 0.9] : [-0.55, 0.55]) {
+    bulb(at, 2.14, -0.45, true, WARM, 0.07);
+    l.turned(at, -0.45, [[0.16, 2.15], [0.05, 2.27], [0, 2.27]], 10, rgb(0x2f4a3a), 0.25);
+    l.turned(at, -0.45, [[0.05, 2.262], [0.155, 2.145]], 10, WARM, 3);
+  }
+  // the prices, in chalk on a board at the post
+  const board = (number % 2 ? 1 : -1) * (x - 0.36);
+  s.box(board, 1.72, -z - 0.09, 0.56, 0.42, 0.03, rgb(0x6a4526), 0.35);
+  s.quad([board + 0.25, 1.54, -z - 0.107], [board - 0.25, 1.54, -z - 0.107], [board - 0.25, 1.9, -z - 0.107], [board + 0.25, 1.9, -z - 0.107], [1, 1, 1], 0.9, PICTURE.price(h.kind));
 
   // ── sign, garland and lights along the front ──
   const front = shape === 'gable' ? EDGE.z + (style === 'house' ? 0.35 : 0.05) : EDGE.z;
@@ -173,7 +179,7 @@ export function hut(into: Into, h: Hut, style: Style, number: number): void {
   const sz = front - 0.05;
   s.box(0, sy + 0.17, sz + 0.03, signWide + 0.08, 0.42, 0.05, trim, 0.25);
   s.quad([signWide / 2, sy, sz], [-signWide / 2, sy, sz], [-signWide / 2, sy + 0.34, sz], [signWide / 2, sy + 0.34, sz], [1, 1, 1], 0.9, PICTURE.sign(h));
-  const low = shape === 'tent' ? edge : sy - 0.02;
+  const low = shape === 'tent' ? edge + 0.2 : sy - 0.02;
   const steps = Math.round((span * 2) / 0.085);
   for (let i = 0; i <= steps; i++) {
     const gx = -span + (i * span * 2) / steps;
@@ -194,6 +200,7 @@ export function hut(into: Into, h: Hut, style: Style, number: number): void {
   // a garland along the counter, with bows
   for (let i = 0; i <= 26; i++) sprig(l, -x + (i * h.w) / 26, 0.96 - Math.abs(Math.sin((i / 26) * Math.PI * 3)) * 0.12, -z - 0.45, i + 3);
   for (const k of [-1, 0, 1]) bow(l, k * (x / 1.5), 0.94, -z - 0.5, style === 'angel' ? GOLD : style === 'star' ? WHITE : RED);
+  if (l.fine) dressHut(into, h, number);
   // a paper star on both gables
   if (shape === 'slope') {
     const was = l.at.clone();
@@ -355,6 +362,8 @@ function counter({ l, steam }: Into, goods: Goods, w: number, number: number): v
     pot(half * 0.65, 0.2, steel);
     const cup = pick([0xb3261f, 0x23508a, 0x2f6b45]);
     row(0, 0.13, (x, y, z, i) => (i * 7 + number) % 5 < 3 && l.turned(x, z + 0.05, [[0.036, y], [0.042, y + 0.1], [0.036, y + 0.08], [0, y + 0.08]], 7, i % 6 ? cup : WHITE, 0.6));
+    // their handles
+    row(0, 0.13, (x, y, z, i) => (i * 7 + number) % 5 < 3 && l.box(x + 0.052, y + 0.05, z + 0.05, 0.022, 0.055, 0.012, i % 6 ? cup : WHITE, 0.5));
   } else if (goods === 'food') {
     // a round griddle with what fries on it
     pot(-half * 0.65, 0.2, steel);
@@ -413,7 +422,13 @@ function counter({ l, steam }: Into, goods: Goods, w: number, number: number): v
   } else {
     // folded wool, a stack each
     for (let r = 0; r < 3; r++) row(r, 0.21, (x, y, z, i) => {
-      for (let k = 0; k < 2 + (i % 3); k++) l.box(x, y + 0.02 + k * 0.036, z, 0.16 - (k % 2) * 0.012, 0.032, 0.13, pick(goods === 'knit' ? [0x8e2a26, 0xcfc4ae, 0x2f456a, 0x3d5a40, 0xa87a34, 0x5a3a22, 0x6e6a62] : [0xffffff]), 0.55);
+      const wool = [0x8e2a26, 0xcfc4ae, 0x2f456a, 0x3d5a40, 0xa87a34, 0x5a3a22, 0x6e6a62];
+      if (l.fine && goods === 'knit') {
+        if ((i + r) % 3 === 2) capOn(l, x, y, z, pick(wool));
+        else for (let k = 0; k < 2 + (i % 3); k++) folded(l, x + (rnd() - 0.5) * 0.008, y + k * 0.036, z - 0.065, 0.165 - (k % 2) * 0.008, 0.035, pick(wool), rnd() < 0.4);
+        return;
+      }
+      for (let k = 0; k < 2 + (i % 3); k++) l.box(x, y + 0.02 + k * 0.036, z, 0.16 - (k % 2) * 0.012, 0.032, 0.13, pick(goods === 'knit' ? wool : [0xffffff]), 0.55);
     });
   }
   // hanging from the front beam
@@ -424,6 +439,7 @@ function counter({ l, steam }: Into, goods: Goods, w: number, number: number): v
       const r = 0.1;
       l.flat(x, y - 0.1, -1.3, ([[0, r * 0.55], [r * 0.5, r], [r, r * 0.5], [r * 0.8, -r * 0.2], [0, -r], [-r * 0.8, -r * 0.2], [-r, r * 0.5], [-r * 0.5, r]] as const).slice().reverse(), 0.015, rgb(i % 3 ? 0x6b3516 : 0x9c2f28), 0.7);
     } else if (goods === 'balls') l.ball(x, y - 0.08, -1.3, 0.055, pick([0xc02a22, 0xd9a531, 0xc9ced6, 0x2b4f8c]), 0.9);
+    else if (goods === 'knit' && l.fine) scarfHung(l, x, y, -1.3, 0.38 + 0.08 * (i % 3), pick([0x8e2a26, 0xcfc4ae, 0x2f456a, 0x3d5a40, 0xa87a34, 0x6a2f44]));
     else if (goods === 'knit') l.box(x, y - 0.2, -1.3, 0.1, 0.38 + 0.08 * (i % 3), 0.025, pick([0x8e2a26, 0xcfc4ae, 0x2f456a, 0x3d5a40, 0xa87a34, 0x6a2f44]), 0.55);
     else if (goods === 'toys' && i % 2) star(l, x, y - 0.06, -1.3, 0.09, rgb(0xe0c090), 0.9);
   }

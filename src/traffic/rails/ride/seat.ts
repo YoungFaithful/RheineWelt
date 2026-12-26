@@ -3,9 +3,12 @@
 import type { Vec3 } from '../../../core/types';
 import { boxDistance } from '../../sim';
 import type { Train } from '../train';
+import { samePlatform } from '../../../world/stations/plan';
 
 /** Metres from the side of any coach at which one can get in, and metres the rail may be above or below him: most platforms are not raised, some track lies on a bank. Less than from a street under the bridge. */
 const REACH = 6;
+/** … and from anywhere on the platform it stands at: some are 12 m wide. */
+const ACROSS = 14;
 const LEVEL = 4;
 const STILL = 0.3;
 /** Seconds before it leaves the last stop at which everybody has to be out. */
@@ -43,12 +46,12 @@ export class Seat {
   offer(at: Vec3): { train: Train; body: number } | null {
     if (this.train) return null;
     let best: { train: Train; body: number } | null = null;
-    let least = REACH;
+    let least = ACROSS;
     for (const train of this.world.trains()) {
       if (train.hand || train.v > STILL || train.staying <= 0 || this.haltOf(train)?.last) continue;
       train.boxes().forEach((b, body) => {
         const d = boxDistance(b, at.x, at.z);
-        if (d >= least || !b.solid || Math.abs((b.y ?? at.y) - at.y) > LEVEL) return;
+        if (d >= least || !b.solid || Math.abs((b.y ?? at.y) - at.y) > LEVEL || (d >= REACH && !this.across(at, b))) return;
         [best, least] = [{ train, body }, d];
       });
     }
@@ -56,9 +59,20 @@ export class Seat {
     return found && found.body === 0 && found.train.line.kind === 'tram' ? null : found;
   }
 
+  /** Does the coach stand at the platform he is on? */
+  private across(at: Vec3, b: ReturnType<Train['boxes']>[number]): boolean {
+    for (let f = 0.02; f < 1; f += 0.02) {
+      const [x, z] = [at.x + (b.x - at.x) * f, at.z + (b.z - at.z) * f];
+      // the first place beside the coach
+      if (boxDistance(b, x, z) < ASIDE) return samePlatform(at.x, at.z, x, z);
+    }
+    return false;
+  }
+
   board(train: Train, body: number): void {
     this.train = train;
-    this.body = body;
+    // nobody rides in the engine: he takes the coach next to it
+    this.body = train.parts[body]!.id === 'loco' ? body + (body ? -1 : 1) : body;
     train.carries = true;
   }
 

@@ -42,6 +42,10 @@ export class River {
   private known = new Map<string, Reach | null>();
   readonly size: number;
 
+  /** Ground that was dug out after the file was made (the lower quay of the old town): a flood gets there as well. */
+  dug: ((x: number, z: number) => boolean) | null = null;
+  private asked = new Map<string, boolean>();
+
   constructor(private file: RiverFile) {
     this.size = file.level.step;
   }
@@ -86,6 +90,18 @@ export class River {
     return wet[Math.min(FINE - 1, Math.floor((z - iz * this.size) / cell)) * FINE + Math.min(FINE - 1, Math.floor((x - ix * this.size) / cell))] === 1;
   }
 
+  /** `dug`, asked once for every place. */
+  private open(x: number, z: number): boolean {
+    if (!this.dug) return false;
+    const k = `${x.toFixed(1)} ${z.toFixed(1)}`;
+    let is = this.asked.get(k);
+    if (is === undefined) {
+      if (this.asked.size > 60000) this.asked.clear();
+      this.asked.set(k, (is = this.dug(x, z)));
+    }
+    return is;
+  }
+
   /** Metres from the surveyed surface down to the bed; 0 outside the river. */
   bed(x: number, z: number): number {
     const [ix, iz] = [Math.floor(x / this.size), Math.floor(z / this.size)];
@@ -112,8 +128,8 @@ export class River {
     if (rise < 0) return { y: ground, water: 0 };
     // the corner points of two tiles must come out the same from either side
     const e = 0.01;
-    if (!(onEdge ? this.reached(x - e, z - e) || this.reached(x + e, z - e) || this.reached(x - e, z + e) || this.reached(x + e, z + e) : this.reached(x, z))) return { y: ground, water: 0 };
     const depth = level + rise - ground;
+    if (!(onEdge ? this.reached(x - e, z - e) || this.reached(x + e, z - e) || this.reached(x - e, z + e) || this.reached(x + e, z + e) : this.reached(x, z)) && !(depth > 0 && this.open(x, z))) return { y: ground, water: 0 };
     return depth > 0 ? { y: level + rise, water: depth } : { y: ground, water: Math.max(-1, depth - 0.01) };
   }
 

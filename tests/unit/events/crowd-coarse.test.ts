@@ -48,3 +48,21 @@ it('takes a size for each corner', () => {
   const g = head();
   expect(coarse(g, (i) => (g.getAttribute('position').getY(i) > 0 ? 0.02 : 0.1)).index!.count).toBeGreaterThan(coarse(g, 0.1).index!.count);
 });
+
+/** A leg: a tube 80 cm long, 15 cm thick, fastened to one joint. */
+function leg(x: number): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(0.075, 0.075, 0.8, 12, 8, true).translate(x, 0.4, 0.02);
+  g.setAttribute('aJoint', new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count * 4), 4));
+  return g;
+}
+
+it.each([0.1, 0.22])('legs stay about as thick as they were in boxes of %f m', (cell) => {
+  for (const x of [0.05, 0.11, 0.17, 0.2]) {
+    const g = coarse(leg(x), cell);
+    g.computeBoundingBox();
+    const size = g.boundingBox!.getSize(new THREE.Vector3());
+    expect(size.x).toBeGreaterThan(0.07);
+    expect(size.z).toBeGreaterThan(0.07);
+    expect(g.index!.count).toBeLessThan(leg(x).index!.count);
+  }
+});

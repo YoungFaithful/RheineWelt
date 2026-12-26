@@ -7,10 +7,11 @@ import file from '@region/content/water/river.json';
 import roadsFile from '@region/content/water/roads.json';
 import { Closure } from '../../src/traffic/closure';
 import { gaugeOn, type LevelsFile } from '../../src/water/level/days';
-import { missing } from '../../src/water/level/ground';
+import { RiverGround, missing } from '../../src/water/level/ground';
 import { RiverLevel } from '../../src/water/level';
 import { FloodRoads, type RoadsFile } from '../../src/water/level/roads';
 import { River, unpack, type RiverFile } from '../../src/water/level/river';
+import type { TileCollision } from '../../src/core/types';
 
 const river = new River(file as unknown as RiverFile);
 const days = levels as unknown as LevelsFile;
@@ -149,4 +150,15 @@ describe('the days in the calendar', () => {
     for (const d of hochwasser.days) expect(gauge(d)).toBeGreaterThan(880);
     for (const d of niedrigwasser.days) expect(gauge(d)).toBeLessThan(50);
   });
+});
+
+it('ground made anew for the level keeps the openings of the stairs, as at the station in Garath', () => {
+  const level = new RiverLevel(river, days);
+  const made: TileCollision[] = [];
+  const stair = [[1700, 1200], [1703, 1200], [1703, 1215], [1700, 1215]] as const;
+  new RiverGround(level, { removeTile: () => undefined, addTile: (t) => void made.push(t) }, (t) => (t.x0 === 1500 && t.z0 === 1000 && t.size === 500 ? [stair] : []));
+  level.take({ x0: 1500, z0: 1000, size: 500, samples: 251, heights: new Float32Array(251 * 251).fill(40) });
+  level.set('high');
+  expect(made).toHaveLength(1);
+  expect(made[0]!.openings).toEqual([stair]);
 });

@@ -72,9 +72,9 @@ The bake tools have the same origin written into them. Changing it in `region.js
 - **All at once:** the four tiles of `/world`, when `fullWorld` and `tileLoading` are off.
 - **By distance:** `/world-full` through `src/world/tiles/stream.ts`. The street map of all tiles is read at the start, so routes work everywhere. Tiles come within 400 m and go beyond 750 m, less at low quality (`tiles/rules.ts`). Solids come before the picture, and work is cut into small slices (`tiles/pace.ts`).
 
-The far view (`src/world/overview/`) shows simple tiles round the detailed ones. It is only drawn: no collision, no streets.
+The far view (`src/world/overview/`) shows simple tiles round the detailed ones. It is only drawn: no collision, no streets. At night its houses have lit windows, worked out in their material from the place on the wall.
 
-Ground (`ground.ts`, `heightgrid.ts`), streets (`streets.ts`), houses (`houses.ts`), bridges (`bridges.ts`) and landmarks (`landmarks.ts`) come from baked files. Trees and grass (`vegetation/`) and fences (`barriers/`) are drawn from baked lists. `roads.ts` holds the road network and `routing/` finds ways on it. Formats: [contracts/world.md](contracts/world.md).
+Ground (`ground.ts`, `heightgrid.ts`), streets (`streets.ts`), houses (`houses.ts`; those far away have windows lit at night too, worked out in their material), bridges (`bridges.ts`) and landmarks (`landmarks.ts`) come from baked files. Trees and grass (`vegetation/`) and fences (`barriers/`) are drawn from baked lists. `roads.ts` holds the road network and `routing/` finds ways on it. Formats: [contracts/world.md](contracts/world.md).
 
 **Dressing** (`src/world/dressing/`) puts out street furniture, signs, parked cars, graves, weeds and graffiti. A web worker plans them tile by tile from the map data; nothing of it is stored in the world pack except the map data it starts from.
 
