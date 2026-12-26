@@ -14,6 +14,7 @@ import { graffitiItems, graffitiModels, graffitiSheet } from './graffiti-look';
 import { InstanceLayer, type LayerItem, type LayerLevel, type LayerModel } from './layer';
 import { GLOWS, METALLIC, carMaterials, kitMaterials, lampLightMaterial, rectFromInstance, type CarMaterials, type KitMaterials } from './materials';
 import { isPlain } from '../../vehicles/palette';
+import { REACH } from '../../vehicles/shade';
 import { collisionOf, fetchOk, planTown, surfaceFiles, type DressingPlan, type DressingStats, type PlanInput } from './plan';
 import { withSignModels } from './place-signs';
 import { loadSigns, SIGNS, type SignBook } from './sign-facts';
@@ -518,10 +519,19 @@ export class Dressing {
     });
     // the dark patch under each car, one flat rectangle for all
     const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const worked = isOn('carShade');
     const under = new Map<string, LayerModel>([['shade', { levels: [{ parts: [{ geometry: flat, material: look.shadow }], to: 60, shadow: 'none' }], radius: 1 }]]);
-    this.layer(new InstanceLayer('parked car shade', under), function* (p, lift) {
+    this.layer(new InstanceLayer('parked car shade', under, worked ? { name: 'iShade', size: 4 } : null), function* (p, lift) {
       for (const o of p.cars) {
-        const [x0, z0, x1, z1] = book[o.model]!.shadow;
+        const { box, wheels, shadow } = book[o.model]!;
+        if (worked) {
+          const [w, l, mid] = [box.halfExtents[0], box.halfExtents[2], box.centre[2]];
+          const zs = wheels.map((q) => q[1] - mid);
+          const matrix = matrixOf(o, lift(o.x, o.z) + 0.015).multiply(new THREE.Matrix4().makeTranslation(0, 0, mid)).multiply(new THREE.Matrix4().makeScale((w + REACH) * 2, 1, (l + REACH) * 2));
+          yield { id: `shade ${o.id}`, model: 'shade', matrix, data: [w, l, Math.min(...zs), Math.max(...zs)] };
+          continue;
+        }
+        const [x0, z0, x1, z1] = shadow;
         const matrix = matrixOf(o, lift(o.x, o.z) + 0.015).multiply(new THREE.Matrix4().makeTranslation((x0 + x1) / 2, 0, (z0 + z1) / 2)).multiply(new THREE.Matrix4().makeScale(x1 - x0, 1, z1 - z0));
         yield { id: `shade ${o.id}`, model: 'shade', matrix };
       }

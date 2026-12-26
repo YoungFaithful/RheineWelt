@@ -116,7 +116,7 @@ export function near(s: Sketch, unit: Unit, wheels: { width: number; twin: (i: n
       root.add(w);
     }
   });
-  const shadow = groundShadow(unit.width + 0.7, unit.length + 0.8);
+  const shadow = groundShadow(unit.width + 0.7, unit.length + 0.8, unit.axles);
   (shadow.material as THREE.Material).name = 'contact_shadow';
   root.add(shadow);
   return root;
