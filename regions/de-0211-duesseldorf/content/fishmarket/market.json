@@ -1,0 +1,313 @@
+{
+ "about": "The fish market on the bank below the concert hall. Stalls: kind, x, z, compass direction the customers stand in. All traders, goods and prices are invented.",
+ "event": "fischmarkt",
+ "ground": 33,
+ "start": [
+  -6615.3,
+  -8984.6
+ ],
+ "trailer": [
+  -6615.3,
+  -8978.6,
+  0
+ ],
+ "stalls": [
+  [
+   "fish",
+   -6620.2,
+   -8989.5,
+   90
+  ],
+  [
+   "fruit",
+   -6620.2,
+   -8996.9,
+   90
+  ],
+  [
+   "sausage",
+   -6620.2,
+   -9004.3,
+   90
+  ],
+  [
+   "tables",
+   -6620.2,
+   -9011.7,
+   90
+  ],
+  [
+   "van",
+   -6620.2,
+   -9019.1,
+   90
+  ],
+  [
+   "flowers",
+   -6620.2,
+   -9026.5,
+   90
+  ],
+  [
+   "van",
+   -6620.2,
+   -9033.9,
+   90
+  ],
+  [
+   "cheese",
+   -6620.2,
+   -9041.3,
+   90
+  ],
+  [
+   "smoked",
+   -6620.2,
+   -9048.7,
+   90
+  ],
+  [
+   "fish",
+   -6610.4,
+   -8989.5,
+   270
+  ],
+  [
+   "smoked",
+   -6610.4,
+   -8996.9,
+   270
+  ],
+  [
+   "tables",
+   -6610.4,
+   -9004.3,
+   270
+  ],
+  [
+   "flowers",
+   -6610.4,
+   -9011.7,
+   270
+  ],
+  [
+   "cheese",
+   -6610.4,
+   -9019.1,
+   270
+  ],
+  [
+   "van",
+   -6610.4,
+   -9026.5,
+   270
+  ],
+  [
+   "sausage",
+   -6610.4,
+   -9033.9,
+   270
+  ],
+  [
+   "fruit",
+   -6610.4,
+   -9041.3,
+   270
+  ],
+  [
+   "van",
+   -6610.4,
+   -9048.7,
+   270
+  ],
+  [
+   "fish",
+   -6606.6,
+   -8989.5,
+   90
+  ],
+  [
+   "fish",
+   -6606.6,
+   -8996.9,
+   90
+  ],
+  [
+   "smoked",
+   -6606.6,
+   -9004.3,
+   90
+  ],
+  [
+   "tables",
+   -6606.6,
+   -9011.7,
+   90
+  ],
+  [
+   "flowers",
+   -6606.6,
+   -9019.1,
+   90
+  ],
+  [
+   "cheese",
+   -6606.6,
+   -9026.5,
+   90
+  ],
+  [
+   "van",
+   -6606.6,
+   -9033.9,
+   90
+  ],
+  [
+   "sausage",
+   -6606.6,
+   -9041.3,
+   90
+  ],
+  [
+   "fruit",
+   -6606.6,
+   -9048.7,
+   90
+  ],
+  [
+   "fish",
+   -6596.8,
+   -8989.5,
+   270
+  ],
+  [
+   "fish",
+   -6596.8,
+   -8996.9,
+   270
+  ],
+  [
+   "fruit",
+   -6596.8,
+   -9004.3,
+   270
+  ],
+  [
+   "sausage",
+   -6596.8,
+   -9011.7,
+   270
+  ],
+  [
+   "tables",
+   -6596.8,
+   -9019.1,
+   270
+  ],
+  [
+   "van",
+   -6596.8,
+   -9026.5,
+   270
+  ],
+  [
+   "flowers",
+   -6596.8,
+   -9033.9,
+   270
+  ],
+  [
+   "van",
+   -6596.8,
+   -9041.3,
+   270
+  ],
+  [
+   "cheese",
+   -6596.8,
+   -9048.7,
+   270
+  ]
+ ],
+ "strolls": [
+  {
+   "line": [
+    [
+     -6615.3,
+     -8994
+    ],
+    [
+     -6615.3,
+     -9052
+    ]
+   ],
+   "half": 0.8,
+   "people": 34
+  },
+  {
+   "line": [
+    [
+     -6601.7,
+     -8990
+    ],
+    [
+     -6601.7,
+     -9052
+    ]
+   ],
+   "half": 0.8,
+   "people": 34
+  }
+ ],
+ "text": {
+  "name": "Beim Aal-Hannes",
+  "join": "Tüte fangen",
+  "rule": "Fang die Tüte mit der Hand, zu der sie fliegt, genau wenn sie ankommt. Manchmal tut er nur so.",
+  "banner": "Fischmarkt",
+  "cries": [
+   "Drei Makrelen, und den Aal gleich dazu!",
+   "Lachs, so frisch, der schwimmt noch weg!",
+   "Noch ein Matjes! Und noch einer!",
+   "Krabben für die Schwiegermutter!",
+   "Zehn Euro? Acht! Und die Scholle obendrauf!",
+   "Wer hat noch nicht, wer will noch mal?",
+   "Heringe wie Goldbarren, Leute!",
+   "Räucheraal, länger als dein Arm!",
+   "Alles muss raus, der Dom hat schon geläutet!",
+   "Letzte Tüte! Die allerletzte! Fast!"
+  ],
+  "calls": {
+   "caught": "Gefangen!",
+   "fumbled": "Gerade noch",
+   "dropped": "Platsch. Die ist unten",
+   "fooled": "Reingefallen, er hat sie noch",
+   "wise": "Nicht reingefallen"
+  },
+  "places": [
+   "Der Aal-Hannes will dich vom Fleck weg einstellen.",
+   "Das reicht für ein Familienessen.",
+   "Eine Tüte ist heil geblieben. Fast.",
+   "Die Möwen bedanken sich."
+  ],
+  "signs": [
+   "Frischer Fisch",
+   "Räucheraal",
+   "Fischbrötchen",
+   "Backfisch",
+   "Käse vom Hof",
+   "Wurst & Schinken",
+   "Obst & Gemüse",
+   "Blumen"
+  ],
+  "boards": [
+   "Scholle|kg 8,90",
+   "Hering|kg 4,50",
+   "Lachs|kg 14,90",
+   "Makrele|Stk 2,50",
+   "Matjes|2,50 €",
+   "Backfisch|3,50 €",
+   "Käse|100 g 1,60",
+   "Heute|3 für 5 €"
+  ]
+ }
+}

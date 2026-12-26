@@ -33,7 +33,8 @@ counts when the car touches a person, or when he falls over in getting out of it
 How fast is too fast (`limit()` in `session.ts`): in town 30 on residential, living and service roads and 50 on
 all others. On motorways, expressways (`trunk`) and their slip roads the mapped `maxspeed` of the stretch; without
 one 100 on an expressway and no limit on a motorway. There the fixed 97 km/h of the free-roam part, reported as
-`auffaellig`, does not count either.
+`auffaellig`, does not count either. On these roads they also see a vehicle two and a half times as far, 150 m by day
+(`OPEN` in `sight.ts`): at 160 km/h the 60 m of the town pass before a glimpse has become a sighting.
 
 ## An arranged chase
 
@@ -81,6 +82,11 @@ to 420 m away.
 `alarm(at, known)` is a bell at the station: one star at once, no witness needed. `known`: somebody
 saw what drove off, so the note has the vehicle. False when they are after him already.
 
+`arresting()` is true while an arrest is shown, also between its talks: cards of others wait for it.
+`freeVehicle()` gives his own vehicle back from the pound or the yard at once and for nothing (a race
+that is started again after an arrest). It stays where it stands; the caller places it. False during
+the arrest, for a stolen vehicle, and when nothing was towed.
+
 ## A hiding place
 
 ```ts
@@ -90,9 +96,20 @@ this.away = pursuit.addHideout({ id: 'keller-tuer', place: 'keller-hof', kind: '
 `place` is a place id, `kind` is `foot` or `car`. The hint "{interact} – im Kellereingang
 verstecken" appears by itself. It only helps when nobody sees the player go in.
 
+## Shots at tyres and the arrest
+
+- **Tyres (`shots.ts`, switch `tyreShots`):** from four stars on a patrol car behind him, or an officer in the road, aims for
+  1.5 seconds and fires at the nearest wheel, 7 to 45 m away. Nobody may be within 3 m of the line. A hit is `flat` in the
+  damage record (`src/crash/rules.ts`), so it is saved and repaired like a dent; what it does to the drive is `FLAT` in
+  `src/player/car.ts`. After two flat tyres they stop.
+- **Arrest (`arrest.ts`, switch `arrest`):** caught from three stars on without giving up. He comes out of the nearest station
+  in `regions/<id>/content/police/stations.json` (or the place `polizeiwache`) five hours later, on foot. His own car, or
+  that of a running job, waits on the place `abschlepp-stellplatz` until it is bought out; a taken one is gone. Below three
+  stars, after giving up, and with the switch off, it is the talk with the officer as before.
+
 ## What does not exist, on purpose
 
-Nobody shoots, rams or hits, in either direction: catching is stopping and boxing in. There is no
+Nobody rams, hits or shoots at people, in either direction: catching is stopping and boxing in. There is no
 call to steer single officers, to place a patrol car on a spot (`patrol` only says where its round goes), or to make them see the player.
 Need one of these? Open an issue, with the scene it is for.
 

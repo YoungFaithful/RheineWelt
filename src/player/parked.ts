@@ -107,6 +107,20 @@ export class ParkedCars {
     return { kind: kindOfModel(c.model), colour, look: { colour, plate: c.plate ?? 0 }, plate: PLATES[c.plate ?? 0] ?? PLATES[0]!, ...at };
   }
 
+  /** The streets where this is true are cleared of parked cars until the next call; null = all stand there again. */
+  keepAway(test: ((x: number, z: number) => boolean) | null): void {
+    const dressing = this.o.dressing();
+    const { physics } = this.o;
+    for (const { tile, left, back } of dressing?.keepAway(test && ((c) => test(c.x, c.z))) ?? []) {
+      for (const id of left) {
+        physics.removeObject(id);
+        this.o.knocks()?.forget(id);
+      }
+      const ids = new Set(back);
+      if (ids.size) physics.addThings(tile, dressing!.collisionIn(tile).filter((o) => ids.has(o.id)));
+    }
+  }
+
   /** Its alarm goes: the indicators at all four corners blink. The noise is the caller's. */
   alarm(id: string, seconds: number): void {
     this.o.dressing()?.alarm(id, seconds);

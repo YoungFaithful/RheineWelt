@@ -125,6 +125,9 @@ export abstract class EdgeNet {
   private degree: Uint8Array;
   private here: Uint8Array;
   protected nextId = 0;
+  /** Closed for a while (closure.ts), by the closure's name; and the edges that only such a closure keeps shut. */
+  private closures = new Map<string, (e: Edge) => boolean>();
+  private held = new Set<Edge>();
 
   /** `known`: are all solids in this rectangle there? An edge where they are not counts as open, but `unsure`. */
   constructor(
@@ -146,7 +149,47 @@ export abstract class EdgeNet {
   /** The ways on from an edge. */
   protected abstract onward(e: Edge): Edge[];
 
+  /** Closes for a while every edge `test` is true for, also those that come later with their tiles. */
+  closeFor(id: string, test: (e: Edge) => boolean): void {
+    this.closures.set(id, test);
+    const now = [...this.tiles.values()].flatMap((t) => t.usable.filter((e) => !this.shut.has(e) && test(e)));
+    for (const e of now) this.hold(e);
+    this.join(now.flatMap((e) => [e, ...(this.into.get(e.from) ?? [])]));
+  }
+
+  /** Open again; what stands in a lane keeps it shut. */
+  openAgain(id: string): void {
+    if (!this.closures.delete(id)) return;
+    for (const e of [...this.held]) {
+      if (this.barred(e)) continue;
+      this.held.delete(e);
+      this.shut.delete(e);
+    }
+    this.blocked = this.blocked.filter((e) => this.shut.has(e));
+    // dead ends that came of it are found anew: all that is not shut goes in once more
+    const back: Edge[] = [];
+    for (const { usable } of this.tiles.values()) for (const e of usable) {
+      if (this.place.has(e) || this.shut.has(e)) continue;
+      this.place.set(e, this.edges.length);
+      this.edges.push(e);
+      back.push(e);
+    }
+    this.join(back.flatMap((e) => [e, ...(this.into.get(e.from) ?? [])]));
+  }
+
+  /** Is it closed for a while just now? */
+  barred(e: Edge): boolean {
+    for (const test of this.closures.values()) if (test(e)) return true;
+    return false;
+  }
+
+  private hold(e: Edge): void {
+    this.held.add(e);
+    this.close(e);
+  }
+
   protected close(e: Edge): false {
+    if (this.shut.has(e)) return false;
     this.blocked.push(e);
     this.shut.add(e);
     return false;
@@ -155,7 +198,7 @@ export abstract class EdgeNet {
   /** Closes these edges for good. */
   protected shutAll(edges: readonly Edge[]): void {
     if (!edges.length) return;
-    for (const e of edges) this.close(e);
+    for (const e of edges) (this.close(e), this.held.delete(e));
     this.join(edges.flatMap((e) => [e, ...(this.into.get(e.from) ?? [])]));
   }
 
@@ -174,6 +217,10 @@ export abstract class EdgeNet {
       e.unsure = !look || !this.known(around(e));
       if (e.unsure) for (const c of cellsOf(around(e))) push(this.waiting, c, e);
       if (!e.unsure && !this.fits(e)) continue;
+      if (this.closures.size && this.barred(e)) {
+        this.hold(e);
+        continue;
+      }
       this.place.set(e, this.edges.length);
       this.edges.push(e);
     }
@@ -201,6 +248,7 @@ export abstract class EdgeNet {
       if (e.unsure) for (const c of cellsOf(around(e))) without(this.waiting, c);
       this.ways.delete(e.id);
       this.shut.delete(e);
+      this.held.delete(e);
       this.leave(e);
       e.next = [];
       e.unsure = true; // for whoever still has it on his way
@@ -264,7 +312,7 @@ export abstract class EdgeNet {
       if (rest.length) this.waiting.set(c, rest);
       else this.waiting.delete(c);
     }
-    for (const e of ready) this.fits(e);
+    for (const e of ready) if (!this.fits(e)) this.held.delete(e); // shut for good, not only for a while
     // a lane that has moved bends differently at both ends
     this.join(ready.flatMap((e) => [e, ...(this.into.get(e.from) ?? [])]));
     return ready.length;

@@ -1,0 +1,58 @@
+{
+  "event": "hoppeditz-erwachen",
+  "about": "The opening of the season on 11 November at 11:11 on the market square. The mustard pot stands on a wagon between the statue and the town hall, the societies' stage before the west wing, the guards before the town hall. x, z in world metres, `to` = compass degrees a thing looks at. `front` = where one watches from: [x, height over the ground, z], and where the look goes; `reach` = metres round the pot in which that is offered.",
+  "pot": {"x": -6574.5, "z": -8311.6, "to": 246},
+  "jester": {"to": 240},
+  "stage": {"x": -6592.2, "z": -8313.5, "to": 96},
+  "guards": {"x": -6573, "z": -8325.2, "to": 171, "wide": 26, "rows": 4},
+  "crowd": {"from": [-6598, -8328], "to": [-6546, -8279], "pitch": 0.62, "share": 0.93},
+  "garlands": [
+    [[-6598, 9, -8327], [-6567, 7.5, -8300]],
+    [[-6590, 9.5, -8328], [-6556, 9, -8290]],
+    [[-6572, 10, -8331], [-6590, 9, -8285]],
+    [[-6558, 9.5, -8330], [-6594, 9, -8296]]
+  ],
+  "text": {
+    "banner": "HOPPEDITZ ERWACHT!\n11.11. · 11 UHR 11",
+    "pot": "MOSTERT",
+    "potSmall": "scharf wie am ersten Tag",
+    "front": "3 × HOPPEDITZ HELAU!",
+    "steward": "Ordner: „Mit'm Auto? Hier stehen die Leute wie die Sardinen! Umdrehen, Jung. Zu Fuß is et eh schöner.“",
+    "watch": "nach vorn drängeln und dem Hoppeditz zuhören"
+  },
+  "up": 11.18,
+  "front": {"at": [-6581.8, 2.5, -8306.8], "look": [-6574.4, 4.6, -8312.0], "fov": 40, "reach": 17},
+  "speech": {
+    "speaker": "Hoppeditz",
+    "neighbour": "Der Mann neben dir",
+    "waiting": [
+      "Gleich is et so weit. Punkt elf Uhr elf. Nich drängeln, ich steh hier seit sechs.",
+      "Wat da auf dem Pott steht? Mostert. Da pennt der drin, seit Aschermittwoch. Kein Scherz.",
+      "Meine Frau steht da hinten. Die hat gesagt, ich soll Bierchen holen. Dat war vor 'ner Stunde.",
+      "Wenn der Deckel aufgeht: Luft anhalten. Nich wegen der Spannung. Wegen dem Mostert."
+    ],
+    "lines": [
+      {"text": "Wat is dat für ein Lärm hier?! Neun Monate hab ich gepennt! Im Mostert! Riech mal an meinem Kragen."},
+      {"text": "HELAU, DÜSSELDORF! ... Dat war nix. Dat kann mein Goldfisch lauter. Noch mal: HELAU!", "cheer": true},
+      {"text": "So. Wat hab ich verpasst? Der Liter Super kostet einsdreißig?! Für dat Geld hab ich früher den ganzen Wagen gekriegt. Mit Oma drin."},
+      {
+        "text": "Neues Stadion habt ihr auch. Mit Dach! Dat Dach is erste Liga. Und wat drunter spielt ... na ja. Et wird wenigstens nich nass.",
+        "cheer": true
+      },
+      {"text": "Die Straßenbahn kommt in sieben Minuten. Dat steht da seit August."},
+      {"text": "Im Rathaus wollt ich 'nen Parkausweis. Ich hab Nummer 611. Dran is die 12. Von letztem Jahr."},
+      {
+        "text": "Und die Nachbarn rheinaufwärts? Bauen seit achthundert Jahren an EINER Kirche und sind immer noch nich fertig! Und dat Bier kommt da im Reagenzglas!",
+        "cheer": true
+      },
+      {"text": "Nä, nä. Ich sag ja nix. Ich sag nur: Wer heute dat falsche Wort ruft, fegt morgen den Platz."},
+      {"text": "Ab jetzt gilt: Schlips ab, Ernst weg, Handy aus. Wer noch weiß, wat für ein Tag is, macht wat falsch.", "cheer": true},
+      {
+        "text": "Der Winter wird lang, dat Geld wird knapp, der Mostert is scharf. Also alles wie immer. Dreimol Düsseldorf: HELAU! HELAU! HELAU!",
+        "cheer": true
+      }
+    ],
+    "end": "Die fünfte Jahreszeit ist eröffnet. Bis Aschermittwoch gilt keine Ausrede mehr."
+  },
+  "carsTo": {"x": -6640, "z": -8396, "to": 290}
+}

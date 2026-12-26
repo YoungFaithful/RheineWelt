@@ -200,6 +200,9 @@ factors together, stack limits, and what repair, towing and a fine cost after a 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `startPlace` | place id | yes | where a new game starts |
+| `welcome` | text | no | German; said when a new game of the racing mode begins. `{interact}` and the like show the key |
+| `besideRace` | true | no | the first vehicle waits before the first race, with the player beside it, instead of at the two places |
+| `otherStarts` | list of `{ "id", "startPlace", "vehiclePlace", "welcome"?, "besideRace"? }` | no | taken, in this order, when the loaded world has no ground at the start (the start set is four tiles), or by `?start=<id>` in the address. The first one is also where saves without an explored map began |
 | `vehicles` | list of `{ "id", "name", "place", "model"? }` | yes | parked vehicles; only the first one is used so far. `model` = id in `public/models/manifest.json`, section `vehicles` (default: the vehicle's `id`, then `default`) |
 
 ```json

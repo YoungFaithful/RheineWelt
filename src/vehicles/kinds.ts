@@ -1,6 +1,5 @@
 // The plain list of every kind of vehicle the player can use, cars included: id, name, how to make it, how to draw
 // it, doors, camera, sounds. `player.swapCar(id, spot)` puts one into the world; nothing else needs to know what kind it is.
-import { REAL_NAMES } from './real-names';
 import type { Models } from '../core/models';
 import { vehicleName } from '../core/names';
 import { isOn } from '../core/switches';
@@ -102,6 +101,12 @@ type Base = Pick<VehicleKind, 'maker' | 'group' | 'help' | 'sounds' | 'height'> 
 const plain = (profile: CarProfile) => (w: VehicleWorld, x: number, z: number, heading: number): Car => new Car(w.physics, w.groundAt, x, z, heading, profile);
 
 /** Doors from the size: the driver's on the left, then round the vehicle. */
+/** The real names, from a file that may be missing. Written out like this, a build with invented names does not contain them; the tests see them. */
+const REAL_NAMES: Readonly<Record<string, string>> =
+  import.meta.env.VITE_NAMES === 'real' || import.meta.env.MODE === 'test'
+    ? (Object.values(import.meta.glob<Readonly<Record<string, string>>>('./real-names.private.ts', { eager: true, import: 'REAL_NAMES' }))[0] ?? {})
+    : {};
+
 function kind(profile: CarProfile, b: Base): VehicleKind {
   const half = profile.frame?.half ?? { x: 0.9, y: 0.4, z: 2 };
   const door = Math.max(-half.z + 0.7, Math.min(half.z - 0.7, profile.seat.z));

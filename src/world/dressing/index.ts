@@ -5,11 +5,13 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { lampHeads, lampPoints } from '../night/glow';
 import { seedAt, warmUp } from '../night/dark';
+import { dataUrl } from '../../core/base';
 import { measureBounds } from '../../core/bounds';
 import type { GroundAt, Manifest, ObjectCollision } from '../../core/types';
 import { breathe } from '../tiles/pace';
 import type { CarCatalogue, CarModel, Placed, StreetCatalogue } from './catalogue';
 import { graveItems, graveModels } from './grave-look';
+import { posterItems, posterModels, posterSheet } from './posters/look';
 import { graffitiItems, graffitiModels, graffitiSheet } from './graffiti-look';
 import { InstanceLayer, type LayerItem, type LayerLevel, type LayerModel } from './layer';
 import { GLOWS, METALLIC, carMaterials, kitMaterials, lampLightMaterial, rectFromInstance, type CarMaterials, type KitMaterials } from './materials';
@@ -31,8 +33,8 @@ import { type TilePart } from './tile-plan';
 import { isOn } from '../../core/switches';
 import type { PlanAnswer, PlanRequest } from './worker';
 
-const STREET = 'models/street';
-const CARS = 'models/vehicles';
+const STREET = dataUrl('/models/street');
+const CARS = dataUrl('/models/vehicles');
 
 export { collisionOf, cutOutlines, planDressing, type DressingPlan, type DressingStats, type PlanInput } from './plan';
 
@@ -40,7 +42,7 @@ export { collisionOf, cutOutlines, planDressing, type DressingPlan, type Dressin
 const BLINK = 1000 / 1.5;
 
 type Lift = (x: number, z: number) => number;
-type Part = Pick<TilePart, 'objects' | 'cars' | 'decals' | 'graves' | 'graffiti' | 'gardens'>;
+type Part = Pick<TilePart, 'objects' | 'cars' | 'decals' | 'graves' | 'graffiti' | 'posters' | 'gardens'>;
 /** A list of copies and how what is planned becomes copies in it. */
 interface Maker {
   layer: InstanceLayer;
@@ -172,7 +174,7 @@ export class DressingPlanner {
 
 /** Nothing: what is there when the tiles come one by one. */
 const NONE: DressingPlan = {
-  objects: [], cars: [], decals: [], hedges: [], graves: [], weeds: null, graffiti: [], gardens: null, shelters: [],
+  objects: [], cars: [], decals: [], hedges: [], graves: [], weeds: null, graffiti: [], posters: [], gardens: null, shelters: [],
   stats: { kit: { placed: {}, mapped: 0, invented: 0, moved: {}, dropped: {}, notDrawn: {} }, cars: null, bicycles: 0, decals: 0, placeMs: 0 },
 };
 
@@ -205,6 +207,8 @@ export class Dressing {
   private shown = new Set<string>();
   /** Parked cars that somebody took: neither drawn nor solid again, whatever its tile does. */
   readonly gone = new Set<string>();
+  /** Parked cars that are away for a while, because their street is closed. */
+  private away: ((c: Placed) => boolean) | null = null;
   private make: Maker[] = [];
   /** The points of the traffic lights. */
   private signals: THREE.BufferGeometry[] = [];
@@ -305,7 +309,7 @@ export class Dressing {
   /** Parked cars of all tiles that are there, without those taken. */
   *carsHere(): Generator<Placed> {
     const plans = this.parts ? [...this.shown].map((id) => this.parts!.get(id)) : [this.plan];
-    for (const p of plans) for (const c of p?.cars ?? []) if (!this.gone.has(c.id)) yield c;
+    for (const p of plans) for (const c of p?.cars ?? []) if (!this.gone.has(c.id) && !this.away?.(c)) yield c;
   }
 
   carModel(model: string): CarModel {
@@ -316,6 +320,24 @@ export class Dressing {
   takeCar(id: string): void {
     this.gone.add(id);
     this.show(id, false);
+  }
+
+  /** Parked cars stay away where `test` is true, until the next call; null = all are back. Returns whose picture changed, by tile. */
+  keepAway(test: ((c: Placed) => boolean) | null): { tile: string; left: string[]; back: string[] }[] {
+    const was = this.away;
+    this.away = test;
+    const out: { tile: string; left: string[]; back: string[] }[] = [];
+    for (const [tile, p] of this.parts ?? [['', this.plan] as const]) {
+      const change = { tile, left: [] as string[], back: [] as string[] };
+      for (const c of p?.cars ?? []) {
+        const [before, now] = [was?.(c) ?? false, test?.(c) ?? false];
+        if (before === now || this.gone.has(c.id)) continue;
+        change[now ? 'left' : 'back'].push(c.id);
+        this.show(c.id, !now);
+      }
+      if (change.left.length || change.back.length) out.push(change);
+    }
+    return out;
   }
 
   /** Lets go of the plans of tiles far away. */
@@ -342,7 +364,8 @@ export class Dressing {
   /** What is solid in a tile. */
   collisionIn(id: string): ObjectCollision[] {
     const p = this.parts?.get(id);
-    return p ? collisionOf(p, this.kit, this.cars).filter((o) => !this.gone.has(o.id)) : [];
+    const away = new Set(this.away ? p?.cars.filter(this.away).map((c) => c.id) : []);
+    return p ? collisionOf(p, this.kit, this.cars).filter((o) => !this.gone.has(o.id) && !away.has(o.id)) : [];
   }
 
   /** Garden hedges invented in a tile: the vegetation draws them. */
@@ -385,6 +408,7 @@ export class Dressing {
       layPaint(id, p.gardens.paint);
     }
     for (const o of this.gone) this.show(o, false);
+    if (this.away) for (const c of p.cars) if (this.away(c)) this.show(c.id, false);
     if (this.night.value > 0) await this.lightTile(id, p.objects);
   }
 
@@ -452,6 +476,7 @@ export class Dressing {
     ]);
     this.addKit(kitMeshes, kitLook);
     if (on.graffiti) this.layer(new InstanceLayer('graffiti', graffitiModels(graffitiSheet(anisotropy)), { name: 'iPaint', size: 4 }), (p) => graffitiItems(p.graffiti));
+    if (on.posters) this.layer(new InstanceLayer('posters', posterModels(posterSheet(anisotropy)), { name: 'iRect', size: 4 }), (p) => posterItems(p.posters));
     if (on.graves) this.layer(new InstanceLayer('graves', graveModels(this.night), { name: 'iTint', size: 4 }), (p) => graveItems(p.graves, matrixOf));
     if (this.beds) this.layer(new InstanceLayer('gardens', gardenModels(), { name: 'iTint', size: 4 }), (p) => gardenItems(p.gardens?.things ?? [], matrixOf));
     if (carLook) this.addCars(carMeshes, carLook);
@@ -829,10 +854,10 @@ export class Dressing {
     for (const o of objects) if (o.signs) this.signed.set(o.id, o);
   }
 
-  /** Copies in other lists that belong to an object: name boards, traffic signs and their posts, graffiti. */
+  /** Copies in other lists that belong to an object: name boards, traffic signs and their posts, graffiti, posters. */
   private hangingOn(id: string): string[] {
     const o = this.signed.get(id);
-    return [`${id}#tag`, ...(o ? signIds(o) : [`${id}#name0`, `${id}#name1`])];
+    return [`${id}#tag`, `${id}#poster0`, `${id}#poster1`, ...(o ? signIds(o) : [`${id}#name0`, `${id}#name1`])];
   }
 }
 

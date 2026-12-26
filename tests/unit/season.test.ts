@@ -1,6 +1,8 @@
 // The year in what grows (src/world/season.ts), the days of the Christmas markets and the snow of a mild winter.
+import { ShaderLib, MeshStandardMaterial, type WebGLRenderer } from 'three';
 import { describe, expect, it } from 'vitest';
 import { DECIDUOUS, bareOn, lawnOn, leafOn } from '../../src/world/season';
+import { foliageMaterial } from '../../src/world/vegetation/foliage';
 import { marketsOpen, setMarketDay } from '../../src/world/market/plan';
 import { Forecast } from '../../src/world/weather/forecast';
 import manifest from '../../public/vegetation/manifest.json';
@@ -28,6 +30,14 @@ describe('the year', () => {
     const steps = days.filter((d, i) => bareOn(d) !== bareOn(days[(i + 1) % 365]!));
     expect(steps).toHaveLength(2);
     for (const d of [{ month: 11, day: 9 }, { month: 4, day: 1 }]) expect(leafOn(d)[2]).toBeLessThan(0.45);
+  });
+  it('reaches the near leaves: three.js defines USE_INSTANCING in the vertex shader only', () => {
+    const shader = { uniforms: {}, vertexShader: ShaderLib.lambert.vertexShader, fragmentShader: ShaderLib.lambert.fragmentShader };
+    foliageMaterial(new MeshStandardMaterial()).onBeforeCompile(shader as never, null as unknown as WebGLRenderer);
+    const runs = shader.fragmentShader.replace(/#ifdef USE_INSTANCING\n[\s\S]*?\n#endif/g, '');
+    expect(runs).toContain('diffuseColor.rgb = leafYear(');
+    expect(runs).toContain('uYear.z');
+    expect(runs).not.toContain('vTree');
   });
   it('names only species that exist', () => {
     for (const id of DECIDUOUS) expect(Object.keys(manifest.species)).toContain(id);

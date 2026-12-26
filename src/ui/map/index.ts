@@ -19,7 +19,7 @@ import { Painter } from './paint';
 import { inTheOpen, Pieces } from './pieces';
 import { createRadar, type Radar } from './radar';
 import { MapState, metres, strokeRoute } from './state';
-import { COURSE, MANY_KINDS, RACE_KINDS, TOWN_KINDS, drawPlayer, drawSymbol, KINDS, spread, sprite, SYMBOLS, type SymbolKind } from './symbols';
+import { COURSE, MANY_KINDS, RACE_KINDS, TOWN_KINDS, drawPlayer, drawStar, drawSymbol, KINDS, spread, sprite, SYMBOLS, type SymbolKind } from './symbols';
 
 export interface MapScreen {
   el: HTMLElement;
@@ -55,7 +55,7 @@ const SNAP = 15;
 const BUSINESS_ZOOM = 1.25;
 /** … and the many places of jobs from here on. */
 const JOBS_ZOOM = 0.35;
-const ALWAYS: SymbolKind[] = ['way', 'goal', 'car', 'race', 'circuit', 'checkpoint', 'speedtrap', 'duel', 'drift', 'garage', 'dealer', 'tuner', 'delivery', 'taxi', 'ambulance', 'line', 'flucht', 'air', 'camp', 'jump', 'event', 'shop', 'stop'];
+const ALWAYS: SymbolKind[] = ['way', 'goal', 'car', 'race', 'circuit', 'checkpoint', 'speedtrap', 'duel', 'drift', 'garage', 'dealer', 'tuner', 'delivery', 'taxi', 'ambulance', 'line', 'flucht', 'air', 'camp', 'jump', 'trail', 'event', 'shop', 'stop'];
 /** Beyond the world. With the cover "not explored" would promise that one can go there. */
 const BEYOND = isOn('mapFog') ? { edge: 'hier endet die Karte', click: 'Hier endet die Karte.' } : { edge: 'noch nicht erkundet', click: 'Dieses Gebiet ist noch nicht erkundet.' };
 
@@ -289,7 +289,7 @@ export function createMap(events: Events, world: WorldApi, onClose: () => void, 
   /** The symbols on the picture right now, the most important first. */
   function visible(): Shown[] {
     const v = view();
-    const put = (m: MapMark): Shown => ({ id: m.id, kind: m.kind, label: m.label, ...toPicture(v, m.x, m.z), ground: { x: m.x, z: m.z } });
+    const put = (m: MapMark): Shown => ({ id: m.id, kind: m.kind, label: m.label, ...(m.star && { star: true }), ...toPicture(v, m.x, m.z), ground: { x: m.x, z: m.z } });
     const inside = (m: Shown): boolean => m.x > -20 && m.y > -20 && m.x < width() + 20 && m.y < height() + 20;
     const list = spread(state.marks().filter((m) => zoom >= JOBS_ZOOM || !MANY_KINDS.includes(m.kind) || m.kind === selected).map(put).filter(inside), 22);
     const others = town().filter((m) => zoom >= BUSINESS_ZOOM || ALWAYS.includes(m.kind) || m.kind === selected);
@@ -367,8 +367,9 @@ export function createMap(events: Events, world: WorldApi, onClose: () => void, 
     const racing = RACE_KINDS.some((k) => all(k).length > 0);
     shownKinds = (['me', ...KINDS] as LegendKind[]).filter((k) => all(k).length > 0 && !(racing && k !== 'me' && TOWN_KINDS.includes(k)));
     if (!shownKinds.includes(selected)) selected = 'me';
+    const lastRace = shownKinds.filter((k) => (RACE_KINDS as readonly LegendKind[]).includes(k)).pop();
     legendRows.replaceChildren(
-      ...shownKinds.map((k) => {
+      ...shownKinds.flatMap((k) => {
         const n = all(k).length;
         const row = h('div', { class: `row${k === selected ? ' on' : ''}` }, legendPicture(k), h('span', { class: 'label' }, k === 'me' ? 'Du' : SYMBOLS[k].title), h('span', { class: 'count' }, n > 1 ? String(n) : ''));
         row.dataset.kind = k;
@@ -376,7 +377,8 @@ export function createMap(events: Events, world: WorldApi, onClose: () => void, 
           select(k);
           jump(1);
         });
-        return row;
+        // what the star means, right below the races; nothing to choose
+        return k === lastRace && state.marks().some((m) => m.star) ? [row, h('div', { class: 'row star' }, starPicture(), h('span', { class: 'label' }, 'Besondere Strecke'))] : [row];
       }),
     );
     legendRows.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
@@ -452,7 +454,11 @@ export function createMap(events: Events, world: WorldApi, onClose: () => void, 
     }
 
     const list = visible();
-    for (const m of [...list].reverse()) drawSymbol(g, m.kind, m.x, m.y, ALWAYS.includes(m.kind) ? 28 : 22, dpr);
+    for (const m of [...list].reverse()) {
+      const size = ALWAYS.includes(m.kind) ? 28 : 22;
+      drawSymbol(g, m.kind, m.x, m.y, size, dpr);
+      if (m.star) drawStar(g, m.x, m.y, size);
+    }
     if (state.me) {
       const p = at(state.me);
       drawPlayer(g, p.x, p.y, -state.me.heading, 27);
@@ -730,6 +736,13 @@ export function createMap(events: Events, world: WorldApi, onClose: () => void, 
       radar: radar.debugState(),
     }),
   };
+}
+
+function starPicture(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = c.height = 48;
+  drawStar(c.getContext('2d')!, 24 - 48 * 0.36, 24 + 48 * 0.36, 48);
+  return c;
 }
 
 function legendPicture(k: LegendKind): HTMLCanvasElement {

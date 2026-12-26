@@ -68,6 +68,8 @@ class Segment {
   clearance = Infinity;
   /** Metres of room between the posts that stand in the carriageway (bollards), where there are any. */
   gap = Infinity;
+  /** Closed for a while, for an event (src/traffic/closure.ts): nobody but walkers. */
+  closed = false;
   /**
    * `nth`: which straight piece of its road it is. `line`, `at`: where its two corners are; the line of the road itself, or for a
    * piece cut out of a stretch a short one of its own. `cost`: factor per kind of movement in the direction a → b and back;
@@ -111,7 +113,7 @@ export const isCarRoad = (r: RoadLine): boolean => costs(r, 'car')[0] < Infinity
 const factor = (s: Segment, m: Movement, dir: 0 | 1): number => (tooTight(s, m) ? Infinity : s.cost[m]![dir]);
 const tooTight = (s: Segment, m: Movement): boolean => s.walled || barred(s, m) || (PROFILES[m].height ?? 0) > s.clearance || (PROFILES[m].room ?? 0) > s.gap;
 /** Something stands across this stretch (`blocked` of the road): cars never pass, bicycles pass bollards and cycle barriers, walkers pass everything. */
-const barred = (s: Segment, m: Movement): boolean => s.barred > 0 && (m === 'car' || m === 'heavy' || (s.barred > 1 && m === 'bicycle'));
+const barred = (s: Segment, m: Movement): boolean => (s.closed && m !== 'walk') || s.barred > 0 && (m === 'car' || m === 'heavy' || (s.barred > 1 && m === 'bicycle'));
 const NARROW: ReadonlySet<string> = new Set(['bollard', 'cycle_barrier']);
 
 /** Metres of road to either side of a blocked point that nobody is put on or led over. */
@@ -510,6 +512,16 @@ export class RoadNetwork implements RoadApi {
     this.forget();
   }
 
+  /** Closes for a while every piece of road `test` is true for, for all but walkers; those closed before are open again. null = none. */
+  setClosed(test: ((s: { road: RoadLine; ax: number; az: number; bx: number; bz: number }) => boolean) | null): void {
+    let changed = false;
+    for (const s of this.segments) {
+      const to = test?.(s) ?? false;
+      if (to !== s.closed) [s.closed, changed] = [to, true];
+    }
+    if (changed) this.forget();
+  }
+
   /** What was worked out from the roads as they were. */
   private forget(): void {
     this.pieces.clear();
@@ -863,12 +875,15 @@ export class RoadNetwork implements RoadApi {
     for (const reach of START_REACH) {
       const perRoad = new Map<RoadLine, { seg: Segment; t: number; d: number }>();
       const raised: { seg: Segment; t: number; d: number }[] = [];
+      let tube = false;
       this.around(x, z, () => Math.min(reach, this.extent(x, z)), (seg) => {
         if (tooTight(seg, m)) return;
         const t = this.inside(seg, along(seg, x, z));
         const q = pointOn(seg, t, 0);
         const d = Math.hypot(q.x - x, q.z - z);
         if (d > reach) return;
+        // in a tunnel: on its carriageway and at its height
+        if (y !== undefined && seg.road.tunnel && seg.deck && seg.cost[m]![0] < Infinity && d < seg.road.width / 2 + 2 && Math.abs((deckAt(seg, t) ?? Infinity) - y) < LEVEL) tube = true;
         if (y !== undefined && seg.deck && seg.cost[m]![0] < Infinity && d < 12 && Math.abs((deckAt(seg, t) ?? Infinity) - y) < LEVEL) raised.push({ seg, t, d });
         if (!standable(seg, m)) return;
         if (y !== undefined && d < 30) {
@@ -878,8 +893,8 @@ export class RoadNetwork implements RoadApi {
         const old = perRoad.get(seg.road);
         if (!old || d < old.d) perRoad.set(seg.road, { seg, t, d });
       });
-      // on a bridge: only along it
-      const all = (raised.length && y! - (this.groundAt(x, z) ?? y!) > LEVEL ? raised : [...perRoad.values()]).sort((a, b) => a.d - b.d);
+      // on a bridge or in a tunnel: only along it
+      const all = (raised.length && (tube || y! - (this.groundAt(x, z) ?? y!) > LEVEL) ? raised : [...perRoad.values()]).sort((a, b) => a.d - b.d);
       if (!all.length || (reach < 1600 && !raised.length && !all.some((c) => piece[c.seg.a] === this.mainPiece.get(m)))) continue;
       // those about as near as the nearest, and the nearest of every separate piece of the network
       const seen = new Set<number>();

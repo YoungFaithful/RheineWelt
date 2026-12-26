@@ -9,6 +9,7 @@ import { measureBounds } from '../core/bounds';
 import { LAYER_DETAIL } from './look';
 import { wallTextures } from './meshes';
 import { Passages, type Carve } from './passages';
+import { cutGeometry, type Outline } from './openings';
 import type { Streets } from './streets';
 import { breathe } from './tiles/pace';
 
@@ -25,6 +26,8 @@ export interface BridgeEdit {
   /** Polygons [[x, z], ...] where a structure brings its own surface: street triangles touching one are dropped. */
   hideRoads: [number, number][][];
   settle: StreetSettle;
+  /** Metres by which the streets go down at a point, under paving laid over them. */
+  lower?: (x: number, z: number) => number;
 }
 
 /**
@@ -36,6 +39,17 @@ export interface StreetSettle {
   radius: number;
   keep: [number, number][];
   drops: [number, number, number][];
+}
+
+/** An edit that also drops the street triangles in some outlines and lowers others. */
+export const leaveOut = (edit: BridgeEdit | null, more: { rings: [number, number][][]; lower: NonNullable<BridgeEdit['lower']> } | null): BridgeEdit | null =>
+  more ? { carve: edit?.carve ?? [], settle: edit?.settle ?? { minDrop: Infinity, radius: 0, keep: [], drops: [] }, hideRoads: [...(edit?.hideRoads ?? []), ...more.rings], lower: more.lower } : edit;
+
+/** Lowers the corners of a street geometry by a rule. */
+export function lowerStreets(geometry: THREE.BufferGeometry, by: NonNullable<BridgeEdit['lower']>): void {
+  const P = geometry.getAttribute('position');
+  for (let k = 0; k < P.count; k++) P.setY(k, P.getY(k) - by(P.getX(k), P.getZ(k)));
+  P.needsUpdate = true;
 }
 
 /** Lowers the corners of a street geometry (world metres) with the edited ground. */
@@ -131,14 +145,14 @@ export class Bridges {
   readonly passages: Passages;
   private loader = new GLTFLoader();
 
-  private constructor(private base: string, readonly entry: BridgesEntry, private looks: Map<string, THREE.Material>, private edits: Map<string, BridgeEdit>) {
+  private constructor(private base: string, readonly entry: BridgesEntry, private looks: Map<string, THREE.Material>, private edits: Map<string, BridgeEdit>, doors: readonly Carve[]) {
     this.group.name = 'bridges';
-    this.passages = new Passages([...edits.values()].flatMap((e) => e.carve));
+    this.passages = new Passages([...edits.values()].flatMap((e) => e.carve).concat(doors));
     this.group.add(this.passages.samples);
   }
 
   /** `textures`: folder of the house materials (concrete and brick are shared with them). */
-  static async create(base: string, entry: BridgesEntry, textures: string, anisotropy: number): Promise<Bridges> {
+  static async create(base: string, entry: BridgesEntry, textures: string, anisotropy: number, doors: readonly Carve[] = []): Promise<Bridges> {
     const meta = (await (await fetch(`${textures}/materials.json`)).json()) as Record<string, { size: number[]; normalSize: number[]; meanLinear: number[] }>;
     const maps = new Map<string, [THREE.Texture, THREE.Texture]>();
     for (const n of ['concrete', 'brick']) {
@@ -178,7 +192,7 @@ export class Bridges {
     }
     const edits = new Map<string, BridgeEdit>();
     await Promise.all(entry.tiles.map(async (t) => edits.set(t.id, (await (await fetch(`${base}/${t.id}/edit.json`)).json()) as BridgeEdit)));
-    return new Bridges(base, entry, looks, edits);
+    return new Bridges(base, entry, looks, edits, doors);
   }
 
   /** What a tile's structures change in its streets; null when nothing. */
@@ -188,9 +202,9 @@ export class Bridges {
 
   /**
    * Draws a tile's structures. Kinds the streets know (asphalt, kerbs, paving, lines) are drawn with
-   * the streets' own materials; without streets they are left out.
+   * the streets' own materials; without streets they are left out. `keep` picks the triangles of these surfaces that stay.
    */
-  async loadTile(t: { id: string; x0: number; z0: number; size: number; photo: THREE.Texture }, streets: Streets | null): Promise<void> {
+  async loadTile(t: { id: string; x0: number; z0: number; size: number; photo: THREE.Texture }, streets: Streets | null, clear: readonly Outline[] = [], keep: ((v: ArrayLike<number>, index: ArrayLike<number>) => Uint32Array) | null = null): Promise<void> {
     if (!this.entry.tiles.find((e) => e.id === t.id)?.model) return;
     const gltf = await this.loader.loadAsync(`${this.base}/${t.id}/bridges.glb`);
     measureBounds(gltf.scene);
@@ -200,8 +214,13 @@ export class Bridges {
     for (const o of [...gltf.scene.children] as THREE.Mesh[]) {
       await breathe();
       const kind = String(o.userData.kind);
+      cutGeometry(o.geometry, clear);
       const m = this.looks.get(kind);
       if (!m) {
+        if (keep) {
+          const P = o.geometry.getAttribute('position');
+          o.geometry.setIndex(new THREE.BufferAttribute(keep(Array.from({ length: P.count * 3 }, (_, i) => P.getComponent(Math.floor(i / 3), i % 3)), o.geometry.index!.array), 1));
+        }
         surfaces.push({ geometry: o.geometry, kind });
         continue;
       }

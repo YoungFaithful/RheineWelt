@@ -9,6 +9,7 @@ import { gardenBodies } from './gardens/kit';
 import { graveBodies, placeGraves } from './place-graves';
 import { placeWeeds, type Weeds } from './place-weeds';
 import { placeGraffiti, type Faces, type Graffito } from './place-graffiti';
+import { placePosters, type Poster } from './posters/place';
 import { quarterOf } from './quarter';
 import { designGardens, type GardenPart } from './gardens/design';
 import type { SignBook } from './sign-facts';
@@ -38,6 +39,8 @@ export interface DressingPlan {
   /** Weeds of `own`; null = switched off. */
   weeds: Weeds | null;
   graffiti: Graffito[];
+  /** Posters (posters/place.ts). */
+  posters: Poster[];
   /** Gardens of the houses of `own`; null = switched off, or the world is planned as a whole. */
   gardens: GardenPart | null;
   /** Outlines of buildings that are drawn as bus shelters instead. */
@@ -78,6 +81,7 @@ export function planDressing(input: PlanInput, on: DressingParts = dressingParts
   const own = input.own ?? input.area ?? null;
   const weeds = on.weeds ? placeWeeds(site, input.tiles, objects, input.kit, quarter, own, input.own ? undefined : Infinity) : null;
   const graffiti = on.graffiti ? placeGraffiti(site, input.tiles, objects, input.kit, quarter, own, input.faces ?? [], input.quiet ?? []) : [];
+  const posters = on.posters ? placePosters(site, input.tiles, objects, input.kit, quarter, own) : [];
   const graves = on.graves === false ? [] : placeGraves(site);
   return {
     objects,
@@ -87,6 +91,7 @@ export function planDressing(input: PlanInput, on: DressingParts = dressingParts
     graves,
     weeds,
     graffiti,
+    posters,
     gardens,
     shelters: [...shelters.values()],
     stats: { kit: plan.stats, cars: cars?.stats ?? null, bicycles: bicycles.length, decals: plan.decals.length, placeMs: performance.now() - t0 },

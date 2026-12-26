@@ -354,6 +354,11 @@ ground, roofs and walls.
 - **Night:** `look.setPreset('night' | 'day')` (moonlight from the sun's side, dark sky and
   haze, higher exposure). Game asks for it with the event `look.preset`; `main.ts` passes it on. Lamps are
   `PointLight`s without shadows added by whoever owns the lamp.
+- **Deeper night:** event `look.night` with `who` and `level` (1 = the usual night, 0.35 = hardly more than the
+  lamps), `level: null` when done. The lowest level asked for counts; moon, sky and haze go back, lamps stay.
+- **Light of something far away** (fireworks, a burning roof, lightning): `burstLight.set(x, y, z, r, g, b)` in
+  `src/world/night/fire-light.ts`: direction towards it and colour with strength, black = out. One for the whole game, no
+  lamp of three.js, no shadow; keep it weak.
 - **Dusk:** `look.setPreset('dusk')` (sun just gone, windows half lit); also as `look.preset` event.
 - **Weather** (`src/world/weather/`, switch `weather`): hooks in through
   `look.extend()`, the only extension point. It adds one block to every lit material's shader, so a
@@ -425,6 +430,7 @@ The controller raises the same actions from its own table (see "Controller").
 
 **What E does**, first match wins: continue or accept the dialogue → choose the selected row of a list →
 (input mode `arcade`: nothing) → get out of the car → talk to a person in reach → pick up a bottle → get into the car in reach.
+Parts can add their own (`game.moreActions`, for example ordering in a pub): asked after the police and before the doorbells.
 
 **What talking does:** a person with a shop opens the list, anybody else says a line of small talk.
 
@@ -445,7 +451,7 @@ The controller raises the same actions from its own table (see "Controller").
   invents, else the kind in German. A build made with `VITE_NAMES=real` (for private use, never published) shows the real
   name from the map data first, as plain lettering, never a logo; a practice, a parlour, schools and homes never show a real
   name even there, and `keep: true` does the same for one caller. `vehicleName` works the same way with
-  `src/vehicles/real-names.ts`. `placeName` lets public places through, with real names on also clubs and companies.
+  `src/vehicles/real-names.private.ts`, a file the game also runs without: the public repository does not have it. `placeName` lets public places through, with real names on also clubs and companies.
   `usePrivateNames` is the hook for a private copy and goes first.
 - **Way-point:** Interface owns it and raises `waypoint.changed`. The arrows of Game lead there. It clears itself on arrival and is not saved.
 - **Save:** one service (`src/core/save.ts`, localStorage key

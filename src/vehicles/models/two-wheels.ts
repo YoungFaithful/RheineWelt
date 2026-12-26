@@ -51,7 +51,7 @@ class Seated {
   step(car: Car, body: THREE.Object3D, dt: number): void {
     const bike = car as TwoWheeler;
     const ease = (now: number, to: number, rate: number): number => now + (to - now) * Math.min(1, dt * rate);
-    this.up = ease(this.up, bike.sprinting ? 1 : 0, 6);
+    this.up = ease(this.up, bike.sprinting || (bike.ridden && bike.skill) ? 1 : 0, 6);
     this.down = ease(this.down, bike.ridden && Math.abs(car.forwardSpeed()) < 0.5 ? 1 : 0, 7);
     if (bike.ridden) body.rotation.z += TIP * this.down;
   }
@@ -70,6 +70,9 @@ class Seated {
     pose.look = bike.steer * 0.7 * (1 - down);
     const foot = new THREE.Vector3(-0.25, 0.185, (s.pedals?.axle[2] ?? s.peg![2]) + 0.06);
     const toes: [number, number] = [s.toes, s.toes];
+    const weight = bike.skill?.weight ?? 0; // the cyclists of the town have none
+    pose.hip.z -= 0.16 * weight; // −z is ahead
+    pose.crouch += weight < 0 ? -0.22 * weight : 0.12 * weight;
     if (s.pedals) {
       const { axle, length, out } = s.pedals;
       const c = bike.crank;
@@ -145,7 +148,7 @@ export function bicycleView(models: Models, crouch = BICYCLE.crouch): VehicleVie
 }
 
 // ------------------------------------------------------------------ made here
-interface Built {
+export interface Built {
   id: 'bmx' | 'moped' | 'moped_tuned' | 'motorbike';
   frame: THREE.Group;
   /** Fork, handlebar, lamp: origin at `seating.head`. */
@@ -157,7 +160,7 @@ interface Built {
   brakeLamp?: THREE.MeshStandardMaterial;
 }
 
-function twoWheelerView(b: Built): VehicleView {
+export function twoWheelerView(b: Built): VehicleView {
   const p = MORE_PROFILES[b.id];
   const [zf, zr] = [p.wheels[0]!.z, p.wheels[2]!.z];
   const r = p.wheelRadius;

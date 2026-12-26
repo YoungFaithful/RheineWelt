@@ -25,12 +25,12 @@ const places = (page: Page) =>
     return { offered, shown };
   }, RACE);
 
-test('career and covered map together; the Cayenne is black', async ({ page }) => {
+test('career and covered map together; the big off-roader is black', async ({ page }) => {
   test.setTimeout(420_000);
   await page.setViewportSize({ width: 1280, height: 720 });
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(String(e)));
-  await page.goto('/?on=street,career,mapFog,realNames&off=traffic,blaulicht');
+  await page.goto('/?start=schloss&on=street,career,mapFog,realNames&off=traffic,blaulicht');
   await page.waitForFunction(() => (window as any).__game?.isReady(), null, { timeout: 180_000 });
   await page.evaluate(() => {
     const g = (window as any).__game;
@@ -107,7 +107,7 @@ test('career and covered map together; the Cayenne is black', async ({ page }) =
     if (m?.selected === 'buy:suv_turbo') break;
     await press(page, 'menuDown');
   }
-  await picture(page, 'cayenne-preis');
+  await picture(page, 'suv-preis');
   await expect(page.locator('#menu .row.on')).toContainText('119.000');
   await press(page, 'menuConfirm');
   await advance(page, 6);
@@ -118,7 +118,7 @@ test('career and covered map together; the Cayenne is black', async ({ page }) =
     return { id: g.player.cars()[0].id, colours: [...colours], owned: g.state().game.street.owned };
   });
   console.log('bought', JSON.stringify(paint));
-  await picture(page, 'cayenne');
+  await picture(page, 'suv');
   expect(paint.owned).toContain('suv_turbo');
   expect(problems).toEqual([]);
 });

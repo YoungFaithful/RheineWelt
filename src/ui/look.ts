@@ -1,6 +1,7 @@
 // The look of the project ("Strom") for everything a player reads: colours, typeface and the few shapes.
 // Every screen takes them from here; docs/dev/hud.md says which is for what. The route and the way-point
 // have their own two colours, shared with the arrows on the road: src/core/guide-colours.ts.
+import { dataUrl } from '../core/base';
 
 // ---- the six colours of the project
 /** Light land: the word mark, headings and quiet marks on dark ground. */
@@ -38,7 +39,7 @@ export const land = tint(LAND);
 // ---- typeface: 500 for words and headings, 600 for buttons, labels and numbers
 export const FACE = "'Barlow UI'";
 export const FONT = `${FACE}, 'Arial Narrow', sans-serif`;
-const file = (weight: number): string => `url(fonts/barlow-semi-condensed-latin-${weight}-normal.woff2) format('woff2')`;
+const file = (weight: number): string => `url(${dataUrl(`/fonts/barlow-semi-condensed-latin-${weight}-normal.woff2`)}) format('woff2')`;
 /** 'Street Hud' is the earlier name of the same face; src/traffic/rails/ still asks for it. */
 export const FACE_CSS = `
 @font-face { font-family: ${FACE}; src: ${file(500)}; font-weight: 400 500; font-display: swap; }

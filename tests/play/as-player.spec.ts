@@ -54,7 +54,7 @@ test('as a player: everything on — start, walk, ride, a jump into the larger w
   await page.routeWebSocket(/.*/, () => {});
   await page.addInitScript(() => localStorage.clear());
   const t0 = Date.now();
-  await page.goto(`/?as=player${process.env.OFF ? `&off=${process.env.OFF}` : ''}`);
+  await page.goto(`/?start=schloss&as=player${process.env.OFF ? `&off=${process.env.OFF}` : ''}`);
   await page.waitForFunction(() => (window as any).__game?.isReady(), null, { timeout: 300_000 });
   const playable = (Date.now() - t0) / 1000;
   const start = await page.evaluate(() => {

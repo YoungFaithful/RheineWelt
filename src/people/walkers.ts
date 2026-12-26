@@ -4,6 +4,7 @@ import type * as THREE from 'three';
 import type { BoxCollision, TileData, Vec3 } from '../core/types';
 import type { Figure } from './figure';
 import type { FigureLibrary } from './library';
+import { isClosedToWalkers } from '../world/clearings';
 import { VARIANT_COUNT } from './cloth';
 import { wrapAngle } from './gait';
 import { FACE } from './manner';
@@ -247,6 +248,13 @@ export class Walkers {
     this.posts.set(id, spots.map(({ x, z, heading }) => ({ x, z, heading, who: null, over: false, next: 0, company: spots.some((q) => (q.x !== x || q.z !== z) && Math.hypot(q.x - x, q.z - z) < 1.6) })));
   }
 
+  /** Whoever is at such a place is gone at once, and no way leads there any more: the river has come. On a bridge he stays. */
+  clear(test: (x: number, z: number) => boolean): void {
+    for (let i = this.list.length - 1; i >= 0; i--) if (test(this.list[i]!.x, this.list[i]!.z) && !this.onDeck(this.list[i]!)) this.leave(i, true);
+    const { world } = this.ctx;
+    this.ways = this.ways.filter((q) => !q.x.some((x, i) => test(x, q.z[i]!) && q.y[i]! - (world.standAt(x, q.z[i]!) ?? q.y[i]!) < 0.5));
+  }
+
   /** Nobody stands there any more; who is in the picture goes later. */
   standDown(id: string): void {
     for (const p of this.posts.get(id) ?? []) p.over = true;
@@ -355,6 +363,12 @@ export class Walkers {
     let many = this.onTheirWay();
     for (let i = this.list.length - 1; i >= 0; i--) {
       const w = this.list[i]!;
+      // a strip has been closed under his feet: gone at once, whoever looks. The event's own people stay, a driver walks off by himself
+      if (!w.post && !w.driver && isClosedToWalkers(w)) {
+        many--;
+        this.leave(i, true);
+        continue;
+      }
       const far = Math.hypot(w.x - this.eye.x, w.z - this.eye.z) > keep;
       const spareOne = w.post ? w.post.over : (many > wanted && !w.driver) || w.stuck > 12 || (w.knot > 20 && !w.driver);
       if (!(far || spareOne) || inSight(this.eye, w.x, w.y, w.z, this.reach)) continue;
@@ -448,13 +462,16 @@ export class Walkers {
     const zone = this.zones.at(on.x, on.z);
     const who = pickPerson(zone, this.hour, Math.random);
     const lane = Math.max(-on.left, Math.min(on.right, (Math.random() - 0.3) * 0.8));
+    // the way may be older than a closure, and on a deck it never asked
+    const shut = (d: number): boolean => isClosedToWalkers({ x: on.x - on.dz * d, z: on.z + on.dx * d });
+    if (shut(lane)) return;
     const first = this.add(way, s, lane, who.look, who.pace, cut);
     // some go in pairs, pupils often
     if (first && Math.random() < (who.group === 'pupil' ? 0.6 : 0.15) && on.right + on.left > 0.75 && this.onTheirWay() < this.walking()) {
       const mate = pickPerson(zone, this.hour, Math.random);
       if (mate.group !== who.group) return;
       const beside = lane - 0.72 > -on.left ? lane - 0.72 : lane + 0.72;
-      if (beside > on.right) return;
+      if (beside > on.right || shut(beside)) return;
       const second = this.add(way, s, beside, mate.look, who.pace, cut);
       if (second) {
         second.pair = first.id;
@@ -834,12 +851,12 @@ export class Walkers {
     w.figure.turnTo(w.heading);
   }
 
-  /** Free of walls, posts and hedges there? On a bridge only the way knows. */
+  /** Free of walls, posts and hedges there? On a bridge only the way knows, but a strip closed for an event counts there too. */
   private open(w: Walker, x: number, z: number): boolean {
     const { world } = this.ctx;
     const y = world.standAt(x, z);
     if (y === null) return false;
-    if (this.onDeck(w)) return true;
+    if (this.onDeck(w)) return !isClosedToWalkers({ x, z });
     return Math.abs(y - w.y) < 0.6 && world.free(x, z, y) && !world.forbidden(x, z);
   }
 

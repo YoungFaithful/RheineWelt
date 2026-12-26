@@ -35,6 +35,9 @@ playwright-report/
 # the owner's private tape: commercial music, this laptop only
 public/radio/private/
 
+# a region's drawings that only the owner's own build may show (third parties' marks); the code works without them
+/regions/*/private/
+
 # the owner's built copy of the last tagged state (tools/stable.sh)
 .stable/
 # a worktree's own baked world
