@@ -218,14 +218,16 @@ export async function seams(surfaces: readonly Surface[], heightAt: HeightAt, ti
           stone.row([at(-STONE - 0.02, 0.006), at(-STONE, 0.006), at(-0.01, 0.006), at(0.004, 0.004), at(0.012, -0.05)],
             [[0, along], [0.02, along], [STONE, along], [STONE + 0.02, along], [STONE + 0.07, along]], [[1, 1], [0.1, 1], [0.1, 1], [1, 1], [1, 1]], joined);
           const w = [at(0, 0.012), at(0.1, 0.014), at(WORN, 0.014)];
-          worn.row(w, plain(w), [[1, 1], [0.6, 0.65], [0.1, 0]], joined);
+          worn.row(w, plain(w), [[0.45, 1], [0.2, 0.7], [0, 0]], joined);
         } else {
           // over the crest of a bank the ground bends: close steps, or it pokes through
-          const w = [-0.1, 0, 0.12, 0.24, 0.36, 0.48, FRINGE].map((d): Point => {
+          const w = [-0.16, 0, 0.12, 0.24, 0.36, 0.48, FRINGE].map((d): Point => {
             const [x, z] = [p[0] + ox * d, p[2] + oz * d];
-            return [x, Math.max(heightAt(x, z) ?? p[1], d > 0 ? -Infinity : p[1]) + 0.03, z];
+            const h = heightAt(x, z) ?? p[1];
+            const [near, far] = [heightAt(x - ox * 0.12, z - oz * 0.12) ?? h, heightAt(x + ox * 0.12, z + oz * 0.12) ?? h];
+            return [x, Math.max(h, d > 0 ? -Infinity : p[1] - d * 0.4) + 0.025 + Math.max(0, h - (near + far) / 2), z];
           });
-          fringe.row(w, plain(w), [0.5, 1, 1, 0.8, 0.55, 0.3, 0].map((o) => [0, o] as const), joined);
+          fringe.row(w, plain(w), [1, 1, 1, 0.8, 0.55, 0.3, 0].map((o) => [0, o] as const), joined);
         }
         joined = true;
       }

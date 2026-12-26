@@ -253,7 +253,7 @@ function bars(out: Cell['bands'], a: readonly number[], b: readonly number[], { 
 /** Throws the shadow of thin things, in the nearest band only; farther out the bars are finer than the shadow map. */
 const CASTER = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 /** Metres a bar is thickened on every side for its shadow: one of 2 cm slips between the points of the map, 3 cm apart. */
-const STOUTER = 0.016;
+const STOUTER = 0.024;
 const stouts = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
 function stout(g: THREE.BufferGeometry): THREE.BufferGeometry {
   let out = stouts.get(g);
