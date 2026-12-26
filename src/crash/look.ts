@@ -34,11 +34,12 @@ const WIDE: Record<What, number> = { house: 0, wall: 0, rail: 0, block: 0.7, gro
 const NARROW = 1.35;
 
 const cm = (v: number): number => Math.round(v * 1000) / 1000;
-/** The list with one more blow: one that lands where another did makes that one deeper; the oldest shallow one makes room. */
+/** The list with one more blow: one that lands where another did makes that one deeper and draws it to its own side, or `worn` would steer by the first blow alone (never along the car: the broken window would change); the oldest shallow one makes room. */
 export function withMark(list: readonly Mark[] | undefined, m: Mark, limit: number): Mark[] {
   const out = [...(list ?? [])];
   const i = out.findIndex((o) => o.wide === m.wide && o.nx * m.nx + o.nz * m.nz > 0.9 && (m.wide === 0 || Math.hypot(o.x - m.x, o.z - m.z) < m.wide));
-  if (i >= 0) out[i] = { ...out[i]!, deep: cm(deeper(out[i]!.deep, m.deep, limit)) };
+  const o = out[i];
+  if (o) out[i] = { ...o, x: cm(o.x + ((m.x - o.x) * m.deep) / (o.deep + m.deep)), deep: cm(deeper(o.deep, m.deep, limit)) };
   else out.push({ x: cm(m.x), z: cm(m.z), nx: cm(m.nx), nz: cm(m.nz), deep: cm(Math.min(limit, m.deep)), wide: m.wide });
   if (out.length > MARKS_MOST) out.splice(out.reduce((least, o, k) => (o.deep < out[least]!.deep ? k : least), 0), 1);
   return out;
