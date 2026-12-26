@@ -110,6 +110,8 @@ export interface Street {
   goal(): ReturnType<Jobs['goal']>;
   /** A race is running: other beacons and arrows stay out of the way. */
   readonly racing: boolean;
+  /** A race runs, and no mere job: whoever goes by the hour does not change in the middle of it (`Clock.update`). */
+  readonly holdsHour: boolean;
   /**
    * The "again" key (switch `againKey`): from the plate of a race that is over, and in the first seconds of a race, back to
    * its start at once; later in a race only when pressed twice. False = nothing of the kind here.
@@ -1195,6 +1197,9 @@ export function createStreet(c: StreetContext): Street | null {
     },
     get racing() {
       return running !== null || jobs.running;
+    },
+    get holdsHour() {
+      return running !== null;
     },
     again: () => guard(again, false),
     keep() {
