@@ -16,6 +16,7 @@
     { "id": "pizza", "from": "nadine", "when": { "minutes": 8, "job": "delivery" }, "text": "Hi, Nadine von der Tanke. Die Pizzabuden suchen Fahrer, über die Feiertage sind alle „krank“. Steht auf der Karte. Heile abliefern. Nich essen!" },
     { "id": "klingel-wette", "from": "pascalito", "when": { "minutes": 12, "streich": "on" }, "text": "Wetten, du schaffst keine fünf Klingelstreiche am Stück in der Tönisstraße? Klingeln, weg, keiner darf dich sehen. 50 Euro." },
     { "id": "klingel-gewonnen", "from": "pascalito", "now": true, "when": { "streich": "won", "after": "klingel-wette" }, "text": "FÜNF?! Meine Tante wohnt da. Die hat grad angerufen und was von „Verbrecherbande“ erzählt. Hier, deine 50. Respekt." },
+    { "id": "heimat", "from": "pascalito", "when": { "wins": 2, "minutes": 10 }, "until": { "level": 3 }, "text": "Tönisstraße, Hasselsstraße, Am Wald: Da geht auch was. Kennst du doch, jeden Gullydeckel mit Vornamen." },
     { "id": "sieg-2", "from": "pascalito", "when": { "on": [1, 2] }, "until": { "level": 2 }, "text": "Zwei Stück schon. Noch einer, dann hab ich was zu erzählen. {rennen} wär noch frei." },
     { "id": "mama-essen", "from": "mama", "when": { "minutes": 20 }, "text": "Wo bist du? Es ist noch Gans da. Und der Kombi ist VOLLGETANKT, wenn du wiederkommst. Mama" },
     { "id": "dennis-hallo", "from": "dennis", "when": { "euros": 700, "wins": 1 }, "until": { "tuned": 1 }, "text": "Hier Dennis KfZ. Feiertag? Kenn ich nich. Luftfilter, Chip, Reifen, alles da. Quittung gibt's keine. Komm rum, aber mit dem Wagen." },

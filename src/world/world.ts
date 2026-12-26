@@ -125,6 +125,7 @@ export class World implements WorldApi {
   readonly nearestRoad: RoadApi['nearestRoad'] = (x, z, o) => this.roads.nearestRoad(x, z, o);
   readonly roadSpots: RoadApi['roadSpots'] = (x, z, o) => this.roads.roadSpots(x, z, o);
   readonly deckPoint = (x: number, z: number): ReturnType<RoadNetwork['deckPoint']> => this.roads.deckPoint(x, z);
+  readonly roadAt = (x: number, y: number, z: number): ReturnType<RoadNetwork['roadAt']> => this.roads.roadAt(x, y, z);
   readonly route: RoadApi['route'] = (from, to, o) => this.roads.route(from, to, o);
 
   constructor(

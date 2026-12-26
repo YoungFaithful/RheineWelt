@@ -22,7 +22,7 @@ const CLIMB = 10;
 interface Build {
   eye: readonly [number, number, number];
   down: number;
-  panel: { at: readonly [number, number, number]; tilt: number };
+  panel: { at: readonly [number, number, number]; tilt: number; size: number };
   screen: readonly (readonly [number, number, number])[];
   /** What of the model makes way: its own panel and stick. */
   gone(p: THREE.Vector3): boolean;
@@ -31,14 +31,15 @@ interface Build {
 const HELI: Build = {
   eye: [-0.33, 1.52, -0.66],
   down: 0.14,
-  panel: { at: [-0.12, 1.07, -1.36], tilt: -0.5 },
+  // higher and smaller than the model's own, so that all six dials are in the picture
+  panel: { at: [-0.09, 1.18, -1.42], tilt: -0.36, size: 0.85 },
   screen: [[-0.68, 0.92, -1.5], [0.68, 0.92, -1.5], [0.6, 1.75, -0.95], [-0.6, 1.75, -0.95]],
   gone: (p) => p.z < -1.05 && p.z > -1.6 && p.y > 0.77 && p.y < 1.3 && Math.abs(p.x) < 0.5,
 };
 const PLANE: Build = {
   eye: [-0.25, 1.67, -0.4],
   down: 0.1,
-  panel: { at: [-0.13, 1.34, -1.04], tilt: -0.22 },
+  panel: { at: [-0.13, 1.37, -1.04], tilt: -0.22, size: 0.78 },
   screen: [[-0.5, 1.42, -1.28], [0.5, 1.42, -1.28], [0.47, 1.9, -0.74], [-0.47, 1.9, -0.74]],
   gone: (p) => p.z < -0.8 && p.z > -1.25 && p.x < 0.46 && p.x > -0.48 && p.y > 1.15 && p.y < 1.53,
 };
@@ -79,6 +80,7 @@ export class FlightDeck implements Place {
     const face = new THREE.Group();
     face.position.set(...b.panel.at);
     face.rotation.x = b.panel.tilt;
+    face.scale.setScalar(b.panel.size);
     this.panel = new Panel(SIZE.wide, SIZE.high, Object.values(dials), LOOK);
     this.needles = Object.fromEntries(Object.entries(dials).map(([k, d]) => {
       const n = needle(d.r, LOOK.needle);
@@ -95,8 +97,8 @@ export class FlightDeck implements Place {
     const s = new Sketch();
     if (heli) {
       this.stick.position.set(-0.33, 0.77, -1.14); // on the foot that the model leaves standing
-      s.pipe(MAT.black, [[0, 0, 0], [0, 0.16, 0.02], [0, 0.3, -0.02], [0, 0.37, -0.01]], 0.013).tube(MAT.black, [0, 0.33, -0.015], [0, 0.45, 0], 0.019, 10)
-        .ball(clothOf(0x1a1b1d), [0.036, 0.05, 0.042], [0.004, 0.39, 0.004]).tube(sleeve, [0.02, 0.38, 0.05], [0.12, 0.3, 0.34], 0.036, 12, 0.05);
+      s.pipe(MAT.black, [[0, 0, 0], [0, 0.1, 0.01], [0, 0.22, -0.015], [0, 0.29, -0.01]], 0.013).tube(MAT.black, [0, 0.25, -0.015], [0, 0.37, 0], 0.019, 10)
+        .ball(clothOf(0x1a1b1d), [0.036, 0.05, 0.042], [0.004, 0.31, 0.004]).tube(sleeve, [0.012, 0.295, 0.045], [0.09, 0.08, 0.34], 0.034, 12, 0.05); // the arm rests on his leg, clear of the dials
     } else {
       this.stick.position.set(-0.25, 1.21, -1.0);
       s.tube(MAT.black, [0, 0, -0.1], [0, 0, 0.14], 0.013).box(MAT.black, [0.2, 0.026, 0.024], [0, 0, 0.14], undefined, 0.01);
@@ -159,7 +161,8 @@ function deskShape(heli: boolean): THREE.Group {
     .box(MAT.black, [SIZE.wide + 0.03, SIZE.high + 0.02, 0.09], [0, 0, -0.048], undefined, 0.018, 3)
     .box(MAT.black, [SIZE.wide + 0.05, 0.014, 0.1], [0, SIZE.high / 2 + 0.012, 0], [0.05, 0, 0], 0.006);
   for (let i = 0; i < 7; i++) s.box(MAT.frame, [0.011, 0.02, 0.018], [-0.14 + i * 0.046, -SIZE.high / 2 + 0.004, 0.006], [0.3, 0, 0], 0.003);
-  if (heli) s.box(MAT.black, [0.2, 0.3, 0.1], [0.12, -0.24, -0.07], [0.45, 0, 0], 0.02);
-  else s.box(MAT.black, [0.48, SIZE.high + 0.02, 0.09], [0.33, 0, -0.05], undefined, 0.018, 3).box(MAT.frame, [0.16, 0.05, 0.01], [0.33, 0.05, 0], undefined, 0.004).box(MAT.frame, [0.16, 0.05, 0.01], [0.33, -0.02, 0], undefined, 0.004);
+  if (heli) s.box(MAT.black, [0.2, 0.44, 0.1], [0.08, -0.35, -0.055], [0.36, 0, 0], 0.02);
+  // on to the right-hand door, and a lower edge that the yoke comes out of
+  else s.box(MAT.black, [1.06, 0.16, 0.08], [0.2, -0.2, -0.06], undefined, 0.018, 3).box(MAT.black, [0.6, SIZE.high + 0.02, 0.09], [0.44, 0, -0.05], undefined, 0.018, 3).box(MAT.frame, [0.16, 0.05, 0.01], [0.33, 0.05, 0], undefined, 0.004).box(MAT.frame, [0.16, 0.05, 0.01], [0.33, -0.02, 0], undefined, 0.004);
   return s.build('desk');
 }

@@ -144,6 +144,7 @@ ${M} .pm-keys kbd { margin-right: 10px; }
 #ui #start.loading .pm-back { backdrop-filter: none; background: repeating-linear-gradient(99deg, transparent 0 130px, rgba(255,255,255,.028) 130px 260px), linear-gradient(115deg, #141b26, ${INK} 65%); }
 #ui #start.loading :is(.pm-nav, .pm-page, .pm-keys) { visibility: hidden; }
 #ui #start h1 { font-size: 72px; margin-top: 86px; letter-spacing: -.02em; } /* eleven letters within the list's width */
+#ui #start .dedication { margin: 6px 0 0 50px; font-size: 21px; opacity: .9; }
 #ui #start .pm-nav { top: 226px; }
 #ui #start .pm-loading { position: fixed; left: 474px; right: 60px; bottom: 96px; }
 #ui #start .pm-percent { ${HEAVY} font-size: 60px; }

@@ -15,8 +15,9 @@ It turns open map data of a real town into a world you can drive, walk, fly and 
 | **Built with** | TypeScript, three.js, Rapier, Vite |
 | **Licence** | Code MIT, own content CC BY 4.0, map-derived data ODbL 1.0 ([details](#data-licences-credits)) |
 | **Status** | Playable. Developed on macOS; Linux and Windows are untested. The texts in the game are German. |
+| **Community** | [Discord](https://discord.gg/YuFnGA62p9), in German and English |
 
-**[Quick start](#quick-start) · [What you can do](#what-you-can-do) · [Build on it](#build-on-it) · [Contribute](#contribute) · [Licences](#data-licences-credits)**
+**[Quick start](#quick-start) · [What you can do](#what-you-can-do) · [Build on it](#build-on-it) · [Contribute](#contribute) · [Discord](https://discord.gg/YuFnGA62p9) · [Licences](#data-licences-credits)**
 
 ## What you can do
 
@@ -118,6 +119,8 @@ Baking world data also needs Python 3.12 through [uv](https://docs.astral.sh/uv/
 ## Contribute
 
 Work in progress is tracked in [GitHub issues](https://github.com/YoungFaithful/RheineWelt/issues), so that people and agents do not edit the same files. Claim an issue before you start: [CONTRIBUTING.md](CONTRIBUTING.md) says how.
+
+**Talk to us:** questions, ideas, pictures and first impressions are welcome on the [RheineWelt Discord server](https://discord.gg/YuFnGA62p9). German and English are both fine. What should last, a fault or a wish, becomes an issue.
 
 **With coding agents:** the repository carries its own instructions for them, [CLAUDE.md](CLAUDE.md), and step-by-step skills for common work in [.claude/skills/](.claude/skills/). If you run several at once, read [docs/working-with-agents.md](docs/working-with-agents.md).
 

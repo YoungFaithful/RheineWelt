@@ -122,6 +122,15 @@ describe('road network, small examples', () => {
     const main = n.segments.filter((q) => q.road.id === 'main').flatMap((q) => q.deck ?? []);
     expect(main.length).toBeGreaterThan(40);
     expect(main.every((y) => y === 0)).toBe(true);
+    // who drives there is on the road of his own storey
+    expect([n.roadAt(80, 0, 0)?.id, n.roadAt(60, 10, 0)?.id, n.roadAt(60, 10, 30)?.id, n.roadAt(20, 0, 30)]).toEqual(['main', 'street', 'street', null]);
+  });
+
+  it('knows on a bridge and below it which road one is on', () => {
+    const vertices = [[40, -5], [60, -5], [60, 5], [40, -5], [60, 5], [40, 5]].flatMap(([x, z]) => [x!, 8, z!]);
+    const n = new RoadNetwork([road('bridge', 'motorway', [40, 0, 60, 0], { bridge: true, maxspeed: 80 }), road('street', 'residential', [50, -60, 50, 60])]);
+    n.readStructures([{ vertices: new Float32Array(vertices), indices: Uint32Array.from({ length: 6 }, (_, i) => i) }], () => 0);
+    expect([n.roadAt(51, 8.2, 1)?.maxspeed, n.roadAt(51, 0.2, 1)?.id]).toEqual([80, 'street']);
   });
 });
 

@@ -37,6 +37,7 @@ export const CSS = `
 #remap .ask { font-size: 22px; margin: 20px 0; }
 
 #start { background: #1d2733; }
+#start .dedication { font-size: 20px; margin: 0 0 34px; opacity: .85; }
 #start .bar { height: 10px; border-radius: 5px; background: rgba(255,255,255,.15); overflow: hidden; }
 #start .bar div { height: 100%; width: 0; background: #ff7a1a; }
 #start .status { margin: 10px 0; }

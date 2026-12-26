@@ -12,6 +12,9 @@ import { createShell, tabbed, type Page, type Shell } from './menu-shell';
 import type { Prompts } from './prompts';
 import { soundCredits } from './sound-credits';
 
+// The line under the title on the start screen.
+const DEDICATION = 'Frohe Weihnachten!';
+
 export const KEYS: KeyRow[] = [
   ['W A S D', 'gehen / fahren'],
   ['Maus', 'umsehen (ins Bild klicken)'],
@@ -161,7 +164,7 @@ export function startScreen(hasSave: boolean, start: (fresh: boolean) => void, p
   const ask: Page = { el: h('div', { class: 'pm-text' }, h('p', {}, 'Dein Spielstand wird dabei überschrieben: Geld, Fahrzeuge, Bestwerte. Zurückholen geht nicht.'), h('div', { class: 'pm-choices' }, no, yes)) };
   const shell = createShell(
     'start',
-    [h('h1', {}, GAME_TITLE), loading, status],
+    [h('h1', {}, GAME_TITLE), h('p', { class: 'dedication' }, DEDICATION), loading, status],
     [
       ...(hasSave ? [{ id: 'continue', label: 'Weiterfahren', verb: 'losfahren', page: textPage('Dein Wagen steht noch da, wo du ihn gelassen hast.'), run: () => start(false) }] : []),
       hasSave

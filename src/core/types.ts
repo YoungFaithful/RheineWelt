@@ -575,6 +575,8 @@ export interface WorldApi extends RoadApi {
   roadLiftAt(x: number, z: number): number;
   /** Are the walls and floors of this square in the physics? Missing = the whole world is there at once. */
   isSolid?(x: number, z: number): boolean;
+  /** The road for cars whose carriageway one is on at this height, also on a bridge or in a tunnel; null beside the roads. */
+  roadAt(x: number, y: number, z: number): RoadLine | null;
   /** How well tyres hold at a point: 1 = dry asphalt, less on gravel and grass. */
   gripAt(x: number, z: number): number;
   /** Kerb lines and parking rows of all loaded tiles; empty in a world without real streets. */

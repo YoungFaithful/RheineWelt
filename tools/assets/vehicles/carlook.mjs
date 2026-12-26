@@ -205,18 +205,23 @@ if (what === 'drive') {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Profiler.enable');
     await cdp.send('Profiler.setSamplingInterval', { interval: 500 });
-    await go((wall) => { const g = window.__game; g.freeCamera(null); g.teleport(wall.x + 3, wall.z); g.player.swapCar('estate', wall); g.player.enterCar(g.player.cars()[0].id); g.player.setView('chase'); g.advance(0.5); }, wall);
+    await go((wall) => { const g = window.__game; g.freeCamera(null); g.teleport(wall.x + 3, wall.z); g.player.swapCar('estate', wall); }, wall);
+    // env EARLY=milliseconds: the first blow so soon after getting in (and half a second of driving)
+    const early = process.env.EARLY === undefined ? null : Number(process.env.EARLY);
+    if (early === null) await go(() => { const g = window.__game; g.player.enterCar(g.player.cars()[0].id); g.player.setView('chase'); g.advance(0.5); });
     await page.waitForTimeout(6000);
     for (let n = 1; n <= Number(process.env.BLOWS ?? 4); n++) {
-      await go((wall) => { const g = window.__game; g.holdTime(true); g.player.placeCar(wall.x, wall.z, wall.heading); g.advance(0.6); g.player.mendVehicle(null); g.advance(0.2); }, wall);
+      if (n > 1 || early === null) await go((wall) => { const g = window.__game; g.holdTime(true); g.player.placeCar(wall.x, wall.z, wall.heading); g.advance(0.6); g.player.mendVehicle(null); g.advance(0.2); }, wall);
       await page.waitForTimeout(3000);
       await cdp.send('Profiler.start');
-      const r = await go(async (kmh) => {
+      const r = await go(async ({ kmh, early }) => {
         const g = window.__game;
+        const got = performance.now();
+        if (early !== null) { g.player.enterCar(g.player.cars()[0].id); g.player.setView('chase'); }
         const h = g.player.getHeading();
         const mark = performance.now();
         (function __calibration() { while (performance.now() < mark + 40); })();
-        await new Promise((r) => setTimeout(r, 300));
+        await new Promise((r) => setTimeout(r, early ?? 300));
         g.perf.slowDraws.length = 0;
         window.__linked = [];
         const known = new Set(g.perf.programs());
@@ -239,8 +244,8 @@ if (what === 'drive') {
         });
         g.holdTime(true);
         const round = list.slice(Math.max(0, at - 2), at + 40);
-        return { mark, strength: g.crash().last?.strength, worst: Math.max(...round.map((x) => x.ms)), slow: round.map((x, i) => ({ i: i - 2, ...x })).filter((x) => x.ms > 24), programs: g.perf.programs().filter((k) => !known.has(k)).map((k) => k.slice(0, 40)), linked: window.__linked, slowDraws: g.perf.slowDraws.map((d) => `${d.ms} ms ${d.part} | ${d.object} | ${d.material}${d.shadow ? ' (shadow)' : ''}`) };
-      }, 60);
+        return { mark, after: Math.round((list[at]?.from ?? 0) - got), strength: g.crash().last?.strength, worst: Math.max(...round.map((x) => x.ms)), slow: round.map((x, i) => ({ i: i - 2, ...x })).filter((x) => x.ms > 24), programs: g.perf.programs().filter((k) => !known.has(k)).map((k) => k.slice(0, 40)), linked: window.__linked, slowDraws: g.perf.slowDraws.map((d) => `${d.ms} ms ${d.part} | ${d.object} | ${d.material}${d.shadow ? ' (shadow)' : ''}`) };
+      }, { kmh: 60, early: n === 1 ? early : null });
       const { profile } = await cdp.send('Profiler.stop');
       const nodes = new Map(profile.nodes.map((x) => [x.id, x]));
       const parent = new Map(profile.nodes.flatMap((x) => (x.children ?? []).map((c) => [c, x.id])));
@@ -249,7 +254,7 @@ if (what === 'drive') {
       for (const d of profile.timeDeltas) t.push((at += d));
       const mark = profile.samples.findIndex((id) => nodes.get(id).callFrame.functionName === '__calibration');
       const shift = t[mark] / 1000 - r.mark;
-      console.log(`BLOW ${name} ${n}: worst ${r.worst} ms, strength ${r.strength?.toFixed(1)}, new programs ${r.programs.length} ${JSON.stringify(r.programs)}, linked for ${JSON.stringify(r.linked)}\n   ${r.slowDraws.join('\n   ')}`);
+      console.log(`BLOW ${name} ${n}: worst ${r.worst} ms, ${r.after} ms after the start, strength ${r.strength?.toFixed(1)}, new programs ${r.programs.length} ${JSON.stringify(r.programs)}, linked for ${JSON.stringify(r.linked)}\n   ${r.slowDraws.join('\n   ')}`);
       for (const x of r.slow.sort((a, b) => b.ms - a.ms).slice(0, 4)) {
         const [own, under] = [{}, {}];
         for (let i = 1; i < t.length; i++) {

@@ -55,5 +55,6 @@ export function createHud(events: Events, prompts: Prompts): HTMLElement {
   events.on('arcade.gauge', ({ gauge }) => hud.classList.toggle('with-dial', gauge !== null));
   events.on('arcade.close', () => hud.classList.remove('arcade', 'in-world'));
   events.on('hud.quiet', ({ on }) => hud.classList.toggle('quiet', on));
+  events.on('vehicle.gauge', ({ gauge }) => hud.classList.toggle('from-seat', !!gauge?.dash)); // the dashboard in the picture has the middle
   return hud;
 }

@@ -26,6 +26,11 @@ police", and `chase()` returns false: say that it cannot start.
 
 Anything in the game can report a deed with the event `deed.done`.
 
+How fast is too fast (`limit()` in `session.ts`): in town 30 on residential, living and service roads and 50 on
+all others. On motorways, expressways (`trunk`) and their slip roads the mapped `maxspeed` of the stretch; without
+one 100 on an expressway and no limit on a motorway. There the fixed 97 km/h of the free-roam part, reported as
+`auffaellig`, does not count either.
+
 ## An arranged chase
 
 ```ts

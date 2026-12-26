@@ -53,6 +53,8 @@ export const HUD_CSS = `
 
 /* ---- near bottom centre: what a key does here; a talk */
 #hint { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); font-size: 22px; white-space: nowrap; }
+/* from the driver's seat the middle belongs to the instruments; the dial's corner is free */
+#hud.from-seat #hint { left: auto; right: 22px; transform: none; }
 #ui #hud #dialogue { position: absolute; left: 50%; bottom: 92px; transform: translateX(-50%); width: min(720px, 90%); box-sizing: border-box; padding: 16px 40px; background: ${SHADE}; clip-path: polygon(20px 0, 100% 0, calc(100% - 20px) 100%, 0 100%); }
 #dialogue .speaker { ${DISPLAY} font-size: 24px; color: #ffd08a; }
 #dialogue .text { font-size: 20px; margin: 6px 0 10px; min-height: 2.7em; }
