@@ -1,5 +1,6 @@
 // The signs' data: the picture with all faces (tools/signs/atlas.py), and what the open map knows
 // about signs, town borders, directions and stops (tools/signs/facts.py). Pure types and one loader.
+import { dataUrl } from '../../core/base';
 
 /** Width and height in metres, then the place in its picture (u0, v0, u1, v1). */
 export type SignCell = [w: number, h: number, u0: number, v0: number, u1: number, v1: number];
@@ -34,7 +35,7 @@ export interface SignBook {
 }
 
 const NO_FACTS: SignFacts = { picture: '', zone30: [], roundabout: [], bikeBothWays: [], overtaking: [], nodes: [], turns: [], halt: [], signed: {}, boards: [], stops: [], cells: {} };
-export const SIGNS = 'models/signs';
+export const SIGNS = dataUrl('/models/signs');
 
 /** A world may bring facts of its own in `signs/`; the ones shipped with the game cover the southern 48 tiles. */
 export async function loadSigns(base: string): Promise<SignBook> {

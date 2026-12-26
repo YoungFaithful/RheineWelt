@@ -1,0 +1,12 @@
+{
+  "id": "hochwasser",
+  "title": "Hochwasser am Rhein",
+  "text": "Über neun Meter am Pegel: Das untere Werft und die Urdenbacher Kämpe stehen unter Wasser, die Straßen am Fluss sind gesperrt.",
+  "note": "The flood itself is invented, its height and the closed roads follow real ones: docs/rhine-levels.md. The level is in content/water/levels.json.",
+  "days": ["01-15", "01-16", "01-17"],
+  "hours": [8, 18],
+  "place": [-6663, -8418],
+  "radius": 300,
+  "minutes": 12,
+  "part": "river"
+}

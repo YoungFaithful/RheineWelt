@@ -5,6 +5,7 @@
 //
 // Model rules: metres, y up, facing −z, origin at the feet
 // (people) or on the ground between the wheels (vehicles).
+import { dataUrl } from './base';
 import { sharePictures, withoutFile } from './gltf';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -129,7 +130,7 @@ export class Models {
   /** The people pack (switches `figures`, `walkers` and `cyclists`); empty while all are off. */
   readonly figures: FigureLibrary;
 
-  constructor(private base = '/models') {
+  constructor(private base = dataUrl('/models')) {
     this.figures = new FigureLibrary(`${base}/people`);
   }
 

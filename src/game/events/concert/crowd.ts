@@ -6,24 +6,28 @@
 // Which guests a mesh holds is set again only when the camera has moved.
 import * as THREE from 'three';
 import type { FigureLibrary } from '../../../people/library';
-import { bake } from './bake';
+import { bake, type Baked } from './bake';
 import { lightAt, type Rgb } from './light';
 import { reach, type Spot3 } from './limbs';
 import { FLARES, STAGE, asideOf, guests, hides, random, type Guest } from './plan';
 
 type P = [number, number, number];
+/** Left and right hand in the figure's frame (it faces −z). */
+export type Hands = [Spot3, Spot3];
 interface Pose {
-  /** Hands and elbows, figure's frame (faces −z). */
-  hands: [Spot3, Spot3];
+  hands: Hands;
   scarf?: boolean;
 }
-const UP: Pose = { hands: [[-0.36, 2.02, -0.16], [0.36, 2.04, -0.16]] };
-/** Always both arms: one straight arm with a flat hand would be read as a salute. */
-const UNEVEN: Pose = { hands: [[-0.42, 1.8, -0.16], [0.3, 2.08, -0.14]] };
-const CLAP: Pose = { hands: [[-0.06, 1.98, -0.24], [0.06, 1.98, -0.24]] };
+/** Always both arms and always bent: one straight arm would be read as a salute (limbs.ts, `stretched`). */
+const UP: Pose = { hands: [[-0.34, 1.82, -0.16], [0.34, 1.84, -0.16]] };
+const UNEVEN: Pose = { hands: [[-0.36, 1.7, -0.2], [0.3, 1.86, -0.16]] };
+const CLAP: Pose = { hands: [[-0.06, 1.9, -0.2], [0.06, 1.9, -0.2]] };
+/** Claps before the chest. */
+const CHEST: Pose = { hands: [[-0.04, 1.32, -0.32], [0.04, 1.32, -0.32]] };
 const DOWN: Pose = { hands: [[-0.27, 0.86, -0.1], [0.27, 0.86, -0.1]] };
-const SCARF: Pose = { hands: [[-0.52, 1.95, -0.1], [0.52, 1.95, -0.1]], scarf: true };
-const FRONT: Pose = { hands: [[-0.2, 1.2, -0.3], [0.2, 1.2, -0.3]] };
+const SCARF: Pose = { hands: [[-0.44, 1.92, -0.12], [0.44, 1.92, -0.12]], scarf: true };
+/** Both hands before the chest, one over the other: they hold the pole of a small flag, or a cup. */
+const FRONT: Pose = { hands: [[-0.05, 1.3, -0.3], [0.05, 1.14, -0.3]] };
 
 interface Kind {
   pose: Pose;
@@ -41,14 +45,14 @@ const KINDS: readonly Kind[] = [
   { pose: UNEVEN, shirt: RED!, hair: JET!, look: 'man_red', jump: 0.22 },
   { pose: CLAP, shirt: GREY!, hair: FAIR!, look: 'woman_sport', jump: 0.12 },
   { pose: DOWN, shirt: BLACK!, hair: BROWN!, look: 'man_jacket', jump: 0.05 },
-  { pose: UP, shirt: WHITE!, hair: BROWN!, look: 'teen_mo_summer', jump: 0.36 },
+  { pose: CHEST, shirt: WHITE!, hair: BROWN!, look: 'teen_mo_summer', jump: 0.36 },
   { pose: SCARF, shirt: BLACK!, hair: JET!, look: 'teen_schulle_summer', jump: 0.1 },
-  { pose: UNEVEN, shirt: NAVY!, hair: FAIR!, look: 'man_vest', jump: 0.26 },
+  { pose: DOWN, shirt: NAVY!, hair: FAIR!, look: 'man_vest', jump: 0.26 },
   { pose: FRONT, shirt: OLIVE!, hair: BROWN!, look: 'woman_leather', jump: 0.05 },
   { pose: UP, shirt: RED!, hair: FAIR!, look: 'teen_kira_summer', jump: 0.3 },
-  { pose: CLAP, shirt: BLACK!, hair: JET!, look: 'man_sweater', jump: 0.14 },
+  { pose: CHEST, shirt: BLACK!, hair: JET!, look: 'man_sweater', jump: 0.14 },
   { pose: DOWN, shirt: GREY!, hair: BROWN!, look: 'woman_cardigan', jump: 0.04 },
-  { pose: UP, shirt: BLACK!, hair: JET!, look: 'teen_fips_summer', jump: 0.38 },
+  { pose: FRONT, shirt: BLACK!, hair: JET!, look: 'teen_fips_summer', jump: 0.38 },
 ];
 const SKIN: Rgb = [0.42, 0.25, 0.17];
 const JEANS: Rgb = [0.05, 0.065, 0.1];
@@ -125,7 +129,28 @@ class Doll {
 /** Raised arms catch the lamps from the stage, also seen from behind. */
 const raised = (y: number): number => 1 + 1.3 * Math.min(1, Math.max(0, (y - 1.72) / 0.2));
 
-const elbow = (side: number, hand: Spot3): Spot3 => (hand[1] > 1.5 ? [side * 0.34, 1.66, -0.08] : [side * 0.33, 1.14, 0.06]);
+/** The clothes of a baked figure in the stage's light. */
+export function shaded(b: Baked): Float32Array {
+  const colour = b.colour.slice();
+  for (let i = 0; i < b.position.length / 3; i++) {
+    const light = faces([b.normal[i * 3]!, b.normal[i * 3 + 1]!, b.normal[i * 3 + 2]!]) * raised(b.position[i * 3 + 1]!);
+    for (let c = 0; c < 3; c++) colour[i * 3 + c]! *= light;
+  }
+  return colour;
+}
+
+/** Shoulder, elbow and hand of the drawn figures. */
+function arm(hand: Spot3, i: number): [Spot3, Spot3, Spot3] {
+  const side = i ? 1 : -1;
+  return [[side * 0.19, 1.4, 0], hand[1] > 1.5 ? [side * (Math.abs(hand[0]) < 0.2 ? 0.41 : 0.48), 1.55, -0.09] : [side * 0.33, 1.14, 0.06], hand];
+}
+/** Every pose with its arms, for the test that nobody stretches one out. */
+export const ARMS = KINDS.map((k) => ({ look: k.look, hands: k.pose.hands, arms: k.pose.hands.map(arm) }));
+
+/** Lays the pose over a figure of the people pack. */
+export function posed(root: THREE.Object3D, hands: Hands): void {
+  hands.forEach((hand, i) => reach(root, i ? 'R' : 'L', hand, hand[1] > 1.5 ? [i ? 1 : -1, -0.35, -0.1] : [i ? 0.7 : -0.7, -0.4, 0.8]));
+}
 
 function middling(k: Kind): THREE.BufferGeometry {
   const d = new Doll();
@@ -133,10 +158,9 @@ function middling(k: Kind): THREE.BufferGeometry {
   d.rings([{ m: [0, 0.88, 0], w: 0.17, d: 0.12, c: k.shirt }, { m: [0, 1.22, -0.01], w: 0.2, d: 0.13, c: k.shirt }, { m: [0, 1.42, 0], w: 0.21, d: 0.11, c: k.shirt }, { m: [0, 1.5, 0], w: 0.06, d: 0.06, c: k.shirt }], 6);
   d.rings([{ m: [0, 1.48, -0.01], w: 0.05, d: 0.06, c: SKIN }, { m: [0, 1.58, -0.02], w: 0.08, d: 0.1, c: SKIN }, { m: [0, 1.68, -0.01], w: 0.085, d: 0.105, c: k.hair }, { m: [0, 1.77, 0], w: 0.05, d: 0.06, c: k.hair }, { m: [0, 1.79, 0], w: 0, d: 0, c: k.hair }], 6);
   k.pose.hands.forEach((hand, i) => {
-    const side = i ? 1 : -1;
-    const e = elbow(side, hand);
-    d.limb([side * 0.19, 1.4, 0], e, 0.055, 0.042, k.shirt, 4);
-    d.limb(e, hand, 0.04, 0.045, SKIN, 4);
+    const [shoulder, elbow] = arm(hand, i);
+    d.limb(shoulder, elbow, 0.055, 0.042, k.shirt, 4);
+    d.limb(elbow, hand, 0.04, 0.045, SKIN, 4);
   });
   if (k.pose.scarf) d.scarf(k.pose.hands);
   return d.geometry();
@@ -146,7 +170,12 @@ function simple(k: Kind): THREE.BufferGeometry {
   const d = new Doll();
   d.rings([{ m: [0, 0.3, 0], w: 0.17, d: 0.11, c: JEANS }, { m: [0, 0.9, 0], w: 0.21, d: 0.14, c: JEANS }, { m: [0, 1.42, 0], w: 0.25, d: 0.14, c: k.shirt }, { m: [0, 1.52, 0], w: 0, d: 0, c: k.shirt }], 4);
   d.rings([{ m: [0, 1.48, -0.01], w: 0.09, d: 0.1, c: SKIN }, { m: [0, 1.66, -0.01], w: 0.11, d: 0.12, c: k.hair }, { m: [0, 1.79, 0], w: 0, d: 0, c: k.hair }], 4);
-  k.pose.hands.forEach((hand, i) => hand[1] > 1.5 && d.limb([i ? 0.2 : -0.2, 1.4, 0], hand, 0.05, 0.05, SKIN, 3));
+  k.pose.hands.forEach((hand, i) => {
+    if (hand[1] < 1.5) return;
+    const [shoulder, elbow] = arm(hand, i);
+    d.limb(shoulder, elbow, 0.055, 0.05, k.shirt, 3);
+    d.limb(elbow, hand, 0.05, 0.05, SKIN, 3);
+  });
   if (k.pose.scarf) d.scarf(k.pose.hands, 4);
   return d.geometry();
 }
@@ -166,10 +195,15 @@ interface Square {
 export class Crowd {
   readonly group = new THREE.Group();
   readonly guests: Guest[];
+  /** Those with both hands before the chest: they can hold a flag. */
+  readonly bearers: Guest[];
   readonly stats = { guests: 0, shown: 0, triangles: 0 };
+  /** Off = those on the floor are drawn by somebody else (photo.ts). */
+  floor = true;
   private squares: Square[] = [];
-  private matrices: Float32Array;
-  private colours: Float32Array;
+  /** Place and light of every guest, in the order of `guests`. */
+  readonly matrices: Float32Array;
+  readonly colours: Float32Array;
   /** By group: fine, middling, simple. */
   private meshes: THREE.InstancedMesh[][] = [];
   private seen = { at: new THREE.Vector3(NaN), to: new THREE.Vector3(), fov: 0 };
@@ -190,6 +224,7 @@ export class Crowd {
     });
     all.sort((a, b) => (a.square < b.square ? -1 : a.square > b.square ? 1 : a.kind - b.kind));
     this.guests = all;
+    this.bearers = all.filter((g) => KINDS[g.kind]!.pose === FRONT);
     this.stats.guests = all.length;
     this.matrices = new Float32Array(all.length * 16);
     this.colours = new Float32Array(all.length * 3);
@@ -237,19 +272,19 @@ export class Crowd {
   readonly ready: Promise<void>;
 
   private async fine(kind: Kind, k: number): Promise<void> {
+    let { hands } = kind.pose;
     const b = await bake(this.library, kind.look, 'far', 'idle', 1 + k, (root) => {
-      kind.pose.hands.forEach((hand, i) => reach(root, i ? 'R' : 'L', hand, hand[1] > 1.5 ? [i ? 1 : -1, 0.1, -0.25] : [i ? 0.7 : -0.7, -0.4, 0.8]));
+      posed(root, kind.pose.hands);
+      // the scarf goes where the hands got to
+      root.updateMatrixWorld(true);
+      hands = ['L', 'R'].map((s) => new THREE.Vector3().setFromMatrixPosition(root.getObjectByName(`${s}_Hand`)!.matrixWorld).toArray()) as unknown as Hands;
     });
     if (!b) return;
     const d = new Doll();
-    if (kind.pose.scarf) d.scarf(kind.pose.hands);
+    if (kind.pose.scarf) d.scarf(hands);
     const n = b.position.length / 3;
     const g = new THREE.BufferGeometry();
-    const colour = b.colour.slice();
-    for (let i = 0; i < n; i++) {
-      const light = faces([b.normal[i * 3]!, b.normal[i * 3 + 1]!, b.normal[i * 3 + 2]!]) * raised(b.position[i * 3 + 1]!);
-      for (let c = 0; c < 3; c++) colour[i * 3 + c]! *= light;
-    }
+    const colour = shaded(b);
     g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from([...b.position, ...d.at]), 3));
     g.setAttribute('color', new THREE.BufferAttribute(Float32Array.from([...colour, ...d.colour]), 3));
     g.setIndex([...b.index, ...Array.from({ length: d.at.length / 3 }, (_, i) => n + i)]);
@@ -288,7 +323,7 @@ export class Crowd {
       mesh.count += n;
     };
     for (const q of this.squares) {
-      if (!this.frustum.intersectsSphere(q.sphere)) continue;
+      if ((!this.floor && !q.sphere.center.y) || !this.frustum.intersectsSphere(q.sphere)) continue;
       const away = q.sphere.center.distanceTo(eye) * zoom;
       q.groups.forEach(([from, to], k) => {
         if (from === to) return;

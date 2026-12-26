@@ -1,0 +1,22 @@
+{
+  "id": "weisse-frau",
+  "title": "Die weiße Frau im Schlossturm",
+  "text": "Jakobe von Baden, Herzogin von Jülich-Kleve-Berg, lag am 3. September 1597 tot in ihrem Zimmer im Schloss. Seitdem geht sie nachts als weiße Frau im Turm um, erzählt man.",
+  "note": "The legend is real: Jakobe of Baden was found dead in the castle on 3 September 1597 and is said to walk in the tower. That she shows herself on the anniversary, and on the last night of October, is the game's.",
+  "days": [
+    "09-03",
+    "10-31"
+  ],
+  "hours": [
+    21,
+    27
+  ],
+  "ahead": 1,
+  "after": 1,
+  "place": [
+    -6646.6, -8468
+  ],
+  "radius": 90,
+  "minutes": 5,
+  "part": "ghost"
+}

@@ -45,6 +45,8 @@ export interface GameContext {
 }
 
 export interface Game extends Updatable {
+  /** The card of a running race or job is open: nobody can steer meanwhile, so main.ts lets everything stand, clock and rivals too. */
+  readonly still: boolean;
   /** Where the named people stand, for others who walk round them. */
   standing(): readonly { x: number; z: number }[];
   /** Plain data for the debug hook and the automatic play-through. */
@@ -57,9 +59,13 @@ export interface Game extends Updatable {
   readonly calendar: CalendarControl | null;
   /** More marks for the maps; `tellMarks` after one has changed. */
   readonly moreMarks: (() => GameEvents['map.marks']['marks'])[];
+  /** While one of these says yes, no arrows of the way-finder lie on the ground (a ride on a course of its own). */
+  readonly hideWay: (() => boolean)[];
   tellMarks(): void;
   /** More that E can do, asked before the game's own (the events of the town). */
   readonly moreActions: ((key: string) => Action | null)[];
+  /** Gives money and saves. */
+  earn(cents: number, label: string): void;
   /** Takes money and saves; false = not enough, nothing taken. */
   pay(cents: number, label: string): boolean;
   /** Shows a list in the style of the bag, instead of one that is open. False while something else has the player. */
@@ -99,6 +105,7 @@ export function createGame(ctx: GameContext): Game {
   let toldStreet = -1;
   /** Marks of parts that are made after the game (the jump places). */
   const moreMarks: (() => GameEvents['map.marks']['marks'])[] = [];
+  const hideWay: (() => boolean)[] = [];
 
   /** For the maps: the shops and the places of the free-roam game. */
   function tellMarks(): void {
@@ -109,6 +116,8 @@ export function createGame(ctx: GameContext): Game {
     }
     if (street) marks.push(...street.marks());
     if (isOn('fliegen')) marks.push(...standMarks());
+    const pound = blaulicht?.pound();
+    if (pound) marks.push({ id: 'abschlepphof', kind: 'garage', ...pound });
     for (const more of moreMarks) marks.push(...more());
     events.emit('map.marks', { marks });
   }
@@ -162,13 +171,13 @@ export function createGame(ctx: GameContext): Game {
 
   // the police and the paint shop: null behind their switch
   const blaulicht = createBlaulicht({
-    ...ctx, wallet, dialogue, menu, money, commit, claims,
+    ...ctx, wallet, dialogue, menu, money, commit, claims, street: () => street, tellMarks: () => tellMarks(),
     ...(isOn('stuntJumps') && { openGround: (x: number, z: number) => onOwnGround(x, z, PLACES) }),
     people: () => (people?.list ?? []).map((p) => ({ id: p.def.id, x: p.pos.x, z: p.pos.z, shop: [...content.shops.values()].some((s) => s.keeper === p.def.id) })),
   });
 
   // garage, dealers and races: null behind its switch
-  const street = createStreet({ ...ctx, wallet, menu, money, commit, police: (job) => blaulicht?.api.setJob(job), pursuit: () => blaulicht?.api ?? NO_POLICE });
+  const street = createStreet({ ...ctx, wallet, menu, money, commit, police: (job) => blaulicht?.api.setJob(job), pursuit: () => blaulicht?.api ?? NO_POLICE, impounded: () => blaulicht?.session.impound?.id ?? null });
 
   // ---------------------------------------------------------------- talking
   const nextLine = (key: string, lines: string[]): string => {
@@ -404,6 +413,9 @@ export function createGame(ctx: GameContext): Game {
   }
 
   return {
+    get still() {
+      return menu.id === 'race-menu';
+    },
     calendar,
     // asked for later: the police are made when the world is there
     get police() {
@@ -435,14 +447,20 @@ export function createGame(ctx: GameContext): Game {
       navigation.setGoal(street?.goal() ?? null);
       // the arrows lead to the way-point of the map while the free-roam game has no goal
       const goal = navigation.get('goal');
-      guide.update(pos, player.mode, goal ?? navigation.get('way'), goal ? 'goal' : 'way');
+      guide.update(pos, player.mode, hideWay.some((f) => f()) ? null : goal ?? navigation.get('way'), goal ? 'goal' : 'way', street?.course() ?? null);
       updateHint();
       sinceSave += dt;
       if (sinceSave > SAVE_EVERY) commit();
     },
     bagRows,
     moreMarks,
+    hideWay,
     moreActions,
+    earn(cents, label) {
+      wallet.add('money', cents);
+      money(cents, label);
+      commit();
+    },
     pay(cents, label) {
       if (!wallet.pay(cents)) return false;
       money(-cents, label);

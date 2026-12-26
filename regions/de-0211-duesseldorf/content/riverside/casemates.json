@@ -1,0 +1,66 @@
+{
+ "id": "casemates",
+ "tile": "-14_-17",
+ "about": "The river wall below the promenade: points from north to south as [x, z, height of the promenade, metres to the quay's edge].",
+ "line": [
+  [-6662.61, -8396, 35.81, 19.33],
+  [-6665.66, -8382, 35.83, 19.46],
+  [-6667.89, -8372, 35.85, 19.5],
+  [-6670.18, -8362, 35.86, 19.48],
+  [-6672.54, -8352, 35.87, 19.4],
+  [-6674.99, -8342, 35.88, 19.31],
+  [-6677.54, -8332, 35.85, 19.54],
+  [-6680.19, -8322, 35.82, 19.67],
+  [-6682.96, -8312, 35.82, 19.69],
+  [-6685.86, -8302, 35.83, 19.59],
+  [-6688.9, -8292, 35.86, 19.35],
+  [-6692.09, -8282, 35.9, 19.56],
+  [-6695.45, -8272, 35.9, 19.67],
+  [-6698.99, -8262, 35.89, 19.57],
+  [-6702.71, -8252, 35.92, 19.3],
+  [-6706.64, -8242, 35.96, 18.8],
+  [-6710.77, -8232, 36.03, 18.11],
+  [-6715.13, -8222, 36.15, 17.33]
+ ],
+ "foot": 33.0,
+ "edge": 32.63,
+ "water": 28.5,
+ "clock": {
+  "at": 139,
+  "out": 2.6,
+  "cut": [
+   [-6707.5, -8258.5],
+   [-6702, -8256.5],
+   [-6698.2, -8266],
+   [-6703.5, -8268.2]
+  ]
+ },
+ "flights": [
+  { "top": 2.6, "to": 1  },
+  { "top": 134.4, "to": -1  },
+  { "top": 143.6, "to": 1  }
+ ],
+ "bars": [
+  { "id": "laternchen", "map": "n4497525390", "real": "Cocktailbar 112", "name": "Laternchen-Bar", "from": 13, "to": 31, "cloth": ["#7a1f3f", "#e98a2f"], "sign": ["#2a1626", "#ffb46a"]  },
+  { "id": "jan-und-jupp", "map": "n1577269366", "real": "Frankenheim In Den Kasematten", "name": "Bei Jan & Jupp", "from": 33, "to": 55, "cloth": ["#efe9da", "#b5191d"], "sign": ["#6a3a1c", "#ffe9bd"]  },
+  { "id": "pegel-null", "name": "Pegel Null", "from": 57, "to": 79, "cloth": ["#1d3f86", "#e9c21f"], "sign": ["#17305f", "#f4f0e4"]  },
+  { "id": "schiffsglocke", "map": "n1577271768", "real": "Schlüssel In Den Kasematten", "name": "Zur Schiffsglocke", "from": 81, "to": 103, "cloth": ["#a3201c", "#a3201c"], "sign": ["#8c1a18", "#f6ecd6"]  },
+  { "id": "treidelpfad", "name": "Zum Treidelpfad", "from": 105, "to": 125, "cloth": ["#f1ede2", "#1f5a34"], "sign": ["#1f4a2c", "#f3e7c4"]  }
+ ],
+ "lanes": { "from": 155, "to": 175, "near": 5.2, "wide": 1.35, "count": 6  },
+ "ships": [
+  { "name": "Rheinschnake", "at": 108, "off": 25.4, "length": 46, "wide": 8.4, "gangway": 125  }
+ ],
+ "gates": [[37.4, 40.4]],
+ "bollards": [8, 24, 44, 56, 72, 88, 104, 120, 150, 166],
+ "reach": 15.5,
+ "deck": 6.4,
+ "fall": 0.1,
+ "quayWall": true,
+ "wing": 9,
+ "trees": [-4.3],
+ "seams": [false, true],
+ "wings": [false, true],
+ "rail": false,
+ "rocks": 0
+}

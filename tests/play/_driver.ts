@@ -159,7 +159,7 @@ export async function open(page: Page, off = 'clock', on = ''): Promise<string[]
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(String(e)));
   page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
-  await page.goto(`/?as=player&off=${off}${on && `&on=${on}`}`);
+  await page.goto(`/?start=schloss&as=player&off=${off}${on && `&on=${on}`}`);
   await page.waitForFunction(() => (window as any).__game?.isReady(), null, { timeout: 240_000 });
   await page.evaluate(() => {
     const g = (window as any).__game;

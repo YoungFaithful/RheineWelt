@@ -3,12 +3,13 @@
 // gutters, balconies ...). Copied from tools/assets/buildings-viewer/src/buildings.ts.
 // Formats: docs/contracts/world.md.
 // Light and shadows come from look.ts by themselves; `userData.shadow` says who casts.
-import { LAMP_NOW } from './night/dark';
+import { LAMP_NOW, dark } from './night/dark';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { LAYER_DETAIL } from './look';
 import { farCaster, meshesOf, wallMaterial, type WallLook } from './meshes';
 import type { Passages } from './passages';
+import { surfaceClock } from './surfaces';
 import { breathe } from './tiles/pace';
 
 type ChunkInfo = { box: [number[], number[]] | null; nearTris: number; instTris: number; farTris: number; parts: [string, number, number][] };
@@ -62,16 +63,36 @@ function weather(mat: THREE.MeshStandardMaterial, roof: boolean): void {
   mat.customProgramCacheKey = () => `weather${roof}${!!mat.map}`;
 }
 
-/** Far level: a window grid computed from uv, so it needs no texture and does not shimmer. */
+/** Lamps behind the windows of the far level, as in the far view (overview/materials.ts): a third is lit, most of them warm, a few change in the course of minutes. */
+const FAR_LIT = /* glsl */ `
+if ( vWin.x > 0. && vWin.w <= .25 && uDark > 0. ) {
+  vec2 cell = floor(vCell);
+  float own = farDice(cell + vWall), other = farDice(cell * 1.7 + vWall + 5.3);
+  float home = farDice(vec2(floor(cell.x / 3.), cell.y) + vWall * 2.3); // rooms of one flat go together
+  float lit = step(mix(own, home, .55), .4);
+  if (other > .93) lit = step(.5, fract(uClock / 240. + own * 7.));
+  float shine = mix(lit * (.45 + .9 * other), .33, farTiny) * lampNow(uDark, mix(own, .4, farTiny));
+  vec3 tint = other < .12 ? vec3(.62, .8, 1.) : mix(vec3(1., .5, .17), vec3(1., .76, .45), own);
+  totalEmissiveRadiance += mix(tint, vec3(1., .66, .34), farTiny) * shine * farGlass * .85;
+}`;
+const farDark = { get value() { return dark.value; } };
+
+/** Far level: a window grid computed from uv, so it needs no texture and does not shimmer; at night some windows are lit. */
 function farMaterial(): THREE.Material {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.9, vertexColors: true });
   mat.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 uv0; attribute vec4 _win; varying vec2 vCell; varying vec4 vWin;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvCell = uv0 / ${UV}.0; vWin = _win;`);
+    s.uniforms.uDark = farDark;
+    s.uniforms.uClock = surfaceClock;
+    // vWall: a number of its own for every wall
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 uv0; attribute vec4 _win; varying vec2 vCell; varying vec4 vWin; flat varying float vWall;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvCell = uv0 / ${UV}.0; vWin = _win; vWall = floor(dot(position.xz, normal.xz)) * .37 + floor(dot(_win.xyz, vec3(61., 37., 19.))) * .73;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec2 vCell; varying vec4 vWin;
+      varying vec2 vCell; varying vec4 vWin; flat varying float vWall; uniform float uDark; uniform float uClock;
+      ${LAMP_NOW}
+      float farDice(vec2 p) { vec3 q = fract(p.xyx * vec3(.1031, .103, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float bandAA(float c, float centre, float hw, float w){ float d = abs(fract(c - centre + .5) - .5); return clamp((hw - d) / max(w, 1e-4) + .5, 0., 1.); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+        float farGlass = 0., farTiny = 0.;
         if (vWin.x > 0.) {
           vec2 w = fwidth(vCell);
           float glass = bandAA(vCell.x, .5, vWin.x * .42, w.x) * bandAA(vCell.y, vWin.z, vWin.y * .43, w.y);
@@ -81,7 +102,9 @@ function farMaterial(): THREE.Material {
           glass = mix(glass, vWin.x * vWin.y * .72, tiny); whole = mix(whole, vWin.x * vWin.y, tiny);
           vec3 pane = vWin.w > .25 ? vec3(.50) : vec3(.14, .16, .19);
           diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(.55), whole), pane, glass);
-        }`);
+          farGlass = glass; farTiny = tiny;
+        }`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FAR_LIT}`);
   };
   return mat;
 }

@@ -68,12 +68,12 @@ export class Flags {
     const swing = (pace: number, f: { swing: number }): { pace: number; by: number } => ({ pace, by: (f.swing - 2 * Math.PI * pace * hall.moment) / 20 });
     for (const f of hall.flags) add({ x: f.x, y: 1.05, z: f.z, long: f.long, high: f.high, pole: f.pole, ...swing(0.66 - 0.07 * f.long, f), held: false, nx: 16, ny: 9 }, f.motif);
     for (const f of hall.banners) add({ x: f.x, y: 1.1, z: f.z, long: f.long, high: f.high, pole: 2.7, pace: 0.2, by: next(), held: true, nx: 14, ny: 4 }, f.motif);
-    // small ones in one hand, all over the hall
+    // small ones, held with both hands before the chest, all over the hall
     const small = ['halves', 'stripes', 'band-2', 'band-1', 'halves', 'club'];
     for (let i = 0; i < 46 && people.length; i++) {
       const g = people[Math.floor(next() * people.length)]!;
       const long = 0.75 + next() * 0.5;
-      add({ x: g.x + 0.3, y: g.y + 1.9, z: g.z, long, high: long * 0.66, pole: long * 1.5, pace: 0.7 + next() * 0.4, by: next(), held: false, nx: 6, ny: 3 }, small[i % small.length]!);
+      add({ x: g.x, y: g.y + 1.22, z: g.z - 0.32, long, high: long * 0.66, pole: long * 1.5 + 0.6, pace: 0.7 + next() * 0.4, by: next(), held: false, nx: 6, ny: 3 }, small[i % small.length]!);
     }
     this.at = new Float32Array(n * 3);
     this.colour = new Float32Array(n * 3);

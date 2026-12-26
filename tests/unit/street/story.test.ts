@@ -17,8 +17,10 @@ const UNKNOWN = ' (da warst du noch nie)';
 
 describe('the texts', () => {
   it('are 25 to 52, each with a sender, an own id and at most 160 signs when filled; Stevie\'s first is a double one', () => {
-    expect(MESSAGES.length).toBeGreaterThanOrEqual(25);
-    expect(MESSAGES.length).toBeLessThanOrEqual(52);
+    // those of the calendar's events come on their day, beside the story
+    const story = MESSAGES.filter((m) => !m.event);
+    expect(story.length).toBeGreaterThanOrEqual(25);
+    expect(story.length).toBeLessThanOrEqual(52);
     expect(new Set(MESSAGES.map((m) => m.id)).size).toBe(MESSAGES.length);
     for (const m of MESSAGES) {
       expect(CONTACTS[m.from], m.id).toBeTruthy();
@@ -120,7 +122,8 @@ describe('a whole career', () => {
     drive(10);
     expect(came.slice(-2)).toEqual(['gekauft', 'mama-auto']);
     for (const m of career.phone.all()) expect(m.text.length, m.text).toBeLessThanOrEqual(m.id === 'stevie' ? 306 : 160);
-    expect(MESSAGES.map((m) => m.id).filter((id) => !came.includes(id))).toEqual(['stevie-drin', 'stevie-sachte', 'stevie-sanft', 'stevie-feierabend', 'stevie-wieder', 'klingel-wette', 'klingel-gewonnen', 'flucht', 'camp-zelt', 'camp-mama', 'konzert']);
+    expect(MESSAGES.filter((m) => m.event && came.includes(m.id))).toEqual([]); // no event has begun
+    expect(MESSAGES.filter((m) => !m.event).map((m) => m.id).filter((id) => !came.includes(id))).toEqual(['stevie-drin', 'stevie-sachte', 'stevie-sanft', 'stevie-feierabend', 'stevie-wieder', 'klingel-wette', 'klingel-gewonnen', 'flucht', 'camp-zelt', 'camp-mama']);
   });
   it('bets on the doorbells only where there are some, and pays respect once the bet is won', () => {
     const list = MESSAGES.filter((m) => m.id.startsWith('klingel'));

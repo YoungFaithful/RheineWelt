@@ -875,12 +875,15 @@ export class RoadNetwork implements RoadApi {
     for (const reach of START_REACH) {
       const perRoad = new Map<RoadLine, { seg: Segment; t: number; d: number }>();
       const raised: { seg: Segment; t: number; d: number }[] = [];
+      let tube = false;
       this.around(x, z, () => Math.min(reach, this.extent(x, z)), (seg) => {
         if (tooTight(seg, m)) return;
         const t = this.inside(seg, along(seg, x, z));
         const q = pointOn(seg, t, 0);
         const d = Math.hypot(q.x - x, q.z - z);
         if (d > reach) return;
+        // in a tunnel: on its carriageway and at its height
+        if (y !== undefined && seg.road.tunnel && seg.deck && seg.cost[m]![0] < Infinity && d < seg.road.width / 2 + 2 && Math.abs((deckAt(seg, t) ?? Infinity) - y) < LEVEL) tube = true;
         if (y !== undefined && seg.deck && seg.cost[m]![0] < Infinity && d < 12 && Math.abs((deckAt(seg, t) ?? Infinity) - y) < LEVEL) raised.push({ seg, t, d });
         if (!standable(seg, m)) return;
         if (y !== undefined && d < 30) {
@@ -890,8 +893,8 @@ export class RoadNetwork implements RoadApi {
         const old = perRoad.get(seg.road);
         if (!old || d < old.d) perRoad.set(seg.road, { seg, t, d });
       });
-      // on a bridge: only along it
-      const all = (raised.length && y! - (this.groundAt(x, z) ?? y!) > LEVEL ? raised : [...perRoad.values()]).sort((a, b) => a.d - b.d);
+      // on a bridge or in a tunnel: only along it
+      const all = (raised.length && (tube || y! - (this.groundAt(x, z) ?? y!) > LEVEL) ? raised : [...perRoad.values()]).sort((a, b) => a.d - b.d);
       if (!all.length || (reach < 1600 && !raised.length && !all.some((c) => piece[c.seg.a] === this.mainPiece.get(m)))) continue;
       // those about as near as the nearest, and the nearest of every separate piece of the network
       const seen = new Set<number>();

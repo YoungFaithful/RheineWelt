@@ -13,6 +13,8 @@ export interface ClosedStreets {
   trams?: boolean;
   /** Parked cars may stay. Without it they are away for as long as it lasts. */
   parked?: boolean;
+  /** Only from code: every road at a place for which this is true (what the river covers). */
+  where?: (x: number, z: number) => boolean;
 }
 
 interface Strip {
@@ -42,12 +44,15 @@ export class Closure {
   readonly parked: boolean;
   private strips: Strip[] = [];
   private areas: number[][];
+  private where: ((x: number, z: number) => boolean) | null;
   private box = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
 
   constructor(readonly id: string, spec: ClosedStreets, roads: Iterable<RoadLine> = []) {
     this.trams = spec.trams === true;
     this.parked = spec.parked === true;
     this.areas = spec.areas ?? [];
+    this.where = spec.where ?? null;
+    if (this.where) this.box = { x0: -Infinity, x1: Infinity, z0: -Infinity, z1: Infinity };
     const streets = spec.streets ?? [];
     if (streets.length) for (const r of roads) for (const s of streets) if (r.name === s.name && !under(r)) this.take(r, s);
     const grow = (x: number, z: number, by: number): void => {
@@ -60,7 +65,7 @@ export class Closure {
 
   /** Nothing of it was found on the map. */
   get empty(): boolean {
-    return !this.strips.length && !this.areas.length;
+    return !this.strips.length && !this.areas.length && !this.where;
   }
 
   private take(r: RoadLine, s: NonNullable<ClosedStreets['streets']>[number]): void {
@@ -84,7 +89,7 @@ export class Closure {
   inside(x: number, z: number): boolean {
     const b = this.box;
     if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) return false;
-    return this.areas.some((a) => within(a, x, z)) || this.strips.some((s) => {
+    return !!this.where?.(x, z) || this.areas.some((a) => within(a, x, z)) || this.strips.some((s) => {
       const [dx, dz] = [s.bx - s.ax, s.bz - s.az];
       const t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / (dx * dx + dz * dz || 1)));
       return Math.hypot(s.ax + dx * t - x, s.az + dz * t - z) < s.half;

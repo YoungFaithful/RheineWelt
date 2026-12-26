@@ -126,6 +126,15 @@ describe('road network, small examples', () => {
     expect([n.roadAt(80, 0, 0)?.id, n.roadAt(60, 10, 0)?.id, n.roadAt(60, 10, 30)?.id, n.roadAt(20, 0, 30)]).toEqual(['main', 'street', 'street', null]);
   });
 
+  it('lays the way of somebody in a tunnel along the tunnel, and that of somebody above it along the street', () => {
+    const vertices = [[20, -5], [180, -5], [180, 5], [20, -5], [180, 5], [20, 5]].flatMap(([x, z]) => [x!, 10, z!]);
+    const n = new RoadNetwork([road('tunnel', 'trunk', [0, 0, 100, 0, 200, 0], { tunnel: true }), road('after', 'trunk', [200, 0, 300, 0]), road('street', 'primary', [100, -60, 100, 0.5, 100, 60]), road('beside', 'primary', [100, 60, 300, 60, 300, 0])]);
+    n.readStructures([{ vertices: new Float32Array(vertices), indices: Uint32Array.from({ length: 6 }, (_, i) => i) }], (_x, z) => (Math.abs(z) <= 5 ? 0 : 10));
+    const way = (y: number): number => n.route({ x: 98, y, z: 0 }, { x: 290, z: 0 }, { for: 'car' }).length;
+    expect(way(0)).toBeLessThan(200);
+    expect(way(10)).toBeGreaterThan(280);
+  });
+
   it('knows on a bridge and below it which road one is on', () => {
     const vertices = [[40, -5], [60, -5], [60, 5], [40, -5], [60, 5], [40, 5]].flatMap(([x, z]) => [x!, 8, z!]);
     const n = new RoadNetwork([road('bridge', 'motorway', [40, 0, 60, 0], { bridge: true, maxspeed: 80 }), road('street', 'residential', [50, -60, 50, 60])]);

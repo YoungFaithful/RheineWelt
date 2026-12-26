@@ -37,7 +37,8 @@ The ticket (38 euros) is an estimate, not a price that was found.
   everything works without it.
 - No flag has black, white and red as three bands, and no rays in red and white: both would be read as old war flags.
 - Fan clubs and banners carry names of districts or invented names; the football club goes through `src/core/names.ts`.
-- Nobody raises one straight arm with a flat hand: it would be read as a salute. Fists over bent elbows, or both arms.
+- Nobody in the crowd, nor the band, raises a straight arm: it would be read as a salute. Both arms or none, always bent; `tests/unit/concert-arms.test.ts` walks every pose, near and far.
+- Photographs for the website call `dress()` of the hall (`src/game/events/concert/photo.ts`): real figures all over the floor, staff, cases, cables, confetti. That is some 32 million triangles and never part of the game.
 - Way in: at a gate one buys the ticket (once for the evening) and stands on the floor of the hall. Every door inside leads out or to
   another level. One walks about freely; the edges of the stands and the barriers cannot be jumped over. At the end one is put out.
 - While the player is inside, the town is not drawn, and a save made there puts him at the gate.

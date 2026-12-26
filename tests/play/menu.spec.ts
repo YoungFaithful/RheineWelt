@@ -32,7 +32,7 @@ test('menus: start screen, every entry of the pause menu by keyboard, way-point,
   page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && problems.push(`console error: ${m.text()}`));
   await page.routeWebSocket(/.*/, () => {});
-  await page.goto('/?on=street&off=traffic');
+  await page.goto('/?start=schloss&on=street&off=traffic');
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.waitForFunction(() => document.querySelector('#start .pm-percent b')?.textContent !== '0', null, { timeout: 60_000 }).catch(() => {});

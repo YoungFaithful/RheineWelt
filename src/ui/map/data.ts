@@ -44,12 +44,16 @@ export interface MapMark {
   x: number;
   z: number;
   label: string;
+  /** A small star on it: a race on one of the region's featured streets, or a showpiece. */
+  star?: boolean;
 }
 
 export interface MapData {
   bounds: Bounds;
   explored: Bounds[];
   streets: MapStreet[];
+  /** Tunnels for cars: drawn dashed, and in full on the small map of somebody who is in one. */
+  tunnels: MapStreet[];
   rails: (readonly number[])[];
   /** A surface has `rings` (outline, then holes), a stream has `line`. */
   water: { rings?: readonly (readonly number[])[]; line?: readonly number[]; width?: number }[];
@@ -105,17 +109,18 @@ interface Poi {
 }
 
 export function fromTiles(tiles: readonly TileData[], bounds: Bounds): MapData {
-  const d: MapData = { bounds, explored: [bounds], streets: [], rails: [], water: [], areas: [], blocks: [], later: [], places: [], marks: [] };
+  const d: MapData = { bounds, explored: [bounds], streets: [], tunnels: [], rails: [], water: [], areas: [], blocks: [], later: [], places: [], marks: [] };
   const named = new Set<string>();
   const stops = new Map<string, { x: number; z: number }[]>();
   for (const t of tiles) {
     for (const r of t.roads) {
-      if (r.tunnel || r.footway === 'sidewalk') continue;
+      if (r.footway === 'sidewalk') continue;
       const base = r.class.replace('_link', '');
       const tier = TIERS[base];
       if (!tier) continue;
       const rank = RANKS.indexOf(base);
-      d.streets.push({ line: r.line, tier, width: r.width, name: r.name, bridge: r.bridge, rank: rank < 0 ? RANKS.length : rank });
+      if (r.tunnel && (tier === 'path' || tier === 'small')) continue; // passages and the ramps of garages
+      (r.tunnel ? d.tunnels : d.streets).push({ line: r.line, tier, width: r.width, name: r.name, bridge: r.bridge, rank: rank < 0 ? RANKS.length : rank });
     }
     for (const r of t.rails ?? []) if (!r.tunnel) d.rails.push(r.line);
     for (const w of t.water) if (!w.tunnel) d.water.push({ rings: w.rings, line: w.line, width: w.width });
