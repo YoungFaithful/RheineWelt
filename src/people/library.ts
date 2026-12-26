@@ -9,6 +9,7 @@ import { Figure } from './figure';
 import type { NaturalSpeeds } from './gait';
 import { dressMaterial } from './cloth';
 import { NearKinds } from './near-kinds';
+import { photoFace } from './photo-faces';
 import { halfView, offView } from './sight';
 import { SoftShadows } from './soft-shadows';
 
@@ -207,10 +208,11 @@ export class FigureLibrary {
   private async smaller(path: string, g: GLTF): Promise<GLTF> {
     const most = this.nearPixels;
     if (!path.includes('.near.') || PLAYERS.test(path)) return g;
+    const face = await photoFace(this.base, path, g);
     const pictures = new Set<THREE.Texture>();
     g.scene.traverse((o) => {
       const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
-      if (m) for (const k of PICTURES) if (m[k]) pictures.add(m[k]!);
+      if (m) for (const k of PICTURES) if (m[k] && m[k] !== face) pictures.add(m[k]!);
     });
     const done = new Map<ImageBitmap, Promise<ImageBitmap>>();
     await Promise.all([...pictures].map(async (t) => {

@@ -232,6 +232,8 @@ const DEFAULTS = {
   stuntJumps: PLAYER,
   /** Pictures of the town behind the start screen while it loads (src/ui/loading/). */
   loadingPictures: PLAYER,
+  /** Test: other faces, from generated pictures, on the detailed bodies of a few townspeople (src/people/photo-faces.ts). Off: nobody has approved them. */
+  photoFaces: false,
   /** The key "again" also before a missed drift and to the start of a race. Off: nobody has seen it in the game yet. Needs `stuntJumps`. */
   againKey: false,
   /** Shows and measures what each picture costs, by system (docs/dev/perf.md). */
