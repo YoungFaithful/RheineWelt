@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { isOn } from '../core/switches';
 import { GARDEN_COLOUR, GARDEN_PARS, gardenGround } from './dressing/gardens/ground';
+import { GROUND_CAUSES, GROUND_TONE, varietyPars } from './ground-variety';
 import { river } from '../water/river-map';
 import { riverTint } from '../water/level/tint';
 import { LAST_PICTURE, wx } from './weather/uniforms';
@@ -308,6 +309,7 @@ export function makePhotoMaterial(
     let kitCode = '';
     const flows = !!kit && !!surface && isOn('riverLook');
     const gardens = !!kit && !!surface && isOn('gaerten');
+    const varies = !!kit && !!surface && isOn('groundVariety');
     const moves = !!kit && !!surface && isOn('riverLevel');
     if (moves) shader.uniforms.uRiverTint = riverTint;
     if (gardens) Object.assign(shader.uniforms, { uGarden: gardenGround.map, uGardenAt: gardenGround.at });
@@ -330,6 +332,12 @@ export function makePhotoMaterial(
         const vec4 K_TINT[ 12 ] = vec4[ 12 ]( ${L.map((l) => `vec4( ${glslList([l.lo, l.hi, l.hue, l.bump])} )`).join(', ')} );
         const float K_SHINE[ 12 ] = float[ 12 ]( ${glslList(L.map((l) => l.shine))} );
         float kitLum( vec3 c ) { return dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); }
+        ${varies ? `${varietyPars(kit.layers)}
+        vec3 vSlowHere = vec3( 0.5 ), vCause = vec3( 0.0 );` : ''}
+        // the lawn's structure: colour over its mean
+        vec3 lawnTap( vec2 uv, vec2 gx, vec2 gz ) {
+          ${varies ? 'vec3 r, n; vTap( uv, gx, gz, K_LAYER[ 4 ], r, n ); return r;' : 'return textureGrad( uKitC, vec3( uv, K_LAYER[ 4 ] ), gx, gz ).rgb / uKitMean[ int( K_LAYER[ 4 ] + 0.5 ) ];'}
+        }
         // one ground class at this spot: colour, relief (x, z slope) and roughness, shine
         void kitTap( float cls, vec2 xz, vec2 gx, vec2 gz, vec3 photo, vec3 photoLow, vec2 ripple, out vec3 colour, out vec3 relief, out float shine ) {
           int ci = int( clamp( cls, 0.0, 11.0 ) + 0.5 );
@@ -340,20 +348,23 @@ export function makePhotoMaterial(
           float s = K_SCALE[ ci ];
           vec4 tint = K_TINT[ ci ];
           vec3 uvw = vec3( xz * s, layer );
-          vec3 t = textureGrad( uKitC, uvw, gx * s, gz * s ).rgb;
-          vec3 n = textureGrad( uKitN, uvw, gx * s, gz * s ).rgb;
           vec3 mean = uKitMean[ int( layer + 0.5 ) ];
+          ${varies ? `vec3 t, n; vTap( uvw.xy, gx * s, gz * s, layer, t, n ); t *= mean;` : `vec3 t = textureGrad( uKitC, uvw, gx * s, gz * s ).rgb;
+          vec3 n = textureGrad( uKitN, uvw, gx * s, gz * s ).rgb;`}
           vec3 nominal = K_COLOUR[ ci ];
           float lp = max( kitLum( photoLow ), 0.002 );
           float ln = kitLum( nominal );
           vec3 base = nominal * clamp( lp / ln, tint.x, tint.y );
           base = mix( base, photoLow * ( kitLum( base ) / lp ), tint.z );
+          ${varies ? `bool green = ci == 4 || ci == 5;
+          base = green ? vGreen( base, vSlowHere, vCause ) : ci == 6 ? vFloor( base, vSlowHere, vCause ) : vPlain( base, vSlowHere, vCause, ci == 3 || ci == 7 ? 1.0 : 0.0 );
+          if ( green ) t = mix( vec3( kitLum( t ) / kitLum( mean ) ) * mean, t, 0.35 );` : ''}
           colour = base * mix( vec3( 1.0 ), t / mean, 0.85 );
           // painted lines on roads are much lighter than the road around them: keep those
           float lighter = kitLum( photo ) / lp;
           float paint = ( ci == 1 ? 1.0 : 0.0 ) * smoothstep( 1.7, 2.5, lighter ) * step( 0.2, kitLum( photo ) );
           colour = mix( colour, vec3( 0.46, 0.46, 0.44 ) * ( 0.75 + 0.25 * t.g / mean.g ), paint * 0.6 );
-          relief = vec3( ( n.xy * 2.0 - 1.0 ) * vec2( 1.0, -1.0 ) * tint.w, max( n.z, 0.55 ) );
+          relief = vec3( ${varies ? 'n.xy' : '( n.xy * 2.0 - 1.0 ) * vec2( 1.0, -1.0 )'} * tint.w, max( n.z, 0.55 ) );
         }`;
       kitCode = `
           float camDist = length( vViewPosition );
@@ -364,7 +375,9 @@ export function makePhotoMaterial(
           float clsHere = floor( texture2D( uSurface, ( floor( st + 0.5 ) + 0.5 ) / 1024.0 ).r * 255.0 + 0.5 );
           ${moves ? 'float clsMap = clsHere; clsHere = levelClass( clsHere );' : ''}
           ${flows ? RIVER_WAVES : ''}
+          ${varies ? GROUND_TONE : ''}
           if ( nearK > 0.0 ) {
+            ${varies ? GROUND_CAUSES : ''}
             vec2 gx = dFdx( vGroundXZ );
             vec2 gz = dFdy( vGroundXZ );
             vec3 photoLow = photoDelight( textureLod( map, vMapUv, 3.4 ).rgb, ${lift}, ${gain} );
@@ -430,6 +443,7 @@ export function makePhotoMaterial(
           vec4 d2 = texture2D( uDetail, r2 * 0.171 );
           vec4 d3 = texture2D( uDetail, vGroundXZ * 0.023 );
           float patchy = ( d2.a - 0.5 ) * mix( 0.03, 0.12, veg ) * midK + ( d3.r - 0.5 ) * 0.05;
+          ${varies ? `patchy *= smoothstep( ${NEAR_FULL.toFixed(1)}, ${NEAR_END.toFixed(1)}, length( vViewPosition ) ); // near the eye vSlow does this, and does not come round again` : ''}
           groundSlope = ( d1.gb - 0.5 ) * mix( 0.3, 0.9, veg ) * fineK + ( d2.gb - 0.5 ) * mix( 0.05, 0.2, veg ) * midK;
           groundRough = mix( 0.84, 0.98, veg ) + ( d1.a - 0.5 ) * 0.12 * fineK;
           c *= 1.0 + ( d1.a - 0.5 ) * mix( 0.14, 0.3, veg ) * fineK;
