@@ -108,3 +108,83 @@ it('off the bicycle he is like everybody else, and on it again as before', async
   s.view.update([], new THREE.PerspectiveCamera(), 0);
   expect([s.view.shown.size, s.view.group.children.length, s.figure]).toEqual([0, 0, s.figure]);
 });
+
+// The simple body, shown beyond 16 m times the quality's share, has fewer joints than the detailed one (no fingers).
+for (const kind of RIDERS) for (const look of kind.looks) {
+  it(`${look}: on the saddle with the simple body too, and he rides along`, async () => {
+    const s = await stage(kind, look);
+    s.camera.position.set(40, 1.4, 0);
+    s.camera.lookAt(0, 0.9, 0);
+    s.v.x = 6; // ridden on since the detailed body showed
+    let [low, high] = [9, 0];
+    for (let i = 0; i < 90; i++) {
+      s.draw(1 / 30);
+      expect(s.figure().level).toBe('far');
+      expect(s.joint('Pelvis').distanceTo(new THREE.Vector3(6, 0.955, 0.315)), 'hips from the saddle').toBeLessThan(0.08);
+      for (const [n, x] of [['L_Hand', -1], ['R_Hand', 1]] as const) expect(s.joint(n).distanceTo(new THREE.Vector3(6 + x * 0.2655, 1.017, -0.027)), n).toBeLessThan(0.12);
+      low = Math.min(low, s.joint('L_Foot').y);
+      high = Math.max(high, s.joint('L_Foot').y);
+    }
+    expect(high - low, 'metres the foot goes up and down').toBeGreaterThan(0.2);
+  });
+}
+
+it('the bicycle waits for its rider, and both show together', async () => {
+  const models = new Models();
+  const read = (path: string) => readGlb(`public/models/${path}`);
+  let arrive = (): void => {};
+  const late = new Promise<void>((done) => (arrive = done));
+  Object.assign(models, { file: read, manifest: JSON.parse(readFileSync('public/models/manifest.json', 'utf8')) });
+  Object.assign(models.figures, { file: (path: string) => late.then(() => read(`people/${path}`)), manifest: JSON.parse(readFileSync('public/models/people/manifest.json', 'utf8')) });
+  const view = new CyclistsView(new THREE.Scene(), models);
+  const kind = RIDERS[0]!;
+  const v = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, steer: 0, rolled: 0, v: 4, fallen: false, braking: false, colour: kind.colours[0] } as unknown as Vehicle;
+  const r: Rider = { id: 1, v, kind, look: kind.looks[0]!, variant: 0, fall: null, heard: 0, solid: false };
+  const camera = new THREE.PerspectiveCamera(50, 1.5, 0.1, 500);
+  camera.position.set(40, 1.4, 0);
+  camera.lookAt(0, 0.9, 0);
+  const shows = (): [boolean, boolean] => {
+    view.update([r], camera, 0.03);
+    const s = view.shown.get(r)!;
+    return [s.root.visible, s.figure!.level !== null];
+  };
+  for (let i = 0; i < 5; i++) {
+    expect(shows()).toEqual([false, false]);
+    await new Promise((done) => setTimeout(done, 10));
+  }
+  arrive();
+  for (let i = 0; i < 200 && !view.shown.get(r)!.root.visible; i++) {
+    const [bicycle, rider] = shows();
+    expect(rider).toBe(bicycle);
+    await new Promise((done) => setTimeout(done, 10));
+  }
+  expect(shows()).toEqual([true, true]);
+});
+
+it('if his simple body is missing for good the bicycle shows all the same, and close by he sits on it with his movements', async () => {
+  const models = new Models();
+  Object.assign(models, { file: (path: string) => readGlb(`public/models/${path}`), manifest: JSON.parse(readFileSync('public/models/manifest.json', 'utf8')) });
+  const people = (path: string) => (path.includes('.far.') ? Promise.resolve(null) : readGlb(`public/models/people/${path}`));
+  Object.assign(models.figures, { file: people, manifest: JSON.parse(readFileSync('public/models/people/manifest.json', 'utf8')) });
+  const view = new CyclistsView(new THREE.Scene(), models);
+  const kind = RIDERS[0]!;
+  const v = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, steer: 0, rolled: 0, v: 4, fallen: false, braking: false, colour: kind.colours[0] } as unknown as Vehicle;
+  const r: Rider = { id: 1, v, kind, look: kind.looks[0]!, variant: 0, fall: null, heard: 0, solid: false };
+  const camera = new THREE.PerspectiveCamera(50, 1.5, 0.1, 500);
+  const until = async (done: () => boolean): Promise<void> => {
+    for (let i = 0; i < 200; i++) {
+      view.update([r], camera, 0.03);
+      if (done()) return;
+      await new Promise((next) => setTimeout(next, 10));
+    }
+    throw new Error('it never came');
+  };
+  camera.position.set(40, 1.4, 0);
+  camera.lookAt(0, 0.9, 0);
+  await until(() => view.shown.get(r)!.root.visible);
+  expect(view.shown.get(r)!.figure!.level).toBeNull();
+  camera.position.set(4, 1.4, 0);
+  await until(() => view.shown.get(r)!.figure!.level === 'near');
+  expect(view.shown.get(r)!.figure!.has('drive')).toBe(true);
+  expect(view.shown.get(r)!.root.visible).toBe(true);
+});
