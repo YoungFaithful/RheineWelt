@@ -14,7 +14,7 @@ export function doorsOf(file: ArrayBuffer, parts: readonly { id: number; name: s
     const k = kind[v.getUint8(o + 14)]!;
     if (!k) continue;
     const yaw = v.getInt16(o + 12, true) / 1e4;
-    out.push({ x: v.getFloat32(o, true), z: v.getFloat32(o + 8, true), nx: Math.sin(yaw), nz: Math.cos(yaw), garage: k === 2 });
+    out.push({ x: v.getFloat32(o, true), z: v.getFloat32(o + 8, true), nx: Math.sin(yaw), nz: Math.cos(yaw), garage: k === 2, wide: v.getUint16(o + 16, true) / 1000 });
   }
   return out;
 }

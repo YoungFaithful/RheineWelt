@@ -28,6 +28,9 @@ import { Bridges, leaveOut } from '../bridges';
 import { clearSlope, editTile, housesGone, plantsAt, streetEdit } from '../riverside/tile';
 import { Dressing, DressingPlanner, cutOutlines } from '../dressing';
 import { neighbourhood } from '../dressing/tile-plan';
+import { drivesOfTile } from '../drives/tile';
+import { isDriven, keepDriven } from '../drives/driven';
+import { Levels } from '../levels';
 import type { KeepFree } from '../dressing/site';
 import { buildGroundGeometry, chunkGround } from '../ground';
 import { Far, near as touching, sheltersOf, surveyWorld } from '../far';
@@ -348,7 +351,7 @@ export class TileStream {
     // 2. roads of the whole city, and the ground: exact round the player, roughly elsewhere
     this.near = new NearStore(base, m, {
       fences: isOn('barriers'),
-      kerbs: !planner,
+      kerbs: !planner || isOn('levelStreets'),
       ways: this.far.ways.size ? this.far.ways : null,
       classes: async (t) => ('surface.png' in t.files ? ((await this.ask({ url: `${base}/tiles/${t.id}`, surface: true, classesOnly: true })).classes ?? null) : null),
       come: (id, files) => this.come(this.byId.get(id)!, files),
@@ -502,6 +505,11 @@ export class TileStream {
   /** The files of a tile are there: its ground is exact and solid from now on. */
   private come(t: Tile, f: NearFiles): void {
     const { host, sink, manifest: m } = this;
+    if (isOn('levelStreets') && f.road && t.data) {
+      f.levels = new Levels({ x0: t.x0, z0: t.z0, size: m.tileSize, heights: f.heights.heights, roads: t.data.roads, kerbs: f.kerbs });
+      f.heights = { ...f.heights, heights: f.levels.heights };
+      f.road.solid = { ...f.road.solid, vertices: f.levels.lift(f.road.solid.vertices) };
+    }
     // bus shelters have a model of their own: their building goes, also as a solid
     const rings = this.goneIn(t);
     if (f.walls && rings.length) f.walls.indices = cutOutlines(f.walls.vertices, f.walls.indices, rings);
@@ -938,6 +946,8 @@ export class TileStream {
     this.roadside?.fetch(t.id)?.catch(() => undefined); // reported by `bring`
     const extras = Promise.all([this.weeds, this.graffiti].map((l) => l?.bring(t.id).catch((e: unknown) => console.warn(`world: no weeds or paint in ${t.id}`, e))));
     const slides = this.slides(t.id);
+    const drives = isOn('garageDrives') && t.data ? await drivesOfTile(this.base, this.manifest, t.t, t.data).catch((e: unknown) => (console.warn(`world: no garage drives in ${t.id}`, e), [])) : [];
+    keepDriven(t.id, drives);
     slides.catch(() => undefined); // reported where it is waited for
     const things = await this.stock(t);
     await this.makeSolid(t);
@@ -988,7 +998,7 @@ export class TileStream {
     if (streets && files.road) {
       const shore = shoreGeometry(t.data?.water ?? [], level.now ? (x, z) => level.now!.groundAt(x, z) ?? host.field.groundAt(x, z) : host.field.groundAt, { x0: t.x0, z0: t.z0, size: m.tileSize });
       streets.into = root;
-      await streets.loadTile({ id: t.id, x0: t.x0, z0: t.z0, size: m.tileSize, photo, ground, hide: files.road.hide, openings, rails: t.data?.rails ?? [] }, shore ? [{ geometry: shore, kind: 'path_gravel_edge' }] : [], leaveOut(bridges?.edit(t.id) ?? null, streetEdit(t.id)));
+      await streets.loadTile({ id: t.id, x0: t.x0, z0: t.z0, size: m.tileSize, photo, ground, hide: files.road.hide, openings, rails: t.data?.rails ?? [], levels: files.levels, drives }, shore ? [{ geometry: shore, kind: 'path_gravel_edge' }] : [], leaveOut(bridges?.edit(t.id) ?? null, streetEdit(t.id)), host.field.groundAt);
       streets.into = null;
       await breathe();
     }
@@ -1146,7 +1156,7 @@ export class TileStream {
   }
 
   /** The solids of the street kit and the garden hedges it invents, in slices. */
-  private readonly open = (x: number, z: number): boolean => this.host.openings?.has(x, z) ?? false;
+  private readonly open = (x: number, z: number): boolean => (this.host.openings?.has(x, z) ?? false) || isDriven(x, z);
 
   private async dress(t: Tile): Promise<void> {
     if (t.dressed) return;

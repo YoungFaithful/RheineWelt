@@ -10,6 +10,7 @@ import { parseBuildingCollision, type HeightTile } from '../heightgrid';
 import { breathe } from './pace';
 import type { Triangles } from './solids';
 import type { InventedFurniture, KerbLine, Manifest, PointObject, StreetEdges } from '../../core/types';
+import type { Levels } from '../levels';
 import type { BarrierFile } from '../barriers/plan';
 import { parseShrubs, parseTrees, type ShrubRecord, type TreeRecord } from '../layers';
 
@@ -28,6 +29,8 @@ export interface NearFiles {
   invented: PointObject[];
   fences: BarrierFile | null;
   kerbs: KerbLine[];
+  /** How the ground was laid even (switch `levelStreets`). */
+  levels?: Levels;
   /** Ground classes; null = the tile has none, or it was read in a hurry (`whole` tells). */
   classes: Uint8Array | null;
   whole: boolean;

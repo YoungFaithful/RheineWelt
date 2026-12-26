@@ -99,7 +99,7 @@ export class DressingPlanner {
       this.broken = new Error(`street kit: ${e.message}`);
       for (const q of this.asked.values()) q.reject(this.broken);
     };
-    this.send({ base: new URL(base, location.href).href, manifest, first, fences, gardens: dressingParts().gardens ?? false });
+    this.send({ base: new URL(base, location.href).href, manifest, first, fences, gardens: dressingParts().gardens ?? false, level: isOn('levelStreets'), drives: isOn('garageDrives') });
     this.signs = signBook(base);
     Promise.all([this.books, this.signs]).then(([[kit, cars], signs]) => this.send({ books: { keepFree, kit, cars, signs, on: dressingParts() } }), () => undefined);
   }

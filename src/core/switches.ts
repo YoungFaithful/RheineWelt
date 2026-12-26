@@ -205,6 +205,18 @@ const DEFAULTS = {
   kerbs: PLAYER,
   /** The water near the eye shows its current, shallow edges, a line of foam and the banks mirrored in it (src/water/river-map.ts, src/world/surfaces.ts). */
   riverLook: PLAYER,
+  /** Tidy borders between kinds of ground: edging stones and worn strips where paving meets green, soft broken blends between natural
+   *  grounds (src/world/surfaces.ts, src/world/seams.ts). */
+  cleanGround: PLAYER,
+  /** Kerbs of single granite stones along a smooth line, a gutter of setts, paving worked out slab by slab, and small plants in the
+   *  joints that hold up close by (src/world/kerbstones.ts, src/world/streets.ts, src/world/dressing/weed-plants.ts). */
+  realPavements: PLAYER,
+  /** The ground of streets laid even: small bumps of the survey go, pavements fall evenly to the kerb (src/world/levels.ts). Moves the solid ground too. */
+  levelStreets: PLAYER,
+  /** A paved drive from every garage and carport to the road (src/world/drives/); needs streetKit for what is kept off it. */
+  garageDrives: PLAYER,
+  /** Railings, fences, guard rails and gates near the eye throw shadows (src/world/barriers/layer.ts); needs `barriers`. */
+  furnitureShadows: PLAYER,
   riverLevel: false, // the Rhine rises and falls by the calendar: floods, dry gravel (src/water/level/), docs/dev/river-level.md
   /** The dark under every vehicle worked out from its body and tyres instead of a painted patch (src/vehicles/shade.ts). */
   carShade: PLAYER,
