@@ -948,7 +948,7 @@ export class TileStream {
     if (this.vegetation && !t.planted) {
       t.planted = true;
       for (let k = 0; k < things.plants.length; k += PLANTS) {
-        this.vegetation.forest.addGroup(t.id, things.plants.slice(k, k + PLANTS));
+        this.vegetation.plant(t.id, things.plants.slice(k, k + PLANTS));
         await breathe();
       }
     }
@@ -988,7 +988,7 @@ export class TileStream {
     if (streets && files.road) {
       const shore = shoreGeometry(t.data?.water ?? [], level.now ? (x, z) => level.now!.groundAt(x, z) ?? host.field.groundAt(x, z) : host.field.groundAt, { x0: t.x0, z0: t.z0, size: m.tileSize });
       streets.into = root;
-      await streets.loadTile({ id: t.id, x0: t.x0, z0: t.z0, size: m.tileSize, photo, ground, hide: files.road.hide, openings, rails: t.data?.rails ?? [] }, shore ? [{ geometry: shore, kind: 'path_gravel_edge' }] : [], leaveOut(bridges?.edit(t.id) ?? null, streetEdit(t.id)));
+      await streets.loadTile({ id: t.id, x0: t.x0, z0: t.z0, size: m.tileSize, photo, ground, hide: files.road.hide, openings, rails: t.data?.rails ?? [] }, shore ? [{ geometry: shore, kind: 'path_gravel_edge' }] : [], leaveOut(bridges?.edit(t.id) ?? null, streetEdit(t.id)), host.field.groundAt);
       streets.into = null;
       await breathe();
     }
@@ -1167,7 +1167,7 @@ export class TileStream {
       }
       if (trees) {
         sink.addObjects(t.id, trees.posts, [], trees.keepOut);
-        this.vegetation?.forest.addGroup(t.id, trees.placements);
+        this.vegetation?.plant(t.id, trees.placements);
         await breathe();
       }
     }
@@ -1181,7 +1181,7 @@ export class TileStream {
       await breathe();
     }
     sink.addObjects(t.id, [], [], made.keepOut);
-    this.vegetation?.forest.addGroup(t.id, made.placements);
+    this.vegetation?.plant(t.id, made.placements);
     await breathe();
   }
 

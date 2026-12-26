@@ -38,6 +38,8 @@ const DEFAULTS = {
   fullWorld: PLAYER,
   /** Fences, walls, hedges by rule, guard rails, railings, gates (src/world/barriers/). */
   barriers: PLAYER,
+  /** Railings at the moat, street lamps, hedges and shrubs modelled with Blender by script (src/world/finer/, tools/assets/finer/). */
+  finerProps: PLAYER,
   /** Street furniture from the street kit instead of the simple shapes; light things fall over (src/world/dressing/). */
   streetKit: PLAYER,
   /** Official traffic signs, town signs, direction signs (src/world/dressing/place-signs.ts); needs streetKit. */
@@ -205,6 +207,11 @@ const DEFAULTS = {
   kerbs: PLAYER,
   /** The water near the eye shows its current, shallow edges, a line of foam and the banks mirrored in it (src/water/river-map.ts, src/world/surfaces.ts). */
   riverLook: PLAYER,
+  /** Tidy borders between kinds of ground: edging stones and worn strips where paving meets green, soft broken blends between natural
+   *  grounds (src/world/surfaces.ts, src/world/seams.ts). */
+  cleanGround: PLAYER,
+  /** Railings, fences, guard rails and gates near the eye throw shadows (src/world/barriers/layer.ts); needs `barriers`. */
+  furnitureShadows: PLAYER,
   riverLevel: false, // the Rhine rises and falls by the calendar: floods, dry gravel (src/water/level/), docs/dev/river-level.md
   /** The dark under every vehicle worked out from its body and tyres instead of a painted patch (src/vehicles/shade.ts). */
   carShade: PLAYER,

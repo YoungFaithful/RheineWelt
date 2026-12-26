@@ -208,6 +208,13 @@ interface Adopted {
 export const LAYER_DETAIL = 4;
 /** Layer of simple shadow stand-ins: seen by the far shadow bands only, never in the picture. */
 export const LAYER_SHADOW_FAR = 2;
+/** Layer of shadow stand-ins for thin things: seen by the nearest shadow band only, never in the picture. */
+export const LAYER_SHADOW_NEAR = 5;
+/**
+ * Layer of thicker stand-ins for thin things: seen by the middle shadow band only, never in the picture. The farthest
+ * band is too coarse for them, so where the bands run into each other their shadows fade out.
+ */
+export const LAYER_SHADOW_MIDDLE = 7;
 /** The far shadow bands are redrawn every so many pictures (index = band), or at once when the view turns away. */
 const SHADOW_EVERY = [1, 2, 4];
 
@@ -588,6 +595,8 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene): L
       l.shadow.radius = i === 0 ? 1.6 : 1.2;
       l.shadow.camera.layers.set(0);
       l.shadow.camera.layers.enable(i === 0 ? LAYER_DETAIL : LAYER_SHADOW_FAR);
+      if (i === 0) l.shadow.camera.layers.enable(LAYER_SHADOW_NEAR);
+      if (i === 1) l.shadow.camera.layers.enable(LAYER_SHADOW_MIDDLE);
       l.shadow.autoUpdate = i === 0;
     });
     for (const [m, a] of adopted) applyCsm(m, a);

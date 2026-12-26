@@ -173,6 +173,9 @@ export const SURFACE_LOOK: Record<SurfaceClass, { layer: string | null; colour: 
   building: { layer: 'paved', colour: [0.25, 0.24, 0.22], lo: 0.7, hi: 1.35, hue: 0.35, bump: 1.0, shine: 0.3, grip: 0.95 },
 };
 
+/** Classes laid by people, with a firm edge. */
+const BUILT: ReadonlySet<SurfaceClass> = new Set<SurfaceClass>(['asphalt', 'paved', 'sports', 'building']);
+
 // ---- the water near the eye (switch `riverLook`)
 const RIVER_PARS = `
         uniform sampler2D uRiver; uniform vec4 uRiverAt; uniform float uRiverMirror; ${LAST_PICTURE}
@@ -243,6 +246,85 @@ const RIVER_MIRROR = `#include <lights_fragment_end>
         }
       }`;
 
+/** Borders between the ground classes: the four nearest pixels of the class picture, blended along a wobbling line. */
+const roughSeams = (level: boolean): string => `
+            // class borders: wobble them by a third of a metre so they are not straight steps
+            vec2 wob = ( texture2D( uDetail, vGroundXZ * 0.29 ).gb - 0.5 ) * 1.6 + ( texture2D( uDetail, vGroundXZ * 1.1 ).gb - 0.5 ) * 0.5;
+            vec2 sj = st + wob;
+            vec2 f = smoothstep( 0.32, 0.68, fract( sj ) );
+            vec2 b = ( floor( sj ) + 0.5 ) / 1024.0;
+            float px1 = 1.0 / 1024.0;
+            float c00 = floor( texture2D( uSurface, b ).r * 255.0 + 0.5 );
+            float c10 = floor( texture2D( uSurface, b + vec2( px1, 0.0 ) ).r * 255.0 + 0.5 );
+            float c01 = floor( texture2D( uSurface, b + vec2( 0.0, px1 ) ).r * 255.0 + 0.5 );
+            float c11 = floor( texture2D( uSurface, b + vec2( px1, px1 ) ).r * 255.0 + 0.5 );
+            ${level ? 'c00 = levelClass( c00 ); c10 = levelClass( c10 ); c01 = levelClass( c01 ); c11 = levelClass( c11 );' : ''}
+            vec3 kc; vec3 kr; float ks;
+            kitTap( c00, vGroundXZ, gx, gz, c, photoLow, ripple, kc, kr, ks );
+            if ( c10 != c00 || c01 != c00 || c11 != c00 ) {
+              vec3 c2; vec3 r2; float s2;
+              float w = ( 1.0 - f.x ) * ( 1.0 - f.y );
+              kc *= w; kr *= w; ks *= w;
+              w = f.x * ( 1.0 - f.y ); kitTap( c10, vGroundXZ, gx, gz, c, photoLow, ripple, c2, r2, s2 ); kc += c2 * w; kr += r2 * w; ks += s2 * w;
+              w = ( 1.0 - f.x ) * f.y; kitTap( c01, vGroundXZ, gx, gz, c, photoLow, ripple, c2, r2, s2 ); kc += c2 * w; kr += r2 * w; ks += s2 * w;
+              w = f.x * f.y; kitTap( c11, vGroundXZ, gx, gz, c, photoLow, ripple, c2, r2, s2 ); kc += c2 * w; kr += r2 * w; ks += s2 * w;
+            }`;
+
+/**
+ * The same borders tidied (switch `cleanGround`). The classes of 3 × 3 pixels are weighed by a smooth bell, which rounds the
+ * steps of the picture and drops single stray pixels. Built and grown ground (`K_BUILT`) meet along the clean line where both
+ * weigh the same: an edging stone on the built side, a worn strip of earth on the other. Grown grounds run into each other
+ * over half a metre, broken up by noise.
+ */
+const cleanSeams = (level: boolean): string => `
+            vec2 cellAt = floor( st + 0.5 ), off = st - cellAt;
+            vec2 b0 = 0.5 * ( 0.5 - off ) * ( 0.5 - off ), b1 = 0.75 - off * off, b2 = 0.5 * ( 0.5 + off ) * ( 0.5 + off );
+            float share[ 12 ] = float[ 12 ]( 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 );
+            for ( int j = 0; j < 9; j ++ ) {
+              int jx = j % 3, jy = j / 3;
+              float w = ( jx == 0 ? b0.x : jx == 1 ? b1.x : b2.x ) * ( jy == 0 ? b0.y : jy == 1 ? b1.y : b2.y );
+              float cls = floor( texture2D( uSurface, ( cellAt + vec2( float( jx ), float( jy ) ) - 0.5 ) / 1024.0 ).r * 255.0 + 0.5 );
+              share[ int( clamp( ${level ? 'levelClass( cls )' : 'cls'}, 0.0, 11.0 ) + 0.5 ) ] += w;
+            }
+            float built = share[ 1 ] + share[ 2 ] + share[ 9 ] + share[ 11 ];
+            float wet = share[ 8 ];
+            float soft1 = max( fwidth( built ) * 0.7, 0.03 ), soft2 = max( fwidth( wet ) * 0.7, 0.08 );
+            float edge = built + wet * 0.5; // beside water the stone's line is where the water ends
+            float builtK = built > 0.0 ? smoothstep( 0.5 - soft1, 0.5 + soft1, edge ) * step( 0.001, 1.0 - wet ) : 0.0;
+            float wetK = smoothstep( 0.5 - soft2, 0.5 + soft2, wet );
+            // noise that differs from class to class, a hand to half a metre across
+            vec4 broad = texture2D( uDetail, r1 * 0.061 ), fine = texture2D( uDetail, r2 * 0.23 );
+            vec3 kc = vec3( 0.0 ); vec3 kr = vec3( 0.0 ); float ks = 0.0; float sum = 0.0;
+            for ( int k = 0; k < 12; k ++ ) {
+              if ( share[ k ] < 0.004 ) continue;
+              float w;
+              if ( k == 8 ) w = wetK;
+              else if ( K_BUILT[ k ] > 0.5 ) w = ( 1.0 - wetK ) * builtK * smoothstep( 0.3, 0.7, share[ k ] / max( built, 0.001 ) ) + 0.0001;
+              else {
+                float own = share[ k ] / max( 1.0 - built - wet, 0.001 );
+                float n = 0.5 + 0.5 * sin( 6.2832 * ( broad.r * 1.7 + fine.a * 0.55 + float( k ) * 0.37 ) );
+                w = ( 1.0 - wetK ) * ( 1.0 - builtK ) * own * own * mix( 0.25, 1.75, mix( n, 0.5, smoothstep( 0.75, 1.0, own ) ) ) + 0.0001;
+              }
+              if ( w < 0.004 && sum > 0.0 ) continue;
+              vec3 c2; vec3 r2k; float s2;
+              kitTap( float( k ), vGroundXZ, gx, gz, c, photoLow, ripple, c2, r2k, s2 );
+              kc += c2 * w; kr += r2k * w; ks += s2 * w; sum += w;
+            }
+            kc /= sum; kr /= sum; ks /= sum;
+            float grown = 1.0 - built - wet - share[ 0 ];
+            if ( built > 0.02 && grown > 0.02 && wet < 0.3 ) {
+              float close = 1.0 - smoothstep( 0.04, 0.16, px );
+              // the stone: a hand wide, pale, with a dark joint on both sides
+              float stone = smoothstep( 0.5 - soft1, 0.5 + soft1, edge ) * ( 1.0 - smoothstep( 0.66 - soft1, 0.66 + soft1, edge ) );
+              float joint = max( 1.0 - abs( edge - 0.5 ) / ( soft1 + 0.02 ), 1.0 - abs( edge - 0.66 ) / ( soft1 + 0.02 ) );
+              float real = smoothstep( 0.1, 0.35, grown + built - 0.62 ) * close;
+              kc = mix( kc, vec3( 0.25, 0.243, 0.225 ) * ( 0.85 + 0.3 * fine.a ), stone * real * 0.8 );
+              kc *= 1.0 - 0.45 * clamp( joint, 0.0, 1.0 ) * real;
+              // the worn strip: bare earth at the stone, thinning out into the green
+              float worn = smoothstep( 0.02, 0.5, edge + ( broad.r - 0.5 ) * 0.35 + ( fine.a - 0.5 ) * 0.3 ) * ( 1.0 - builtK ) * ( 1.0 - wetK );
+              kc = mix( kc, mix( K_COLOUR[ 7 ], photoLow, 0.3 ) * 0.62 * ( 0.8 + 0.4 * fine.a ), worn * 0.7 );
+            }`;
+
 // ---- the level of the river (switch `riverLevel`, src/water/level/): vWater = metres of water, below 0 = dry bed, 0 = as the class says
 const LEVEL_PARS = `
         varying float vWater; uniform vec4 uRiverTint;
@@ -307,6 +389,7 @@ export function makePhotoMaterial(
     let kitPars = '';
     let kitCode = '';
     const flows = !!kit && !!surface && isOn('riverLook');
+    const clean = isOn('cleanGround');
     const gardens = !!kit && !!surface && isOn('gaerten');
     const moves = !!kit && !!surface && isOn('riverLevel');
     if (moves) shader.uniforms.uRiverTint = riverTint;
@@ -328,6 +411,7 @@ export function makePhotoMaterial(
         const float K_SCALE[ 12 ] = float[ 12 ]( ${glslList(layerOf.map((i) => (i >= 0 ? kit.perMetre[i]! : 1)))} );
         const vec3 K_COLOUR[ 12 ] = vec3[ 12 ]( ${L.map((l) => `vec3( ${glslList(l.colour)} )`).join(', ')} );
         const vec4 K_TINT[ 12 ] = vec4[ 12 ]( ${L.map((l) => `vec4( ${glslList([l.lo, l.hi, l.hue, l.bump])} )`).join(', ')} );
+        ${clean ? `const float K_BUILT[ 12 ] = float[ 12 ]( ${glslList(SURFACE_CLASSES.map((k) => (BUILT.has(k) ? 1 : 0)))} );` : ''}
         const float K_SHINE[ 12 ] = float[ 12 ]( ${glslList(L.map((l) => l.shine))} );
         float kitLum( vec3 c ) { return dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); }
         // one ground class at this spot: colour, relief (x, z slope) and roughness, shine
@@ -368,27 +452,7 @@ export function makePhotoMaterial(
             vec2 gx = dFdx( vGroundXZ );
             vec2 gz = dFdy( vGroundXZ );
             vec3 photoLow = photoDelight( textureLod( map, vMapUv, 3.4 ).rgb, ${lift}, ${gain} );
-            // class borders: wobble them by a third of a metre so they are not straight steps
-            vec2 wob = ( texture2D( uDetail, vGroundXZ * 0.29 ).gb - 0.5 ) * 1.6 + ( texture2D( uDetail, vGroundXZ * 1.1 ).gb - 0.5 ) * 0.5;
-            vec2 sj = st + wob;
-            vec2 f = smoothstep( 0.32, 0.68, fract( sj ) );
-            vec2 b = ( floor( sj ) + 0.5 ) / 1024.0;
-            float px1 = 1.0 / 1024.0;
-            float c00 = floor( texture2D( uSurface, b ).r * 255.0 + 0.5 );
-            float c10 = floor( texture2D( uSurface, b + vec2( px1, 0.0 ) ).r * 255.0 + 0.5 );
-            float c01 = floor( texture2D( uSurface, b + vec2( 0.0, px1 ) ).r * 255.0 + 0.5 );
-            float c11 = floor( texture2D( uSurface, b + vec2( px1, px1 ) ).r * 255.0 + 0.5 );
-            ${moves ? 'c00 = levelClass( c00 ); c10 = levelClass( c10 ); c01 = levelClass( c01 ); c11 = levelClass( c11 );' : ''}
-            vec3 kc; vec3 kr; float ks;
-            kitTap( c00, vGroundXZ, gx, gz, c, photoLow, ripple, kc, kr, ks );
-            if ( c10 != c00 || c01 != c00 || c11 != c00 ) {
-              vec3 c2; vec3 r2; float s2;
-              float w = ( 1.0 - f.x ) * ( 1.0 - f.y );
-              kc *= w; kr *= w; ks *= w;
-              w = f.x * ( 1.0 - f.y ); kitTap( c10, vGroundXZ, gx, gz, c, photoLow, ripple, c2, r2, s2 ); kc += c2 * w; kr += r2 * w; ks += s2 * w;
-              w = ( 1.0 - f.x ) * f.y; kitTap( c01, vGroundXZ, gx, gz, c, photoLow, ripple, c2, r2, s2 ); kc += c2 * w; kr += r2 * w; ks += s2 * w;
-              w = f.x * f.y; kitTap( c11, vGroundXZ, gx, gz, c, photoLow, ripple, c2, r2, s2 ); kc += c2 * w; kr += r2 * w; ks += s2 * w;
-            }
+            ${(clean ? cleanSeams : roughSeams)(moves)}
             c = mix( c, kc, nearK );
             groundSlope = mix( groundSlope, kr.xy, nearK );
             groundRough = mix( groundRough, kr.z, nearK );
