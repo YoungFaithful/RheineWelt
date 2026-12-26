@@ -16,7 +16,7 @@ export function overThePatches(mesh: THREE.Object3D, materials: readonly (THREE.
   let top = mesh;
   while (top.parent?.parent) top = top.parent;
   for (const m of materials) {
-    if (!m || m.transparent || m.stencilWrite || (PLACE.test(top.name) && m.name !== 'parked car')) continue;
+    if (!m || m.transparent || !m.depthWrite || m.stencilWrite || (PLACE.test(top.name) && m.name !== 'parked car')) continue;
     Object.assign(m, { stencilWrite: true, stencilRef: STANDS, stencilFunc: THREE.AlwaysStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
   }
 }
