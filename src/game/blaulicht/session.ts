@@ -12,6 +12,7 @@ import type { MenuItem } from '../menu';
 import type { Wallet } from '../wallet';
 import { Crew, type Entry, type Orders, type Quarry, type Report, type Unit } from './crew';
 import { DAY, DEEDS, Note, Pursuit, RULES, STAGE_NAMES, WITNESS, consequences, hitSomething, isDeed, starOf, witnessOf, type DeedId, type Look, type Senses, type Stage, type Witness } from './rules';
+import { poorSight, sightRange } from './sight';
 
 /** Place ids. A place outside the built area is left out, and used by itself once its tile exists. */
 const PLACES = {
@@ -46,6 +47,8 @@ export interface SessionContext {
   people(): (XZ & { id: string; shop: boolean })[];
   /** Ground off the road that is there to be driven on: no star for the lawn. */
   openGround?(x: number, z: number): boolean;
+  /** Rain 0..1 and the metres at which things are lost in haze; without it the air is always clear. */
+  weather?(): { rain: number; visibility: number };
   random?(): number;
 }
 
@@ -236,7 +239,8 @@ export class Session implements PursuitApi {
     const q: Quarry = { ...p, heading: player.getHeading(), speed, inVehicle, lit: inVehicle && this.night && speed > 1, parked: this.still > 3 && (this.rules.phase === 'ruhe' || this.rules.phase === 'nachlauf'), hidden: this.hidden !== null || (inVehicle && player.flying) };
     this.routine(dt);
     this.crew.keen = this.rules.keen = this.job?.burden?.().keen ?? 1;
-    this.crew.conditions = { night: this.night, bad: false };
+    const air = this.c.weather?.();
+    this.crew.conditions = { night: this.night, bad: !!air && poorSight(air) };
     const r = (this.report_ = this.crew.update(dt, q, this.orders(p)));
     this.units = this.crew.units();
     this.boxes(dt);
@@ -427,6 +431,8 @@ export class Session implements PursuitApi {
 
   private tellView(q: Quarry): void {
     const { rules } = this;
+    // a car that stands dark is hardly noticed, but the radar does not give that away
+    const reach = (kind: Unit['kind']): number => sightRange(kind === 'foot' ? 'foot' : 'car', this.crew.conditions, { lit: q.lit, parked: false });
     const quiet = rules.phase === 'ruhe' && !this.units.length;
     if (quiet) {
       if (!this.blank) this.c.events.emit('pursuit.view', { view: null });
@@ -447,7 +453,7 @@ export class Session implements PursuitApi {
         title, progress,
         signs: rules.phase === 'gucken' ? this.signs(q) : [],
         note: rules.note.lines(),
-        units: this.units.map((u) => ({ kind: u.kind, x: u.light?.on ? u.light.x : u.x, z: u.light?.on ? u.light.z : u.z, heading: u.heading, sees: u.sees, blue: u.blue })),
+        units: this.units.map((u) => ({ kind: u.kind, x: u.light?.on ? u.light.x : u.x, z: u.light?.on ? u.light.z : u.z, heading: u.heading, reach: reach(u.kind), sees: u.sees, blue: u.blue })),
         search: s && { x: s.x, z: s.z, radius: s.radius },
         last: s && { x: s.x, z: s.z },
       },

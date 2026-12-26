@@ -29,7 +29,7 @@ beforeAll(async () => {
   physics.step();
 });
 
-function game(events: Events = createEvents(), more: { grip?: number; openGround?: (x: number, z: number) => boolean } = {}) {
+function game(events: Events = createEvents(), more: { grip?: number; openGround?: (x: number, z: number) => boolean; weather?: () => { rain: number; visibility: number } } = {}) {
   const me = { x: 454, z: -760, heading: 0, speed: 0, mode: 'foot' as 'foot' | 'car', car: { x: 0, z: 0 } };
   const body = createBody(physics);
   const at = () => ({ x: me.x, y: world.standAt(me.x, me.z) ?? 0, z: me.z });
@@ -55,7 +55,7 @@ function game(events: Events = createEvents(), more: { grip?: number; openGround
   const s = new Session({
     events, content, player, wallet, dialogue,
     world: { ...{ nearestRoad: net.nearestRoad.bind(net), route: net.route.bind(net), roadSpots: net.roadSpots.bind(net) }, bounds: world.manifest.bounds, standAt: world.standAt, gripAt: () => more.grip ?? 1, mapTiles } as unknown as WorldApi,
-    money: () => {}, commit: () => {}, closeAll: () => {}, people: () => [], random: rng(5), ...(more.openGround && { openGround: more.openGround }),
+    money: () => {}, commit: () => {}, closeAll: () => {}, people: () => [], random: rng(5), ...(more.openGround && { openGround: more.openGround }), ...(more.weather && { weather: more.weather }),
   });
   s.test.calm();
   const run = (seconds: number, until: () => boolean = () => false): number => {
@@ -331,6 +331,32 @@ describe('Blaulicht in the real streets', () => {
     g.s.setJob(null); // the job ends with the talk; what was written down stays
     g.talk();
     expect(g.wallet.get('money'), 'three times 10 €, above the usual fifth').toBe(7000);
+    g.end();
+  });
+
+  it('fog hides him at 45 m, not at 20 m, and the radar shows how far they see', () => {
+    const air = { rain: 0, visibility: 13600 };
+    const g = game(undefined, { weather: () => air });
+    /** Always so far in front of the patrol: do they see him within 2 s? */
+    const seenAt = (metres: number): boolean => {
+      g.s.crew.clear();
+      const [x, z, along] = [410, -891.7, 4.6813]; // a straight street: the patrol comes from 65 m down it
+      g.s.test.patrol(x - Math.sin(along) * 65, z - Math.cos(along) * 65, along - Math.PI);
+      g.run(0.05); // what the patrol before it saw is forgotten
+      const ahead = (): boolean => {
+        const u = g.s.units[0];
+        if (u) Object.assign(g.me, { x: u.x - Math.sin(u.heading) * metres, z: u.z - Math.cos(u.heading) * metres });
+        return g.s.seen();
+      };
+      return g.run(2, ahead) >= 0;
+    };
+    const reach = (): number | undefined => (g.run(0.2), g.view.now?.units[0]?.reach);
+    expect([seenAt(45), reach()]).toEqual([true, 60]);
+    air.visibility = 120;
+    expect([seenAt(45), reach()]).toEqual([false, 25]);
+    expect(seenAt(20)).toBe(true);
+    Object.assign(air, { visibility: 520, rain: 0.85 });
+    expect([seenAt(45), reach()]).toEqual([false, 25]);
     g.end();
   });
 

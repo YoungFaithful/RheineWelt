@@ -49,8 +49,8 @@ export interface PursuitView {
   progress: number | null;
   /** The note: what they are looking for. */
   note: string[];
-  /** Everybody who is out, with the direction they look in; `sees` = has eyes on the player. */
-  units: { kind: 'car' | 'foot' | 'bike' | 'sky' | 'block'; x: number; z: number; heading: number; sees: boolean; blue: boolean }[];
+  /** Everybody who is out, with the direction they look in and how many metres they see him from now (weather, light); `sees` = has eyes on the player. */
+  units: { kind: 'car' | 'foot' | 'bike' | 'sky' | 'block'; x: number; z: number; heading: number; reach: number; sees: boolean; blue: boolean }[];
   search: { x: number; z: number; radius: number } | null;
   /** Where they saw the player last. */
   last: { x: number; z: number } | null;

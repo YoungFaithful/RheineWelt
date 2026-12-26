@@ -16,6 +16,9 @@ export interface Conditions {
   bad: boolean;
 }
 
+/** Fog (thick: 120 m) or a downpour (0.85 and up), not a snowfall (480 m) or common rain, which swells to 0.7. */
+export const poorSight = (w: { rain: number; visibility: number }): boolean => w.visibility < 250 || w.rain > 0.78;
+
 export interface Target extends XZ {
   lit: boolean;
   /** A car that has been standing with nobody visibly at the wheel. */
