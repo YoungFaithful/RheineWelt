@@ -82,7 +82,11 @@ export class Vegetation extends THREE.Group {
     vegetationUniforms.uSunColor.value.copy(sun.color);
     const kinds: Partial<Record<number, Ground>> = { [SURFACE.lawn]: 'lawn', [SURFACE.meadow]: 'meadow', [SURFACE.forest]: 'forest' };
     const world: GrassWorld = {
-      heightAt: (x, z) => groundAt(x, z) ?? 0,
+      heightAt: (x, z) => {
+        const y = groundAt(x, z) ?? 0;
+        const verge = streets?.at(x, z) === Cover.green ? streets.greenHeight(x, z) : null;
+        return verge === null || Math.abs(verge - y) > 1 ? y : Math.max(y, verge); // not the bank of a road above or below
+      },
       groundAt: (x, z) => {
         if (isTrodden(x, z)) return 'none';
         const garden = paintedAt(x, z); // 0 = no garden here

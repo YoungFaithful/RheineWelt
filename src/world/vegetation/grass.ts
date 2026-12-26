@@ -57,7 +57,7 @@ function tuft(blades: number, rows: number, seed: number) {
   const R = () => ((s = (s * 16807) % 2147483647) / 2147483647)
   const pos: number[] = [], side: number[] = [], idx: number[] = []
   for (let b = 0; b < blades; b++) {
-    const a = R() * 6.283, r = Math.sqrt(R()) * 0.075, x = Math.cos(a) * r, z = Math.sin(a) * r
+    const a = R() * 6.283, r = Math.sqrt(R()) * 0.09, x = Math.cos(a) * r, z = Math.sin(a) * r
     const f = R() * 6.283, lean = 0.15 + R() * 0.65, h = 0.55 + R() * 0.55, ph = R(), base = pos.length / 3
     // position: root x, height share, root z;  aBlade: facing x/z * lean, half width sign, phase + blade height
     const v = (t: number, w: number) => { pos.push(x, t, z); side.push(Math.cos(f) * lean, Math.sin(f) * lean, w, Math.floor(ph * 100) + h * 0.5) }
@@ -80,6 +80,9 @@ const uReach = { value: new THREE.Vector2(30, 6) }
 /** Standard, not Lambert: the sky lights the ground through the environment map, which only this kind takes in full. */
 function grassMaterial(w: GrassWorld) {
   const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.95, metalness: 0 })
+  // No depth: the shading of corners (look.ts) would take a lawn for a heap of corners and make it a fifth darker than the
+  // ground beside it. Blades are therefore drawn from far to near.
+  m.depthWrite = false
   m.name = 'grass'
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, vegetationUniforms, { uReach, uWinter: lawn, uDetail: { value: detailTexture() }, uGround: { value: w.color }, uGScale: { value: w.colorScale }, uGOff: { value: w.colorOffset } })
@@ -118,7 +121,7 @@ function grassMaterial(w: GrassWorld) {
       vec3 view = at - cameraPosition; float dist = length(view);
       float gone = pow(dist / uReach.y, 2.2), bladeH = aPos.w * fract(aBlade.w) * 2.0 * (1.0 - 0.8 * smoothstep(0.7, 1.0, dist / uReach.x));
       // Fewer blades are wider ones, and none is thinner than about a pixel, else they flicker.
-      float wide = max((0.0022 + aPos.w * 0.011) * min(sqrt(1.0 + gone), 3.0), dist * 0.00062) * mix(0.6, 1.0, inside);
+      float wide = max((0.0026 + aPos.w * 0.013) * min(sqrt(1.0 + gone), 3.0), dist * 0.00062) * mix(0.6, 1.0, inside);
       vec2 across = normalize(vec2(-lean.y, lean.x) + 0.8 * normalize(vec2(view.z, -view.x)) * sign(dot(vec2(-lean.y, lean.x), vec2(view.z, -view.x)) + 1e-4));
       lean *= mix(0.2, 1.0, inside);
       vec2 dirW = normalize(uWind.xz + 1e-4); float force = length(uWind) * inside;
@@ -258,12 +261,12 @@ export class Grass extends THREE.Group {
     const mat = grassMaterial(world)
     // the same blades three times, only with fewer pieces: a chunk that changes its level does not change its look
     for (const rows of [3, 2, 1]) {
-      const geo = tuft(10, rows, 11)
+      const geo = tuft(14, rows, 11)
       const pos = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4).setUsage(THREE.DynamicDrawUsage)
       const rand = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3).setUsage(THREE.DynamicDrawUsage)
       geo.setAttribute('aPos', pos); geo.setAttribute('aRand', rand)
       const mesh = new THREE.Mesh(geo, mat)
-      mesh.frustumCulled = false; mesh.userData.shadow = 'receive'; mesh.renderOrder = 5
+      mesh.frustumCulled = false; mesh.userData.shadow = 'receive'; mesh.renderOrder = 5 + rows * 0.1 // far blades first
       this.add(mesh)
       this.tiers.push({ geo, pos, rand, n: 0, tris: geo.index!.count / 3 })
     }
@@ -289,10 +292,10 @@ export class Grass extends THREE.Group {
       const lump = 0.5 + 0.5 * Math.sin(x * 1.7 + Math.sin(z * 1.3) * 2) * Math.sin(z * 1.9 + Math.sin(x * 0.7))
       const height = g === 'lawn' ? 0.05 + 0.04 * h + 0.02 * lump : g === 'meadow' ? 0.18 + 0.3 * h * (0.5 + lump) : 0.1 + 0.14 * h
       const green = g === 'lawn' ? (this.world.greenAt?.(x, z) ?? 0) : 0
-      // sorts as the shader counts them; on a verge the drawn grass lies a little above the ground
+      // sorts as the shader counts them
       const sort = g === 'forest' ? 1 : green ? green + 1 : 0
       // no higher than it is far from the border, so that nothing hangs over it
-      data.set([x, this.world.heightAt(x, z) - (sort === 2 ? -0.015 : 0.004), z, Math.min(height * (0.5 + 0.5 * inside), 0.03 + off * 0.9), turn, dry * 0.999 + sort * 2, inside], n * PER)
+      data.set([x, this.world.heightAt(x, z) - 0.004, z, Math.min(height * (0.5 + 0.5 * inside), 0.03 + off * 0.9), turn, dry * 0.999 + sort * 2, inside], n * PER)
       rank[n++] = i / total
     }
     // only what grows here: most chunks of a city are asphalt
@@ -335,6 +338,7 @@ export class Grass extends THREE.Group {
       }
     }
     for (const l of this.tiers) l.n = 0
+    const seen: [Chunk, number, number][] = []
     const up = Math.max(0, p.y - this.world.heightAt(p.x, p.z) - 1.8)
     for (const [i, j] of rings(r)) {
       const mx = (cx + i + 0.5) * S - p.x, mz = (cz + j + 0.5) * S - p.z, dm = Math.hypot(mx, mz)
@@ -350,6 +354,10 @@ export class Grass extends THREE.Group {
         else { const a = performance.now(); c = this.chunk(cx + i, cz + j, most); laid += performance.now() - a }
         if (!c) continue
       }
+      seen.push([c, most, away])
+    }
+    for (let s = seen.length - 1; s >= 0; s--) {
+      const [c, most, away] = seen[s]!
       const L = this.tiers[away < GRASS.near ? 0 : away < GRASS.middle ? 1 : 2]!, P = L.pos.array as Float32Array, Q = L.rand.array as Float32Array
       const { data, rank } = c
       for (let k = 0; k < c.n && rank[k]! < most; k++) {
