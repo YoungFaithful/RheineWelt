@@ -5,6 +5,7 @@
 // Light and shadows come from look.ts by themselves; `userData.shadow` says who casts.
 import { LAMP_NOW, dark } from './night/dark';
 import * as THREE from 'three';
+import { finerDoorThings } from './finer/bins';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { LAYER_DETAIL } from './look';
 import { farCaster, meshesOf, wallMaterial, type WallLook } from './meshes';
@@ -238,6 +239,8 @@ export class Houses {
   triangles = 0;
   /** The parts all houses share; their buffers outlive every tile. */
   readonly kit = new Map<string, THREE.BufferGeometry>();
+  /** Letter boxes and bell plates are real shapes (../finer/bins.ts) and throw a shadow on the wall. */
+  private boxShadows = false;
   private kitMat!: THREE.Material;
   private dirtMat = dirtMaterial();
   private depthMat = kitDepthMaterial();
@@ -249,7 +252,7 @@ export class Houses {
   }
 
   async loadKit(): Promise<void> {
-    const [gltf, signs] = await Promise.all([this.loader.loadAsync(`${this.base}/kit/kit.glb`), new THREE.TextureLoader().loadAsync(`${this.base}/kit/signs.webp`)]);
+    const [gltf, signs, finer] = await Promise.all([this.loader.loadAsync(`${this.base}/kit/kit.glb`), new THREE.TextureLoader().loadAsync(`${this.base}/kit/signs.webp`), finerDoorThings()]);
     signs.anisotropy = 8;
     this.kitMat = kitMaterial(this.night, signs);
     for (const m of meshesOf(gltf.scene)) {
@@ -257,6 +260,8 @@ export class Houses {
       m.geometry.deleteAttribute('color');
       this.kit.set(m.name, m.geometry);
     }
+    for (const [name, g] of finer) this.kit.set(name, g);
+    this.boxShadows = finer.size > 0;
   }
 
   async loadTile(id: string): Promise<void> {
@@ -343,7 +348,7 @@ export class Houses {
     mesh.customDepthMaterial = this.depthMat;
     mesh.name = part;
     // small parts cost shadow time and show nothing
-    mesh.userData.shadow = ['stain', 'doorplate', 'mailbox', 'surround', 'solar', 'roofwin'].includes(part) ? 'receive' : 'both';
+    mesh.userData.shadow = ['stain', 'surround', 'solar', 'roofwin', ...(this.boxShadows ? [] : ['doorplate', 'mailbox'])].includes(part) ? 'receive' : 'both';
     mesh.layers.set(LAYER_DETAIL);
     return mesh;
   }

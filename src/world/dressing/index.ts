@@ -32,6 +32,8 @@ import { gardenItems, gardenModels } from './gardens/look';
 import { type TilePart } from './tile-plan';
 import { isOn } from '../../core/switches';
 import type { PlanAnswer, PlanRequest } from './worker';
+import { finerLampShapes, withFinerLamps } from '../finer/lamps';
+import { finerBinShapes, finerLook, withFinerBins } from '../finer/bins';
 
 const STREET = dataUrl('/models/street');
 const CARS = dataUrl('/models/vehicles');
@@ -49,7 +51,7 @@ interface Maker {
   items(p: Part, lift: Lift, name: string): Iterable<LayerItem>;
 }
 const catalogues = (): Promise<[StreetCatalogue, CarCatalogue]> =>
-  Promise.all([fetchOk(`${STREET}/street.json`).then(async (r) => withSignModels((await r.json()) as StreetCatalogue)), fetchOk(`${CARS}/parked.json`).then((r) => r.json() as Promise<CarCatalogue>)]);
+  Promise.all([fetchOk(`${STREET}/street.json`).then(async (r) => withFinerBins(withFinerLamps(withSignModels((await r.json()) as StreetCatalogue)))), fetchOk(`${CARS}/parked.json`).then((r) => r.json() as Promise<CarCatalogue>)]);
 
 /** What the traffic signs need; null when they are switched off or their files are missing (then the kit's simple signs stand). */
 const signBook = async (base: string): Promise<SignBook | null> =>
@@ -468,12 +470,15 @@ export class Dressing {
     await this.font;
     const on = dressingParts();
     const parked = this.planner ? on.parked : this.plan.cars.length > 0;
-    const [kitMeshes, kitLook, carMeshes, carLook] = await Promise.all([
+    const [kitMeshes, kitLook, carMeshes, carLook, lamps, bins] = await Promise.all([
       meshes(`${STREET}/kit.glb`), kitMaterials(STREET, this.night, anisotropy),
       parked ? meshes(`${CARS}/parked.glb`) : new Map<string, THREE.BufferGeometry>(),
       parked ? carMaterials(CARS, this.cars.plateCell, anisotropy) : null,
+      finerLampShapes(),
+      finerBinShapes(),
       this.signs ? this.addSigns(this.signs, anisotropy) : null,
     ]);
+    for (const [name, g] of [...lamps, ...bins]) kitMeshes.set(name, g);
     this.addKit(kitMeshes, kitLook);
     if (on.graffiti) this.layer(new InstanceLayer('graffiti', graffitiModels(graffitiSheet(anisotropy)), { name: 'iPaint', size: 4 }), (p) => graffitiItems(p.graffiti));
     if (on.posters) this.layer(new InstanceLayer('posters', posterModels(posterSheet(anisotropy)), { name: 'iRect', size: 4 }), (p) => posterItems(p.posters));
@@ -512,7 +517,10 @@ export class Dressing {
       });
     }
     this.layer(new InstanceLayer('street kit', models), function* (p) {
-      for (const o of p.objects) yield { id: o.id, model: o.model, matrix: matrixOf(o) };
+      for (const o of p.objects) {
+        const l = finerLook(o);
+        yield { id: o.id, model: l.model, matrix: matrixOf(l) };
+      }
     });
   }
 

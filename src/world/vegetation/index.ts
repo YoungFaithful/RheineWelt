@@ -12,6 +12,8 @@ import { GRASS, Grass, type Ground, type GrassWorld } from './grass';
 import { SURFACE, type GroundLook } from './ground-info';
 import type { VegetationManifest } from './pick-tree';
 import { Scatter } from './scatter';
+import { finerPlace, withFinerPlants } from '../finer/plants';
+import { bareShrub } from '../finer/shrubs';
 import { isTrodden, onTrodden } from './trodden';
 
 const LEAF_FILL = vegetationUniforms.uLeafFill.value.clone();
@@ -31,7 +33,7 @@ export interface VegetationModels {
 /** Null (with a warning) when the files are missing: the game then runs without plants. */
 export async function loadVegetation(base = VEGETATION_BASE): Promise<VegetationModels | null> {
   try {
-    const manifest = await loadManifest(base);
+    const listed = await loadManifest(base);
     const decoded = new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
     const texture = async (file: string, srgb: boolean): Promise<THREE.Texture> => {
       // decoded beside the game: the sheet for the other half of the year comes while playing, and decoding it in the picture stops that
@@ -44,16 +46,17 @@ export async function loadVegetation(base = VEGETATION_BASE): Promise<Vegetation
     };
     const atlas = async (bare: boolean): Promise<Atlas> => {
       const file = (f: string): string => (bare ? f.replace('impostors', 'impostors_bare') : f);
-      const [color, normal] = await Promise.all([texture(file(manifest.impostors.color), true), texture(file(manifest.impostors.normal), false)]);
-      const evergreen = Object.entries(manifest.species).flatMap(([id, s]) => (DECIDUOUS.has(id) ? [] : s.variants.map((v) => v.impostor?.row ?? -1))).reduce((bits, row) => (row < 0 ? bits : bits | (1 << row)), 0);
-      return { color, normal, views: manifest.impostors.views, rows: manifest.impostors.rows, evergreen };
+      const [color, normal] = await Promise.all([texture(file(listed.impostors.color), true), texture(file(listed.impostors.normal), false)]);
+      const evergreen = Object.entries(listed.species).flatMap(([id, s]) => (DECIDUOUS.has(id) ? [] : s.variants.map((v) => v.impostor?.row ?? -1))).reduce((bits, row) => (row < 0 ? bits : bits | (1 << row)), 0);
+      return { color, normal, views: listed.impostors.views, rows: listed.impostors.rows, evergreen };
     };
-    const [first, ...species] = await Promise.all([atlas(winter.value > 0), ...Object.keys(manifest.species).map((id) => loadSpecies(base, id, manifest))]);
+    const [first, ...loaded] = await Promise.all([atlas(winter.value > 0), ...Object.keys(listed.species).map((id) => loadSpecies(base, id, listed))]);
+    const { manifest, species } = await withFinerPlants(listed, loaded);
     const looks = new Map<boolean, { species: Map<string, Species>; atlas: Atlas }>();
     const look = async (bare: boolean, a: Atlas): Promise<{ species: Map<string, Species>; atlas: Atlas }> => {
       const made = { species: new Map<string, Species>(), atlas: a };
       for (const s of species) {
-        made.species.set(s.id, bare ? bareSpecies(s) : s);
+        made.species.set(s.id, bare ? (bareShrub(s) ?? bareSpecies(s)) : s);
         if (bare) await new Promise((r) => setTimeout(r)); // pictures go on between two species
       }
       looks.set(bare, made);
@@ -91,7 +94,7 @@ export class Vegetation extends THREE.Group {
       colorScale: ground.colorScale,
       colorOffset: ground.colorOffset,
     };
-    this.forest = new Forest(placements, models.species, models.atlas, tileAt);
+    this.forest = new Forest(placements.map(finerPlace), models.species, models.atlas, tileAt);
     this.grass = new Grass(world);
     this.add(this.forest, this.grass);
     onTrodden((c) => (this.grass.forgetAt(c), this.scatter?.forgetAt(c)));
@@ -99,6 +102,11 @@ export class Vegetation extends THREE.Group {
       (s) => this.add((this.scatter = s)),
       (err: unknown) => console.warn('vegetation: no ground plants', err),
     );
+  }
+
+  /** Plants that come with a tile. */
+  plant(tile: string, plants: readonly TreePlacement[]): void {
+    this.forest.addGroup(tile, plants.map(finerPlace));
   }
 
   update(camera: THREE.PerspectiveCamera): void {

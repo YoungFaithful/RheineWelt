@@ -1,0 +1,71 @@
+// Hedges with an uneven top and two small street trees (tools/assets/finer/plants.py), added to the species
+// that are there as further variants: they wear the leaves and the bark of those, follow the year with them and need no
+// shader, list or picture of their own. Shrubs: shrubs.ts.
+import * as THREE from 'three';
+import { isOn } from '../../core/switches';
+import type { Part, Species, Variant } from '../vegetation/foliage';
+import type { TreePlacement } from '../vegetation/forest';
+import type { VariantInfo, VegetationManifest } from '../vegetation/pick-tree';
+import { shapes } from './load';
+import { finerShrubs, shrubFor } from './shrubs';
+
+const LEVELS = [0, 1, 2] as const;
+const info = (id: string, height: number, crownRadius: number, triangles: number[], camera: VariantInfo['camera'], impostor?: VariantInfo['impostor']): VariantInfo => ({ id, height, crownRadius, triangles, nodes: [], camera, ...(impostor && { impostor }) });
+/** The far card of the small fruit tree stands for both small street trees: same height, same kind of crown. */
+const CARD = { row: 14, size: 6.521 };
+const HEDGE = { shape: 'box', halfLength: 1, halfDepth: 0.57, top: 1.5 } as const;
+
+/** The two trees, for the rules that choose one. */
+const TREES = [
+  info('tree_globe', 6, 1.9, [3944, 1164, 408], { shape: 'cylinder', trunkRadius: 0.34, crownFrom: 2.4, crownTo: 6, crownRadius: 1.8, leafFrom: 2.1 }, CARD),
+  info('tree_egg', 6, 1.6, [3976, 1148, 422], { shape: 'cylinder', trunkRadius: 0.33, crownFrom: 2.0, crownTo: 6, crownRadius: 1.5, leafFrom: 1.8 }, CARD),
+];
+const HEDGES = [0, 1, 2].map((k) => info(`hedge_${k}`, 1.5, 0.35, [1084, 336, 60], HEDGE));
+
+let hedges = false;
+
+export async function withFinerPlants(manifest: VegetationManifest, species: readonly Species[]): Promise<{ manifest: VegetationManifest; species: Species[] }> {
+  const same = { manifest, species: [...species] };
+  if (!isOn('finerProps')) return same;
+  const made = await shapes('plants.glb', ['position', 'normal', 'uv', 'color', '_wind'], 3).catch((e) => (console.warn('vegetation: finer plants not loaded', e), null));
+  const of = (id: string): Species | undefined => species.find((s) => s.id === id);
+  const [hedge, laurel, fruit] = [of('hedge'), of('shrub_laurel'), of('fruit')];
+  if (!made || !hedge || !laurel || !fruit) return same;
+  /** The new shapes with the materials of a species: leaves, and what is not leaves. */
+  const dress = (v: VariantInfo, like: Species): Variant => {
+    const parts = like.variants[0]!.lods[0]!;
+    const material = (leafy: boolean): THREE.MeshLambertMaterial => parts.find((p) => !!p.material.userData.foliage === leafy)!.material;
+    return {
+      ...v,
+      lods: LEVELS.map((l) => (['face', 'bark', 'leaf'] as const).flatMap((what): Part[] => {
+        const geometry = made.get(`${v.id}.${l}.${what}`);
+        return geometry ? [{ geometry, material: material(what === 'leaf') }] : [];
+      })),
+    };
+  };
+  hedges = true;
+  const fruits = manifest.species['fruit']!;
+  const shrubs = await finerShrubs(laurel, { shrub_laurel: manifest.species['shrub_laurel']!.variants[0]!.height, shrub_dogwood: manifest.species['shrub_dogwood']!.variants[0]!.height });
+  const more: Record<string, Variant[]> = {
+    hedge: HEDGES.map((v) => dress(v, hedge)),
+    fruit: [...fruit.variants, ...TREES.map((v) => dress(v, fruit))],
+  };
+  return {
+    manifest: { ...manifest, species: { ...manifest.species, hedge: { ...manifest.species['hedge']!, variants: HEDGES }, fruit: { ...fruits, variants: [...fruits.variants, ...TREES] } } },
+    species: [...species.map((s) => (more[s.id] ? { ...s, variants: more[s.id]! } : s)), ...shrubs],
+  };
+}
+
+/** 0 … 1 from a place, the same on every visit. */
+const chance = (x: number, z: number, n: number): number => {
+  const h = Math.sin(x * 127.1 + z * 311.7 + n * 74.7) * 43758.5453;
+  return h - Math.floor(h);
+};
+
+/** A planned hedge piece or shrub in one of the new shapes; everything else as it was planned. */
+export function finerPlace(p: TreePlacement): TreePlacement {
+  if (p.species !== 'hedge') return shrubFor(p) ?? p;
+  if (!hedges) return p;
+  const r = chance(p.x, p.z, 1);
+  return { ...p, variant: r < 0.55 ? 0 : r < 0.82 ? 1 : 2, rotation: p.rotation + (chance(p.x, p.z, 2) < 0.5 ? Math.PI : 0) };
+}
