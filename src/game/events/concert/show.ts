@@ -1,6 +1,6 @@
 // What moves in the light: beams, lamps, haze, flames, flares, lighters, and the flags (flags.ts).
 import * as THREE from 'three';
-import { Glow, SMOKE, SOFT, STAR } from './glow';
+import { Glow, SMOKE, SOFT, STAR, type View } from './glow';
 import { Flags } from './flags';
 import { FLARES, STAGE, random, type Guest } from './plan';
 import { PLAYERS } from './band';
@@ -22,15 +22,17 @@ export class Show {
   private flags: Flags;
   /** The lamps behind the band shine (they hang there where no private drawing covers the cloth). */
   wall = false;
+  /** More small lights, for pictures (photo.ts). */
+  more: ((g: Glow, view: View) => void) | null = null;
   /** Flames at the front edge: beats of sixteen in which they burn. */
   private burns = (beat: number): number => Math.max(0, 1 - Math.abs(((beat % 16) + 16) % 16 - 1.2) / 1.2);
 
-  constructor(material: THREE.Material, glow: THREE.Material, people: readonly Guest[], seed: number) {
-    this.glow = new Glow(1500, glow);
+  constructor(material: THREE.Material, glow: THREE.Material, people: readonly Guest[], bearers: readonly Guest[], seed: number) {
+    this.glow = new Glow(1800, glow);
     const next = random(seed + 9);
     const pick = (from: readonly Guest[], n: number): Guest[] => (from.length ? Array.from({ length: n }, () => from[Math.floor(next() * from.length)]!) : []);
-    this.lighters = pick(people.filter((g) => g.where !== 'floor'), 210).map((g) => ({ x: g.x, y: g.y + 2.05, z: g.z, by: next() }));
-    this.flags = new Flags(material, people, seed);
+    this.lighters = pick(people.filter((g) => g.where !== 'floor'), 210).map((g) => ({ x: g.x, y: g.y + 1.45, z: g.z - 0.35, by: next() }));
+    this.flags = new Flags(material, bearers, seed);
     this.group.add(this.flags.mesh, this.glow.mesh);
   }
 
@@ -51,6 +53,7 @@ export class Show {
       g.spot(l.x, l.y, l.z, 0.055, 0.09, SOFT, 3 * k, 1.5 * k, 0.45 * k, this.view);
       g.spot(l.x, l.y, l.z, 0.32, 0.32, SOFT, 0.2 * k, 0.09 * k, 0.03 * k, this.view);
     }
+    this.more?.(g, this.view);
     g.end();
   }
 
@@ -125,7 +128,7 @@ export class Show {
     // hand flares: a white-pink point, its light, and red smoke that goes up and drifts
     FLARES.forEach(([x, z], i) => {
       const k = 0.85 + 0.15 * Math.sin(time * 31 + i * 5) + 0.1 * Math.sin(time * 47 + i);
-      const y = 2.35 + 0.12 * Math.sin(time * 2.1 + i);
+      const y = 1.95 + 0.06 * Math.sin(time * 2.1 + i); // between two raised fists, no arm goes up for it
       g.spot(x, y, z, 1.5, 1.5, STAR, 5 * k, 1.5 * k, 1.1 * k, this.view);
       g.spot(x, y + 0.2, z, 3.6, 3, SOFT, 0.75 * k, 0.01 * k, 0, this.view);
       for (let j = 0; j < 9; j++) {

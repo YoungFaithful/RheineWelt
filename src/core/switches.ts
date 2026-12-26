@@ -203,6 +203,8 @@ const DEFAULTS = {
    *  places, and the key "again" (G) that puts the car back before the ramp (src/game/street/stunts/); needs `street`.
    *  Slow motion and side view are off by themselves where the computer asks for reduced motion. */
   stuntJumps: PLAYER,
+  /** Pictures of the town behind the start screen while it loads (src/ui/loading/). */
+  loadingPictures: PLAYER,
   /** The key "again" also before a missed drift and to the start of a race. Off: nobody has seen it in the game yet. Needs `stuntJumps`. */
   againKey: false,
   /** Shows and measures what each picture costs, by system (docs/dev/perf.md). */

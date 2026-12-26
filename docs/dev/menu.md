@@ -10,6 +10,7 @@ The game stays visible behind the pause menu (`.pm-back`, a CSS backdrop filter;
 | `screens.ts` | Which entries each menu has; the pages both share: Grafik, Ton, Steuerung, Mitwirkende. All licence lines are here. |
 | `menu-pages.ts` | Dein Stand, Garage, Rennen, Schummeln. |
 | `screens-style.ts` | The look, also of the two pages with the keys (`controls.ts`). Everything is prefixed `pm-`. Colours, typeface and shapes come from `look.ts` (`hud.md`, "The look"). |
+| `loading/` | Pictures of the town while it loads. Files and `list.json` (`file`, `caption`, `order`) in `public/loading/<region>/`: about 1600 px wide, 100 kB each, no lettering in them. Each start goes on after the last picture shown (`rheinewelt.loadingPicture`). Without a list the plain screen stays. |
 | `index.ts` | Opens and closes, keys and controller, the way-point, the way to the map and back. |
 
 - **Highlight = focus of the browser.** Up and down in the list show the page at once; Enter, cross or right go into it; Esc,

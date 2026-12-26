@@ -100,8 +100,8 @@ export function strike(root: THREE.Object3D, part: Part, beat: number): void {
   if (part === 'singer') {
     lean(root, 'Spine', [1, 0, 0], 0.12 + 0.05 * wave(0.5));
     reach(root, 'R', MIC, [0.75, -0.65, -0.1]);
-    // a closed fist over a bent elbow, forearm upright: never a straight arm with a flat hand, that is another sign
-    reach(root, 'L', [-0.4 + 0.03 * wave(0.25), 1.82 + 0.06 * wave(1), -0.14], [-1, -0.5, 0]);
+    // a fist close before the chest that beats time: never an arm up or out (limbs.ts, `stretched`)
+    reach(root, 'L', [-0.2 + 0.02 * wave(0.25), 1.3 + 0.05 * wave(1), -0.3], [-1, -0.6, 0.1]);
     fist(root, 'L');
     fist(root, 'R');
   } else if (part === 'drums') {
@@ -110,7 +110,7 @@ export function strike(root: THREE.Object3D, part: Part, beat: number): void {
     reach(root, 'L', [-0.36, 0.86 + 0.36 * hit(0.5), -0.36], [-1, -0.4, 0.2]);
   } else {
     lean(root, 'Spine', [1, 0, 0], 0.1 + 0.08 * wave(0.5));
-    reach(root, 'L', [part === 'bass' ? -0.66 : -0.55, part === 'bass' ? 1.3 : 1.26, -0.3], [-0.5, -1, 0.1]);
+    reach(root, 'L', [-0.5, 1.24, -0.28], [-0.5, -1, 0.1]);
     reach(root, 'R', [0.16 + 0.02 * wave(2), 1.0 + 0.07 * wave(2), -0.27], [0.9, -0.3, 0.5]);
   }
 }

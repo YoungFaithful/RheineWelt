@@ -16,6 +16,7 @@ import { moveFocus, type Dir } from './navigate';
 import { Prompts } from './prompts';
 import type { Shell } from './menu-shell';
 import { KEYS, pauseMenu, sharedPages, startScreen } from './screens';
+import { LOADING_CSS } from './loading';
 import { SCREENS_CSS } from './screens-style';
 import { SPEED_STYLE, speedOverlay } from './speed';
 import { CSS } from './style';
@@ -45,7 +46,7 @@ export interface Ui {
 export function createUi(ctx: UiContext): Ui {
   const { root, events } = ctx;
   const style = document.createElement('style');
-  style.textContent = FACE_CSS + CSS + HUD_CSS + SPEED_STYLE + SCREENS_CSS;
+  style.textContent = FACE_CSS + CSS + HUD_CSS + SPEED_STYLE + SCREENS_CSS + LOADING_CSS;
   document.head.append(style);
   loadFace().catch(() => {}); // without it the next face of the list serves
 
