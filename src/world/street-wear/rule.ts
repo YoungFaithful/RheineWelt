@@ -44,7 +44,7 @@ export function ageOf(road: Pick<WearRoad, 'class' | 'smoothness'>, seed: number
 }
 
 /** Share of the paint that is gone in the middle of a wheel track. Busy streets are worn there and fresh between; quiet ones are evenly tired. */
-export const paintLoss = (cls: string): number => 0.06 + 0.4 * (CLASSES[cls]?.load ?? 0.3);
+export const paintLoss = (cls: string): number => 0.66 * (CLASSES[cls]?.load ?? 0.3) - 0.02;
 
 interface Way {
   road: WearRoad;

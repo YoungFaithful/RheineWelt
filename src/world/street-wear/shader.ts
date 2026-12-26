@@ -56,7 +56,7 @@ export const WEAR_ASPHALT = /* glsl */ `
     float cell = floor( along / 19.0 ), q = sh( vec2( cell, vRoad.z ) ), r = sh( vec2( cell + 0.5, vRoad.z + 1.0 ) );
     float y = along - cell * 19.0, lm = fract( vLane.x ) * vRoad.y;
     vec2 e = vec2( - 1.0 );
-    if ( q < 0.04 + 0.45 * age * age && floor( vLane.x ) == floor( vRoad.x * fract( r * 13.7 ) ) ) { // edges in metres inwards, along and across
+    if ( q < 0.02 + 0.34 * age * age && floor( vLane.x ) == floor( vRoad.x * fract( r * 13.7 ) ) ) { // edges in metres inwards, along and across
       float from = 2.0 + 6.0 * r, len = 1.2 + 5.5 * fract( r * 7.3 ), l0 = r < 0.5 ? 0.12 : 0.45 * vRoad.y, l1 = r < 0.5 ? vRoad.y * 0.62 : vRoad.y - 0.15;
       e = vec2( min( y - from, from + len - y ), min( lm - l0, l1 - lm ) );
     }
@@ -69,9 +69,9 @@ export const WEAR_ASPHALT = /* glsl */ `
     float edge = min( e.x, e.y ) + ( sn( vXZ * 3.0 ) - 0.5 ) * 0.03;
     float inside = smoothstep( 0.0, max( px, 0.01 ), edge ) * inner;
     float stone = sn( vXZ * 46.0 ) - 0.5;
-    c *= mix( 1.0, ( 0.66 + 0.26 * r ) * ( 1.0 + 0.3 * stone * clamp( 0.02 / max( px, 0.001 ), 0.0, 1.0 ) ), inside );
+    c *= mix( 1.0, ( 0.76 + 0.18 * r ) * ( 1.0 + 0.3 * stone * clamp( 0.02 / max( px, 0.001 ), 0.0, 1.0 ) ), inside );
     float seal = thin( edge, 0.07, px ) * inner;
-    c *= 1.0 - 0.5 * seal;
+    c *= 1.0 - 0.42 * seal;
     // cracks filled with bitumen: snakes along the lane and across it, only in old asphalt
     float tired = smoothstep( 0.5, 0.85, old ) * inner * ( 1.0 - inside );
     float run = smoothstep( 0.56, 0.66, sn( vec2( along * 0.035, vRoad.z + 50.0 ) ) );
@@ -82,9 +82,9 @@ export const WEAR_ASPHALT = /* glsl */ `
     c *= 1.0 - 0.55 * crack;
     // wheel tracks: polished and darkened by rubber, wider and darker where cars brake and turn
     float grain = 0.72 + 0.56 * sn( vec2( side * 2.6, along * 0.16 ) );
-    float track = wheelTracks( m, 0.3 + 0.1 * mouth ) * vWear.x * ( 1.0 - 0.45 * inside );
+    float track = wheelTracks( m, 0.3 + 0.1 * mouth ) * vWear.x * ( 1.0 - 0.25 * inside );
     worn = track;
-    c *= 1.0 + vWear.x * 0.1 - track * grain * ( 0.27 + 0.08 * mouth + 0.07 * old );
+    c *= 1.0 + vWear.x * 0.1 - track * grain * ( 0.33 + 0.1 * mouth + 0.06 * old );
     // oil and drips in the middle of the lane, most where cars wait
     float drip = exp( - m * m / 0.05 ) * vWear.x * ( 0.15 + 0.85 * mouth );
     c *= 1.0 - drip * ( 0.03 + 0.3 * smoothstep( 0.45, 0.8, sn( vXZ * 2.3 ) * 0.6 + sn( vXZ * 7.0 ) * 0.4 ) );
@@ -101,14 +101,18 @@ export const WEAR_PAINT = /* glsl */ `
     float even = 0.5 + 0.5 * ( 1.0 - vWear.x ), m = laneMetres();
     // vWear.x is the share lost in the middle of a track. Between tracks a busy street's paint is fresh, a quiet one's evenly tired
     float lost = 1.0 - ( 0.95 - 0.09 * even ) * ( 1.0 + 0.25 * ( vMask.y - 0.8 ) );
-    float track = wheelTracks( m, 0.36 ) * ( 0.82 + 0.36 * sn( vec2( vLane.x * 9.0, vLane.y * 0.8 ) ) );
-    lost = 1.0 - ( 1.0 - lost ) * ( 1.0 - vWear.x * track );
+    float track = wheelTracks( m, 0.36 ) * ( 0.9 + 0.25 * sn( vec2( vLane.x * 9.0, vLane.y * 0.8 ) ) );
+    lost = 1.0 - ( 1.0 - lost ) * ( 1.0 - min( 0.8, vWear.x * track ) );
+    // where cars turn and brake, everything goes sooner
+    lost = 1.0 - ( 1.0 - lost ) * ( 1.0 - 0.15 * vWear.z );
     // paint goes from the tips of the stones first, and in flakes
     float px = max( fwidth( vXZ.x ), fwidth( vXZ.y ) );
-    float stone = sn( vXZ * 58.0 ) * 0.5 + sn( vXZ * 21.0 + 5.0 ) * 0.3 + sn( vXZ * 6.0 + 9.0 ) * 0.2;
-    stone = clamp( ( stone - 0.5 ) * 1.7 + 0.5, 0.0, 1.0 );
-    float speck = smoothstep( - 0.17, 0.17, stone - lost );
-    share = mix( 1.0 - lost, speck, 0.75 * ( 1.0 - smoothstep( 0.008, 0.035, px ) ) );
+    // (every size turned another way, or one sees the squares of the noise)
+    float stone = sn( mat2( 0.8, 0.6, - 0.6, 0.8 ) * vXZ * 97.0 ) * 0.34 + sn( mat2( 0.28, 0.96, - 0.96, 0.28 ) * vXZ * 53.0 + 5.0 ) * 0.3
+      + sn( mat2( 0.6, - 0.8, 0.8, 0.6 ) * vXZ * 27.0 + 2.0 ) * 0.2 + sn( mat2( 0.96, 0.28, - 0.28, 0.96 ) * vXZ * 6.0 + 9.0 ) * 0.16;
+    stone = clamp( ( stone - 0.5 ) * 2.0 + 0.5, 0.0, 1.0 );
+    float speck = smoothstep( - 0.22, 0.22, stone - lost );
+    share = mix( 1.0 - lost, speck, 0.7 * ( 1.0 - smoothstep( 0.006, 0.03, px ) ) );
     // rubber and dirt on what is left
-    diffuseColor.rgb *= 1.0 - 0.3 * vWear.x * track;
+    diffuseColor.rgb *= 1.0 - 0.5 * vWear.x * track;
   }`;
