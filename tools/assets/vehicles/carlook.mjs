@@ -61,41 +61,40 @@ const place = (id, view) => page.evaluate(({ id, AT, view }) => {
 }, { id, AT, view });
 if (what === 'tram') {
   // the first trams that come by near the start of the line, by day and at dusk
+  // env STOCK=low,new,old: one picture set for each kind of tram
   const ends = [[900, -860], [290, -1010], [20, -1100]];
-  let seen = 0;
-  for (const [x, z] of ends) {
-    if (seen >= 2) break;
-    const found = await page.evaluate(([x, z]) => {
+  for (const stock of (process.env.STOCK ?? 'low,new,old').split(',')) for (const [x, z] of ends) {
+    const found = await page.evaluate(([x, z, stock]) => {
       const g = window.__game;
       g.freeCamera(null);
       g.teleport(x, z);
-      for (let k = 0; k < 40; k++) {
+      for (let k = 0; k < 150; k++) {
         g.advance(3);
-        const near = g.traffic().trains().flatMap((t) => t.parts.filter((p) => p.shown && /^(low|new|old)_/.test(p.id))).filter((p) => Math.hypot(p.x - x, p.z - z) < 350);
+        const near = g.traffic().trains().flatMap((t) => t.parts.filter((p) => p.shown && p.id.startsWith(`${stock}_`))).filter((p) => Math.hypot(p.x - x, p.z - z) < 350);
         if (near.length) return { id: near[0].id, x: near[0].x, z: near[0].z };
       }
       return null;
-    }, [x, z]);
-    console.log('tram', x, z, JSON.stringify(found));
+    }, [x, z, stock]);
+    console.log('tram', stock, x, z, JSON.stringify(found));
     if (!found) continue;
-    seen++;
     for (const [time, preset] of [['day', 'day'], ['dusk', 'dusk'], ['night', 'night']]) {
       await set(preset, 'fair', 'high');
       for (const [view, side, ahead] of [['front', 7, 9], ['side', 9, -6]]) {
-        await page.evaluate(([side, ahead]) => {
+        await page.evaluate(([side, ahead, stock]) => {
           const g = window.__game;
           const me = g.state().player;
-          const p = g.traffic().trains().flatMap((t) => t.parts.filter((q) => q.shown && /^(low|new|old)_/.test(q.id))).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
+          const p = g.traffic().trains().flatMap((t) => t.parts.filter((q) => q.shown && q.id.startsWith(`${stock}_`))).sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
           const [s, c] = [Math.sin(p.heading), Math.cos(p.heading)];
           const w = (x, z) => [p.x + c * x + s * z, p.z - s * x + c * z];
           const [ex, ez] = w(side, -ahead);
           const [lx, lz] = w(0, 0);
           g.freeCamera([ex, p.y + 2.2, ez], [lx, p.y + 1.7, lz]);
-        }, [side, ahead]);
+        }, [side, ahead, stock]);
         await page.waitForTimeout(3000);
-        await page.screenshot({ path: `${out}/tram-${x}-${time}-${view}-${name}.jpg`, type: 'jpeg', quality: 90 });
+        await page.screenshot({ path: `${out}/tram-${stock}-${time}-${view}-${name}.jpg`, type: 'jpeg', quality: 90 });
       }
     }
+    break;
   }
 } else if (what === 'look') {
   for (const [time, preset, weather] of [['day', 'day', 'fair'], ['dusk', 'dusk', 'fair'], ['rain', 'day', 'rain'], ['night', 'night', 'fair']].filter(([t]) => (process.env.TIMES ?? 'day,dusk,rain').split(',').includes(t))) {

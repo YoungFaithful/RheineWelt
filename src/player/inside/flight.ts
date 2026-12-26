@@ -94,7 +94,7 @@ export class FlightDeck implements Place {
     const sleeve = clothOf(0x3a4433);
     const s = new Sketch();
     if (heli) {
-      this.stick.position.set(-0.33, 0.75, -1.0);
+      this.stick.position.set(-0.33, 0.77, -1.14); // on the foot that the model leaves standing
       s.pipe(MAT.black, [[0, 0, 0], [0, 0.16, 0.02], [0, 0.3, -0.02], [0, 0.37, -0.01]], 0.013).tube(MAT.black, [0, 0.33, -0.015], [0, 0.45, 0], 0.019, 10)
         .ball(clothOf(0x1a1b1d), [0.036, 0.05, 0.042], [0.004, 0.39, 0.004]).tube(sleeve, [0.02, 0.38, 0.05], [0.12, 0.3, 0.34], 0.036, 12, 0.05);
     } else {
@@ -107,12 +107,6 @@ export class FlightDeck implements Place {
     }
     this.stick.add(s.build('stick'));
     this.root.add(face, this.stick);
-    if (heli) {
-      // the frame of the canopy: a post in the middle, a bow over the head, the edges of the doors
-      const f = new Sketch().pipe(MAT.black, [[0.02, 0.98, -1.66], [0.02, 1.38, -1.5], [0.02, 1.66, -1.12], [0.02, 1.76, -0.6]], 0.01)
-        .pipe(MAT.black, [[-0.62, 0.95, -1.06], [-0.55, 1.4, -0.98], [-0.32, 1.66, -0.9], [0, 1.73, -0.88], [0.32, 1.66, -0.9], [0.55, 1.4, -0.98], [0.62, 0.95, -1.06]], 0.0095);
-      this.root.add(f.build('frame'));
-    }
     this.root.name = 'flight deck';
     this.root.traverse((o) => {
       o.userData['cockpit'] = true;

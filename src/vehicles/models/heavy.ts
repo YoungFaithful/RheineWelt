@@ -64,7 +64,7 @@ function furnish(s: Sketch, c: Cab, sill: number): THREE.Group {
   const { roof, floor, half } = c;
   const [z0, z1, w] = [c.z0 + 0.08, c.z1 - 0.04, half - 0.055];
   const moving = buildCabin(s, {
-    steering: c.wheel, seats: { mat: CLOTH, rear: null, high: 0.68 }, trim: { wheel: 'thin' },
+    steering: c.wheel, seats: { mat: CLOTH, rear: null, high: 0.68 }, trim: { wheel: 'thin', board: 'van' },
     body: { front: c.z0, rear: c.z1, belt: [[z0, sill], [z1, sill]], sill: [[z0, floor - 0.01], [0, floor - 0.01]], half: [[z0, half], [z1, half]] },
     cabin: { low: [[z0, w], [z1, w]], roof: [[z0, roof], [z1, roof]], bow: [0.01, 0] },
   }, z0, z1, (a, b, k) => [a * w, sill + (roof - sill) * b, z0 + (z1 - z0) * k], (a, _b, k) => [a * half, sill, c.z0 + (c.z1 - c.z0) * k]);

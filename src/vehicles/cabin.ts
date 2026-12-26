@@ -14,6 +14,10 @@ import { MAT, Sketch, type V3 } from './sketch';
 export interface Trim {
   /** `race`: bare metal, a plain board with dials, bucket seats with harness, tubes. */
   kind?: 'road' | 'race';
+  /** Shape of the dashboard: `saloon` = a long shelf with a strip and square outlets; `small` = a tray before the passenger and a
+   *  round pod in the middle; `sport` = it swells to the middle, three small dials there, all turned to the driver; `van` =
+   *  high and upright, a trough on top, the gear lever in the board, nothing between the seats. */
+  board?: 'saloon' | 'small' | 'sport' | 'van';
   /** Upper part of the dashboard and the console; its lower part and the door cards; the strip across. */
   dash?: THREE.Material;
   lower?: THREE.Material;
@@ -48,7 +52,10 @@ const NEEDLE = new THREE.MeshStandardMaterial({ color: 0xd0301c, roughness: 0.6,
 const LEATHER = std(0x2e2f33, 0.5);
 /** Lighter than they look: under the roof little light is left. */
 const BOARD = std(0x3f4146, 0.7);
-const PANEL = std(0x707175, 0.85);
+const PANEL = std(0x5b5c61, 0.85);
+const DARK_PANEL = std(0x3a3b40, 0.85);
+/** The boards of small cars, sports cars and vans. */
+const BOARDS = { saloon: BOARD, small: std(0x4b4f58, 0.8), sport: std(0x2b2c30, 0.75), van: std(0x55534f, 0.85) };
 const CARPET = std(0x34363a, 1);
 export const ALUMINIUM = new CarMetal({ color: 0x9a9da0, roughness: 0.34, metalness: 0.85 });
 export const WOOD = std(0x4a2712, 0.28);
@@ -115,7 +122,8 @@ const laid = (g: THREE.BufferGeometry, at: V3, lean = 0): THREE.BufferGeometry =
 export function buildCabin(s: Sketch, o: Room, z0: number, z1: number, k: Bend, metal: Bend): THREE.Group {
   const t = o.trim ?? {};
   const race = t.kind === 'race';
-  const [dash, lower, accent, cloth] = [t.dash ?? BOARD, t.lower ?? (race ? MAT.dullSteel : PANEL), t.accent ?? (race ? undefined : ALUMINIUM), t.cloth ?? o.seats.mat];
+  const family = race ? 'saloon' : t.board ?? 'saloon';
+  const [dash, lower, accent, cloth] = [t.dash ?? BOARDS[family], t.lower ?? (race ? MAT.dullSteel : family === 'sport' ? DARK_PANEL : PANEL), t.accent ?? (race || family === 'small' || family === 'van' ? undefined : ALUMINIUM), t.cloth ?? o.seats.mat];
   const [sx, sy, sz] = o.steering;
   const [belt, sill, low] = [curve(o.body.belt), curve(o.body.sill), curve(o.cabin.low)];
   const { mat, rear, high } = o.seats;
@@ -135,24 +143,30 @@ export function buildCabin(s: Sketch, o: Room, z0: number, z1: number, k: Bend, 
   const zf = sz - 0.15; // its lip; the wheel stands before it
   const front = (x: number): number => z0 + o.cabin.bow[0] * (x / low(z0)) ** 2 + 0.012;
   const side = wide(zf - 0.1);
-  const xs = [...new Set([...even(-1, 1, 18).map((a) => a * side), ...even(-0.24, 0.24, 12).map((d) => clamp(sx + d, -side, side))].map((x) => Math.round(x * 1e4) / 1e4))].sort((a, b) => a - b);
+  const xs = [...new Set([...even(-1, 1, 18).map((a) => a * side), ...even(-0.24, 0.24, 12).map((d) => clamp(sx + d, -side, side)), ...(family === 'saloon' ? [] : even(-0.22, 0.22, 8))].map((x) => Math.round(x * 1e4) / 1e4))].sort((a, b) => a - b);
+  const mid = Math.abs(sx) > 0.33 ? 0 : -Math.sign(sx) * 0.03;
+  const away = -Math.sign(sx);
+  /** Before the passenger, 0 … 1; and how much deeper or higher the board is there than a plain shelf. */
+  const guest = (x: number): number => smooth(0.12, 0.17, (x - mid) * away) * (1 - smooth(side - 0.06, side - 0.02, x * away));
+  const tray = (x: number): number => (family === 'small' ? guest(x) * 0.05 : family === 'van' ? Math.max(guest(x), hill(x - mid, 0.1, 0.03)) * 0.055 : 0);
+  const swell = (x: number): number => (family === 'sport' ? 0.034 * hill(x - mid, 0.1, 0.16) - 0.012 * guest(x) : 0);
   const brow = Math.max(0.012, sy + 0.147 - top);
   const deep = race ? 0.2 : 0.33;
   const half = curve(o.body.half);
   /** Upper face of the body there: the board begins just under it, where the glass meets the metal. */
   const skin = (x: number): number => metal(clamp(x / half(front(x)), -1, 1), 1, (front(x) - o.body.front) / (o.body.rear - o.body.front))[1] - 0.012;
-  const row = (z: (x: number, h: number, f: number) => number, y: (h: number, cowl: number) => number): V3[] => xs.map((x) => {
+  const row = (z: (x: number, h: number, f: number) => number, y: (h: number, cowl: number, x: number) => number): V3[] => xs.map((x) => {
     const h = hill(x - sx, 0.155, 0.055);
-    return [x, y(h, skin(x)), Math.max(z(x, h, front(x)), front(x))];
+    return [x, y(h, skin(x), x), Math.max(z(x, h, front(x)), front(x))];
   });
   const upper = [
     row((_, __, f) => f, (_, cowl) => cowl),
-    row((_, __, f) => f + (zf - f) * 0.35, (h, cowl) => Math.max(top, cowl * 0.5 + top * 0.5) + 0.008 + h * brow * 0.15),
-    row((_, __, f) => f + (zf - f) * 0.66, (h) => top + 0.012 + h * brow * 0.72),
-    row(() => zf - 0.035, (h) => top + 0.01 + h * brow),
-    row((_, h) => zf - 0.008 + h * 0.012, (h) => top + h * brow),
-    row((_, h) => zf + h * 0.014, (h) => top - 0.012 + h * brow),
-    row((_, h) => zf - 0.012 - h * 0.004, (h) => top - 0.024 + h * brow),
+    row((_, __, f) => f + (zf - f) * 0.35, (h, cowl, x) => Math.max(top, cowl * 0.5 + top * 0.5) + 0.008 + h * brow * 0.15 + (swell(x) - tray(x)) * (1 - h)),
+    row((_, __, f) => f + (zf - f) * 0.66, (h, _, x) => top + 0.012 + h * brow * 0.72 + (swell(x) - tray(x)) * (1 - h)),
+    row(() => zf - 0.035, (h, _, x) => top + 0.01 + h * brow + swell(x) * (1 - h)),
+    row((_, h) => zf - 0.008 + h * 0.012, (h, _, x) => top + h * brow + swell(x) * (1 - h)),
+    row((_, h) => zf + h * 0.014, (h, _, x) => top - 0.012 + h * brow + swell(x) * (1 - h)),
+    row((_, h) => zf - 0.012 - h * 0.004, (h, _, x) => top - 0.024 + h * brow + swell(x) * (1 - h) * 0.6),
     // under the hood the board steps back
     row((_, h) => zf - 0.03 - h * 0.055, (h) => top - 0.03 + h * (brow - 0.004)),
   ];
@@ -186,22 +200,90 @@ export function buildCabin(s: Sketch, o: Room, z0: number, z1: number, k: Bend, 
     s.box(MAT.frame, [0.006, hv, 0.005], [x, y, z + 0.009], [0, turn, 0]);
   };
 
+  /** A round one. */
+  const eye = (x: number, y: number, z: number, r: number, turn = 0): void => {
+    const at = (m: THREE.Material, g: THREE.BufferGeometry): Sketch => s.add(m, g.rotateX(-0.12).rotateY(turn).translate(x, y, z));
+    at(accent ?? MAT.frame, new THREE.TorusGeometry(r, r * 0.13, 8, 24));
+    at(DIAL, new THREE.CircleGeometry(r, 24));
+    for (const d of [-0.5, 0, 0.5]) at(MAT.frame, new THREE.BoxGeometry(r * 2 * Math.sqrt(1 - d * d), 0.003, 0.006).translate(0, r * d, 0.004));
+    at(MAT.frame, new THREE.CylinderGeometry(r * 0.2, r * 0.24, 0.012, 12).rotateX(Math.PI / 2).translate(0, 0, 0.006));
+  };
+  /** Turning knob on a face that leans back a little. */
+  const knob = (x: number, y: number, z: number, r: number, turn = 0): void => {
+    const at = (m: THREE.Material, g: THREE.BufferGeometry): Sketch => s.add(m, g.rotateX(-0.12).rotateY(turn).translate(x, y, z));
+    at(MAT.frame, new THREE.CylinderGeometry(r * 0.88, r, 0.016, 18).rotateX(Math.PI / 2));
+    at(PRINT, new THREE.BoxGeometry(0.0025, r * 0.7, 0.002).translate(0, r * 0.3, 0.0085));
+  };
+  /** Middle of the passenger's part of the board. */
+  const px = away * Math.min(Math.abs(sx) + 0.02, side - 0.22);
+
   const floor = under + 0.015;
-  const tunnel = race ? 0.13 : 0.2;
+  const tunnel = race ? 0.13 : family === 'van' ? 0 : 0.2;
   const high1 = Math.min(hip + 0.03, floor + 0.24);
   if (race) {
     // switches in a row, a row of small dials before the passenger, bare tubes
-    const away = -Math.sign(sx);
     for (let i = 0; i < 5; i++) {
       const x = sx + away * (0.25 + i * 0.045);
       s.drum(ALUMINIUM, 0.009, 0.004, [x, top - 0.095, zf - 0.03], 10).tube(ALUMINIUM, [x, top - 0.095, zf - 0.03], [x, top - 0.085, zf - 0.008], 0.0032, 6);
     }
     for (const x of [-1, 1]) s.pipe(LEATHER, [[x * (wide(z0 + 0.3) - 0.03), floor + 0.06, z0 + 0.3], [x * (wide(sz) - 0.02), hip + 0.02, sz], [x * (w - 0.03), hip + 0.02, sz + 0.6]], 0.017, 8);
     s.box(HARNESS, [0.035, 0.02, 0.05], [sx + away * 0.5, top - 0.095, zf - 0.03]);
+  } else if (family === 'small') {
+    for (const x of [-1, 1]) if (Math.abs(x * (side - 0.07) - sx) > 0.22) eye(x * (side - 0.07), top - 0.055, zf - 0.022, 0.032);
+    // a pod with round shoulders that stands before the board
+    s.add(lower, new RoundedBoxGeometry(0.225, 0.235, 0.1, 5, 0.045).rotateX(-0.12).translate(mid, top - 0.125, zf - 0.03));
+    const face = (y: number): number => zf + 0.0205 + (y - (top - 0.125)) * -0.12;
+    for (const x of [-0.055, 0.055]) eye(mid + x, top - 0.062, face(top - 0.062), 0.036);
+    s.box(DIAL, [0.16, 0.046, 0.008], [mid, top - 0.137, face(top - 0.137)], [-0.12, 0, 0], 0.003).box(PRINT, [0.05, 0.01, 0.002], [mid - 0.02, top - 0.13, face(top - 0.13) + 0.004], [-0.12, 0, 0]);
+    for (const x of [-0.05, 0.05]) knob(mid + x, top - 0.195, face(top - 0.195) + 0.007, 0.024);
+    s.box(HARNESS, [0.022, 0.012, 0.005], [mid, top - 0.195, face(top - 0.195) + 0.002], [-0.12, 0, 0]);
+    // an open shelf below the tray, its edge rounded
+    s.box(DIAL, [0.38, 0.062, 0.01], [px, top - 0.096, zf - 0.034]).box(dash, [0.42, 0.02, 0.05], [px, top - 0.137, zf - 0.012], undefined, 0.009, 3);
+  } else if (family === 'sport') {
+    // outlets, dials and switches in the middle look at the driver
+    const turn = -away * 0.24;
+    const [c, n] = [Math.cos(turn), Math.sin(turn)];
+    /** Place on the turned face: to the right, up, out of it. */
+    const on3 = (x: number, y: number, out: number): V3 => [mid + x * c + out * n, y, zf + 0.004 - x * n + out * c + (y - (top - 0.14)) * -0.12];
+    s.add(dash, new RoundedBoxGeometry(0.225, 0.29, 0.1, 3, 0.022).rotateX(-0.12).rotateY(turn).translate(mid - 0.046 * n, top - 0.14, zf - 0.046 * c));
+    for (const x of [-0.068, 0, 0.068]) {
+      const g = on3(x, top + 0.004, 0.006);
+      s.add(ALUMINIUM, new THREE.CylinderGeometry(0.031, 0.031, 0.05, 24, 1, true).rotateX(Math.PI / 2 - 0.12).rotateY(turn).translate(...g));
+      const at = (m: THREE.Material, q: THREE.BufferGeometry): Sketch => s.add(m, q.rotateX(-0.12).rotateY(turn).translate(...g));
+      at(DIAL, new THREE.CircleGeometry(0.031, 24).translate(0, 0, 0.018));
+      for (let i = 0; i < 7; i++) at(PRINT, new THREE.PlaneGeometry(0.006, 0.0016).translate(0.024, 0, 0.019).rotateZ((1.25 - i * 0.25) * Math.PI));
+      at(NEEDLE, new THREE.PlaneGeometry(0.022, 0.002).translate(0.009, 0, 0.02).rotateZ((0.75 - x * 3) * Math.PI));
+    }
+    for (const x of [-0.055, 0.055]) eye(...on3(x, top - 0.075, 0.003), 0.034, turn);
+    s.box(DIAL, [0.17, 0.046, 0.006], on3(0, top - 0.145, 0), [-0.12, turn, 0], 0.002).box(PRINT, [0.06, 0.01, 0.002], on3(-0.02, top - 0.139, 0.004), [-0.12, turn, 0]);
+    for (let i = 0; i < 5; i++) s.box(i === 2 ? HARNESS : MAT.frame, [0.022, 0.014, 0.006], on3(-0.056 + i * 0.028, top - 0.188, 0.002), [-0.12, turn, 0], 0.002);
+    for (const x of [-0.058, 0, 0.058]) knob(...on3(x, top - 0.232, 0.007), 0.019, turn);
+    for (const x of [-1, 1]) if (Math.abs(x * (side - 0.07) - sx) > 0.22) eye(x * (side - 0.07), top - 0.055, zf - 0.022, 0.034);
+    s.box(MAT.bellows, [0.34, 0.002, 0.004], [px, top - 0.176, zf - 0.011]).box(MAT.bellows, [0.34, 0.002, 0.004], [px, top - 0.25, zf - 0.016]);
+  } else if (family === 'van') {
+    for (const x of [-1, 1]) {
+      if (Math.abs(x * (side - 0.08) - sx) > 0.23) vent(x * (side - 0.08), top - 0.055, zf - 0.03, 0.1, 0.06);
+      // a holder for a cup beside each door
+      s.add(DIAL, new THREE.CylinderGeometry(0.038, 0.034, 0.05, 18, 1, true).translate(x * (side - 0.07), top - 0.115, zf + 0.012)).add(MAT.frame, new THREE.TorusGeometry(0.038, 0.004, 6, 20).rotateX(Math.PI / 2).translate(x * (side - 0.07), top - 0.09, zf + 0.012));
+    }
+    s.add(lower, new RoundedBoxGeometry(0.33, 0.4, 0.13, 3, 0.02).rotateX(-0.2).translate(mid, top - 0.215, zf - 0.034));
+    const face = (y: number): number => zf + 0.0325 + (y - (top - 0.215)) * -0.2;
+    for (const x of [-0.08, 0.08]) vent(mid + x, top - 0.07, face(top - 0.07) - 0.002, 0.13, 0.062);
+    s.box(DIAL, [0.19, 0.05, 0.008], [mid - 0.05, top - 0.15, face(top - 0.15)], [-0.2, 0, 0], 0.002).box(PRINT, [0.07, 0.012, 0.002], [mid - 0.05, top - 0.142, face(top - 0.142) + 0.004], [-0.2, 0, 0]);
+    for (let i = 0; i < 4; i++) s.box(i === 1 ? HARNESS : MAT.frame, [0.03, 0.02, 0.008], [mid + 0.085 + (i % 2) * 0.036, top - (i < 2 ? 0.138 : 0.164), face(top - 0.15) + 0.002], [-0.2, 0, 0], 0.003);
+    for (const x of [-0.09, 0, 0.09]) knob(mid + x, top - 0.215, face(top - 0.215) + 0.008, 0.024);
+    // the lever stands in the board, within reach of the wheel
+    const lever = mid + Math.sign(sx) * 0.06;
+    const ly = top - 0.31;
+    s.add(LEATHER, new THREE.CylinderGeometry(0.018, 0.05, 0.07, 14).rotateX(0.75).translate(lever, ly, face(ly) + 0.022)).tube(MAT.frame, [lever, ly + 0.015, face(ly) + 0.04], [lever, ly + 0.09, face(ly) + 0.13], 0.006, 8)
+      .ball(LEATHER, [0.024, 0.028, 0.024], [lever, ly + 0.1, face(ly) + 0.138], undefined, 14);
+    // two lids before the passenger; a clipboard in the trough on top
+    for (const [y, tall] of [[top - 0.1, 0.075], [top - 0.215, 0.085]] as const) s.box(dash, [0.36, tall, 0.02], [px, y, zf - 0.022], [0.03, 0, 0], 0.008, 2).box(DIAL, [0.08, 0.014, 0.006], [px, y + tall * 0.28, zf - 0.011]);
+    const cz = zf - Math.min(0.24, (zf - front(px)) * 0.5);
+    s.box(MAT.darkWood, [0.24, 0.005, 0.17], [px, top - 0.028, cz], [0, 0.3, 0]).box(MAT.plate, [0.21, 0.003, 0.15], [px, top - 0.024, cz], [0, 0.34, 0]).box(MAT.dullSteel, [0.07, 0.01, 0.02], [px - 0.02, top - 0.021, cz - 0.07], [0, 0.3, 0]);
   } else {
     // side vents, middle vents, the centre stack with radio and three knobs, glove box
     for (const x of [-1, 1]) if (Math.abs(x * (side - 0.085) - sx) > 0.23) vent(x * (side - 0.085), top - 0.053, zf - 0.03, 0.085, 0.038);
-    const mid = Math.abs(sx) > 0.33 ? 0 : -Math.sign(sx) * 0.03;
     s.add(dash, new RoundedBoxGeometry(0.235, 0.3, 0.09, 3, 0.02).rotateX(-0.12).translate(mid, top - 0.165, zf - 0.038));
     const face = (y: number): number => zf + 0.0075 + (y - (top - 0.165)) * -0.12;
     for (const x of [-0.055, 0.055]) vent(mid + x, top - 0.054, face(top - 0.054), 0.094, 0.044);
@@ -213,7 +295,6 @@ export function buildCabin(s: Sketch, o: Room, z0: number, z1: number, k: Bend, 
       s.box(PRINT, [0.0025, 0.014, 0.002], [mid + x, top - 0.196, face(top - 0.196) + 0.0165], [-0.12, 0, 0]);
     }
     s.box(HARNESS, [0.024, 0.013, 0.005], [mid, top - 0.088, face(top - 0.088) + 0.002], [-0.12, 0, 0]);
-    const px = -Math.sign(sx) * Math.min(Math.abs(sx) + 0.02, side - 0.22);
     s.box(MAT.bellows, [0.36, 0.002, 0.004], [px, top - 0.172, zf - 0.011]).box(MAT.bellows, [0.36, 0.002, 0.004], [px, top - 0.25, zf - 0.016]);
     for (const x of [-0.18, 0.18]) s.box(MAT.bellows, [0.002, 0.08, 0.004], [px + x, top - 0.211, zf - 0.0135], [0.06, 0, 0]);
     s.box(DIAL, [0.07, 0.014, 0.008], [px, top - 0.184, zf - 0.01]);
@@ -221,7 +302,11 @@ export function buildCabin(s: Sketch, o: Room, z0: number, z1: number, k: Bend, 
 
   // ---- console between the seats
   const [c0, c1] = [zf - 0.12, Math.min(sz + 0.72, end - 0.05)];
-  if (!race) {
+  if (family === 'van') {
+    // room to walk through: only the handbrake beside the seat
+    const [bx, hz] = [sx + away * 0.32, sz + 0.36];
+    s.box(MAT.black, [0.05, 0.1, 0.2], [bx, floor + 0.05, hz], undefined, 0.012).tube(LEATHER, [bx, floor + 0.09, hz + 0.06], [bx, floor + 0.2, hz - 0.13], 0.014, 10);
+  } else if (!race) {
     const rise = (z: number): number => floor + (high1 - floor) * (1 - 0.18 * smooth(zf, zf + 0.35, z)) + 0.05 * (1 - smooth(zf - 0.05, zf + 0.14, z));
     const xsC = [-1, -1, -0.86, -0.6, 0.6, 0.86, 1, 1];
     s.add(dash, sheet(even(c0, c1, 14).map((z) => xsC.map((x, i): V3 => [x * tunnel * 0.5, i === 0 || i === 7 ? floor : rise(z) - (Math.abs(x) === 1 ? 0.024 : Math.abs(x) > 0.8 ? 0.006 : 0), z])), true));
