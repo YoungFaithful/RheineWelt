@@ -18,6 +18,7 @@ export interface Surface {
   geometry: THREE.BufferGeometry;
   kind: string;
 }
+type Rest = () => Promise<void> | undefined;
 export interface PlacedArrow {
   x: number;
   z: number;
@@ -100,9 +101,10 @@ class Sheet {
     }
   }
 
-  add(g: THREE.BufferGeometry): void {
+  async add(g: THREE.BufferGeometry, rest: Rest): Promise<void> {
     const [P, I] = [g.getAttribute('position'), g.index!];
     for (let k = 0; k < I.count; k += 3) {
+      if (k % 3000 === 0) await rest();
       const [a, b, c] = [I.getX(k), I.getX(k + 1), I.getX(k + 2)];
       const [ax, bx, cx, az, bz, cz] = [P.getX(a), P.getX(b), P.getX(c), P.getZ(a), P.getZ(b), P.getZ(c)];
       const [i1, j1] = [Math.floor(Math.max(ax, bx, cx) / CELL), Math.floor(Math.max(az, bz, cz) / CELL)];
@@ -143,7 +145,7 @@ function paintedLanes(lines: Sheet, x: number, z: number, dx: number, dz: number
   let from: number | null = null;
   for (let o = -left; o <= right; o += 0.1) {
     let hit = false;
-    for (let a = -LOOK; a <= LOOK && !hit; a += 0.5) hit = lines.at(x + dx * a - dz * o, z + dz * a + dx * o) !== null;
+    for (let a = -LOOK; a <= LOOK && !hit; a += 1) hit = lines.at(x + dx * a - dz * o, z + dz * a + dx * o) !== null;
     if (hit) from ??= o;
     else if (from !== null) {
       bounds.push((from + o - 0.1) / 2);
@@ -158,16 +160,17 @@ function paintedLanes(lines: Sheet, x: number, z: number, dx: number, dz: number
   return own.map(([a, b]) => (a + b) / 2);
 }
 
-/** Lays the rows on the streets of one square. `surfaces`: everything in its roads.glb and markings.glb. */
-export function layArrows(rows: readonly ArrowRow[], surfaces: readonly Surface[]): { arrows: PlacedArrow[]; pieces: Surface[] } {
+/** Lays the rows on the streets of one square. `surfaces`: everything in its roads.glb and markings.glb. `rest` is awaited between
+ *  the steps, so that a square that comes while driving does not hold up the picture. */
+export async function layArrows(rows: readonly ArrowRow[], surfaces: readonly Surface[], rest: Rest = () => undefined): Promise<{ arrows: PlacedArrow[]; pieces: Surface[] }> {
   const arrows: PlacedArrow[] = [];
   const pieces: Surface[] = [];
   if (!rows.length) return { arrows, pieces };
   const [road, paint, lines] = [new Sheet(rows, 24), new Sheet(rows, 24), new Sheet(rows, 24)];
   for (const s of surfaces) {
-    if (isRoad(s.kind)) road.add(s.geometry);
-    else if (isInTheWay(s.kind)) paint.add(s.geometry);
-    else if (s.kind === 'mark_line') lines.add(s.geometry);
+    if (isRoad(s.kind)) await road.add(s.geometry, rest);
+    else if (isInTheWay(s.kind)) await paint.add(s.geometry, rest);
+    else if (s.kind === 'mark_line') await lines.add(s.geometry, rest);
   }
   const s = { position: [] as number[], normal: [] as number[], uv: [] as number[], uv1: [] as number[], index: [] as number[] };
 
@@ -177,6 +180,7 @@ export function layArrows(rows: readonly ArrowRow[], surfaces: readonly Surface[
     let best: { x: number; z: number; word: string }[] = [];
     const wanted = lanes.filter(Boolean).length;
     for (const back of MOVES) {
+      await rest();
       const [mx, mz] = [x - dx * back, z - dz * back];
       if (road.at(mx, mz) === null) continue;
       const edge = (side: number): number => {

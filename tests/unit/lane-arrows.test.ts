@@ -52,8 +52,13 @@ describe('lane arrows', () => {
       if (!rows?.length) continue;
       const built = await surfaces(t.id);
       const from = performance.now();
-      const { arrows, pieces } = layArrows(rows, built);
-      if (process.env.ARROWS_OUT) console.log(t.id, 'ms', Math.round(performance.now() - from), 'triangles', pieces.reduce((n, p) => n + p.geometry.index!.count / 3, 0));
+      let [last, longest] = [from, 0];
+      const { arrows, pieces } = await layArrows(rows, built, () => {
+        const now = performance.now();
+        [longest, last] = [Math.max(longest, now - last), now];
+        return undefined;
+      });
+      if (process.env.ARROWS_OUT) console.log(t.id, 'ms', Math.round(performance.now() - from), 'longest step', longest.toFixed(1), 'triangles', pieces.reduce((n, p) => n + p.geometry.index!.count / 3, 0));
       all.push(...arrows);
       for (const p of pieces) {
         const [P, N] = [p.geometry.getAttribute('position'), p.geometry.getAttribute('normal')];

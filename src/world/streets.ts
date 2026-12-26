@@ -552,7 +552,7 @@ export class Streets {
     }
     if (rows?.length) {
       const surfaces = [roads, marks].flatMap((g) => (g.scene.children as THREE.Mesh[]).map((o) => ({ geometry: o.geometry, kind: String(o.userData.kind) })));
-      for (const p of layArrows(rows, surfaces).pieces) sort(p.geometry, p.kind);
+      for (const p of (await layArrows(rows, surfaces, breathe)).pieces) sort(p.geometry, p.kind);
     }
     for (const e of extra) sort(e.geometry, e.kind);
     await breathe();
