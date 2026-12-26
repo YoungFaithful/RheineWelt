@@ -963,7 +963,7 @@ export class Player implements PlayerApi {
     if (this.mode !== 'car' || !this.car) return null;
     const v = this.car.body.linvel();
     const heard = this.gearing();
-    return { ...(heard && { heard }), kmh: Math.hypot(v.x, v.z) * 3.6, reversing: this.car.reversing, handbrake: this.car.handbrake, scaleKmh: this.car.profile.scaleKmh, ...(this.car instanceof Aircraft && { sign: `${Math.round(this.car.height)} m` }), ...(this.inside?.active && { dash: true }) };
+    return { id: this.profile.id, steer: this.car.steer / Math.max(0.2, this.car.profile.steerLock), ...(heard && { heard }), kmh: Math.hypot(v.x, v.z) * 3.6, reversing: this.car.reversing, handbrake: this.car.handbrake, scaleKmh: this.car.profile.scaleKmh, ...(this.car instanceof Aircraft && { sign: `${Math.round(this.car.height)} m`, height: this.car.height }), ...(this.inside?.active && { dash: true }) };
   }
 
   get inAircraft(): boolean {

@@ -26,6 +26,8 @@ export interface EventPart {
   begin(run: EventRun): void;
   /** Once per picture between `begin` and `end`. `dt` in seconds of play. */
   update?(dt: number, run: EventRun): void;
+  /** Right before the picture is drawn, also while the game stands still: the camera is where the picture is taken from. For what depends on who is in view. */
+  draw?(): void;
   /** It is taken down, or the player went to another day. Everything it put into the world is gone after this. */
   end(): void;
 }
@@ -52,6 +54,8 @@ export interface Calendar {
   visit(id: string): string | null;
   /** Opens the list that offers the jump ("Zu diesem Tag springen"). For a poster, a sign, a mark. False = not now, or the event cannot be shown. */
   offer(id: string): boolean;
+  /** Once per picture, when the camera has its place (src/main.ts). */
+  draw(): void;
   /** For src/game/events/index.ts and tests: a part takes over all events with `part` = this name. Returns the way to take it off. */
   register(part: string, shows: EventPart): () => void;
 }

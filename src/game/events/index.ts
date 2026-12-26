@@ -9,6 +9,7 @@ import type { Player } from '../../player/player';
 import type { Quality } from '../../world/look';
 import type { World } from '../../world/world';
 import type { EventPart } from '../calendar';
+import type { Closures } from './closures';
 
 export interface EventContext {
   scene: THREE.Scene;
@@ -18,6 +19,8 @@ export interface EventContext {
   player: Player;
   models: Models;
   quality(): Quality;
+  /** To close streets that the event's file does not name in `closed`, or not all the time (a parade that moves on). */
+  streets: Closures;
   desk(): { ctx: BaseAudioContext; effects: AudioNode } | null;
 }
 

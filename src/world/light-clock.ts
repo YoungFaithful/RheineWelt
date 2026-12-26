@@ -13,6 +13,9 @@ export function digits(hours: number, minutes: number, seconds: number): [number
   return [seconds % 10, Math.floor(seconds / 10), minutes % 10, Math.floor(minutes / 10), hours % 10, Math.floor(hours / 10)];
 }
 
+/** Minutes since midnight that every public clock shows. */
+export const minuteOfDay = (): number => LAMPS.low.value.z + 10 * LAMPS.high.value.x + 60 * (LAMPS.high.value.y + 10 * LAMPS.high.value.z);
+
 let driven = false;
 
 function set(hours: number, minutes: number, seconds: number): void {

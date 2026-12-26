@@ -1,5 +1,6 @@
 // Riding along as a passenger (switch `railRide`): gets the player into a train at its stop and out again, moves
 // him and the camera with it, and shows the line and the next stop. For the player it is a mover, as the cab is.
+import { LABEL, PILL_PLATE } from '../../../ui/look';
 import type * as THREE from 'three';
 import type { Events } from '../../../core/events';
 import { wrapAngle } from '../../../people/gait';
@@ -12,7 +13,7 @@ const ABOVE = 2.9;
 /** His eyes above the rail when he looks out of the window, and above his feet. */
 const EYES = 2.3;
 const EYE = 1.58;
-const PLATE = "position:absolute;left:50%;top:18px;transform:translateX(-50%);padding:8px 34px;color:#fff;font:600 21px 'Street Hud','Arial Narrow',sans-serif;white-space:nowrap;background:rgba(6,9,13,.84);clip-path:polygon(16px 0,100% 0,calc(100% - 16px) 100%,0 100%);pointer-events:none";
+const NEXT_STOP = `position:absolute;left:50%;top:18px;transform:translateX(-50%);padding:9px 24px;${LABEL}${PILL_PLATE}font-size:21px;white-space:nowrap;pointer-events:none`;
 
 type Action = { hint: string; run: () => void };
 type Host = Pick<Player, 'mover' | 'mode' | 'cam' | 'walker'>;
@@ -148,7 +149,7 @@ export class Rider implements Mover, Aboard {
     if (!this.plate) {
       this.plate = document.createElement('div');
       this.plate.id = 'ride-plate';
-      this.plate.style.cssText = PLATE;
+      this.plate.style.cssText = NEXT_STOP;
       this.root.append(this.plate);
     }
     this.plate.style.display = text ? 'block' : 'none';

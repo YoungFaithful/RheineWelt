@@ -39,6 +39,7 @@ One file per event, so that two people never edit the same one.
 | `radius` | metres | no | within it the player counts as there (300) |
 | `minutes` | minutes of play | no | how long it lasts for a player who is there (10) |
 | `part` | text | yes | the name in `EVENT_PARTS` that shows it |
+| `closed` | object | no | streets without traffic from when it is set up until it is taken down: [closed-streets.md](closed-streets.md) |
 
 What else a part needs (set list, floats, route) goes into files of its own in the region's content, not into this one.
 
@@ -63,6 +64,8 @@ While the player is within `radius` between `hours`, the clock goes slower, so t
    `concert: { switch: 'concert', make: (c) => new Concert(c) }`.
 2. `make` runs once while the game loads. `begin(run)` puts the event into the world, `update(dt, run)` comes once per picture,
    `end()` takes everything out again. One instance shows one event at a time.
+   `draw()` (optional) comes right before each picture, also while the game stands still, when the camera has its place: a shared crowd is
+   updated there, or it picks its people from the wrong viewpoint.
 3. `begin` can come at **any** phase (a jump, a loaded save): read `run.phase`, `run.hour`, `run.share`. Do not count time yourself.
 4. `begin` also comes while the player is far away. Build models when he comes near, as the Christmas markets do
    (`src/world/market/index.ts`), and keep `begin` cheap.

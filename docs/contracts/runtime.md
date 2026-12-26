@@ -354,6 +354,8 @@ ground, roofs and walls.
 - **Night:** `look.setPreset('night' | 'day')` (moonlight from the sun's side, dark sky and
   haze, higher exposure). Game asks for it with the event `look.preset`; `main.ts` passes it on. Lamps are
   `PointLight`s without shadows added by whoever owns the lamp.
+- **Deeper night:** event `look.night` with `who` and `level` (1 = the usual night, 0.35 = hardly more than the
+  lamps), `level: null` when done. The lowest level asked for counts; moon, sky and haze go back, lamps stay.
 - **Dusk:** `look.setPreset('dusk')` (sun just gone, windows half lit); also as `look.preset` event.
 - **Weather** (`src/world/weather/`, switch `weather`): hooks in through
   `look.extend()`, the only extension point. It adds one block to every lit material's shader, so a

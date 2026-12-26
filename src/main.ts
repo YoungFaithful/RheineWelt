@@ -26,7 +26,10 @@ import { createGame } from './game';
 import { doorFor } from './game/street/door';
 import { createStunts } from './game/street/stunts';
 import { EVENT_PARTS } from './game/events';
+import { createClosures } from './game/events/closures';
+import { under } from './traffic/closure';
 import { FIRST } from './game/street/clock';
+import { live as instruments } from './vehicles/instruments/live';
 import type { Day } from './game/calendar';
 import { createWalkers } from './people/street';
 import type { Walkers } from './people/walkers';
@@ -58,6 +61,8 @@ import { fireLight } from './world/night/fire-light';
 import { Headlight } from './world/night/headlight';
 import { dark, lampOn } from './world/night/dark';
 import { Markets } from './world/market';
+import { Stations } from './world/stations';
+import { keepFree as stationGround } from './world/stations/plan';
 import { keepFree as marketGround, setMarketDay } from './world/market/plan';
 import { World } from './world/world';
 import { createWeather } from './world/weather';
@@ -157,6 +162,7 @@ async function boot(): Promise<void> {
   // the clock of the free-roam game or a cheat asks for day or night
   events.on('look.preset', ({ preset, clock, back }) => look.setPreset(clock || (back && game.street?.date()) ? null : preset));
   events.on('look.sun', (at) => look.setSun(at));
+  events.on('look.night', ({ who, level }) => look.askNight(who, level));
   events.on('quality.changed', ({ level }) => setPaintQuality(level));
   events.on('quality.set', ({ level }) => {
     storeQuality(level === 'auto' ? null : level);
@@ -172,6 +178,7 @@ async function boot(): Promise<void> {
   const rotorWind = isOn('rotorWind') ? new RotorWind({ scene, world, player, weather, share: () => (look.quality === 'low' ? 0.5 : 1) }) : null;
   const tyres = isOn('tyreEffects') ? new TyreEffects({ scene, world, player, weather, share: () => (look.quality === 'low' ? 0.5 : 1) }) : null;
   const markets = isOn('xmas') ? new Markets(scene, world, player.physics) : null;
+  const stations = isOn('stations') ? new Stations(scene, world, player.physics) : null;
   let knocks: Knocks | null = null;
   const parked = new ParkedCars({ physics: player.physics, dressing: () => world.dressing, knocks: () => knocks, save });
   const hoist = isOn('winch') ? new Hoist({ scene, events, player, parked, save, world, ground: (x, z) => SURFACE_CLASSES[world.surfaceAt(x, z)] ?? 'unknown', people: (x, z, r) => traffic?.people(x, z, r).length ?? 0 }) : null;
@@ -246,6 +253,10 @@ async function boot(): Promise<void> {
   }
   const sounds = isOn('worldSounds') ? new WorldSounds(() => radio.desk, events, (x, z) => SURFACE_CLASSES[world.surfaceAt(x, z)] ?? 'unknown') : null;
   player.gearing = () => sounds?.gearing() ?? null;
+  instruments.air = () => {
+    const now = game.street?.date();
+    return { hour: now ? now.hour + now.minute / 60 : FIRST.hour, degrees: weather.getWeather().temperature };
+  };
   // in the free-roam game the garage and the dealer mend, and the mode itself tells the police
   const crash = createCrash({ scene, camera, root: uiRoot, events, world, player, models, traffic: () => traffic, sounds, ...(game.street ? { options: { repair: false, trouble: false, scale: 0.5, limp: true } } : {}) });
   if (sounds) useHorn(() => (tram?.driven() ? sounds.pack?.shot('tram_bell', 0.9) : sounds.horn()));
@@ -264,8 +275,17 @@ async function boot(): Promise<void> {
   events.on('game.start', () => dressTrees());
   events.on('calendar.day', ({ jumped }) => dressTrees(jumped));
   events.on('look.preset', ({ preset }) => preset === 'night' && dressTrees());
+  // streets closed for events: traffic, ways and parked cars keep to the same list
+  const closeStreets = (list: typeof closures.list): void => {
+    traffic?.setClosed(list);
+    player.roadNetwork?.setClosed?.(list.length ? (s) => !under(s.road) && list.some((c) => c.crosses(s.ax, s.az, s.bx, s.bz)) : null);
+    const cleared = list.filter((c) => !c.parked);
+    parked.keepAway(cleared.length ? (x, z) => cleared.some((c) => c.inside(x, z)) : null);
+    events.emit('streets.closed', { ids: list.map((c) => c.id) });
+  };
+  const closures = createClosures(() => world.mapTiles.flatMap((t) => t.roads), closeStreets);
   for (const [name, p] of Object.entries(EVENT_PARTS)) {
-    if (game.calendar && isOn(p.switch)) game.calendar.register(name, p.make({ scene, camera, events, world, player, models, quality: () => look.quality, desk: () => radio.desk }));
+    if (game.calendar && isOn(p.switch)) game.calendar.register(name, closures.around(p.make({ scene, camera, events, world, player, models, quality: () => look.quality, streets: closures, desk: () => radio.desk })));
   }
   // the cheat "wischiwaschi" goes through the weathers, at once; with the switch `weather` off it keeps saying that nobody listens
   if (weather.enabled) {
@@ -293,6 +313,8 @@ async function boot(): Promise<void> {
     world.update(camera.position);
     if (started) riverMap?.update(camera.position);
     markets?.update(camera.position, dt);
+    stations?.update(camera.position);
+    game.calendar?.draw();
     models.figures.nearShare = d.people;
     models.figures.nearPixels = look.quality === 'high' && !qualityPending ? 1024 : 512;
     models.figures.beforeDraw(scene, camera);
@@ -396,6 +418,7 @@ async function boot(): Promise<void> {
       perf.watch('furniture', world.props, 'update');
       perf.watch('barriers', world.barriers, 'update');
       perf.watch('christmas markets', markets, 'update');
+      perf.watch('stations', stations, 'update');
       perf.watch('street kit', world.dressing, 'update');
       perf.watch('look', look, 'render');
       perf.watch('drawing', renderer, 'render');
@@ -433,6 +456,8 @@ async function boot(): Promise<void> {
     signals: () => signals,
     /** Moving traffic (switch `traffic`), or null. */
     traffic: () => traffic,
+    /** Streets closed for events: `close(id, streets)`, `open(id)`, `list` (docs/contracts/closed-streets.md). */
+    closures,
     /** Cyclists (switch `cyclists`), or null. */
     cyclists: () => cyclists,
     content,
@@ -483,6 +508,8 @@ async function boot(): Promise<void> {
     },
     /** Christmas markets (switch `xmas`), or null. */
     markets,
+    /** Platforms of the railway stations (switch `stations`), or null. */
+    stations,
     /** Damage, the last blow and pushed cars (switch `crash`), or null. */
     crash: () => crash?.state() ?? null,
     /** Electronic signs over the motorways (src/world/motorway/displays.ts): `list()`, `set(id, limit | null | undefined, warning?)`. */
@@ -644,6 +671,7 @@ async function boot(): Promise<void> {
   // nothing is placed where the player, people and vehicles start (src/world/dressing/)
   world.keepFree = [...content.places.values()].map((p) => ({ ax: p.x, az: p.z, bx: p.x, bz: p.z, r: 3.5 }));
   if (markets) world.keepFree.push(...marketGround());
+  if (stations) world.keepFree.push(...stationGround());
   if (isOn('camping')) world.keepFree.push(...campGround());
   try {
     // a copy of the game without the larger world still starts: the four first tiles

@@ -1,5 +1,6 @@
 // The dated events of a region: regions/<id>/content/events/<id>.json (docs/contracts/calendar.md). Pure.
 import { spoken } from '../../core/names';
+import { wrongClosed, type ClosedStreets } from '../../traffic/closure';
 import { dayMatches, nextDay, numberOf } from './dates';
 
 /** One event of the town, as its file says it. */
@@ -26,10 +27,12 @@ export interface TownEvent {
   minutes?: number;
   /** The part that shows it: its name in src/game/events/index.ts. */
   part: string;
+  /** Streets that are closed to vehicles from when it is set up until it is taken down (docs/contracts/closed-streets.md). */
+  closed?: ClosedStreets;
 }
 
 /** Defaults filled in. */
-export type Dated = Required<Omit<TownEvent, 'titleReal'>>;
+export type Dated = Required<Omit<TownEvent, 'titleReal' | 'closed'>> & Pick<TownEvent, 'closed'>;
 
 /** What does not fit in the files; empty = all is well. */
 export function problemsOf(file: string, e: Partial<TownEvent>): string[] {
@@ -42,12 +45,13 @@ export function problemsOf(file: string, e: Partial<TownEvent>): string[] {
   if (!Array.isArray(h) || h.length !== 2 || !h.every(Number.isFinite) || h[0] < 0 || h[0] >= 24 || h[1] <= h[0] || h[1] > 30) say('hours', 'must be [from, to], from below 24, to after it and at most 30');
   if (!Array.isArray(e.place) || e.place.length !== 2 || !e.place.every(Number.isFinite)) say('place', 'must be [x, z]');
   for (const f of ['ahead', 'after', 'radius', 'minutes'] as const) if (e[f] !== undefined && !(typeof e[f] === 'number' && e[f] >= 0)) say(f, 'must be a number from 0 on');
+  if (e.closed !== undefined) for (const w of wrongClosed(e.closed)) say('closed', w);
   return out;
 }
 
 export const filled = (e: TownEvent): Dated => ({
   id: e.id, title: spoken(e.titleReal ?? e.title, e.title), text: e.text, days: e.days, hours: e.hours, ahead: e.ahead ?? 2, after: e.after ?? 1,
-  place: e.place, radius: e.radius ?? 300, minutes: e.minutes ?? 10, part: e.part,
+  place: e.place, radius: e.radius ?? 300, minutes: e.minutes ?? 10, part: e.part, ...(e.closed && { closed: e.closed }),
 });
 
 /** All events of the region; throws one error that lists everything wrong. A region without the folder has none. */

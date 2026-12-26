@@ -205,6 +205,8 @@ export class Dressing {
   private shown = new Set<string>();
   /** Parked cars that somebody took: neither drawn nor solid again, whatever its tile does. */
   readonly gone = new Set<string>();
+  /** Parked cars that are away for a while, because their street is closed. */
+  private away: ((c: Placed) => boolean) | null = null;
   private make: Maker[] = [];
   /** The points of the traffic lights. */
   private signals: THREE.BufferGeometry[] = [];
@@ -305,7 +307,7 @@ export class Dressing {
   /** Parked cars of all tiles that are there, without those taken. */
   *carsHere(): Generator<Placed> {
     const plans = this.parts ? [...this.shown].map((id) => this.parts!.get(id)) : [this.plan];
-    for (const p of plans) for (const c of p?.cars ?? []) if (!this.gone.has(c.id)) yield c;
+    for (const p of plans) for (const c of p?.cars ?? []) if (!this.gone.has(c.id) && !this.away?.(c)) yield c;
   }
 
   carModel(model: string): CarModel {
@@ -316,6 +318,24 @@ export class Dressing {
   takeCar(id: string): void {
     this.gone.add(id);
     this.show(id, false);
+  }
+
+  /** Parked cars stay away where `test` is true, until the next call; null = all are back. Returns whose picture changed, by tile. */
+  keepAway(test: ((c: Placed) => boolean) | null): { tile: string; left: string[]; back: string[] }[] {
+    const was = this.away;
+    this.away = test;
+    const out: { tile: string; left: string[]; back: string[] }[] = [];
+    for (const [tile, p] of this.parts ?? [['', this.plan] as const]) {
+      const change = { tile, left: [] as string[], back: [] as string[] };
+      for (const c of p?.cars ?? []) {
+        const [before, now] = [was?.(c) ?? false, test?.(c) ?? false];
+        if (before === now || this.gone.has(c.id)) continue;
+        change[now ? 'left' : 'back'].push(c.id);
+        this.show(c.id, !now);
+      }
+      if (change.left.length || change.back.length) out.push(change);
+    }
+    return out;
   }
 
   /** Lets go of the plans of tiles far away. */
@@ -342,7 +362,8 @@ export class Dressing {
   /** What is solid in a tile. */
   collisionIn(id: string): ObjectCollision[] {
     const p = this.parts?.get(id);
-    return p ? collisionOf(p, this.kit, this.cars).filter((o) => !this.gone.has(o.id)) : [];
+    const away = new Set(this.away ? p?.cars.filter(this.away).map((c) => c.id) : []);
+    return p ? collisionOf(p, this.kit, this.cars).filter((o) => !this.gone.has(o.id) && !away.has(o.id)) : [];
   }
 
   /** Garden hedges invented in a tile: the vegetation draws them. */
@@ -385,6 +406,7 @@ export class Dressing {
       layPaint(id, p.gardens.paint);
     }
     for (const o of this.gone) this.show(o, false);
+    if (this.away) for (const c of p.cars) if (this.away(c)) this.show(c.id, false);
     if (this.night.value > 0) await this.lightTile(id, p.objects);
   }
 

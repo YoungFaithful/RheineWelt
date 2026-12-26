@@ -233,6 +233,9 @@ export function createCalendar(c: CalendarContext): CalendarControl | null {
       clock.rate = waiting ? 0 : Math.min(1, ...pace);
       say();
     },
+    draw() {
+      for (const [name, g] of [...going]) guard(name, () => g.part.draw?.());
+    },
     marks,
     force: (day, hour) => {
       const n = numberOf(day);

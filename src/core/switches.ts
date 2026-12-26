@@ -94,6 +94,8 @@ const DEFAULTS = {
   worldSounds: true,
   /** Christmas markets: Benrath, later the old town (content/market/places.json of the region). */
   xmas: PLAYER,
+  /** Raised platforms of the railway stations with boards, clocks, benches and lamps (src/world/stations/). */
+  stations: PLAYER,
   /** Weather that changes by itself, wet and snowy ground, rain, snow, fog (src/world/weather/). `?weather=<state>` starts with one. */
   weather: PLAYER,
   /** Police and pursuit (docs/dev/pursuit.md). */

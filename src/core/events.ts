@@ -218,9 +218,13 @@ export interface GameEvents {
   'look.preset': { preset: 'day' | 'dusk' | 'night'; clock?: boolean; back?: boolean };
   /** Where the sun stands by the game's calendar, in degrees (bearing from north, height above the horizon). */
   'look.sun': { bearing: number; elevation: number };
+  /** Somebody wants a deeper night: 1 = the usual one, 0.35 = hardly more than the lamps; null = done with it. The lowest level asked for counts. By day it changes nothing. */
+  'look.night': { who: string; level: number | null };
 
   /** The calendar (src/game/calendar/) shows another day. `jumped`: the player chose it; otherwise midnight has passed. */
   'calendar.day': { day: string; season: Season; jumped: boolean };
+  /** Streets were closed for an event or opened again (src/game/events/closures.ts): all that are closed now. */
+  'streets.closed': { ids: readonly string[] };
 
   // ---- weather (World)
   /** The sky turns to this state within minutes (`now`: at once). `label` is German. */

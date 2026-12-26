@@ -287,6 +287,8 @@ export interface RoadApi {
   addSolids?(o: { boxes: Iterable<BoxCollision>; posts: Iterable<PostCollision>; bounds?: Bounds }): void;
   /** Is it known what stands beside the roads here? Not in far tiles while loading by distance. */
   knows?(x: number, z: number): boolean;
+  /** Closes for a while every piece of road `test` is true for, for all but walkers; those closed before are open again. null = none. */
+  setClosed?(test: ((s: { road: RoadLine; ax: number; az: number; bx: number; bz: number }) => boolean) | null): void;
 }
 
 /** A run of kerb stones (edges.json of the real streets). The pavement or bank lies to the RIGHT of the line direction. */
@@ -642,6 +644,12 @@ export interface VehicleSound {
 }
 
 export interface VehicleGauge {
+  /** The vehicle's kind (src/vehicles/kinds.ts): which instruments it has. */
+  id?: string;
+  /** Share of the full lock, positive = left. */
+  steer?: number;
+  /** Aircraft: metres above the ground. */
+  height?: number;
   /** Real speed over ground, never negative. */
   kmh: number;
   reversing: boolean;

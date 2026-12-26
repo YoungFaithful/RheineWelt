@@ -5,6 +5,7 @@ import type { GardenPlant } from '../dressing/gardens/design';
 import type { AreaShape, BarrierLine, BoxCollision, GroundAt, KeepOut, PostCollision, RoadLine } from '../../core/types';
 import { TREE_CONIFER, type ShrubRecord, type TreeRecord } from '../layers';
 import { RingIndex, RoadIndex } from '../lines';
+import { onPlatform } from '../stations/plan';
 import type { TreePlacement } from './forest';
 import { alongLine, chainCells, fillArea, hedgeWidth, type HedgePiece } from './hedges';
 import { pickTree, pruneForStreet, type Setting, type VegetationManifest } from './pick-tree';
@@ -70,7 +71,7 @@ export function plantWorld(tiles: readonly PlantTile[], manifest: VegetationMani
     const made: PlantedTile = { id: tile.id, posts: [], boxes: [], keepOut: [] };
 
     for (const t of tile.trees) {
-      if (buildings.has(t.x, t.z)) {
+      if (buildings.has(t.x, t.z) || onPlatform(t.x, t.z)) {
         stats.treesInBuildings++;
         continue;
       }
@@ -104,7 +105,7 @@ export function plantWorld(tiles: readonly PlantTile[], manifest: VegetationMani
     }
 
     for (const s of tile.shrubs) {
-      if (s.hedge) continue;
+      if (s.hedge || onPlatform(s.x, s.z)) continue;
       const r = (s.seed + 0.5) / 256;
       const q = (s.seed * 37 + Math.round(s.x * 10) * 11) % 256 / 256;
       const id = r < 0.5 ? 'shrub_dogwood' : 'shrub_laurel';

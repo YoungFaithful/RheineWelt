@@ -157,6 +157,12 @@ export class World implements WorldApi {
     return g === null ? null : Math.max(g, this.raised.topAt(x, z, from + STOREY) ?? g);
   };
 
+  /** Ground that a part of the game lays over the terrain (a platform); null takes it away. */
+  raise(id: string, mesh: { vertices: Float32Array; indices: Uint32Array } | null): void {
+    this.raised.remove(id);
+    if (mesh) this.raised.add(mesh, id);
+  }
+
   /** As `standAt`, but never waits for a file: rough where the square is not read. For traffic that drives all over the city. */
   readonly roughStandAt: GroundAt = (x, z, from = Infinity) => {
     const g = this.stream ? this.stream.roughAt(x, z) : this.field.groundAt(x, z);

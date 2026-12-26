@@ -68,6 +68,8 @@ class Segment {
   clearance = Infinity;
   /** Metres of room between the posts that stand in the carriageway (bollards), where there are any. */
   gap = Infinity;
+  /** Closed for a while, for an event (src/traffic/closure.ts): nobody but walkers. */
+  closed = false;
   /**
    * `nth`: which straight piece of its road it is. `line`, `at`: where its two corners are; the line of the road itself, or for a
    * piece cut out of a stretch a short one of its own. `cost`: factor per kind of movement in the direction a → b and back;
@@ -111,7 +113,7 @@ export const isCarRoad = (r: RoadLine): boolean => costs(r, 'car')[0] < Infinity
 const factor = (s: Segment, m: Movement, dir: 0 | 1): number => (tooTight(s, m) ? Infinity : s.cost[m]![dir]);
 const tooTight = (s: Segment, m: Movement): boolean => s.walled || barred(s, m) || (PROFILES[m].height ?? 0) > s.clearance || (PROFILES[m].room ?? 0) > s.gap;
 /** Something stands across this stretch (`blocked` of the road): cars never pass, bicycles pass bollards and cycle barriers, walkers pass everything. */
-const barred = (s: Segment, m: Movement): boolean => s.barred > 0 && (m === 'car' || m === 'heavy' || (s.barred > 1 && m === 'bicycle'));
+const barred = (s: Segment, m: Movement): boolean => (s.closed && m !== 'walk') || s.barred > 0 && (m === 'car' || m === 'heavy' || (s.barred > 1 && m === 'bicycle'));
 const NARROW: ReadonlySet<string> = new Set(['bollard', 'cycle_barrier']);
 
 /** Metres of road to either side of a blocked point that nobody is put on or led over. */
@@ -508,6 +510,16 @@ export class RoadNetwork implements RoadApi {
       this.rim = this.nodes.map((n) => out(n.x, n.z));
     }
     this.forget();
+  }
+
+  /** Closes for a while every piece of road `test` is true for, for all but walkers; those closed before are open again. null = none. */
+  setClosed(test: ((s: { road: RoadLine; ax: number; az: number; bx: number; bz: number }) => boolean) | null): void {
+    let changed = false;
+    for (const s of this.segments) {
+      const to = test?.(s) ?? false;
+      if (to !== s.closed) [s.closed, changed] = [to, true];
+    }
+    if (changed) this.forget();
   }
 
   /** What was worked out from the roads as they were. */
