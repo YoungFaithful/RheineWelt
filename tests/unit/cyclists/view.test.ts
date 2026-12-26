@@ -128,3 +128,35 @@ for (const kind of RIDERS) for (const look of kind.looks) {
     expect(high - low, 'metres the foot goes up and down').toBeGreaterThan(0.2);
   });
 }
+
+it('the bicycle waits for its rider, and both show together', async () => {
+  const models = new Models();
+  const read = (path: string) => readGlb(`public/models/${path}`);
+  let arrive = (): void => {};
+  const late = new Promise<void>((done) => (arrive = done));
+  Object.assign(models, { file: read, manifest: JSON.parse(readFileSync('public/models/manifest.json', 'utf8')) });
+  Object.assign(models.figures, { file: (path: string) => late.then(() => read(`people/${path}`)), manifest: JSON.parse(readFileSync('public/models/people/manifest.json', 'utf8')) });
+  const view = new CyclistsView(new THREE.Scene(), models);
+  const kind = RIDERS[0]!;
+  const v = { x: 0, y: 0, z: 0, heading: 0, pitch: 0, steer: 0, rolled: 0, v: 4, fallen: false, braking: false, colour: kind.colours[0] } as unknown as Vehicle;
+  const r: Rider = { id: 1, v, kind, look: kind.looks[0]!, variant: 0, fall: null, heard: 0, solid: false };
+  const camera = new THREE.PerspectiveCamera(50, 1.5, 0.1, 500);
+  camera.position.set(40, 1.4, 0);
+  camera.lookAt(0, 0.9, 0);
+  const shows = (): [boolean, boolean] => {
+    view.update([r], camera, 0.03);
+    const s = view.shown.get(r)!;
+    return [s.root.visible, s.figure!.level !== null];
+  };
+  for (let i = 0; i < 5; i++) {
+    expect(shows()).toEqual([false, false]);
+    await new Promise((done) => setTimeout(done, 10));
+  }
+  arrive();
+  for (let i = 0; i < 200 && !view.shown.get(r)!.root.visible; i++) {
+    const [bicycle, rider] = shows();
+    expect(rider).toBe(bicycle);
+    await new Promise((done) => setTimeout(done, 10));
+  }
+  expect(shows()).toEqual([true, true]);
+});
