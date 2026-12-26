@@ -6,7 +6,7 @@ the game hold for every region and lie in `content/`; everything else belongs to
 every file and refuses to start when something is wrong, listing all problems at once on the page, each with file and field
 (`content/items/kaffee.json, field "price": …`). The numbers of the career, its jobs and its messages are in
 `content/career.json` and `regions/<id>/content/phone.json` ([street.md](../dev/street.md)). Races, jobs, lines and the other
-files of a region are described in `docs/region-content.md`.
+files of a region are described in `docs/region-content.md`. Dated events: [calendar.md](calendar.md).
 
 File name = `id` + `.json`. All texts are shown to the player as written (German);
 `{interact}` and the other action names (`runtime.md`, "Keys") become the name of the key or the symbol of the controller. Money in
@@ -200,6 +200,9 @@ factors together, stack limits, and what repair, towing and a fine cost after a 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `startPlace` | place id | yes | where a new game starts |
+| `welcome` | text | no | German; said when a new game of the racing mode begins. `{interact}` and the like show the key |
+| `besideRace` | true | no | the first vehicle waits before the first race, with the player beside it, instead of at the two places |
+| `otherStarts` | list of `{ "id", "startPlace", "vehiclePlace", "welcome"?, "besideRace"? }` | no | taken, in this order, when the loaded world has no ground at the start (the start set is four tiles), or by `?start=<id>` in the address. The first one is also where saves without an explored map began |
 | `vehicles` | list of `{ "id", "name", "place", "model"? }` | yes | parked vehicles; only the first one is used so far. `model` = id in `public/models/manifest.json`, section `vehicles` (default: the vehicle's `id`, then `default`) |
 
 ```json

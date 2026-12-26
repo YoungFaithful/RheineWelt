@@ -117,10 +117,66 @@ class Sources(unittest.TestCase):
             pack.write_archive({"a.json": b"Mustermann"}, self.dir / "1.tar.gz", blocked)
         self.assertFalse((self.dir / "1.tar.gz").exists())
 
+    @unittest.skipUnless(pack.scan, "tools/publish is not here")
+    def test_reviewed_exceptions(self):
+        blocked = [("private string (blocklist.local.txt:7)", re.compile("mustermann", re.I)), ("private string (blocklist.local.txt:8)", re.compile("beispiel", re.I))]
+        text, model = b'{"name": "Mustermann"}', b"\0\xffmustermann"
+        listed = self.dir / "list.txt"
+        listed.write_text("# why\n" + "".join(f"{hashlib.sha256(d).hexdigest()} 7 {n}\n" for n, d in (("a.json", text), ("a.bin", model), ("mustermann.json", text))))
+        excepted = pack.reviewed_exceptions(listed)
+
+        def look(name, data):
+            waived = set()
+            return len(pack.private_content(name, data, blocked, (), excepted, waived)), waived
+
+        self.assertEqual(look("a.json", text), (0, {("a.json", 7)}))
+        self.assertEqual(look("a.bin", model), (0, {("a.bin", 7)}))
+        self.assertEqual(look("a.json", text + b" "), (1, set()))
+        self.assertEqual(look("a.bin", model + b"\0"), (1, set()))
+        self.assertEqual(look("b.json", text), (1, set()))
+        self.assertEqual(look("mustermann.json", text)[0], 1)  # the name itself is never let through
+        for more in (b" beispiel", b" /home/" + b"erika/x", b" erika" + b"@example.org", b" /Users/" + b"somebody/"):  # another rule; general patterns
+            both = text + more
+            excepted = {("a.json", 7, hashlib.sha256(both).hexdigest())}
+            self.assertEqual(look("a.json", both), (1, {("a.json", 7)}), more)
+        listed.write_text("a.json 7\n")
+        with self.assertRaisesRegex(pack.Stop, "list.txt:1"):
+            pack.reviewed_exceptions(listed)
+
+    @unittest.skipUnless(pack.scan, "tools/publish is not here")
+    def test_a_run_names_what_it_lets_through_and_stale_entries(self):
+        (self.dir / "w/manifest.json").write_text('{"version": 3, "origin": [0, 0]}')
+        (self.dir / "w/sub/a.json").write_text("Mustermann")
+        sha = hashlib.sha256(b"Mustermann").hexdigest()
+        listed = self.dir / "list.txt"
+        listed.write_text(f"{sha} 7 sub/a.json\n{sha} 7 manifest.json\n{sha} 7 elsewhere.json\n")
+        blocked = [("private string (blocklist.local.txt:7)", re.compile("mustermann", re.I))]
+        with mock.patch.object(pack, "EXCEPTIONS", listed), mock.patch.object(pack, "private_patterns", lambda _: blocked):
+            for _ in "built", "kept":
+                out = self.run_main()
+                self.assertIn("let through, reviewed: sub/a.json, private rule 7", out)
+                self.assertIn("matches nothing: manifest.json, private rule 7", out)
+                self.assertNotIn("elsewhere", out)  # may be in the city, which this run does not pack
+                self.assertNotIn("Mustermann", out)
+            self.assertIn("matches nothing: elsewhere.json", self.run_main("--full", str(self.dir / "w")))
+            listed.write_text("")  # an entry taken back counts for a part that was built with it, too
+            with self.assertRaisesRegex(pack.Stop, "private things in centre"):
+                self.run_main()
+
+    def test_origins_are_compared_as_numbers(self):
+        (self.dir / "full").mkdir()
+        (self.dir / "w/manifest.json").write_text('{"version": 3, "origin": {"e": 351000}}')
+        (self.dir / "full/manifest.json").write_text('{"version": 3, "origin": {"e": 351000.0}}')
+        self.run_main("--dry-run", "--full", str(self.dir / "full"))
+        (self.dir / "full/manifest.json").write_text('{"version": 3, "origin": {"e": 351000.5}}')
+        with self.assertRaisesRegex(pack.Stop, "differ in format or origin"):
+            self.run_main("--dry-run", "--full", str(self.dir / "full"))
+
     def run_main(self, *more):
         args = ["pack.py", "--id", "xx-test", "--version", "1", "--centre", str(self.dir / "w"), "--out", str(self.dir / "out"), *more]
-        with mock.patch("sys.argv", args), mock.patch.object(pack, "LEAST_FREE", 0), redirect_stdout(io.StringIO()):
+        with mock.patch("sys.argv", args), mock.patch.object(pack, "LEAST_FREE", 0), redirect_stdout(io.StringIO()) as out:
             pack.main()
+        return out.getvalue()
 
     def test_a_whole_run(self):
         (self.dir / "w/manifest.json").write_text('{"version": 3, "origin": [0, 0]}')

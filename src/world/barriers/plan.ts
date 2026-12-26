@@ -69,7 +69,7 @@ export interface Panel {
 
 export interface BarrierPlan {
   panels: Panel[];
-  pieces: (BarrierPiece & { y: number })[];
+  pieces: (BarrierPiece & { y: number; /** Broken down: as for a panel. */ down?: 1 | -1 })[];
   boxes: BoxCollision[];
   posts: PostCollision[];
 }
@@ -80,7 +80,7 @@ const THICK = 0.1;
 const BOX = 10;
 const RISE = 0.5;
 
-export function planBarriers(file: Pick<BarrierFile, 'runs' | 'pieces'>, groundAt: GroundAt): BarrierPlan {
+export function planBarriers(file: Pick<BarrierFile, 'runs' | 'pieces'>, groundAt: GroundAt, open?: (x: number, z: number) => boolean): BarrierPlan {
   const out: BarrierPlan = { panels: [], pieces: [], boxes: [], posts: [] };
   for (const run of file.runs) {
     const sort = SORTS[run.t];
@@ -102,14 +102,20 @@ export function planBarriers(file: Pick<BarrierFile, 'runs' | 'pieces'>, groundA
       };
       const n = Math.max(1, Math.round(length / sort.length));
       const joints = Array.from({ length: n + 1 }, (_, k) => at((k / n) * length));
+      /** A stair or a way goes down there: no fence across it. */
+      const gap = Array.from({ length: n }, (_, k) => open !== undefined && [0, 0.25, 0.5, 0.75, 1].some((f) => open(ax + ((bx - ax) * (k + f)) / n, az + ((bz - az) * (k + f)) / n)));
       let from = 0; // first joint of the solid box being built
       for (let k = 0; k < n; k++) {
+        if (gap[k]) {
+          from = k + 1;
+          continue;
+        }
         const [p, q] = [joints[k], joints[k + 1]];
         if (p && q) out.panels.push({ sort: run.t, a: [p.x, p.foot, p.z], b: [q.x, q.foot, q.z], h: Math.max(p.top - p.foot, q.top - q.foot), colour: run.c ?? null });
         const part = joints.slice(from, k + 2);
         const next = joints[k + 2];
         const feet = [...part, next].filter((j) => j != null).map((j) => j.foot);
-        const goesOn = p && q && k + 1 < n && next && ((k + 2 - from) / n) * length <= BOX && Math.max(...feet) - Math.min(...feet) <= RISE;
+        const goesOn = p && q && k + 1 < n && !gap[k + 1] && next && ((k + 2 - from) / n) * length <= BOX && Math.max(...feet) - Math.min(...feet) <= RISE;
         if (goesOn) continue;
         const solid = part.filter((j) => j !== null);
         if (solid.length > 1) {
@@ -132,12 +138,13 @@ export function planBarriers(file: Pick<BarrierFile, 'runs' | 'pieces'>, groundA
   }
   for (const p of file.pieces) {
     const y = groundAt(p.x, p.z);
-    if (y === null) continue;
+    if (y === null || open?.(p.x, p.z)) continue;
     out.pieces.push({ ...p, y });
     const h = p.h ?? 1;
-    if (p.t === 'hoop') out.boxes.push({ x: p.x, z: p.z, y0: y - 0.3, y1: y + 1, hx: p.w / 2, hz: THICK, rotation: Math.atan2(-p.u[1], p.u[0]) });
-    else if (p.t === 'lift') out.posts.push({ x: p.x, z: p.z, y0: y - 0.3, y1: y + 1.1, radius: 0.18 });
+    if (p.t === 'hoop') out.boxes.push({ x: p.x, z: p.z, y0: y - 0.3, y1: y + 1, hx: p.w / 2, hz: THICK, rotation: Math.atan2(-p.u[1], p.u[0]), sort: 'hoop' });
+    else if (p.t === 'lift') out.boxes.push({ x: p.x, z: p.z, y0: y - 0.3, y1: y + 1.1, hx: 0.17, hz: 0.17, rotation: Math.atan2(-p.u[1], p.u[0]), sort: 'lift' });
     // only the posts of a gate are solid; its leaves stand open
+    else if (p.t === 'gate' || p.t === 'gate_wide') for (const s of [-1, 1]) out.boxes.push({ x: p.x + (p.u[0] * p.w * s) / 2, z: p.z + (p.u[1] * p.w * s) / 2, y0: y - 0.3, y1: y + h, hx: 0.06, hz: 0.06, rotation: Math.atan2(-p.u[1], p.u[0]), sort: 'gate', falls: `${p.x},${p.z}` });
     else for (const s of [-1, 1]) out.posts.push({ x: p.x + (p.u[0] * p.w * s) / 2, z: p.z + (p.u[1] * p.w * s) / 2, y0: y - 0.3, y1: y + h, radius: 0.07 });
   }
   return out;

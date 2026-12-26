@@ -3,9 +3,11 @@ import json
 
 import numpy as np
 import shapely
+from scipy.spatial import cKDTree
 from scipy.ndimage import gaussian_filter1d, maximum_filter1d
 
 T = 500
+ROOM = 4.7  # metres over a road that are kept free
 smooth = lambda v: (lambda x: x * x * (3 - 2 * x))(np.clip(v, 0, 1))
 
 
@@ -25,6 +27,7 @@ class Line:
         self.bend = gaussian_filter1d(np.gradient(a, self.step), 15 / self.step, mode="nearest") if len(a) > 2 else a * 0  # > 0: to the right
         self.geom = shapely.LineString(self.p)
         self.cum = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(self.p, axis=0).T))])
+        self.near = None  # made when first asked
         self.spans = d["spans"]
         self.under = []  # places where something passes over this line
 
@@ -49,9 +52,23 @@ class Line:
                 m |= (s >= a["from"] - more) & (s <= a["to"] + more)
         return m
 
+    def locate(self, q):
+        """Metres along to the nearest place on the line: on the pieces beside the four nearest points of it, not on all 10,000 of a long motorway."""
+        if len(self.p) < 60 or not len(q):
+            return shapely.line_locate_point(self.geom, shapely.points(q))
+        if self.near is None:
+            self.near = cKDTree(self.p)
+        k = self.near.query(q, k=4)[1]
+        k = np.clip(np.concatenate([k - 1, k], 1), 0, len(self.p) - 2)
+        a, d = self.p[k], self.p[k + 1] - self.p[k]
+        f = np.clip(((q[:, None] - a) * d).sum(2) / (d * d).sum(2), 0, 1)
+        far = np.hypot(*np.moveaxis(q[:, None] - a - d * f[..., None], 2, 0))
+        n, r = far.argmin(1), np.arange(len(q))
+        return self.cum[k[r, n]] + f[r, n] * np.hypot(*d[r, n].T)
+
     def local(self, q):
         """(metres along, metres to the right, metres beyond an end) of points."""
-        s = np.interp(shapely.line_locate_point(self.geom, shapely.points(q)), self.cum, self.s)
+        s = np.interp(self.locate(np.asarray(q, float)), self.cum, self.s)
         b, d = self.at(s), self.dir(s)
         v = q - b
         return s, v[:, 1] * d[:, 0] - v[:, 0] * d[:, 1], np.abs((v * d).sum(1))
@@ -67,6 +84,25 @@ class Line:
         return self.v("laneLeft", s) if "laneLeft" in self.val else self.v("half", s)
 
 
+class Near:
+    """Which points lie within a line's widest paving and `more` metres: asked piece by piece, a motorway can be 50 km long."""
+
+    def __init__(self, lines, more, step=200.0):
+        parts, self.of = [], []
+        for n, l in enumerate(lines):
+            c, wide = shapely.get_coordinates(l.geom), max(l.val["left"].max(), l.val["right"].max()) + more
+            s = np.append(0, np.cumsum(np.hypot(*np.diff(c, axis=0).T)))
+            cuts = np.unique(np.append(np.searchsorted(s, np.arange(0, s[-1], step)), len(c) - 1))
+            for a, b in zip(cuts, cuts[1:]):
+                parts.append(shapely.LineString(c[a:b + 1]).buffer(wide))
+                self.of.append(n)
+        self.of, self.tree = np.array(self.of, int), shapely.STRtree(parts)
+
+    def query(self, points, predicate):
+        i, k = self.tree.query(points, predicate)
+        return np.unique(np.stack([i, self.of[k]]), axis=1) if len(i) else (i, k)
+
+
 class Ways:
     def __init__(self, folder):
         self.folder = folder
@@ -74,7 +110,9 @@ class Ways:
         self.a, self.stretch, self.squares = a, a["stretch"], a["squares"]
         self.lines = {d["id"]: Line(d) for d in a["lines"] if len(d["x"]) > 1}
         self.paved = [l for l in self.lines.values() if l.kind in ("main", "link", "road")]
-        self.tree = shapely.STRtree([l.geom.buffer(max(l.val["left"].max(), l.val["right"].max()) + 6) for l in self.paved])
+        self.tree = Near(self.paved, 6)
+        self.all = list(self.lines.values())  # tracks and footpaths too
+        self.wide = Near(self.all, 4)
         for l in self.lines.values():
             for sp in l.spans:
                 for o in sp.get("over", []):
@@ -118,6 +156,20 @@ class Ways:
             inn, s = o.inside(q[m], lanes)
             near = np.abs(o.v("y", s) - y[m]) < same
             out[m[near]] = np.minimum(out[m[near]], -inn[near])
+        return out
+
+    def taken(self, q, lo, hi, more=0.3):
+        """Which upright things at points q, from height `lo` to `hi`, would stand in the space a road needs, at whatever height that
+        road runs: a leg that goes down through the roof of a tunnel, a wall whose foot follows the bank into an underpass."""
+        q, out = np.atleast_2d(q), np.zeros(len(np.atleast_2d(q)), bool)
+        lo, hi = np.broadcast_to(lo, len(q)), np.broadcast_to(hi, len(q))
+        i, k = self.wide.query(shapely.points(q), "intersects")
+        for n in np.unique(k):
+            o, m = self.all[n], i[k == n]
+            inn, s = o.inside(q[m])
+            y, tube = o.v("y", s), o.span("tunnel", s, 3)
+            side = np.where(tube, 2.0, more if o.kind in ("main", "link", "road") else 0.0)  # a tunnel with its walls and its roof
+            out[m] |= (inn > -side) & (hi[m] > y + 0.05) & (lo[m] < y + np.where(tube, 6.5, ROOM))
         return out
 
     def surface(self, l, q, y):

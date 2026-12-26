@@ -1,0 +1,14 @@
+{
+  "id": "japan-tag-feuerwerk",
+  "title": "Japanisches Feuerwerk über dem Rhein",
+  "text": "Zum Abschluss des Japan-Tags steigen die großen Kugeln aus Japan über dem Rhein auf. Zuschauen kann jeder. Oder du stehst drüben am Zündpult.",
+  "days": ["2005-05-28", "2007-06-02"],
+  "hours": [23, 23.5],
+  "ahead": 0.9,
+  "after": 0.75,
+  "place": [-7150, -8262],
+  "radius": 900,
+  "minutes": 6,
+  "weather": "clear",
+  "part": "japanFireworks"
+}

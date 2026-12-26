@@ -208,7 +208,7 @@ test('a car driven at a walker runs nobody over', async ({ page }) => {
     const r = await page.evaluate((kmh) => {
       const g = (window as any).__game;
       const w = g.walkers();
-      const out = { runs: 0, hit: 0, deepest: 9, jumps: 0, falls: 0, trapped: 0, sunk: 0, minUp: 1, spedOff: 0, inside: 0 };
+      const out = { runs: 0, hit: 0, deepest: 9, jumps: 0, falls: 0, trapped: 0, struck: 0, sunk: 0, minUp: 1, spedOff: 0, inside: 0 };
       const before = { ...w.counts };
       if (g.player.mode === 'foot') g.player.enterVehicle(true);
       for (const [x, z] of [[531, -560], [606, -420], [470, -697], [531, -611], [600, -495]] as const) {
@@ -253,7 +253,7 @@ test('a car driven at a walker runs nobody over', async ({ page }) => {
         }
       }
       g.setInput(null);
-      for (const k of ['jumps', 'falls', 'trapped'] as const) out[k] = w.counts[k] - before[k];
+      for (const k of ['jumps', 'falls', 'trapped', 'struck'] as const) out[k] = w.counts[k] - before[k];
       return out;
     }, kmh);
     console.log(`${kmh} km/h: ${JSON.stringify(r)}`);

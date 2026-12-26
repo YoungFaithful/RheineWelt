@@ -1,6 +1,6 @@
 {
   "id": "de-0211-duesseldorf",
-  "title": "0211",
+  "title": "RheineWelt 0211",
   "name": "Düsseldorf",
   "country": "DE",
   "crs": "EPSG:25832",
@@ -8,11 +8,11 @@
   "saveKey": "suedwaerts.save.v1",
   "texts": {
     "loading": "Düsseldorf wird aufgebaut",
-    "intro": "Düsseldorfs Süden, 2005. Ein alter Kombi, ein bisschen Geld und die Straße vor dir."
+    "intro": "Düsseldorf, 2005. Das Rheinufer am Schlossturm, ein alter Kombi, ein bisschen Geld und die Straße vor dir."
   },
   "world": {
-    "version": "2026.12.25",
-    "manifest": "https://github.com/YoungFaithful/RheineWelt-worlds/releases/download/de-0211-duesseldorf%2Fv2026.12.25/pack.json",
-    "sha256": "fdd4ccc31e34d9d6368c45c2af0f817e4ad05250591b9e35950806aaef1cf74b"
+    "version": "2026.12.26",
+    "manifest": "https://github.com/YoungFaithful/RheineWelt-worlds/releases/download/de-0211-duesseldorf%2Fv2026.12.26/pack.json",
+    "sha256": "2237ac0bbdf09c89c383a7c59de08a2d20632c14e165a069af956b619249fd00"
   }
 }

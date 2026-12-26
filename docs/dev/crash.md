@@ -39,4 +39,5 @@ Only the speed change straight against the thing hit counts (`strength`, m/s), n
 - The engine dies only at 100 %: seven hits at 50 km/h, four at 80, two at 120. Until then the car pulls with at least 75 % of its throttle.
 - For 0.35 s after a blow only a harder one counts, so a brush just before a real hit does not hide it.
 - The invisible edges of the drivable world (`regions/de-0211-duesseldorf/content/barriers.json`, along the rails) do no damage of their own. If a tree, wall or fence stands within 1.5 m behind one (`sense.behind`), the hit counts as that.
+- Fences, hedges, cycle barriers (`hoop`), lift gates (`lift`) and garden gates (`gate`, both posts together) give way from the speeds under `gives` in `content/crash.json`. The palace gates, walls and guard rails always stand.
 - Lamps fall at their `breakSpeed` in `public/models/street/street.json`: 12 m/s (43 km/h), `lamp-led-street` and `lamp-gas-alt` 14 m/s (50 km/h), for 1200 kg; heavier vehicles need less, lighter ones more.

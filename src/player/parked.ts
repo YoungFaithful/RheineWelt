@@ -3,6 +3,7 @@
 // back, and is saved. Who takes it, and what that costs, is not decided here.
 import * as THREE from 'three';
 import type { SaveService } from '../core/save';
+import { isKind, kindOf } from '../vehicles/kinds';
 import type { VehicleLook } from '../vehicles/street';
 import type { Dressing } from '../world/dressing';
 import type { CarModel, Placed } from '../world/dressing/catalogue';
@@ -41,6 +42,12 @@ export interface TakenCar {
 const KINDS: Record<string, string> = { car_hatch_a: 'hatch', car_suv_a: 'offroad', car_taxi: 'taxi', van_delivery: 'van', bus_18m: 'bus', bicycle_city: 'bicycle', polizeikrad: 'motorbike' };
 /** What the player drives after taking one: always the same model as before. */
 export const kindOfModel = (model: string): string => KINDS[model] ?? model;
+
+/** The horn of a car in the street, by the name of its model (src/vehicles/horns.ts). */
+export const hornOfModel = (model: string): string => {
+  const kind = kindOfModel(model);
+  return (isKind(kind) && kindOf(kind).sounds.horn) || 'horn_twin';
+};
 
 /** Shapes of the 1990s. */
 const OLD: ReadonlySet<string> = new Set(['car_small_b', 'car_hatch_b']);
@@ -98,6 +105,20 @@ export class ParkedCars {
     const { paint } = dressing.carModel(c.model);
     const colour = c.paint || `#${new THREE.Color().setRGB(...(paint ?? [0.3, 0.3, 0.3]), THREE.LinearSRGBColorSpace).getHexString()}`;
     return { kind: kindOfModel(c.model), colour, look: { colour, plate: c.plate ?? 0 }, plate: PLATES[c.plate ?? 0] ?? PLATES[0]!, ...at };
+  }
+
+  /** The streets where this is true are cleared of parked cars until the next call; null = all stand there again. */
+  keepAway(test: ((x: number, z: number) => boolean) | null): void {
+    const dressing = this.o.dressing();
+    const { physics } = this.o;
+    for (const { tile, left, back } of dressing?.keepAway(test && ((c) => test(c.x, c.z))) ?? []) {
+      for (const id of left) {
+        physics.removeObject(id);
+        this.o.knocks()?.forget(id);
+      }
+      const ids = new Set(back);
+      if (ids.size) physics.addThings(tile, dressing!.collisionIn(tile).filter((o) => ids.has(o.id)));
+    }
   }
 
   /** Its alarm goes: the indicators at all four corners blink. The noise is the caller's. */

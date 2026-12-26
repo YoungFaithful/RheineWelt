@@ -38,4 +38,26 @@ describe('the river map', () => {
     map.update({ x: 5000, z: 0 }, 1e9);
     expect(river.at.value.w).toBe(0); // no water there: the shader does nothing
   });
+
+  it('looks for the bank only close to one when the river is out of its bed, with nearly the same distances', () => {
+    let asked = 0;
+    const out = { ...waters, searched: () => true, bank: (x: number, z: number, reach?: number) => (asked++, waters.bank(x, z, reach)) };
+    new RiverMap(() => out).update({ x: 0, z: 0 }, 1e9);
+    expect(asked).toBeLessThan(128 * 128 * 0.15);
+    for (const x of [-44, -30, -12, 4, 20, 46]) expect(Math.abs(read(x, 100)[2]! - (50 - Math.abs(Math.floor(x / 8) * 8 + 4)))).toBeLessThan(5);
+    expect(read(100, 0)[2]).toBeLessThan(-10);
+  });
+
+  it('begins again when the level moves while it is in work', () => {
+    let wide = 50;
+    const moving = { ...waters, at: (x: number) => Math.abs(x) < wide, bank: (x: number, _z: number, reach = 30) => (Math.abs(Math.abs(x) - wide) <= reach ? { distance: Math.abs(Math.abs(x) - wide) } : null) };
+    const map = new RiverMap(() => moving);
+    let clock = 0;
+    const tick = (): number => (clock += 0.3);
+    map.update({ x: 0, z: 0 }, 0.6, tick);
+    wide = 90;
+    map.again();
+    for (let i = 0; i < 9000; i++) map.update({ x: 0, z: 0 }, 0.6, tick);
+    expect(read(68, 0)[2]).toBeGreaterThan(10);
+  });
 });

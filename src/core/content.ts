@@ -64,6 +64,16 @@ export function buildContent(raw: RawContent, found: string[] = []): Content {
     v.text('model', false);
     v.done();
   }
+  game.text('welcome', false);
+  game.allow('besideRace');
+  for (const s of game.parts('otherStarts', false)) {
+    s.text('id');
+    s.ref('startPlace', 'place', places);
+    s.ref('vehiclePlace', 'place', places);
+    s.text('welcome', false);
+    s.allow('besideRace');
+    s.done();
+  }
   game.done();
   for (const p of raw.people) {
     const c = check('people', p);
@@ -84,7 +94,7 @@ export function buildContent(raw: RawContent, found: string[] = []): Content {
   b.number('stackLimit', { min: 1, whole: true });
   b.number('emptiesLimit', { min: 0, whole: true });
   const crash = b.part('crash', true);
-  for (const k of ['repairBase', 'repairPerPoint', 'towing', 'fine']) crash?.number(k, { min: 0 });
+  for (const k of ['repairBase', 'repairPerPoint', 'towing', 'tyre', 'fine']) crash?.number(k, { min: 0 });
   crash?.done();
   b.allow('ruf', 'aerger', 'pursuit', 'fines', 'pusteEnabled', 'clock');
   b.done();
@@ -227,7 +237,7 @@ function showOnPage(message: string): void {
   if (!root) return;
   const box = document.createElement('pre');
   box.id = 'content-error';
-  box.style.cssText = 'margin:0;padding:32px;box-sizing:border-box;height:100%;overflow:auto;pointer-events:auto;user-select:text;white-space:pre-wrap;font:16px/1.6 system-ui,sans-serif;color:#fff;background:#1d2733';
+  box.style.cssText = 'margin:0;padding:32px;box-sizing:border-box;height:100%;overflow:auto;pointer-events:auto;user-select:text;white-space:pre-wrap;font:16px/1.6 system-ui,sans-serif;color:#fff;background:#0a2b32';
   box.textContent = `In den Inhaltsdateien stimmt etwas nicht. Bitte beheben und die Seite neu laden:\n\n${message}`;
   root.append(box);
 }

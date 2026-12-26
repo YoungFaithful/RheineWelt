@@ -4,13 +4,18 @@
 import { isOn } from '../core/switches';
 import type { Events } from '../core/events';
 import { REGION } from '../core/region';
-import { GAME_TITLE } from '../core/title';
+import { ENGINE_TITLE, GAME_TITLE } from '../core/title';
+import { loadingPictures } from './loading';
 import { deviceTable, type KeyRow } from './controls';
+import { datePanel } from './date-page';
 import { h, show } from './dom';
 import { cheatsPage, garagePage, phonePage, racesPage, standPage, textPage, type PageContext } from './menu-pages';
 import { createShell, tabbed, type Page, type Shell } from './menu-shell';
 import type { Prompts } from './prompts';
 import { soundCredits } from './sound-credits';
+
+// The line under the title on the start screen.
+const DEDICATION = 'Frohe Weihnachten!';
 
 export const KEYS: KeyRow[] = [
   ['W A S D', 'gehen / fahren'],
@@ -38,6 +43,7 @@ const CREDITS = [
   'Karte, Wege, Bäume, Ortsnamen: © OpenStreetMap contributors, Open Database License (ODbL) 1.0 (https://www.openstreetmap.org/copyright)',
   'Figuren und Bewegungen: Microsoft Rocketbox Avatar Library, Copyright (c) 2020 Microsoft (MIT); Mesh2Motion (CC0)',
   'Boden-, Wand- und Dachmaterialien: Poly Haven, ambientCG (CC0)',
+  'Schrift: Barlow Semi Condensed, Copyright 2017 The Barlow Project Authors (SIL Open Font License 1.1)',
   'three.js (MIT), N8AO (CC0)',
   'Rapier (Apache-2.0)',
 ];
@@ -45,7 +51,7 @@ const CREDITS = [
 /** CC BY lines exactly as the licences ask: title, author, link, licence, changes. */
 const MODEL_CREDITS = [
   '"Audi A4 B5.5 Avant" (https://sketchfab.com/3d-models/2f6aea1435bd4ad093146c019c8e0fb6) by Tomaso, licensed under CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) — modified: maker badges and plates removed; new wheels, plates, interior parts, dirt, lamps split; resized; reduced levels.',
-  '"BMW 320i E90 Low Polly" (https://sketchfab.com/3d-models/28f0bc2f0083417a8e521150529034d6) by rifdanzz, licensed under CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) — modified: maker badges, lettering and grille removed and replaced; new wheels, plates, dirt, lamps split; resized; reduced levels.',
+  '"BMW 320i E90 Low Polly" (https://sketchfab.com/3d-models/28f0bc2f0083417a8e521150529034d6) by rifdanzz, licensed under CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) — modified: maker badges, lettering and grille removed and replaced, also in the lamp picture; new wheels, plates, dirt, lamps split; resized; reduced levels.',
   '"Ace \'11 - Low Poly model" (https://sketchfab.com/3d-models/055ff8a21b8d4d279debca089e2fafcd) by Daniel Zhabotinsky, licensed under CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) — modified: plates removed; new wheels, plates, dirt, lamps split; resized; reduced levels.',
   '"Generic passenger car pack" (https://sketchfab.com/3d-models/20f9af9b8a404d5cb022ac6fe87f21f5) by Comrade1280, licensed under CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) — modified: reshaped in proportion, repainted, windows opened, new wheels, interior, plates, dirt; reduced levels.',
   '"Milano \'95 - Low poly model" (https://sketchfab.com/3d-models/122a22d210234596ad23623588d0d166) by Daniel Zhabotinsky, licensed under CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) — modified: badges, plates and engine removed; new wheels, plates, dirt, lamps split; resized; reduced levels.',
@@ -161,7 +167,7 @@ export function startScreen(hasSave: boolean, start: (fresh: boolean) => void, p
   const ask: Page = { el: h('div', { class: 'pm-text' }, h('p', {}, 'Dein Spielstand wird dabei überschrieben: Geld, Fahrzeuge, Bestwerte. Zurückholen geht nicht.'), h('div', { class: 'pm-choices' }, no, yes)) };
   const shell = createShell(
     'start',
-    [h('h1', {}, GAME_TITLE), loading, status],
+    [GAME_TITLE.startsWith(ENGINE_TITLE) ? h('h1', { class: 'marked' }, h('span', { class: 'brand' }), GAME_TITLE.slice(ENGINE_TITLE.length)) : h('h1', {}, GAME_TITLE), h('p', { class: 'dedication' }, DEDICATION), loading, status],
     [
       ...(hasSave ? [{ id: 'continue', label: 'Weiterfahren', verb: 'losfahren', page: textPage('Dein Wagen steht noch da, wo du ihn gelassen hast.'), run: () => start(false) }] : []),
       hasSave
@@ -175,6 +181,8 @@ export function startScreen(hasSave: boolean, start: (fresh: boolean) => void, p
     null,
   );
   shell.el.classList.add('loading');
+  const pictures = isOn('loadingPictures') ? loadingPictures() : null;
+  if (pictures) shell.el.querySelector('.pm-back')!.after(pictures.el);
   return {
     el: shell.el,
     shell,
@@ -184,11 +192,13 @@ export function startScreen(hasSave: boolean, start: (fresh: boolean) => void, p
       percent.textContent = String(Math.round(share * 100));
     },
     error(message) {
+      pictures?.stop();
       show(loading, false);
       status.classList.add('error');
       status.textContent = `Das Spiel konnte nicht geladen werden: ${message} – Bitte die Seite neu laden.`;
     },
     ready() {
+      pictures?.stop();
       show(loading, false);
       show(status, false);
       shell.el.classList.remove('loading');
@@ -232,7 +242,7 @@ export function pauseMenu(c: PageContext, openMap: () => void, prompts: Prompts,
       { id: 'pm-phone', label: 'Handy', page: phonePage(c), there: () => c.career() !== null },
       {
         id: 'pm-settings', label: 'Einstellungen',
-        page: tabbed([{ id: 'pm-tab-graphics', label: 'Grafik', ...shared.graphics }, { id: 'pm-tab-sound', label: 'Ton', ...shared.sound }, { id: 'pm-tab-controls', label: 'Steuerung', ...shared.controls }]),
+        page: tabbed([{ id: 'pm-tab-graphics', label: 'Grafik', ...shared.graphics }, { id: 'pm-tab-sound', label: 'Ton', ...shared.sound }, { id: 'pm-tab-controls', label: 'Steuerung', ...shared.controls }, ...(c.calendar() ? [{ id: 'pm-tab-date', label: 'Datum', ...datePanel(c.calendar, c.say) }] : [])]),
       },
       { id: 'pm-cheats', label: 'Schummeln', page: cheatsPage(c) },
       { id: 'pm-credits', label: 'Mitwirkende', verb: 'lesen', page: hold(shared.credits, true) },

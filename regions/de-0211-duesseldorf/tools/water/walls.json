@@ -1,0 +1,6 @@
+{
+  "about": "Walls the terrain of 2 m does not show as one line, [x, z] from end to end: the river does not get through. Old town: the wall between the lower quay and the road tunnel, whose trench lies open in the terrain.",
+  "walls": [
+    [[-6596, -8905], [-6612, -8850], [-6626, -8750], [-6638, -8650], [-6650, -8550], [-6657, -8450], [-6662.6, -8396], [-6670, -8362], [-6680, -8322], [-6692, -8282], [-6702.7, -8252], [-6715, -8222], [-6727, -8190], [-6746, -8140], [-6776, -8060], [-6815, -7980], [-6856, -7900], [-6890, -7830], [-6927, -7760], [-6962, -7700], [-7010, -7652], [-7045, -7628]]
+  ]
+}

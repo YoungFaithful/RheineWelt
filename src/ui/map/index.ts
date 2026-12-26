@@ -13,12 +13,13 @@ import { symbol } from '../symbols';
 import { Cover } from './cover';
 import type { MapData, MapMark } from './data';
 import { toGround, toPicture, type Ground, type MapView, type Point } from './geometry';
-import { FONT, joinStreets, layoutLabels, PLACE_FONT, STREET_FONT, wrapPlaces, type Labels, type PlaceLabel, type Street } from './labels';
+import { FONT, INK, SHEET, ink, land } from '../look';
+import { joinStreets, layoutLabels, PLACE_FONT, STREET_FONT, wrapPlaces, type Labels, type PlaceLabel, type Street } from './labels';
 import { Painter } from './paint';
 import { inTheOpen, Pieces } from './pieces';
 import { createRadar, type Radar } from './radar';
 import { MapState, metres, strokeRoute } from './state';
-import { COURSE, MANY_KINDS, RACE_KINDS, TOWN_KINDS, drawPlayer, drawSymbol, KINDS, spread, sprite, SYMBOLS, type SymbolKind } from './symbols';
+import { COURSE, MANY_KINDS, RACE_KINDS, TOWN_KINDS, drawPlayer, drawStar, drawSymbol, KINDS, spread, sprite, SYMBOLS, type SymbolKind } from './symbols';
 
 export interface MapScreen {
   el: HTMLElement;
@@ -54,7 +55,7 @@ const SNAP = 15;
 const BUSINESS_ZOOM = 1.25;
 /** … and the many places of jobs from here on. */
 const JOBS_ZOOM = 0.35;
-const ALWAYS: SymbolKind[] = ['way', 'goal', 'car', 'race', 'circuit', 'checkpoint', 'speedtrap', 'duel', 'drift', 'garage', 'dealer', 'tuner', 'delivery', 'taxi', 'ambulance', 'line', 'flucht', 'air', 'camp', 'jump', 'shop', 'stop'];
+const ALWAYS: SymbolKind[] = ['way', 'goal', 'car', 'race', 'circuit', 'checkpoint', 'speedtrap', 'duel', 'drift', 'garage', 'dealer', 'tuner', 'delivery', 'taxi', 'ambulance', 'line', 'flucht', 'air', 'camp', 'jump', 'trail', 'event', 'shop', 'stop'];
 /** Beyond the world. With the cover "not explored" would promise that one can go there. */
 const BEYOND = isOn('mapFog') ? { edge: 'hier endet die Karte', click: 'Hier endet die Karte.' } : { edge: 'noch nicht erkundet', click: 'Dieses Gebiet ist noch nicht erkundet.' };
 
@@ -288,7 +289,7 @@ export function createMap(events: Events, world: WorldApi, onClose: () => void, 
   /** The symbols on the picture right now, the most important first. */
   function visible(): Shown[] {
     const v = view();
-    const put = (m: MapMark): Shown => ({ id: m.id, kind: m.kind, label: m.label, ...toPicture(v, m.x, m.z), ground: { x: m.x, z: m.z } });
+    const put = (m: MapMark): Shown => ({ id: m.id, kind: m.kind, label: m.label, ...(m.star && { star: true }), ...toPicture(v, m.x, m.z), ground: { x: m.x, z: m.z } });
     const inside = (m: Shown): boolean => m.x > -20 && m.y > -20 && m.x < width() + 20 && m.y < height() + 20;
     const list = spread(state.marks().filter((m) => zoom >= JOBS_ZOOM || !MANY_KINDS.includes(m.kind) || m.kind === selected).map(put).filter(inside), 22);
     const others = town().filter((m) => zoom >= BUSINESS_ZOOM || ALWAYS.includes(m.kind) || m.kind === selected);
@@ -366,8 +367,9 @@ export function createMap(events: Events, world: WorldApi, onClose: () => void, 
     const racing = RACE_KINDS.some((k) => all(k).length > 0);
     shownKinds = (['me', ...KINDS] as LegendKind[]).filter((k) => all(k).length > 0 && !(racing && k !== 'me' && TOWN_KINDS.includes(k)));
     if (!shownKinds.includes(selected)) selected = 'me';
+    const lastRace = shownKinds.filter((k) => (RACE_KINDS as readonly LegendKind[]).includes(k)).pop();
     legendRows.replaceChildren(
-      ...shownKinds.map((k) => {
+      ...shownKinds.flatMap((k) => {
         const n = all(k).length;
         const row = h('div', { class: `row${k === selected ? ' on' : ''}` }, legendPicture(k), h('span', { class: 'label' }, k === 'me' ? 'Du' : SYMBOLS[k].title), h('span', { class: 'count' }, n > 1 ? String(n) : ''));
         row.dataset.kind = k;
@@ -375,7 +377,8 @@ export function createMap(events: Events, world: WorldApi, onClose: () => void, 
           select(k);
           jump(1);
         });
-        return row;
+        // what the star means, right below the races; nothing to choose
+        return k === lastRace && state.marks().some((m) => m.star) ? [row, h('div', { class: 'row star' }, starPicture(), h('span', { class: 'label' }, 'Besondere Strecke'))] : [row];
       }),
     );
     legendRows.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
@@ -451,7 +454,11 @@ export function createMap(events: Events, world: WorldApi, onClose: () => void, 
     }
 
     const list = visible();
-    for (const m of [...list].reverse()) drawSymbol(g, m.kind, m.x, m.y, ALWAYS.includes(m.kind) ? 28 : 22, dpr);
+    for (const m of [...list].reverse()) {
+      const size = ALWAYS.includes(m.kind) ? 28 : 22;
+      drawSymbol(g, m.kind, m.x, m.y, size, dpr);
+      if (m.star) drawStar(g, m.x, m.y, size);
+    }
     if (state.me) {
       const p = at(state.me);
       drawPlayer(g, p.x, p.y, -state.me.heading, 27);
@@ -471,7 +478,7 @@ export function createMap(events: Events, world: WorldApi, onClose: () => void, 
     const z1 = Math.max(...explored.map((r) => r.z1));
     const a = toPicture(v, x0, z0);
     const c = toPicture(v, x1, z1);
-    g.strokeStyle = '#6b7888';
+    g.strokeStyle = land(0.5);
     g.lineWidth = 2;
     g.setLineDash([9, 7]);
     for (const r of explored) {
@@ -479,10 +486,10 @@ export function createMap(events: Events, world: WorldApi, onClose: () => void, 
       g.strokeRect(p.x, p.y, (r.x1 - r.x0) * zoom, (r.z1 - r.z0) * zoom);
     }
     g.setLineDash([]);
-    g.font = `600 15px ${FONT}`;
+    g.font = `600 17px ${FONT}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillStyle = '#8d99a8';
+    g.fillStyle = land(0.75);
     const midX = Math.min(w - 110, Math.max(110, (Math.max(0, a.x) + Math.min(w, c.x)) / 2));
     const midY = Math.min(hgt - 60, Math.max(60, (Math.max(0, a.y) + Math.min(hgt, c.y)) / 2));
     if (a.y > 34) g.fillText(BEYOND.edge, midX, Math.max(a.y / 2, a.y - 60));
@@ -509,7 +516,7 @@ export function createMap(events: Events, world: WorldApi, onClose: () => void, 
     // all outlines first, so that no letter is cut by the outline of the next
     for (const pass of ['strokeText', 'fillText'] as const) {
       g.font = `600 ${STREET_FONT}px ${FONT}`;
-      g.strokeStyle = 'rgba(12,16,22,.92)';
+      g.strokeStyle = ink(0.94);
       g.fillStyle = '#ffffff';
       g.lineWidth = 3.4;
       for (const l of streets) {
@@ -524,8 +531,8 @@ export function createMap(events: Events, world: WorldApi, onClose: () => void, 
         }
       }
       for (const l of places) {
-        const size = l.look === 'district' ? 19 : PLACE_FONT;
-        g.font = `700 ${size}px ${FONT}`;
+        const size = l.look === 'district' ? 21 : PLACE_FONT;
+        g.font = `600 ${size}px ${FONT}`;
         g.fillStyle = l.look === 'water' ? '#a8dcff' : l.look === 'green' ? '#a9dcae' : '#ffe2a3';
         const p = at(l);
         l.lines.forEach((t, i) => g[pass](t, p.x, p.y + (l.below ?? 0) + (i - (l.lines.length - 1) / 2) * size * 1.15));
@@ -534,7 +541,7 @@ export function createMap(events: Events, world: WorldApi, onClose: () => void, 
   }
 
   function drawCrosshair(x: number, y: number): void {
-    for (const [color, lw] of [['#0c1016', 5], ['#ffffff', 2]] as const) {
+    for (const [color, lw] of [[INK, 5], [SHEET, 2]] as const) {
       g.strokeStyle = color;
       g.lineWidth = lw;
       g.lineCap = 'butt';
@@ -548,14 +555,14 @@ export function createMap(events: Events, world: WorldApi, onClose: () => void, 
   }
 
   function drawLabel(text: string, x: number, y: number): void {
-    g.font = `600 14px ${FONT}`;
+    g.font = `600 16px ${FONT}`;
     const tw = g.measureText(text).width;
     const lx = Math.min(width() - tw / 2 - 14, Math.max(tw / 2 + 14, x));
-    g.fillStyle = 'rgba(12,16,22,.92)';
+    g.fillStyle = ink(0.94);
     g.beginPath();
-    g.roundRect(lx - tw / 2 - 10, y - 26, tw + 20, 26, 7);
+    g.roundRect(lx - tw / 2 - 10, y - 26, tw + 20, 26, 4);
     g.fill();
-    g.fillStyle = '#fff';
+    g.fillStyle = SHEET;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText(text, lx, y - 12.5);
@@ -565,11 +572,11 @@ export function createMap(events: Events, world: WorldApi, onClose: () => void, 
     const m = [20, 50, 100, 200, 500, 1000].find((n) => n * zoom >= 70) ?? 1000;
     const len = m * zoom;
     const x = w - 30 - len;
-    g.fillStyle = 'rgba(12,16,22,.94)';
+    g.fillStyle = ink(0.94);
     g.beginPath();
-    g.roundRect(x - 12, 18, len + 24, 40, 8);
+    g.roundRect(x - 12, 18, len + 24, 40, 4);
     g.fill();
-    g.strokeStyle = g.fillStyle = '#fff';
+    g.strokeStyle = g.fillStyle = SHEET;
     g.lineWidth = 2;
     g.beginPath();
     g.moveTo(x, 44);
@@ -577,7 +584,7 @@ export function createMap(events: Events, world: WorldApi, onClose: () => void, 
     g.lineTo(x + len, 49);
     g.lineTo(x + len, 44);
     g.stroke();
-    g.font = `600 13px ${FONT}`;
+    g.font = `600 14px ${FONT}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText(len > 130 ? `${m} m · Norden oben` : `${m} m`, x + len / 2, 32);
@@ -729,6 +736,13 @@ export function createMap(events: Events, world: WorldApi, onClose: () => void, 
       radar: radar.debugState(),
     }),
   };
+}
+
+function starPicture(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = c.height = 48;
+  drawStar(c.getContext('2d')!, 24 - 48 * 0.36, 24 + 48 * 0.36, 48);
+  return c;
 }
 
 function legendPicture(k: LegendKind): HTMLCanvasElement {

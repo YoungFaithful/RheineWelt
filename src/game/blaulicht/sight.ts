@@ -9,6 +9,8 @@ const SIGHT = {
   car: { deg: 110, day: 60, night: 35, lit: 60, bad: 25, near: 8, parked: 6 },
   foot: { deg: 120, day: 40, night: 18, lit: 40, bad: 15, near: 4, parked: 6 },
 } as const;
+/** Times as far on a motorway or expressway: nothing stands in the way, and at 160 km/h 60 m pass before a glimpse is a sighting. */
+const OPEN = 2.5;
 
 export interface Conditions {
   night: boolean;
@@ -20,12 +22,16 @@ export interface Target extends XZ {
   lit: boolean;
   /** A car that has been standing with nobody visibly at the wheel. */
   parked: boolean;
+  /** On a motorway or expressway. */
+  open?: boolean;
 }
 
-export function sightRange(kind: EyeKind, c: Conditions, t: Pick<Target, 'lit' | 'parked'>): number {
+export function sightRange(kind: EyeKind, c: Conditions, t: Pick<Target, 'lit' | 'parked' | 'open'>): number {
   const s = SIGHT[kind];
   if (t.parked) return c.bad ? s.parked / 2 : s.parked;
-  return c.bad ? s.bad : c.night ? (t.lit ? s.lit : s.night) : s.day;
+  if (c.bad) return s.bad;
+  if (c.night && !t.lit) return s.night;
+  return (c.night ? s.lit : s.day) * (t.open ? OPEN : 1);
 }
 
 /** Share of the range at which the target stands (0 = right here, 1 = at the edge), or null when it is outside. */

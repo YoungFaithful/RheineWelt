@@ -12,6 +12,16 @@ export interface TwoWheelTraits {
   wheelie: number;
 }
 
+/** Somebody who rides it with more skill than usual, on a trail with jumps (src/game/trail/). */
+export interface Skill {
+  /** Before every step: what he does with bars and pedals. */
+  controls(c: CarControls, dt: number): CarControls;
+  /** In the air, instead of coming level by itself: from how it turns now to how it shall turn, radians per second. */
+  air(turning: { x: number; y: number; z: number }, dt: number): { x: number; y: number; z: number };
+  /** −1 = weight back, 1 = forward, for the picture; he stands on the pedals all the way. */
+  readonly weight: number;
+}
+
 /** `extra` held shorter than this is a hop, longer a sprint or a wheelie. */
 const TAP = 0.2;
 /** Speed lost in one step (m/s) that throws the rider off; dropping onto the wheels is forgiven more. */
@@ -20,6 +30,7 @@ const THROWN = { across: 4.2, down: 7.5 };
 const LOW_SIDE = 1.25;
 
 export class TwoWheeler extends Car {
+  protected override unhooks = false;
   traits: TwoWheelTraits = { pedals: true, hop: 0, wheelie: 0 };
   /** Lies on its side after a fall, until somebody gets on again. */
   lying = false;
@@ -35,6 +46,8 @@ export class TwoWheeler extends Car {
   wheelie = 0;
   /** Somebody sits on it and it does not lie. */
   ridden = false;
+  /** Null = ridden as everywhere else. */
+  skill: Skill | null = null;
   private extraFor = 0;
   private before = { x: 0, y: 0, z: 0 };
 
@@ -44,7 +57,7 @@ export class TwoWheeler extends Car {
   override fixedUpdate(controls: CarControls | null, dt: number): void {
     this.ridden = controls !== null && !this.lying;
     const speed = this.forwardSpeed();
-    let c = this.ridden ? controls : null;
+    let c = this.ridden && controls && this.skill ? this.skill.controls(controls, dt) : this.ridden ? controls : null;
     const { pedals, hop, wheelie } = this.traits;
     if (c) {
       if (pedals && c.handbrake) c = { ...c, throttle: Math.min(0, c.throttle) }; // one cannot pedal and back-pedal
@@ -71,7 +84,7 @@ export class TwoWheeler extends Car {
     this.wheelie += (up - this.wheelie) * Math.min(1, dt * (up ? 3.5 : 6));
 
     super.fixedUpdate(c, dt);
-    this.stayUpright();
+    this.stayUpright(dt);
     const v = this.body.linvel();
     this.before = { x: v.x, y: v.y, z: v.z };
   }
@@ -86,7 +99,7 @@ export class TwoWheeler extends Car {
   }
 
   /** The rider's balance: the frame never tips over by itself, whatever is under the wheels. */
-  private stayUpright(): void {
+  private stayUpright(dt: number): void {
     const q = this.body.rotation();
     const right = clamp(2 * (q.x * q.y + q.w * q.z), -1, 1);
     const f = this.forward();
@@ -95,7 +108,8 @@ export class TwoWheeler extends Car {
     let k = 0.7;
     const air = this.wheelsOnGround() === 0;
     let [x, y, z] = [w.x + f.x * rate * k, w.y + f.y * rate * k, w.z + f.z * rate * k];
-    if (air) {
+    if (air && this.ridden && this.skill) ({ x, y, z } = this.skill.air({ x, y, z }, dt));
+    else if (air) {
       // in the air it comes level again instead of diving over the front wheel
       const side = { x: f.z, z: -f.x }; // horizontal, to the left; turning about it lifts or drops the nose
       const pitching = (x * side.x + z * side.z) + clamp(-Math.asin(clamp(f.y, -1, 1)) * 5, -3, 3);

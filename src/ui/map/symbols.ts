@@ -1,14 +1,14 @@
 // The symbols of both maps, drawn here: a plain shape in a strong colour with a dark rim.
 // Every symbol is drawn once per size into a small picture and copied from there.
+import { GUIDE } from '../../core/guide-colours';
+import { INK } from '../look';
 
-export type SymbolKind = 'way' | 'goal' | 'car' | 'race' | 'circuit' | 'checkpoint' | 'speedtrap' | 'duel' | 'drift' | 'garage' | 'dealer' | 'tuner' | 'delivery' | 'taxi' | 'ambulance' | 'line' | 'flucht' | 'air' | 'camp' | 'jump' | 'shop' | 'stop' | 'food' | 'store' | 'health' | 'public' | 'sight';
+export type SymbolKind = 'way' | 'goal' | 'car' | 'race' | 'circuit' | 'checkpoint' | 'speedtrap' | 'duel' | 'drift' | 'garage' | 'dealer' | 'tuner' | 'delivery' | 'taxi' | 'ambulance' | 'line' | 'flucht' | 'air' | 'camp' | 'jump' | 'trail' | 'event' | 'shop' | 'stop' | 'food' | 'store' | 'health' | 'public' | 'sight';
 
 export const COLORS = {
-  /** As the arrows on the road (src/game/route.ts). */
-  way: '#ff3fa0',
-  goal: '#ff8a2a',
+  ...GUIDE, // as the arrows on the road (src/game/route.ts)
   player: '#ffffff',
-  rim: '#0c1016',
+  rim: INK,
 };
 
 type Shape = 'disc' | 'square' | 'diamond';
@@ -22,7 +22,6 @@ interface Look {
   ink: string;
 }
 
-const INK = '#10151c';
 /** In the order of the legend; the first ones lie on top. */
 export const SYMBOLS: Record<SymbolKind, Look> = {
   // ---- the free-roam game: what one drives to, first in the legend
@@ -42,6 +41,8 @@ export const SYMBOLS: Record<SymbolKind, Look> = {
   flucht: { title: 'Fahrer gesucht', color: '#8f7bd8', shape: 'square', ink: '#fff', glyph: 'M5 8 A1.2 1.2 0 0 1 6.2 6.8 H14.6 L18.6 11.2 V16 H17.4 A2 2 0 0 1 13.4 16 H10.2 A2 2 0 0 1 6.2 16 H5 Z M13.2 8.4 V11.4 H16.8 L14 8.4 Z' },
   air: { title: 'Hubschrauber und Flugzeuge', color: '#ffe9d0', shape: 'square', ink: '#a8321f', glyph: 'M5 6.6 H19 V8 H12.8 V9.4 H14 A4 4 0 0 1 17.6 13.4 A1.8 1.8 0 0 1 15.8 15.2 H10.4 A3.4 3.4 0 0 1 7.6 13 L5 12.4 V10 L8 10.6 L11.2 9.4 V8 H5 Z M8 16.6 H17 V17.8 H8 Z' },
   jump: { title: 'Sprungstelle', color: '#5ce1ff', shape: 'diamond', ink: INK, glyph: 'M5.6 16.8 L13 13.4 V16.8 Z M8 11.4 Q12.4 5.4 16.6 10 L18 8.8 V14 H12.8 L14.6 12 Q12.2 8.8 9.4 12.4 Z' },
+  trail: { title: 'Radstrecke mit Schanzen', color: '#8fd14f', shape: 'square', ink: INK, glyph: 'M4.4 7 H6.2 V11.2 Q10.6 11.4 13 14 L19.6 11.2 V13.4 L13.2 18 H4.4 Z M15.4 5.4 L19.6 5.4 L19.6 9.6 L18.2 8.2 L14.6 10.6 L13.6 9.2 L16.9 6.9 Z' },
+  event: { title: 'Heute in der Stadt', color: '#ff5fa2', shape: 'disc', ink: '#fff', glyph: 'M12 5.6 L13.8 10 L18.4 10.3 L14.8 13.3 L16 17.9 L12 15.4 L8 17.9 L9.2 13.3 L5.6 10.3 L10.2 10 Z' },
   camp: { title: 'Zeltplatz', color: '#c8e06a', shape: 'square', ink: INK, glyph: 'M11.2 5.4 H12.8 L20 18.2 H4 Z M12 11 L9 16.6 H15 Z' },
   way: { title: 'Wegpunkt', color: COLORS.way, shape: 'diamond', ink: '#fff', glyph: 'M12 7.5 L16.5 12 L12 16.5 L7.5 12 Z' },
   goal: { title: 'Ziel', color: COLORS.goal, shape: 'disc', ink: INK, glyph: 'M8 6 H9.8 V18.5 H8 Z M10.6 6.4 L17.5 9.4 L10.6 12.6 Z' },
@@ -95,6 +96,24 @@ export function sprite(kind: SymbolKind, size: number, dpr: number): HTMLCanvasE
 
 export function drawSymbol(g: CanvasRenderingContext2D, kind: SymbolKind, x: number, y: number, size: number, dpr: number): void {
   g.drawImage(sprite(kind, size, dpr), x - size / 2, y - size / 2, size, size);
+}
+
+/** The small star at the upper right of a symbol `size` wide at (x, y). */
+export function drawStar(g: CanvasRenderingContext2D, x: number, y: number, size: number): void {
+  const [cx, cy, r] = [x + size * 0.36, y - size * 0.36, size * 0.33];
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = (i * Math.PI) / 5;
+    const d = i % 2 ? r * 0.45 : r;
+    g.lineTo(cx + Math.sin(a) * d, cy - Math.cos(a) * d);
+  }
+  g.closePath();
+  g.lineJoin = 'round';
+  g.strokeStyle = COLORS.rim;
+  g.lineWidth = size * 0.13;
+  g.stroke();
+  g.fillStyle = '#ffe14a';
+  g.fill();
 }
 
 /** The player: an arrow, `angle` clockwise from up. */

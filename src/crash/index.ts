@@ -18,7 +18,7 @@ import { warmUp } from '../world/night/dark';
 import type { World } from '../world/world';
 import { Burst } from './burst';
 import { Dents, crackTwin } from './dents';
-import { breakThrough, isCar, slow, yields } from './gives';
+import { breakThrough, isCar, slow, snapTrees, yields } from './gives';
 import { DamageSign } from './hud';
 import { Leaning } from './lean';
 import { CrashNoise, NOISES } from './noise';
@@ -93,6 +93,14 @@ const axesOf = (p: { x: number; z: number; heading: number; hw: number; hl: numb
   const [dx, dz, s, c] = [at.x - p.x, at.z - p.z, Math.sin(p.heading), Math.cos(p.heading)];
   return { at: { x: dx * c - dz * s, z: dx * s + dz * c }, way: { x: way.x * c - way.z * s, z: way.x * s + way.z * c }, half: { x: p.hw, z: p.hl } };
 };
+/** A wheel that runs on its rim because the tyre is flat: where it touches the road. */
+function rolling(car: Car): { at: { x: number; y: number; z: number }; way: { x: number; z: number }; speed: number } | null {
+  const speed = car.speed();
+  const wheel = speed > 4 ? car.damage?.flat?.find((i) => car.vehicle.wheelIsInContact(i)) : undefined;
+  const at = wheel === undefined ? null : car.vehicle.wheelContactPoint(wheel);
+  const v = car.body.linvel();
+  return at && { at, way: { x: v.x * 0.6, z: v.z * 0.6 }, speed };
+}
 const GREY = new THREE.Color(0.35, 0.36, 0.38);
 
 /** Vehicles whose engine can die: neither pedals nor oars, and nobody is left out on the water. */
@@ -118,6 +126,7 @@ export function createCrash(c: { scene: THREE.Scene; camera: THREE.PerspectiveCa
   let pushed: PushedCars | null = null;
   let shaking = { left: 0, metres: 0 };
   const feel = isOn('crashFeel');
+  const snap = isOn('snapTrees');
   const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let tilt = { left: 0, by: 0, seed: 0 };
   let drop: ((id: string) => void) | null = null;
@@ -250,6 +259,10 @@ export function createCrash(c: { scene: THREE.Scene; camera: THREE.PerspectiveCa
         sense.note(g.what, g.root, speed, mass); // over its whole width
         world.breakThrough(g.sort === 'hedge', g.ax, g.az, g.bx, g.bz, v.x, v.z);
       }
+      if (snap) for (const { post, root } of snapTrees(player.physics, car)) {
+        sense.note('tree', root, speed, mass, { x: post.x, y: post.y0 + 1, z: post.z });
+        world.fellTree(post.x, post.z, v.x, v.z);
+      }
       pushed?.before(car);
     },
     after(car) {
@@ -298,15 +311,17 @@ export function createCrash(c: { scene: THREE.Scene; camera: THREE.PerspectiveCa
     update(dt) {
       if (!asked && c.sounds?.pack) {
         asked = true;
-        void c.sounds.pack.preload([...NOISES, 'horn'].filter((f) => c.sounds!.pack!.has(f)));
+        void c.sounds.pack.preload([...NOISES, 'horn_twin'].filter((f) => c.sounds!.pack!.has(f)));
       }
       brushed.left -= dt;
       if (rubbing && (rubbing.left -= dt) < -dt) rubbing = null;
       const driven = player.mode === 'car' ? player.car : null;
       if (rubbing && driven) burst?.scrape(dt, rubbing.at, rubbing.way, driven.body.linvel(), rubbing.speed, rubbing.what, driven.position().y - driven.rideHeight);
+      const rim = driven && rubbing === null ? rolling(driven) : null;
+      if (rim) burst?.scrape(dt, rim.at, { x: 0, z: 0 }, rim.way, rim.speed * 0.45, 'rail', rim.at.y);
       burst?.update(dt);
       leaning?.update(dt);
-      noise?.update(dt, driven ? rubbing : null);
+      noise?.update(dt, driven ? (rubbing ?? (rim && { what: 'fence', speed: rim.speed * 0.4 })) : null);
       const at = player.getPosition();
       pushed?.update(dt, at);
       dents.update();

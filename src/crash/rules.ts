@@ -39,6 +39,8 @@ export interface Look {
   marks?: Mark[];
   /** The headlight a blow has broken; never both, somebody has to see the road. */
   lamp?: 'left' | 'right';
+  /** Wheels whose tyre is flat: 0 front left, 1 front right, 2 rear left, 3 rear right. */
+  flat?: number[];
 }
 export const ZONES: readonly Zone[] = ['front', 'rear', 'left', 'right'];
 
@@ -175,8 +177,16 @@ export function readDamage(raw: unknown): Damage | null {
   }
   const { lamp } = raw as { lamp?: unknown };
   if (lamp === 'left' || lamp === 'right') d.lamp = lamp;
-  return ZONES.some((z) => d[z] > 0) || d.bent || d.marks || d.lamp ? d : null;
+  const { flat } = raw as { flat?: unknown };
+  if (Array.isArray(flat)) {
+    const good = [0, 1, 2, 3].filter((i) => flat.includes(i));
+    if (good.length) d.flat = good;
+  }
+  return ZONES.some((z) => d[z] > 0) || d.bent || d.marks || d.lamp || d.flat ? d : null;
 }
+
+/** The same with one more flat tyre. */
+export const punctured = (d: Damage | null, wheel: number): Damage => ({ ...(d ?? noDamage()), flat: [...new Set([...(d?.flat ?? []), wheel])].sort() });
 
 /** Which headlight is out: the one a blow has broken, else, once one goes from wear, the one on the side that took more. */
 export const deadLamp = (d: Damage | null): 'left' | 'right' | null => d?.lamp ?? (stageOf(d) >= 4 && d!.front > 0 ? (d!.left > d!.right ? 'left' : 'right') : null);
@@ -212,9 +222,11 @@ export interface RepairPrices {
   repairPerPoint: number;
   towing: number;
   fine: number;
+  /** One flat tyre. */
+  tyre?: number;
 }
 /** Whole euros; 0 for an undamaged one. */
-export const repairEuros = (d: Damage | null, p: RepairPrices): number => (totalOf(d) > 0 ? Math.round(p.repairBase + p.repairPerPoint * totalOf(d)) : 0);
+export const repairEuros = (d: Damage | null, p: RepairPrices): number => (totalOf(d) > 0 ? Math.round(p.repairBase + p.repairPerPoint * totalOf(d)) : 0) + (d?.flat?.length ?? 0) * (p.tyre ?? 0);
 
 // ------------------------------------------------------------------ what gives way
 /** Light vehicles need more speed for the same post. */

@@ -14,7 +14,7 @@ test('one star: into a yard, out of sight, wait, star gone', async ({ page }) =>
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(String(e)));
   page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
-  await page.goto('/?on=street&off=traffic');
+  await page.goto('/?start=schloss&on=street&off=traffic');
   await page.waitForFunction(() => (window as any).__game?.isReady(), null, { timeout: 180_000 });
   const got = await page.evaluate(([at, yard]) => {
     const g = (window as any).__game;

@@ -1,0 +1,13 @@
+{
+  "id": "laengste-theke",
+  "title": "Die längste Theke der Welt",
+  "text": "Der Abend vor dem Feiertag, die Altstadt ist voll. Vier Brauereien, vier Alt, alles zu Fuß: Schaffst du die Runde in einer Viertelstunde?",
+  "days": ["2006-05-24"],
+  "hours": [18, 25],
+  "ahead": 1,
+  "after": 0,
+  "place": [-6384, -8335],
+  "radius": 1700,
+  "minutes": 25,
+  "part": "pubs"
+}

@@ -4,11 +4,12 @@ import type * as THREE from 'three';
 import type { BoxCollision, TileData, Vec3 } from '../core/types';
 import type { Figure } from './figure';
 import type { FigureLibrary } from './library';
+import { isClosedToWalkers } from '../world/clearings';
 import { VARIANT_COUNT } from './cloth';
 import { wrapAngle } from './gait';
 import { FACE } from './manner';
 import { pickPerson, wantedCount, Zones, type Quality } from './mix';
-import { BODY, dangerFrom, inBoxFrame, outOfBox, stepAside, type Danger, type MovingBox, type Passing } from './sense';
+import { BODY, dangerFrom, inBoxFrame, outOfBox, runsInto, stepAside, type Danger, type MovingBox, type Passing } from './sense';
 import { halfView, inSight, type Eye } from './sight';
 import { onCarriageway, planWay, pointOnWay, reversed, type OnWay, type Way, type WayWorld } from './ways';
 
@@ -32,6 +33,8 @@ export interface WalkersContext {
   standing(): readonly { x: number; z: number }[];
   /** Solid for the car while somebody lies on the ground or cannot get out of the way. */
   solid(id: string, boxes: readonly BoxCollision[]): void;
+  /** The player's car knocked somebody over there, or ran into him: once for each fall. */
+  struck?(x: number, z: number): void;
 }
 
 /** For other parts: where the walkers are. */
@@ -121,6 +124,8 @@ interface Walker extends Vec3 {
   rest: number;
   pair: number;
   driver: Driver | null;
+  /** The clock's time from which another blow by the player's car counts again. */
+  told: number;
 }
 
 /** Drawn up to here by quality; people exist a little farther, so that nobody pops up in the picture. */
@@ -198,7 +203,7 @@ export class Walkers {
   /** Hour of the day (0 to 24) for the mix; the picture shows an afternoon. */
   hour = 15.5;
   /** Counted for tests. */
-  readonly counts = { spawned: 0, gone: 0, jumps: 0, falls: 0, trapped: 0, cuts: 0 };
+  readonly counts = { spawned: 0, gone: 0, jumps: 0, falls: 0, trapped: 0, cuts: 0, struck: 0 };
   /** Tests: called with every coming and going. */
   onChange: ((what: 'come' | 'gone', x: number, y: number, z: number, cut: boolean) => void) | null = null;
 
@@ -219,6 +224,8 @@ export class Walkers {
   private nextId = 1;
   private eye: Eye = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: -1, half: 1 };
   private seen = false;
+  /** Seconds since the start. */
+  private clock = 0;
   private passing: Passing = { ahead: 0, side: 0, along: 0 };
   private probe: OnWay = { i: 0, x: 0, z: 0, y: 0, dx: 0, dz: -1, right: 0, left: 0, crossing: false };
   private face = { x: 0, y: 0, z: 0 };
@@ -239,6 +246,13 @@ export class Walkers {
   stand(id: string, spots: readonly { x: number; z: number; heading: number }[]): void {
     this.standDown(id);
     this.posts.set(id, spots.map(({ x, z, heading }) => ({ x, z, heading, who: null, over: false, next: 0, company: spots.some((q) => (q.x !== x || q.z !== z) && Math.hypot(q.x - x, q.z - z) < 1.6) })));
+  }
+
+  /** Whoever is at such a place is gone at once, and no way leads there any more: the river has come. On a bridge he stays. */
+  clear(test: (x: number, z: number) => boolean): void {
+    for (let i = this.list.length - 1; i >= 0; i--) if (test(this.list[i]!.x, this.list[i]!.z) && !this.onDeck(this.list[i]!)) this.leave(i, true);
+    const { world } = this.ctx;
+    this.ways = this.ways.filter((q) => !q.x.some((x, i) => test(x, q.z[i]!) && q.y[i]! - (world.standAt(x, q.z[i]!) ?? q.y[i]!) < 0.5));
   }
 
   /** Nobody stands there any more; who is in the picture goes later. */
@@ -301,6 +315,7 @@ export class Walkers {
     if (cut) this.placeAnew(player);
     else this.comeAndGo(player);
 
+    this.clock += dt;
     this.threats.length = 0;
     for (const list of [this.ctx.cars(), this.boxes]) for (const b of list) if (Math.hypot(b.x - player.x, b.z - player.z) < 280) this.threats.push(b);
 
@@ -348,6 +363,12 @@ export class Walkers {
     let many = this.onTheirWay();
     for (let i = this.list.length - 1; i >= 0; i--) {
       const w = this.list[i]!;
+      // a strip has been closed under his feet: gone at once, whoever looks. The event's own people stay, a driver walks off by himself
+      if (!w.post && !w.driver && isClosedToWalkers(w)) {
+        many--;
+        this.leave(i, true);
+        continue;
+      }
       const far = Math.hypot(w.x - this.eye.x, w.z - this.eye.z) > keep;
       const spareOne = w.post ? w.post.over : (many > wanted && !w.driver) || w.stuck > 12 || (w.knot > 20 && !w.driver);
       if (!(far || spareOne) || inSight(this.eye, w.x, w.y, w.z, this.reach)) continue;
@@ -441,13 +462,16 @@ export class Walkers {
     const zone = this.zones.at(on.x, on.z);
     const who = pickPerson(zone, this.hour, Math.random);
     const lane = Math.max(-on.left, Math.min(on.right, (Math.random() - 0.3) * 0.8));
+    // the way may be older than a closure, and on a deck it never asked
+    const shut = (d: number): boolean => isClosedToWalkers({ x: on.x - on.dz * d, z: on.z + on.dx * d });
+    if (shut(lane)) return;
     const first = this.add(way, s, lane, who.look, who.pace, cut);
     // some go in pairs, pupils often
     if (first && Math.random() < (who.group === 'pupil' ? 0.6 : 0.15) && on.right + on.left > 0.75 && this.onTheirWay() < this.walking()) {
       const mate = pickPerson(zone, this.hour, Math.random);
       if (mate.group !== who.group) return;
       const beside = lane - 0.72 > -on.left ? lane - 0.72 : lane + 0.72;
-      if (beside > on.right) return;
+      if (beside > on.right || shut(beside)) return;
       const second = this.add(way, s, beside, mate.look, who.pace, cut);
       if (second) {
         second.pair = first.id;
@@ -545,7 +569,7 @@ export class Walkers {
     const pace = figure.natural.walk * paceShare;
     const w: Walker = {
       id: this.nextId++, figure, key, way, s, on, lane, d: lane, pace, v: pace, x, z, y: on.y, heading: Math.atan2(-on.dx, -on.dz), vx: 0, vz: 0,
-      mode: 'walk', timer: 0, jx: 0, jz: 0, jleft: 0, hx: 0, hz: 0, fear: null, stuck: 0, idle: 0, knot: 0, ax: x, az: z, kerb: false, jam: 0, yields: false, post: null, solid: false, looked: 0, rest: 10 + Math.random() * 60, pair: 0, driver: null,
+      mode: 'walk', timer: 0, jx: 0, jz: 0, jleft: 0, hx: 0, hz: 0, fear: null, stuck: 0, idle: 0, knot: 0, ax: x, az: z, kerb: false, jam: 0, yields: false, post: null, solid: false, looked: 0, rest: 10 + Math.random() * 60, pair: 0, driver: null, told: 0,
     };
     w.y = this.floor(w);
     figure.reach = this.reach;
@@ -583,6 +607,8 @@ export class Walkers {
     this.close.length = 0;
     for (const b of this.threats) if (Math.abs(b.x - w.x) < SEES && Math.abs(b.z - w.z) < SEES && (b.y === undefined || Math.abs(b.y - w.y) < 2.5)) this.close.push(b);
     if (w.driver) this.driverPlans(w, w.driver, dt);
+    const hit = lies(w) ? undefined : this.close.find((b) => b.mine && runsInto(b, w.x, w.z, dt, w.solid ? FIRM + 0.1 : BODY));
+    if (hit) this.knock(w, hit);
     const danger = lies(w) ? null : this.danger(w);
     if (danger) this.escape(w, danger);
     else if (!lies(w)) {
@@ -825,12 +851,12 @@ export class Walkers {
     w.figure.turnTo(w.heading);
   }
 
-  /** Free of walls, posts and hedges there? On a bridge only the way knows. */
+  /** Free of walls, posts and hedges there? On a bridge only the way knows, but a strip closed for an event counts there too. */
   private open(w: Walker, x: number, z: number): boolean {
     const { world } = this.ctx;
     const y = world.standAt(x, z);
     if (y === null) return false;
-    if (this.onDeck(w)) return true;
+    if (this.onDeck(w)) return !isClosedToWalkers({ x, z });
     return Math.abs(y - w.y) < 0.6 && world.free(x, z, y) && !world.forbidden(x, z);
   }
 
@@ -1013,10 +1039,42 @@ export class Walkers {
     // turn round to the car that has just rushed past; now and then somebody loses his footing
     const fast = b ? Math.abs(b.speed) : 0;
     const room = this.clearWay(w, w.jx, w.jz, 1.4);
-    if (fast > 7 && room && Math.random() < 0.4) return this.fall(w);
+    if (fast > 7 && room && Math.random() < 0.4) {
+      if (b?.mine) this.tell(w);
+      return this.fall(w);
+    }
     w.mode = 'startled';
     w.timer = 1.4 + Math.random();
     w.heading = Math.atan2(w.jx, w.jz);
+  }
+
+  /** The player's car has got him: out of its way with a push, down on the ground, unhurt. Between walls he stays on his feet. */
+  private knock(w: Walker, b: MovingBox): void {
+    this.tell(w);
+    w.fear = b;
+    const { side, fx, fz } = inBoxFrame(b, w.x, w.z);
+    const first = side >= 0 ? 1 : -1;
+    for (const s of [first, -first]) {
+      const [dx, dz] = [-fz * s, fx * s];
+      const by = Math.max(0, b.halfWidth + BODY + 0.1 - side * s);
+      const [x, z] = [w.x + dx * by, w.z + dz * by];
+      if (!this.open(w, x, z) || !this.clearWay(w, dx, dz, by + 1.4)) continue;
+      this.unsolid(w);
+      put(w, x, z);
+      w.pair = 0;
+      w.jx = dx;
+      w.jz = dz;
+      w.v = w.jleft = 0;
+      return this.fall(w);
+    }
+  }
+
+  /** One who stands between car and wall is hit in every step: said once. */
+  private tell(w: Walker): void {
+    if (this.clock < w.told) return;
+    w.told = this.clock + 4;
+    this.counts.struck++;
+    this.ctx.struck?.(w.x, w.z);
   }
 
   /** Backwards, away from the car's way: sits down hard, lies, gets up again unhurt. */

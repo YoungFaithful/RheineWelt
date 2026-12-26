@@ -23,6 +23,12 @@ function tap(b: PadButton, context: PadContext, seconds = 0.1) {
 }
 
 describe('sticks and triggers', () => {
+  it('tells on a bicycle how far the stick is pushed, beside pedals and handlebars; in a car it does not', () => {
+    const f = new PadReader().update(pad({ R2: 1 }, [0, 0.9, 0, 0]), 'cycle', DT);
+    expect([f.throttle, f.steer]).toEqual([1, 0]);
+    expect(f.move.y).toBeGreaterThan(0.8);
+    expect(new PadReader().update(pad({}, [0, 0.9, 0, 0]), 'car', DT).move.y).toBe(0);
+  });
   it('ignores a small push, reaches full before the rim and keeps the direction', () => {
     expect(stick(0.08, 0.08)).toEqual({ x: 0, y: 0 });
     const full = stick(0.7, 0.7);

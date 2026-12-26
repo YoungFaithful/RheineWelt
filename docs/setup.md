@@ -22,9 +22,9 @@ The code does not contain the 3D world. `pnpm world:get` fetches it as a world p
 | Set | Command | Contains | Size |
 |---|---|---|---|
 | start | `pnpm world:get` (not run) | four tiles of 500 m around Schloss Benrath, the distant view of the city, the sounds | 85 MB download, 131 MB on disk |
-| full | `pnpm world:get --full` (not run) | the start set and the whole city | roughly 3 GB download, about 7 GB on disk |
+| full | `pnpm world:get --full` (not run as a whole) | the start set and the whole city, 891 tiles | 3.4 GB download in 26 parts, 7.4 GB on disk |
 
-The start set is released: `world` in `regions/de-0211-duesseldorf/region.json` names it, and `pnpm world:get` fetches it from the releases of RheineWelt-worlds (fetched and started once in a fresh clone on macOS). The whole city is not released as a pack yet: `--full` stops with "this pack has no whole city". To install a pack from somebody who has built one:
+The start set is released: `world` in `regions/de-0211-duesseldorf/region.json` names it, and `pnpm world:get` fetches it from the releases of RheineWelt-worlds (fetched and started once in a fresh clone on macOS). The whole city is released too, as pack 2026.12.26: each of its parts was installed and compared with its source, the whole download in one go was not tried. To install a pack from somebody who has built one:
 
 ```sh
 pnpm world:get --from <folder with pack.json and the parts>     # (not run)
@@ -69,6 +69,7 @@ Each part of the game has a switch. In your own browser all finished parts are o
 | `/?off=fullWorld` | the four tiles, even if the whole city is there |
 | `/?as=player` | in a test browser: everything a player gets |
 | `/?weather=rain` | starts with this weather |
+| `/?start=schloss` | a new game begins at another start of the region (`otherStarts` in its `game.json`); with the start set of four tiles this happens by itself |
 
 The names are in [src/core/switches.ts](../src/core/switches.ts), notes in [dev/switches.md](dev/switches.md).
 
@@ -87,7 +88,7 @@ It takes a few seconds. It checks the default region only.
 ```sh
 pnpm exec vitest run tests/unit/coords.test.ts --maxWorkers=1    # one file (not run)
 pnpm test                                                        # all (not run)
-pnpm test:fixture                                                # all, on the small test world (not run)
+pnpm test:fixture                                                # all, on the small test world: some tests fail there, see below
 ```
 
 Tests look for a world in this order:
@@ -101,8 +102,18 @@ Tests that need the downloaded world or the sounds skip themselves when these ar
 
 Known red on 25 December 2026:
 
-- `dressing.test.ts`: mapped posts, bins and benches stay near their place
 - on a loaded machine `ground-plants.test.ts` and `water.test.ts` run into time limits
+
+`pnpm test:fixture` is not green. Run on 26 December 2026: 18 failed, 1706 passed, 166 skipped. The first three rows are normal, because the two tiles end at z = −500 and hold no built streets (`roads/`); the same files pass on the downloaded world. Any other failure is new.
+
+| Files in `tests/unit/` | Fail | Why |
+|---|---|---|
+| `race-passing`, `rails`, `traffic-tiles`, `traffic-town` (one of its five) | 4 | the bus 730 finds no way through: its route leaves the two tiles |
+| `routing`, `trips`, `vehicles/boats`, `cyclists/cyclists-town` | 8 | places or ways beyond the two tiles, or cut off at their edge |
+| `traffic-town` (the other four), `cyclists/cyclists-tiles` | 5 | expect the whole centre with its built streets; not traced one by one |
+| `ground-plants` | 1 | not the fixture: fails now and then on any world when the machine is busy |
+
+Skipped: 112 need built streets or tiles the fixture lacks, 36 the sounds (`pnpm world:get`), 18 the whole city (`--full`). Without the distant view in `public/overview`, `overview.test.ts` skips too.
 
 ### Play tests
 

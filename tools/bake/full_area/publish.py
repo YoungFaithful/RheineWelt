@@ -7,16 +7,16 @@
     uv run tools/bake/full_area/publish.py --out <world>
 
 Only tiles with ground, trees, houses and streets; the manifest lists exactly those. The overview of the whole area
-goes along in `overview/`. Files are cloned (no disk used). An existing folder is never touched: publish a new one.
+goes along in `overview/`. Files are cloned (no disk used where the file system can do that). An existing folder is never touched: publish a new one.
 """
 import argparse
 import json
 import os
-import subprocess
 import sys
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
+from common import clone  # noqa: E402
 from game_paths import GAME_AREA_WORLD, GAME_DATA  # noqa: E402
 
 ap = argparse.ArgumentParser()
@@ -33,7 +33,6 @@ ready = {t["id"] for t in m["tiles"]} & set(m["houses"]["tiles"]) & set(m["roads
 if a.rings:
     ready &= {t["id"] for t in json.loads(a.area.read_text())["tiles"] if t["ring"] <= a.rings}
 size = lambda d: sum(f.stat().st_size for f in d.rglob("*") if f.is_file())
-clone = lambda src, dst: subprocess.run(["cp", "-cR", str(src), str(dst)], check=True)
 
 part = a.out.with_name(a.out.name + ".part")  # renamed at the end: nobody sees half a world
 part.mkdir()

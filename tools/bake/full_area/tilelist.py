@@ -4,7 +4,7 @@
 # ///
 """Stage 0: the 500 m tiles that touch one of the four districts, their order, the raw files they need.
 
-    uv run tools/bake/full_area/tilelist.py --full $GAME_DATA/full --picture docs/research/full-area/tiles.png
+    uv run tools/bake/full_area/tilelist.py --full $GAME_DATA/full --picture test-results/tiles.png
 
 Reads the district outlines (OpenStreetMap relations), the OpenStreetMap cut and the state's file
 listings (<full>/listings/*.json). Writes <full>/tiles.json. Data (c) OpenStreetMap contributors, ODbL 1.0.
@@ -30,12 +30,12 @@ E0, N0, TILE = 351000.0, 5669000.0, 500
 DATA = GAME_DATA
 DISTRICTS = ["Benrath", "Urdenbach", "Garath", "Hassels"]
 EXISTING = ["0_-2", "1_-2", "0_-1", "1_-1"]
-# the places the owner named (St. Cäcilia and market, Johannes-Hesse-Straße, Robert-Kratz-Weg, Corellistraße);
+# the tiles done first after the existing ones: the church and market of Benrath and the streets around them;
 # 1_-3 closes the notch between them and the existing tiles
 FRONT = ["0_-3", "1_-3", "2_-3", "2_-2", "2_-1", "1_0", "2_0"]
-# U-See (Unterbacher See) with its shore, for the boat mission; 1_-9 of Hassels already holds its south-west corner.
-# The other mission places lie inside the districts: the railway Benrath - Hassels - Reisholz yard and the A59.
-MISSION = [f"{i}_{j}" for j in (-9, -10, -11) for i in range(1, 6)]
+# U-See (Unterbacher See) with its shore, for the boats; 1_-9 of Hassels already holds its south-west corner.
+# Done early together with the railway Benrath - Hassels - Reisholz yard, which lies inside the districts.
+LAKE = [f"{i}_{j}" for j in (-9, -10, -11) for i in range(1, 6)]
 RAILWAY = ["1_-3", "0_-3", "0_-4", "0_-5", "-1_-5", "-1_-6", "-1_-7", "-2_-7", "-2_-8"]
 PRODUCTS = {  # listing -> (folder, pattern)
     "dgm1_tiff": ("hm/dgm1_tiff/dgm1_tiff", r"dgm1_32_{e}_{n}_1_nw_(\d+)\.tif"),
@@ -60,7 +60,7 @@ def districts():
 
 
 def places(pbf):
-    """Streets, churches and waters the owner named, to order the tiles and to report where they are."""
+    """The streets, churches and waters that order the tiles, and where they are."""
     streets, waters, churches = {}, [], []
     want = {"Hauptstraße", "Johannes-Hesse-Straße", "Robert-Kratz-Weg", "Corellistraße", "Benrather Marktplatz", "Marktplatz"}
     for o in osmium.FileProcessor(str(pbf)).with_locations().with_areas():
@@ -108,7 +108,7 @@ def main():
             cell = box(ix * TILE, iz * TILE, (ix + 1) * TILE, (iz + 1) * TILE)
             area = {d: cell.intersection(g).area for d, g in ds.items()}
             area = {d: v for d, v in area.items() if v > 1}
-            if area or f"{ix}_{iz}" in MISSION:
+            if area or f"{ix}_{iz}" in LAKE:
                 rows.append({"id": f"{ix}_{iz}", "ix": ix, "iz": iz, "districts": sorted(area, key=lambda d: -area[d]), "share": round(sum(area.values()) / TILE**2, 3),
                              "stateTile": f"{(ix * TILE + int(E0)) // 1000}_{(int(N0) - (iz + 1) * TILE) // 1000}"})
     churchxz = next((c["x"], c["z"]) for c in churches if "cilia" in c["name"] and ds["Benrath"].contains(Point(c["x"], c["z"])))
@@ -118,14 +118,14 @@ def main():
     def order(r):
         d = r["districts"][0] if r["districts"] else "Hassels"
         cx, cz = (r["ix"] + 0.5) * TILE, (r["iz"] + 0.5) * TILE
-        return (r["id"] not in EXISTING, FRONT.index(r["id"]) if r["id"] in FRONT else 99, r["id"] not in RAILWAY + MISSION, DISTRICTS.index(d), np.hypot(cx - anchor[d][0], cz - anchor[d][1]))
+        return (r["id"] not in EXISTING, FRONT.index(r["id"]) if r["id"] in FRONT else 99, r["id"] not in RAILWAY + LAKE, DISTRICTS.index(d), np.hypot(cx - anchor[d][0], cz - anchor[d][1]))
     rows.sort(key=order)
     # raw data comes in square kilometres: the four tiles of one are baked together, at the first one's turn
     keys = list(dict.fromkeys(r["stateTile"] for r in rows))
     rows.sort(key=lambda r: keys.index(r["stateTile"]))
     for i, r in enumerate(rows, 1):
         r["priority"] = i
-        r["group"] = "existing" if r["id"] in EXISTING else "front" if r["id"] in FRONT else "mission" if r["id"] in RAILWAY + MISSION else "rest"
+        r["group"] = "existing" if r["id"] in EXISTING else "front" if r["id"] in FRONT else "early" if r["id"] in RAILWAY + LAKE else "rest"
     raw = {}
     listing = {p: (a.full / "listings" / f"{p}.json").read_text() for p in PRODUCTS}
     for k in keys:
@@ -160,13 +160,13 @@ def main():
     for r in rows:
         q = f([(r["ix"] * TILE, r["iz"] * TILE), ((r["ix"] + 1) * TILE, (r["iz"] + 1) * TILE)])
         q[1] = (q[1][0] - 2, q[1][1] - 2)
-        d.rectangle([*q[0], *q[1]], outline={"existing": (200, 30, 30), "front": (230, 120, 0), "mission": (40, 90, 160)}.get(r["group"], (90, 90, 90)), width=1 if r["group"] == "rest" else 4)
+        d.rectangle([*q[0], *q[1]], outline={"existing": (200, 30, 30), "front": (230, 120, 0), "early": (40, 90, 160)}.get(r["group"], (90, 90, 90)), width=1 if r["group"] == "rest" else 4)
         d.text((q[0][0] + 6, q[0][1] + 5), f"{r['priority']}", font=font(22), fill=(20, 20, 20))
         d.text((q[0][0] + 6, q[1][1] - 19), r["id"], font=font(13), fill=(40, 40, 40))
     for n, g in ds.items():
         c = g.representative_point()
         d.text(f([(c.x, c.y)])[0], n, font=font(30), fill=(255, 255, 255), stroke_width=3, stroke_fill=(40, 40, 40), anchor="mm")
-    d.text((12, 8), "Number = order of work, small = tile id, red = exists, orange = owner named, blue = mission places", font=font(16), fill=(20, 20, 20))
+    d.text((12, 8), "Number = order of work, small = tile id, red = exists, orange = done first, blue = lake and railway", font=font(16), fill=(20, 20, 20))
     a.picture.parent.mkdir(parents=True, exist_ok=True)
     im.save(a.picture, optimize=True)
 

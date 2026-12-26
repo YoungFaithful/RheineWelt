@@ -1,6 +1,6 @@
 // Shared types. Changes here go through the integrator (PLAN.md section 7).
 import type { Damage } from '../crash/rules';
-import type { Group } from 'three';
+import type { Group, Object3D } from 'three';
 import type { VehicleModel } from './models';
 
 export interface Vec3 {
@@ -120,6 +120,8 @@ export interface RailLine extends MapLine {
   class: string;
   width: number;
   embedded?: true;
+  /** `siding`, `spur`, `yard` or `crossover`: no running line. */
+  service?: string;
 }
 /** A watercourse has `line`, a water surface has `rings`. */
 export interface WaterShape {
@@ -285,6 +287,8 @@ export interface RoadApi {
   addSolids?(o: { boxes: Iterable<BoxCollision>; posts: Iterable<PostCollision>; bounds?: Bounds }): void;
   /** Is it known what stands beside the roads here? Not in far tiles while loading by distance. */
   knows?(x: number, z: number): boolean;
+  /** Closes for a while every piece of road `test` is true for, for all but walkers; those closed before are open again. null = none. */
+  setClosed?(test: ((s: { road: RoadLine; ax: number; az: number; bx: number; bz: number }) => boolean) | null): void;
 }
 
 /** A run of kerb stones (edges.json of the real streets). The pavement or bank lies to the RIGHT of the line direction. */
@@ -340,6 +344,8 @@ export interface PostCollision {
   y0: number;
   y1: number;
   radius: number;
+  /** A young tree: metres it is high. It snaps when a vehicle hits it fast enough (src/crash/gives.ts). */
+  young?: number;
 }
 
 /** An upright box that stops walker and car: bench, shelter, a stretch of hedge. */
@@ -356,6 +362,8 @@ export interface BoxCollision {
   /** Fence, hedge …: what it is, for what a vehicle may break (src/crash/); `step` = length of one panel. */
   sort?: string;
   step?: number;
+  /** Boxes with the same word belong to one thing (the two posts of a gate): they break together. */
+  falls?: string;
   /** Broken through: only this is left of it. */
   left?: BoxCollision[];
 }
@@ -424,6 +432,8 @@ export interface TileCollision {
   /** Raised pavements and kerbs of the real streets, same layout; absent in a world without them. */
   streetVertices?: Float32Array;
   streetIndices?: Uint32Array;
+  /** Convex outlines where the terrain is open: a stair goes down there (src/world/openings.ts). */
+  openings?: (readonly (readonly [number, number])[])[];
   /** Trunks, posts and bollards of this tile. */
   posts?: PostCollision[];
   /** Benches, shelters and hedges of this tile. */
@@ -534,7 +544,7 @@ export interface BalanceDef {
   stackLimit: number;
   emptiesLimit: number;
   /** Euros (src/crash/). */
-  crash: { repairBase: number; repairPerPoint: number; towing: number; fine: number };
+  crash: { repairBase: number; repairPerPoint: number; towing: number; tyre: number; fine: number };
 }
 
 /** One entry of content/barriers.json: an invisible barrier that only stops cars. */
@@ -552,6 +562,21 @@ export interface GameConfig {
   startPlace: string;
   /** Vehicles in the world. */
   vehicles: { id: string; name: string; place: string; /** Model id in public/models/manifest.json ("vehicles"); default "default". */ model?: string }[];
+  /** Said when a new game of the racing mode begins, German; {interact} and the like stand for keys. */
+  welcome?: string;
+  /** The car waits at the start of the first race and the player beside it, wherever the two places are. */
+  besideRace?: boolean;
+  /** Further places to begin at: taken in this order when the world here has no ground at `startPlace`, or by `?start=<id>` (src/core/start.ts). */
+  otherStarts?: StartDef[];
+}
+
+export interface StartDef {
+  id: string;
+  startPlace: string;
+  /** Where the first vehicle stands. */
+  vehiclePlace: string;
+  welcome?: string;
+  besideRace?: boolean;
 }
 
 // ------------------------------------------------------------------ interfaces between parts
@@ -575,6 +600,8 @@ export interface WorldApi extends RoadApi {
   roadLiftAt(x: number, z: number): number;
   /** Are the walls and floors of this square in the physics? Missing = the whole world is there at once. */
   isSolid?(x: number, z: number): boolean;
+  /** The road for cars whose carriageway one is on at this height, also on a bridge or in a tunnel; null beside the roads. */
+  roadAt(x: number, y: number, z: number): RoadLine | null;
   /** How well tyres hold at a point: 1 = dry asphalt, less on gravel and grass. */
   gripAt(x: number, z: number): number;
   /** Kerb lines and parking rows of all loaded tiles; empty in a world without real streets. */
@@ -634,6 +661,12 @@ export interface VehicleSound {
 }
 
 export interface VehicleGauge {
+  /** The vehicle's kind (src/vehicles/kinds.ts): which instruments it has. */
+  id?: string;
+  /** Share of the full lock, positive = left. */
+  steer?: number;
+  /** Aircraft: metres above the ground. */
+  height?: number;
   /** Real speed over ground, never negative. */
   kmh: number;
   reversing: boolean;
@@ -659,6 +692,13 @@ export interface DriveInput {
   handbrake: boolean;
 }
 
+/** The player's figure in a scene: where it is, how fast it walks, and a pose laid over that (world coordinates). */
+export interface Staged extends Vec3 {
+  heading: number;
+  speed: number;
+  pose?(root: Object3D): void;
+}
+
 export interface PlayerApi {
   readonly mode: PlayerMode;
   /** Feet of the walker, or the ground point under the middle of the car. */
@@ -679,6 +719,8 @@ export interface PlayerApi {
   vehicleInReach(): boolean;
   /** The words for getting in, getting out and not being able to: one gets "on" a bicycle. */
   vehicleWords?(): { enter: string; leave: string; stuck: string };
+  /** What to tell him when he wants out at speed, or null. */
+  tooFastToLeave?(): string | null;
   /** Get into the vehicle in reach. Returns false when none is in reach. */
   enterVehicle(): boolean;
   /** Get out. Returns false when not in a vehicle or no free spot next to it. */
@@ -692,6 +734,12 @@ export interface PlayerApi {
   setRunFactor(factor: number): void;
   /** 'arcade': nobody walks or drives, look and fire arrive as `input.aim`. */
   setInputMode(mode: 'normal' | 'arcade'): void;
+  /** On foot: the figure stands and moves as a scene says, seen by its camera; null = his own again. */
+  stage?(s: Staged | null): void;
+  /** Id and kind of the vehicle driven last. */
+  vehicleNow?(): { id: string; kind: string } | null;
+  /** On foot: the vehicle driven last is gone for good, another one of his takes its place. False = he has no other. */
+  loseVehicle?(): boolean;
   /** Fixed camera, or null to give it back to the player. Takes effect at once. */
   setCamera(pose: CameraPose | null): void;
   /** Solid boxes for things the game sets up (a kiosk). The same id again replaces them. */
@@ -762,6 +810,10 @@ export interface PursuitApi {
   alarm(at: { x: number; z: number }, known: boolean): boolean;
   /** While a job runs; null when it is over. One at a time. */
   setJob(job: JobHook | null): void;
+  /** An arrest is being shown, also between its talks: cards of others wait. Missing = there is only the talk. */
+  arresting?(): boolean;
+  /** After an arrest in a race he starts it anew: gives his vehicle back from the pound or the yard, at once and for nothing. False = he does not get it. */
+  freeVehicle?(): boolean;
 }
 
 /** The door to the physics for things the game moves itself (`src/player/body.ts`). */

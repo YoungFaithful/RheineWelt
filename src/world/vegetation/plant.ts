@@ -5,9 +5,15 @@ import type { GardenPlant } from '../dressing/gardens/design';
 import type { AreaShape, BarrierLine, BoxCollision, GroundAt, KeepOut, PostCollision, RoadLine } from '../../core/types';
 import { TREE_CONIFER, type ShrubRecord, type TreeRecord } from '../layers';
 import { RingIndex, RoadIndex } from '../lines';
+import { onPlatform } from '../stations/plan';
 import type { TreePlacement } from './forest';
 import { alongLine, chainCells, fillArea, hedgeWidth, type HedgePiece } from './hedges';
 import { pickTree, pruneForStreet, type Setting, type VegetationManifest } from './pick-tree';
+
+/** Up to this height and trunk (radius, metres, as drawn) a tree counts as young and thin. */
+const YOUNG = { height: 9, trunk: 0.18 };
+/** `measured`: radius of the model's trunk with the 0.25 m the camera keeps from it. */
+const young = (h: number, measured = 0.25, wide = 1): { young?: number } => (h <= YOUNG.height && (measured - 0.25) * wide <= YOUNG.trunk ? { young: h } : {});
 
 const FOREST_FLOOR = 6;
 const DRIVEN = /^(residential|tertiary|secondary|primary|unclassified|living_street)/;
@@ -65,7 +71,7 @@ export function plantWorld(tiles: readonly PlantTile[], manifest: VegetationMani
     const made: PlantedTile = { id: tile.id, posts: [], boxes: [], keepOut: [] };
 
     for (const t of tile.trees) {
-      if (buildings.has(t.x, t.z)) {
+      if (buildings.has(t.x, t.z) || onPlatform(t.x, t.z)) {
         stats.treesInBuildings++;
         continue;
       }
@@ -94,12 +100,12 @@ export function plantWorld(tiles: readonly PlantTile[], manifest: VegetationMani
       const wide = p.scale * (p.spread ?? 1);
       // the measured trunk of the model, without the extra 0.25 m the camera keeps from it
       const radius = Math.min(0.5, Math.max(0.2, ((shape.trunkRadius ?? 0) - 0.25) * wide));
-      made.posts.push({ x: t.x, z: t.z, y0: t.y - 0.5, y1: t.y + Math.min(4, t.h), radius });
+      made.posts.push({ x: t.x, z: t.z, y0: t.y - 0.5, y1: t.y + Math.min(4, t.h), radius, ...young(t.h, shape.trunkRadius, wide) });
       made.keepOut.push(crown(p, shape));
     }
 
     for (const s of tile.shrubs) {
-      if (s.hedge) continue;
+      if (s.hedge || onPlatform(s.x, s.z)) continue;
       const r = (s.seed + 0.5) / 256;
       const q = (s.seed * 37 + Math.round(s.x * 10) * 11) % 256 / 256;
       const id = r < 0.5 ? 'shrub_dogwood' : 'shrub_laurel';
@@ -181,7 +187,7 @@ export function plantGardens(plants: readonly GardenPlant[], manifest: Vegetatio
     const { camera } = manifest.species[p.species]!.variants[p.variant]!;
     const radius = Math.min(0.4, Math.max(0.1, ((camera.trunkRadius ?? 0) - 0.25) * p.scale * (p.spread ?? 1)));
     out.placements.push(p);
-    out.posts.push({ x: g.x, z: g.z, y0: y - 0.5, y1: y + Math.min(4, g.h), radius });
+    out.posts.push({ x: g.x, z: g.z, y0: y - 0.5, y1: y + Math.min(4, g.h), radius, ...young(g.h, camera.trunkRadius, p.scale * (p.spread ?? 1)) });
     out.keepOut.push(crown(p, camera));
   }
   return out;

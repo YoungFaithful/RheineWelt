@@ -2,19 +2,26 @@
 // cabinets, the backs of signs. None on churches, landmarks and show streets. Pure; the same on every visit.
 // The pictures are made in graffiti-look.ts.
 import { hash } from './geometry';
+import { CLUB_COLOURS, CLUB_SHARE, SLOGAN_SHARE } from './graffiti-words';
 import type { Placed, StreetCatalogue } from './catalogue';
 import type { Quarter } from './quarter';
 import type { Area, Site, SiteTile } from './site';
 import { Surface, eachRoadTriangle } from './surface-map';
 
-/** Cells of the picture: x, y, width, height in 1024ths. */
+/** Size of the picture. */
+export const SHEET = [1024, 1664] as const;
+/** Cells of the picture: x, y, width, height. */
 export const CELLS: readonly (readonly [number, number, number, number])[] = [
   ...[0, 1, 2, 3].map((i) => [(i % 2) * 512, Math.floor(i / 2) * 256, 512, 256] as const), // throw-ups
   ...Array.from({ length: 12 }, (_, i) => [(i % 4) * 256, 512 + Math.floor(i / 4) * 128, 256, 128] as const), // tags
   [0, 896, 256, 128], // the city's grey roller
   ...[0, 1, 2, 3].map((i) => [256 + i * 128, 896, 128, 128] as const), // stickers
+  [0, 1024, 512, 256], [512, 1024, 512, 256], // the club, large
+  ...[0, 1, 2, 3].map((i) => [i * 256, 1280, 256, 128] as const), // the club, by four hands
+  ...[0, 1, 2].map((i) => [(i % 2) * 512, 1408 + Math.floor(i / 2) * 128, 512, 128] as const), // slogans in one line
+  ...[0, 1].map((i) => [512 + i * 256, 1536, 256, 128] as const), // slogans in two lines
 ];
-const [BIG, TAGS, ROLLER, STICKERS] = [0, 4, 16, 17];
+export const [BIG, TAGS, ROLLER, STICKERS, CLUB, CLUB_TAGS, SLOGANS, STACKED] = [0, 4, 16, 17, 21, 23, 27, 30] as const;
 
 /** One picture on a wall: the middle, the way it looks, its size in metres. */
 export interface Graffito {
@@ -51,6 +58,9 @@ export function facesOf(bridges: ArrayBuffer): Faces {
 
 const FILLS: readonly (readonly [number, number])[] = [[0xc9ccd0, 0x101114], [0xc9ccd0, 0x1b2a6b], [0x7fb4d8, 0x14204a], [0xd97fa6, 0x151216], [0xe0c23a, 0x8c1a1a], [0x7fb06a, 0x12240f], [0xd8d4c8, 0x7a1414], [0x9a7fc2, 0x1a1030]];
 const INKS = [0x111214, 0x111214, 0x1a2350, 0x7c1518, 0x2a2c30, 0x174024, 0xb9bcc0, 0x4a1a55];
+/** Slogans are there to be read: strong colours, and light ones on brick. */
+const LOUD = [0x111214, 0x111214, 0x1a2350, 0x7c1518];
+const CHALK = 0xe2e2dc;
 const GREYS = [0x8d8f8e, 0x9b9a95, 0x7f8384, 0xa7a49a];
 /** Garages, transformer houses and the like by the key of the land survey; works only where all is works. */
 const SHEDS = /^31001_(246|25)/;
@@ -88,31 +98,39 @@ export function placeGraffiti(site: Site, tiles: readonly SiteTile[], objects: r
     return far === null ? close : close !== null && close > far && close < far + 0.8 ? close : far;
   };
 
-  /** `fits`: does the wall reach round this rectangle? Sizes in metres; `room` = the height there is to paint on. */
-  const spray = (x: number, z: number, nx: number, nz: number, foot: number, room: number, wide: number, big: number, fits: (w: number, h: number, y: number) => boolean): boolean => {
+  /** `fits`: does the wall reach round this rectangle? Sizes in metres; `room` = the height there is to paint on; `under` a bridge people write larger. */
+  const spray = (x: number, z: number, nx: number, nz: number, foot: number, room: number, wide: number, big: number, fits: (w: number, h: number, y: number) => boolean, { under = false, brick = false } = {}): boolean => {
     if (!here(x, z) || room < 0.7 || loose.has(`${Math.floor(x)}_${Math.floor(z)}`)) return false;
     const front = [x + nx * 0.7, z + nz * 0.7] as const;
     if (site.houses.has(...front)) return false;
     const h1 = hash(x * 1.7, z);
     const h2 = hash(z * 2.3, x);
-    for (const large of h1 < big ? [true, false] : [false]) {
+    const theme = hash(x * 3.3, z * 5.9);
+    const club = theme < CLUB_SHARE;
+    const slogan = !club && theme < CLUB_SHARE + SLOGAN_SHARE;
+    for (const [large, times] of [...(h1 < big ? [[true, 1]] : []), ...(under ? [[false, 1.7]] : []), [false, 1]] as [boolean, number][]) {
       const r = Math.atan2(nx, nz);
-      const w = Math.min(wide * 0.94, large ? 2.3 + 1.9 * h2 : 0.75 + 0.95 * h2, (room - 0.25) * 2);
+      const long = slogan && large ? 4 : 2; // times as wide as high
+      const w = Math.min(wide * 0.94, large ? 2.3 + 1.9 * h2 : ((slogan ? 1.4 : 0.75) + 0.95 * h2) * times, (room - 0.25) * long);
       if (w < (large ? 1.9 : 0.6)) continue;
-      const h = w / 2;
+      const h = w / long;
       const y = foot + 0.15 + h / 2 + Math.min(room - 0.25 - h, large ? 0.55 : 1) * hash(x + 3, z + 5);
       if (!fits(w, h, y) || covered(x, z, r, w)) continue;
       const pick = hash(x + 13, z * 3.1);
-      const [a, b] = large ? FILLS[Math.floor(pick * FILLS.length)]! : [INKS[Math.floor(pick * INKS.length)]!, 0];
-      const worn = hash(z, x * 5.1) ** 2;
+      const lot = hash(x, z * 7.7);
+      const [dark, light] = CLUB_COLOURS;
+      const [a, b] = club ? (pick < 0.65 ? [dark, light] : [light, dark]) : large && !slogan ? FILLS[Math.floor(pick * FILLS.length)]! : slogan ? [brick ? CHALK : LOUD[Math.floor(pick * LOUD.length)]!, 0] : [INKS[Math.floor(pick * INKS.length)]!, 0];
+      const worn = hash(z, x * 5.1) ** 2 * (slogan ? 0.35 : 1);
       const id = `spray ${x.toFixed(1)} ${z.toFixed(1)} ${Math.round(r * 10)}`;
       const base = { x: x + nx * 0.012, z: z + nz * 0.012, y, r, w, h };
-      const made: Graffito = { id, ...base, cell: large ? BIG + Math.floor(hash(x, z * 7.7) * 4) : TAGS + Math.floor(hash(x, z * 7.7) * 12), a, b, worn };
+      const of = (first: number, n: number): number => first + Math.floor(lot * n);
+      const cell = club ? (large ? of(CLUB, 2) : of(CLUB_TAGS, 4)) : slogan ? (large ? of(SLOGANS, 3) : of(STACKED, 2)) : large ? of(BIG, 4) : of(TAGS, 12);
+      const made: Graffito = { id, ...base, cell, a, b, worn };
       out.push(made);
       const key = `${Math.floor(x / 6)}_${Math.floor(z / 6)}`;
       used.set(key, [...(used.get(key) ?? []), made]);
       // the city came with grey paint, not always with enough of it
-      if (hash(x * 9.1, z + 2) < 0.16) {
+      if (!slogan && hash(x * 9.1, z + 2) < 0.16) {
         const part = 0.5 + 0.55 * hash(z, x + 8);
         const aside = (w * (1 - part)) / 2 * (h1 * 997 % 1 < 0.5 ? 1 : -1);
         out.push({ id: `${id} grey`, x: base.x + nz * aside + nx * 0.008, z: base.z - nx * aside + nz * 0.008, y: y + 0.04, r, w: w * part * 1.05, h: h * 1.1, cell: ROLLER, a: GREYS[Math.floor(pick * 4)]!, b: 0, worn: 0.1 });
@@ -167,7 +185,7 @@ export function placeGraffiti(site: Site, tiles: readonly SiteTile[], objects: r
         if (foot === null) continue;
         let top = foot + 0.4;
         while (top < foot + 2.6 && on(m, top + 0.2)) top += 0.2;
-        spray(x, z, nx, nz, foot, top - foot, 9, 0.5, (w, h, y) => [-0.5, 0, 0.5].every((s) => [-0.5, 0.5].every((t) => on(m + s * w, y + t * h))));
+        spray(x, z, nx, nz, foot, top - foot, 9, 0.5, (w, h, y) => [-0.5, 0, 0.5].every((s) => [-0.5, 0.5].every((t) => on(m + s * w, y + t * h))), { under: true });
       }
     }
   }
@@ -194,7 +212,7 @@ export function placeGraffiti(site: Site, tiles: readonly SiteTile[], objects: r
             const foot = footOf(x + nx * half, z + nz * half, nx, nz) ?? g;
             const top = b.retain ? Math.max(g, site.standAt(x - nx * 1.2, z - nz * 1.2) ?? g) + 0.05 : g + b.h - 0.12;
             const wide = 2 * Math.min(s, l - s);
-            spray(x + nx * (half + 0.005), z + nz * (half + 0.005), nx, nz, foot, Math.min(2.6, top - foot), wide, 0.3, () => true);
+            spray(x + nx * (half + 0.005), z + nz * (half + 0.005), nx, nz, foot, Math.min(2.6, top - foot), wide, 0.3, () => true, { brick: b.t === 'brick' });
           }
         }
       }
@@ -227,7 +245,9 @@ export function placeGraffiti(site: Site, tiles: readonly SiteTile[], objects: r
     if (!here(o.x, o.z)) continue;
     const m = kit.models[o.model];
     const lot = hash(o.x * 4.3, o.z);
-    const ink = INKS[Math.floor(hash(o.z, o.x + 1) * INKS.length)]!;
+    const club = hash(o.x * 3.3, o.z * 5.9) < CLUB_SHARE;
+    const ink = club ? CLUB_COLOURS[0] : INKS[Math.floor(hash(o.z, o.x + 1) * INKS.length)]!;
+    const word = club ? CLUB_TAGS + Math.floor(lot * 997 % 4) : TAGS + Math.floor(lot * 997 % 12);
     const on = (turn: number, u: number, off: number, y: number, w: number, h: number, cell: number, a: number, b: number): void => {
       const r = o.rotation + turn;
       const [c, s] = [Math.cos(r), Math.sin(r)];
@@ -237,9 +257,9 @@ export function placeGraffiti(site: Site, tiles: readonly SiteTile[], objects: r
       if (lot > 0.55 * Math.min(1.2, quarter.at(o.x, o.z)) || spared(o.x, o.z)) continue;
       const w = Math.min(m.size[0] * 0.78, m.size[1] * 1.1);
       const back = hash(o.z, o.x) < 0.5;
-      on(back ? 0 : Math.PI, 0, m.size[2] / 2 + 0.012, m.size[1] * (0.45 + 0.15 * lot), w, w / 2, TAGS + Math.floor(lot * 997 % 12), ink, 0);
+      on(back ? 0 : Math.PI, 0, m.size[2] / 2 + 0.012, m.size[1] * (0.45 + 0.15 * lot), w, w / 2, word, ink, 0);
     } else if (m && o.model === 'shelter') {
-      if (lot < 0.45 * quarter.at(o.x, o.z) && !spared(o.x, o.z)) on(0, (lot * 97 % 1 - 0.5) * 2, m.size[2] / 2 + 0.012, 1.25, 0.9, 0.45, TAGS + Math.floor(lot * 997 % 12), ink, 0);
+      if (lot < 0.45 * quarter.at(o.x, o.z) && !spared(o.x, o.z)) on(0, (lot * 97 % 1 - 0.5) * 2, m.size[2] / 2 + 0.012, 1.25, 0.9, 0.45, word, ink, 0);
     } else if (o.signs?.faces[0] && lot < 0.14 && !spared(o.x, o.z)) {
       const f = o.signs.faces[0];
       on(f.turn, f.aside + 0.12, -0.01 - o.signs.radius, f.y - 0.06, 0.13, 0.13, STICKERS + Math.floor(lot * 997 % 4), FILLS[Math.floor(lot * 57 % 8)]![0], 0x15161a);

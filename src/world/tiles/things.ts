@@ -2,14 +2,16 @@
 // fences. The rules are those for the whole world at once (vegetation/plant.ts, furniture.ts); they
 // look at most `RIM` metres across the border, so nothing else has to be known. Pure.
 import type { BoxCollision, GroundAt, KeepOut, KerbLine, PostCollision, TileData } from '../../core/types';
-import { handOver, planBarriers, type BarrierPlan } from '../barriers/plan';
+import { handOver, planBarriers, type BarrierPlan, type BarrierRun } from '../barriers/plan';
 import { placeFurniture } from '../furniture';
+import { isCleared } from '../clearings';
 import { busNear } from '../line-ways';
 import { railBarriers } from '../roads';
 import type { PropInstance } from '../props';
 import type { TreePlacement } from '../vegetation/forest';
 import type { VegetationManifest } from '../vegetation/pick-tree';
 import { plantWorld } from '../vegetation/plant';
+import { greenOf } from '../trackside/plan';
 import type { NearFiles } from './near';
 
 /** Farthest look of any rule: a boulder or bench turns to a way 40 m off, a post looks for kerbs within 25 m. */
@@ -45,10 +47,17 @@ export interface ThingsRules {
   vegetation: VegetationManifest | null;
   /** The street kit is there: of the simple furniture only the boulders are left. */
   kit: boolean;
+  /** Bushes and young birches beside the railway tracks. */
+  trackside?: boolean;
   groundAt: GroundAt;
   standAt: GroundAt;
+  /** Is the ground open there (openings.ts)? */
+  open?: (x: number, z: number) => boolean;
   classAt(x: number, z: number): number;
 }
+
+/** Surveyed fences and walls: what lies behind one stays closed. */
+const keepsOut = (r: BarrierRun): boolean => r.from === 'map' && !/^(guard|tube|low_rail)/.test(r.t);
 
 /** `round`: the tile and its neighbours, in the order of the manifest. */
 export function makeThings(id: string, round: readonly ThingsFrom[], o: ThingsRules): Things {
@@ -75,18 +84,25 @@ export function makeThings(id: string, round: readonly ThingsFrom[], o: ThingsRu
       roads: (d?.roads ?? []).filter((r) => mine || near(r.line)),
       buildings: (d?.buildings ?? []).filter((b) => mine || near(b.ring)),
       areas: (d?.areas ?? []).filter((a) => mine || (a.rings[0] && near(a.rings[0]))),
-      trees: mine ? (t.near?.trees ?? []) : (t.near?.trees ?? []).filter(inside),
+      trees: (mine ? (t.near?.trees ?? []) : (t.near?.trees ?? []).filter(inside)).filter((p) => !isCleared(p)),
       barriers: mine ? (d?.barriers ?? []) : [],
       points: mine ? (d?.points ?? []).filter((p) => !p.modelled) : [],
-      shrubs: mine ? (t.near?.shrubs ?? []) : [],
+      shrubs: mine ? (t.near?.shrubs ?? []).filter((p) => !isCleared(p)) : [],
       invented: mine ? (t.near?.invented ?? []) : [],
     };
     return mine && t.near?.fences ? handOver(layer, t.near.fences) : layer;
   });
   const kerbs: KerbLine[] = o.kit ? [] : round.flatMap((t) => t.near?.kerbs.filter((k) => near(k.line)) ?? []);
   const furniture = placeFurniture(o.kit ? layers.map((l) => ({ ...l, points: l.points.filter((p) => p.kind === 'boulder'), invented: [], barriers: [] })) : layers, o.standAt, kerbs);
+  if (o.trackside) {
+    const mine = layers.find((l) => l.id === id)!;
+    const green = greenOf(own.x0, own.z0, o.size, o.groundAt, own.species.length + 1);
+    mine.species = [...own.species, { name: 'Betula pendula' }];
+    mine.trees = [...mine.trees, ...green.trees];
+    mine.shrubs = [...mine.shrubs, ...green.shrubs];
+  }
   const planted = o.vegetation && plantWorld(layers, o.vegetation, o.groundAt, o.classAt, id);
-  const fences = own.near?.fences ? planBarriers(own.near.fences, o.standAt) : null;
+  const fences = own.near?.fences ? planBarriers(own.near.fences, o.standAt, o.open) : null;
   const [plants, street] = [planted?.tiles[0], furniture.tiles.find((t) => t.id === id)!];
   return {
     posts: [...(plants?.posts ?? []), ...street.posts, ...(fences?.posts ?? [])],
@@ -95,7 +111,7 @@ export function makeThings(id: string, round: readonly ThingsFrom[], o: ThingsRu
     props: furniture.instances,
     plants: planted?.placements ?? [],
     fences,
-    rails: own.data?.rails?.length ? railBarriers(own.data.rails, layers.flatMap((l) => l.roads), busNear) : [],
+    rails: own.data?.rails?.length ? railBarriers(own.data.rails, layers.flatMap((l) => l.roads), busNear, { groundAt: o.groundAt, fences: round.flatMap((t) => t.near?.fences?.runs ?? []).filter(keepsOut).map((r) => r.line) }) : [],
     whole: round.every((t) => t.near?.whole),
   };
 }

@@ -5,15 +5,18 @@ import type { SaveService } from '../core/save';
 import type { WorldApi } from '../core/types';
 import type { StreetOverview } from '../game/street';
 import type { Career } from '../game/street/career';
+import type { Calendar } from '../game/calendar';
 import { controlsPage, remapScreen } from './controls';
 import { show } from './dom';
 import { createHud } from './hud';
-import { FACE, HUD_CSS } from './hud-style';
+import { HUD_CSS } from './hud-style';
+import { FACE_CSS, loadFace } from './look';
 import { createMap } from './map';
 import { moveFocus, type Dir } from './navigate';
 import { Prompts } from './prompts';
 import type { Shell } from './menu-shell';
 import { KEYS, pauseMenu, sharedPages, startScreen } from './screens';
+import { LOADING_CSS } from './loading';
 import { SCREENS_CSS } from './screens-style';
 import { SPEED_STYLE, speedOverlay } from './speed';
 import { CSS } from './style';
@@ -27,6 +30,8 @@ export interface UiContext {
   street(): StreetOverview | null;
   /** Level and messages; null while the career is off. */
   career(): Career | null;
+  /** The date and the town's events; null while they are off. */
+  calendar(): Calendar | null;
   /** Asked for once the game runs; the cheats are made after the interface. */
   cheats(): Cheats;
 }
@@ -41,9 +46,9 @@ export interface Ui {
 export function createUi(ctx: UiContext): Ui {
   const { root, events } = ctx;
   const style = document.createElement('style');
-  style.textContent = CSS + HUD_CSS + SPEED_STYLE + SCREENS_CSS;
+  style.textContent = FACE_CSS + CSS + HUD_CSS + SPEED_STYLE + SCREENS_CSS + LOADING_CSS;
   document.head.append(style);
-  document.fonts.load(`800 20px ${FACE}`).catch(() => {}); // without it the next face of the list serves
+  loadFace().catch(() => {}); // without it the next face of the list serves
 
   const prompts = new Prompts(events);
   let padId: string | null = null;
@@ -88,7 +93,7 @@ export function createUi(ctx: UiContext): Ui {
   }
   const pause = pauseMenu(
     {
-      root, world: ctx.world, street: ctx.street, career: ctx.career, cheats: ctx.cheats, setWay,
+      root, world: ctx.world, street: ctx.street, career: ctx.career, cheats: ctx.cheats, calendar: ctx.calendar, setWay,
       me: () => me,
       money: () => money,
       garage: () => garage,
@@ -102,6 +107,7 @@ export function createUi(ctx: UiContext): Ui {
     shared,
   );
   const map = createMap(events, ctx.world, () => setMap(false), prompts);
+  events.on('waypoint.ask', (to) => void setWay(to));
   hud.prepend(map.radar.el);
   show(hud, false);
   root.append(speedOverlay(events), start.el, hud, map.el, pause.el, controls.el, remap.el);

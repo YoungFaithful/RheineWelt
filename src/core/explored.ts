@@ -119,17 +119,19 @@ export const explored = (): Explored | null => grid;
 /** True when the map knows this place. With the switch `mapFog` off it knows all of them. */
 export const uncovered = (x: number, z: number): boolean => !isOn('mapFog') || (grid?.has(x, z) ?? false);
 
-/** Follows the player. `home` = where every game begins: known in every save, also in one from before the grid. */
-export function trackExplored(events: Events, save: SaveService, home: XZ): void {
+/** Follows the player. `home` = where a new game begins; `before` = where the games began whose saves are older than the grid. */
+export function trackExplored(events: Events, save: SaveService, home: () => XZ, before: () => XZ = home): void {
   if (!isOn('mapFog')) return;
   let last: XZ | null = null;
   /** The save is read. The player moves before that already (he is put in his place), and must not write over it. */
   let started = false;
   events.on('area.ready', ({ bounds }) => (grid = new Explored(bounds)));
-  events.on('game.start', () => {
+  events.on('game.start', ({ fresh }) => {
     // a fresh start has cleared the save already (main.ts)
-    grid?.restore(save.get('explored'));
-    grid?.uncover(home.x, home.z);
+    const kept = save.get('explored');
+    grid?.restore(kept);
+    const known = fresh ? home() : kept ? null : before();
+    if (known) grid?.uncover(known.x, known.z);
     last = null;
     started = true;
   });
@@ -138,6 +140,11 @@ export function trackExplored(events: Events, save: SaveService, home: XZ): void
     last = { x: p.x, z: p.z };
     if (grid.uncover(p.x, p.z) || !save.get('explored')) save.set('explored', grid.save());
   });
+}
+
+/** The map learns of a place the player was told about, without his having been there: the place itself, not the country round it. */
+export function uncoverAt(x: number, z: number, save: SaveService): void {
+  if (grid?.uncover(x, z, 2 * CELL)) save.set('explored', grid.save());
 }
 
 /** The cheat: shows everything, or again only what was driven. */

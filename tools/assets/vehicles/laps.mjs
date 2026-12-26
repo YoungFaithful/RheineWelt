@@ -14,7 +14,7 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, dev
 setTimeout(() => (console.log('time is up'), process.exit(1)), 570_000).unref(); // a slot is ten minutes
 page.on('pageerror', (e) => console.log('page error:', e.message));
 await page.routeWebSocket(/.*/, () => {});
-await page.goto(`http://127.0.0.1:${process.env.PORT || 5183}/?as=player&off=clock,blaulicht,traffic,parkedCars`);
+await page.goto(`http://127.0.0.1:${process.env.PORT || 5183}/?start=schloss&as=player&off=clock,blaulicht,traffic,parkedCars`);
 await page.waitForFunction(() => window.__game?.isReady(), null, { timeout: 240_000 });
 await page.evaluate(() => { const g = window.__game; g.start(true); g.holdTime(true); g.setQuality('low'); g.setPreset('day'); g.weather?.setWeather('fair', { now: true }); });
 for (const course of courses) {

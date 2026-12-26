@@ -5,9 +5,9 @@ import { CELL, type Explored } from '../../core/explored';
 import type { Bounds } from '../../core/types';
 import { shapeOf, type DistrictData } from '../district/lookup';
 
-const LAND = '#12161c';
-const CITY = '#1b212a';
-const RHINE = '#1d3448';
+const LAND = '#0c2329';
+const CITY = '#13323a';
+const RHINE = '#1f4a63';
 /** Longest side of the picture. */
 const SIDE = 1500;
 

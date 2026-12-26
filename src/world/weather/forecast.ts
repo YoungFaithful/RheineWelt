@@ -19,10 +19,15 @@ export interface ForecastDay {
   high: number;
   spells: Spell[];
 }
+/** The weather that a dated event asks for (docs/contracts/calendar.md): from midnight of its day for `until` hours, 24 or more. */
+export interface DatedSky {
+  state: WeatherState;
+  until: number;
+}
 export interface CalendarStart {
   month: number;
   date: number;
-  /** Winters as they are on the lower Rhine: grey, damp, no snow (that only comes by hand). */
+  /** Winters as they are on the lower Rhine: grey, damp, snow only on a few days of January and February. */
   mild?: boolean;
 }
 
@@ -54,6 +59,8 @@ const MILD_WINTER: Partial<Record<WeatherState, number>> = { clear: 0.45, fair: 
 /** Chance of fog in the early morning. */
 const FOG: Record<Season, number> = { winter: 0.25, spring: 0.15, summer: 0.06, autumn: 0.45 };
 const MILD_FOG = 0.4;
+/** Chance that a day has snow in a mild winter: none in December (the story's Christmas is grey), a few days after New Year. */
+const MILD_SNOW: Partial<Record<number, number>> = { 1: 0.12, 2: 0.1 };
 
 export function seasonOf(month: number): Season {
   return month === 12 || month <= 2 ? 'winter' : month <= 5 ? 'spring' : month <= 8 ? 'summer' : 'autumn';
@@ -92,9 +99,22 @@ export function dateOf(start: CalendarStart, day: number): { month: number; date
 export class Forecast {
   private days: ForecastDay[] = [];
 
-  constructor(readonly seed: number, readonly start: CalendarStart) {}
+  /** `dated`: what the town's events ask for on a day. The drawn days stay as they are, so that the days around it do not change. */
+  constructor(readonly seed: number, readonly start: CalendarStart, private dated: (day: number) => DatedSky | null = () => null) {}
 
   day(n: number): ForecastDay {
+    const drawn = this.drawn(n);
+    const today = this.dated(drawn.day);
+    if (today) return { ...drawn, spells: [{ from: 0, state: today.state }] };
+    const before = this.dated(drawn.day - 1);
+    if (!before || before.until <= 24) return drawn;
+    // an event of yesterday that lasts past midnight keeps its weather until it is taken down
+    const until = before.until - 24;
+    const then = drawn.spells.filter((s) => s.from <= until).at(-1)!.state;
+    return { ...drawn, spells: [{ from: 0, state: before.state }, { from: until, state: then }, ...drawn.spells.filter((s) => s.from > until)] };
+  }
+
+  private drawn(n: number): ForecastDay {
     const want = Math.max(0, Math.floor(n));
     while (this.days.length <= want) this.days.push(this.draw(this.days.length, this.days[this.days.length - 1] ?? null));
     return this.days[want]!;
@@ -128,7 +148,7 @@ export class Forecast {
     // a new game begins under the sky it has always had, unless it must snow
     const mild = this.start.mild === true && season === 'winter';
     const calm = !before && (mild || snowChance(month, date) < 1);
-    const white = !calm && !mild && rnd() < snowChance(month, date);
+    const white = !calm && (mild ? !!MILD_SNOW[month] && rnd() < MILD_SNOW[month]! : rnd() < snowChance(month, date));
     if (white) {
       high = Math.min(high, 0.4);
       low = Math.min(low, high - 3);

@@ -1,9 +1,11 @@
 // World: loads the whole area behind a progress bar (no loading while moving),
 // shows ground and buildings, and owns `groundAt`.
 import * as THREE from 'three';
+import { dataUrl } from '../core/base';
 import type { Events } from '../core/events';
 import type { Models } from '../core/models';
 import type { Bounds, GroundAt, InventedFurniture, Manifest, RoadApi, StreetEdges, TileCollision, TileData, WorldApi } from '../core/types';
+import { level } from '../water/level';
 import { isOn } from '../core/switches';
 import { loadBuildings } from './buildings';
 import { Houses, loadHouseMaterials } from './houses';
@@ -25,10 +27,11 @@ import type { Roadside } from './motorway/roadside';
 import type { KeepFree } from './dressing/site';
 import { busNear } from './line-ways';
 import { insideRing } from './lines';
+import type { Openings } from './openings';
 import { RaisedGround } from './raised';
 import { Streets, shoreGeometry } from './streets';
 import { LAND, SUN_BEARING_DEG, SUN_ELEVATION_DEG, VIEW_DISTANCE } from './look';
-import { winter } from './season';
+import { bareOn, setYear, winter, type MonthDay } from './season';
 import { loadVegetation, Vegetation } from './vegetation';
 import type { Kept } from './tiles/course';
 import { TileStream, type TileSink } from './tiles/stream';
@@ -119,12 +122,15 @@ export class World implements WorldApi {
   stream: TileStream | null = null;
   readonly streetEdges: StreetEdges = { kerbs: [], parking: [] };
   private raised = new RaisedGround();
+  /** Stairs and tunnels below the ground; set before `load`. */
+  openings: Openings | null = null;
   /** data.json of all tiles, for the map screen. */
   mapTiles: readonly TileData[] = [];
   private roads = new RoadNetwork([]);
   readonly nearestRoad: RoadApi['nearestRoad'] = (x, z, o) => this.roads.nearestRoad(x, z, o);
   readonly roadSpots: RoadApi['roadSpots'] = (x, z, o) => this.roads.roadSpots(x, z, o);
   readonly deckPoint = (x: number, z: number): ReturnType<RoadNetwork['deckPoint']> => this.roads.deckPoint(x, z);
+  readonly roadAt = (x: number, y: number, z: number): ReturnType<RoadNetwork['roadAt']> => this.roads.roadAt(x, y, z);
   readonly route: RoadApi['route'] = (from, to, o) => this.roads.route(from, to, o);
 
   constructor(
@@ -138,7 +144,7 @@ export class World implements WorldApi {
     this.view.name = 'view driven';
     this.group.add(this.view);
     if (models) {
-      const props = new PropLayer(models, this.standAt);
+      const props = new PropLayer(models, this.builtAt);
       this.props = props;
       this.view.add(props.group);
       this.view.followers.push((camera) => props.update(camera));
@@ -152,14 +158,37 @@ export class World implements WorldApi {
   readonly groundAt: GroundAt = (x, z) => this.field.groundAt(x, z);
 
   readonly standAt: GroundAt = (x, z, from = Infinity) => {
-    const g = this.field.groundAt(x, z);
-    return g === null ? null : Math.max(g, this.raised.topAt(x, z, from + STOREY) ?? g);
+    return this.stand(this.field.groundAt(x, z), x, z, from);
   };
+
+  private stand(ground: number | null, x: number, z: number, from: number): number | null {
+    if (ground === null) return null;
+    const top = this.raised.topAt(x, z, from + STOREY);
+    const { openings } = this;
+    if (openings) {
+      // below the ground, or where there is none
+      const hole = openings.has(x, z);
+      const low = hole || from + STOREY < ground ? openings.floors.topAt(x, z, from + STOREY) : null;
+      if (low !== null) return hole ? Math.max(low, top ?? low) : low;
+    }
+    return Math.max(ground, top ?? ground);
+  }
+
+  /** As `standAt`, for what has its place on the ground for good: the river does not lift it when it rises. */
+  readonly builtAt: GroundAt = (x, z, from = Infinity) => {
+    return this.stand(level.now?.groundAt(x, z) ?? this.field.groundAt(x, z), x, z, from);
+  };
+
+  /** Ground that a part of the game lays over the terrain (a platform); null takes it away. */
+  raise(id: string, mesh: { vertices: Float32Array; indices: Uint32Array } | null): void {
+    this.raised.remove(id);
+    if (mesh) this.raised.add(mesh, id);
+  }
 
   /** As `standAt`, but never waits for a file: rough where the square is not read. For traffic that drives all over the city. */
   readonly roughStandAt: GroundAt = (x, z, from = Infinity) => {
     const g = this.stream ? this.stream.roughAt(x, z) : this.field.groundAt(x, z);
-    return g === null ? null : Math.max(g, this.raised.topAt(x, z, from + STOREY) ?? g);
+    return this.stand(g, x, z, from);
   };
 
   readonly gripAt = (x: number, z: number): number => SURFACE_LOOK[SURFACE_CLASSES[this.surfaceAt(x, z)] ?? 'unknown'].grip;
@@ -191,6 +220,9 @@ export class World implements WorldApi {
   /** Ground class at a point (`surface.png`, docs/contracts/world.md); 0 = unknown. */
   surfaceAt(x: number, z: number): number {
     const garden = paintedAt(x, z);
+    const deep = level.now?.water(x, z) ?? null;
+    if (deep !== null && deep > 0) return SURFACE_CLASSES.indexOf('water');
+    if (deep !== null && !garden && this.ground?.surfaceAt(x, z) === SURFACE_CLASSES.indexOf('water')) return SURFACE_CLASSES.indexOf('gravel');
     return garden ? SURFACE_CLASSES.indexOf((['lawn', 'soil', 'paved'] as const)[garden - 1]!) : (this.ground?.surfaceAt(x, z) ?? 0);
   }
 
@@ -213,13 +245,13 @@ export class World implements WorldApi {
     const texLoader = new THREE.TextureLoader();
     const maxAniso = this.renderer?.capabilities.getMaxAnisotropy() ?? 1;
     const wallMaterial = makeWallMaterial();
-    const bridges = manifest.bridges ? await Bridges.create(`${base}/${manifest.bridges.path}`, manifest.bridges, 'textures/buildings', Math.min(8, maxAniso)) : null;
+    const bridges = manifest.bridges ? await Bridges.create(`${base}/${manifest.bridges.path}`, manifest.bridges, dataUrl('/textures/buildings'), Math.min(8, maxAniso), this.openings?.doors) : null;
     bridges?.passages.add(wallMaterial); // passages through houses
     const vegetationModels = manifest.tiles.some((t) => 'trees.bin' in t.files) ? loadVegetation() : Promise.resolve(null);
     // tiling ground materials for the ground near the camera; without them the photo alone shows
     const hasSurface = manifest.tiles.some((t) => 'surface.png' in t.files);
     const kit: GroundKit | null = hasSurface
-      ? await loadGroundKit('textures/ground').catch((e) => {
+      ? await loadGroundKit(dataUrl('/textures/ground')).catch((e) => {
           console.warn('world: ground materials not loaded, the aerial photo alone is used', e);
           return null;
         })
@@ -417,7 +449,7 @@ export class World implements WorldApi {
     this.stats.streetTriangles = streets?.triangles ?? 0;
 
     const marks = manifest.landmarks ?? [];
-    const houseMats = detailed || marks.length ? await loadHouseMaterials('textures/buildings', Math.min(8, maxAniso)) : null;
+    const houseMats = detailed || marks.length ? await loadHouseMaterials(dataUrl('/textures/buildings'), Math.min(8, maxAniso)) : null;
     if (bridges && houseMats) for (const m of Object.values(houseMats)) bridges.passages.add(m);
     for (const entry of marks) {
       const mark = new Landmark(base, entry, houseMats!, this.night, bridges?.passages);
@@ -447,7 +479,7 @@ export class World implements WorldApi {
     const lines = this.mapTiles.flatMap((t) => t.roads);
     this.roads = new RoadNetwork(lines, makeBlocked(this.mapTiles));
     this.roads.readStructures(solids, this.groundAt);
-    sink.setRoads(this.roads, railBarriers(this.mapTiles.flatMap((t) => t.rails ?? []), lines, busNear));
+    sink.setRoads(this.roads, railBarriers(this.mapTiles.flatMap((t) => t.rails ?? []), lines, busNear, { groundAt: this.groundAt, fences: [] }));
 
     const minY = Math.min(...manifest.tiles.map((t) => t.minY));
     const maxY = Math.max(...manifest.tiles.map((t) => t.maxY));
@@ -463,7 +495,7 @@ export class World implements WorldApi {
     }
 
     if (barriers) {
-      const drawn = await barriers.draw('textures/buildings', Math.min(8, maxAniso));
+      const drawn = await barriers.draw(dataUrl('/textures/buildings'), Math.min(8, maxAniso));
       this.barriers = drawn;
       this.view.add(drawn.group);
       this.view.followers.push((camera) => drawn.update(camera));
@@ -501,8 +533,8 @@ export class World implements WorldApi {
   }
 
   private async loadByDistance(base: string, manifest: Manifest, sink: TileSink, t0: number): Promise<void> {
-    const { group, view, field, raised, props, stats, night, renderer, events, standAt } = this;
-    const stream = new TileStream(base, manifest, { group, view, followers: view.followers, field, raised, props, stats, night, renderer, events, standAt, sun: sunlight(), keepFree: this.keepFree }, sink);
+    const { group, view, field, raised, props, stats, night, renderer, events, builtAt } = this;
+    const stream = new TileStream(base, manifest, { group, view, followers: view.followers, field, raised, props, stats, night, renderer, events, standAt: builtAt, openings: this.openings, sun: sunlight(), keepFree: this.keepFree }, sink);
     this.stream = stream;
     const total = stream.startBytes();
     let loaded = 0;
@@ -535,7 +567,7 @@ export class World implements WorldApi {
   }
 
   private async addOverview(detailed: ReadonlySet<string>): Promise<void> {
-    const far = await Overview.create('/overview', this.renderer, this.groundAt);
+    const far = await Overview.create(dataUrl('/overview'), this.renderer, this.groundAt);
     far.setDetailed(detailed);
     this.events.on('quality.changed', (q) => far.setQuality(q.level));
     const b = this.field.bounds;
@@ -562,7 +594,21 @@ export class World implements WorldApi {
     this.stream?.layBarrier(...gap);
   }
 
-  /** Bare trees, dull lawns, the open-air pool closed. Before `load` it decides what is loaded; later it changes over what stands there. */
+  /** A vehicle going dx, dz snapped the young tree that stands here (src/crash/). */
+  fellTree(x: number, z: number, dx: number, dz: number): void {
+    this.vegetation?.forest.fell(x, z, dx, dz);
+  }
+
+  /**
+   * The year goes on: colours of leaves and lawns by the date, at once. `bare`: trees may lose or get their leaves now
+   * (before `load`, in the dark, or when the player has chosen another day); that takes a moment.
+   */
+  setSeason(date: MonthDay, bare: boolean): void {
+    setYear(date);
+    if (bare) this.setWinter(bareOn(date));
+  }
+
+  /** Bare trees, no flowers, the open-air pool closed. Before `load` it decides what is loaded; later it changes over what stands there. */
   setWinter(on: boolean): void {
     if (winter.value === (on ? 1 : 0)) return;
     winter.value = on ? 1 : 0;

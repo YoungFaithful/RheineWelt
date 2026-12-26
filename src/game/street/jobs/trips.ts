@@ -58,9 +58,9 @@ const LANDMARKS: readonly Place[] = [
 ];
 
 const REASONS: Record<Why, readonly string[]> = {
-  shop: ['Der Kühlschrank ist leer und die Schwiegermutter steht um sechs vor der Tür.', 'Die machen gleich zu, also Hacke!', 'Umtauschen. Den Bon hab ich natürlich nicht mehr.', 'Sparen ist schön, aber laufen tu ich nicht.'],
-  hair: ['Einmal wie im Fernsehen. Gucken Sie nicht so.', 'Dauerwelle. Kommt wieder, sagt meine Schwester.'],
-  doctor: ['Ich hab’s im Rücken. Also sachte über die Schienen.', 'Zehn Euro Praxisgebühr, und dann noch Taxi. Danke, Berlin.', 'Krankenschein holen. Hust, hust.'],
+  shop: ['Der Kühlschrank ist leer und die Schwiegermutter steht um sechs vor der Tür.', 'Die machen gleich zu, also Hacke!', 'Umtauschen. Den Bon hab ich natürlich nicht mehr.', spoken('Geiz ist geil, aber laufen tu ich nicht.', 'Sparen ist schön, aber laufen tu ich nicht.')],
+  hair: [spoken('Einmal wie Beckham. Gucken Sie nicht so.', 'Einmal wie im Fernsehen. Gucken Sie nicht so.'), 'Dauerwelle. Kommt wieder, sagt meine Schwester.'],
+  doctor: ['Ich hab’s im Rücken. Also sachte über die Schienen.', spoken('Zehn Euro Praxisgebühr, und dann noch Taxi. Danke, Ulla Schmidt.', 'Zehn Euro Praxisgebühr, und dann noch Taxi. Danke, Berlin.'), 'Krankenschein holen. Hust, hust.'],
   hospital: ['Besuch. Ich hab Weintrauben dabei, also keine Vollbremsung.', 'Meine Frau kriegt ein Kind! Fahren Sie, Mann!', 'Nur der Zeh. Sieht aber aus wie ’ne Aubergine.'],
   station: ['Ich bin spät dran, und der nächste ist auch schon ausgefallen.', 'Der Koffer wiegt mehr als ich. Gas!', 'Verpass ich den, sitz ich mit Tante Gerda fest.'],
   work: ['Ich bin seit zehn Minuten da. Hab ich dem Chef jedenfalls gesagt.', 'Schichtwechsel. Der Meister wartet schon mit der Stoppuhr.', 'Mein Wagen steht im Halteverbot. Also: stand.'],
@@ -72,7 +72,7 @@ const REASONS: Record<Why, readonly string[]> = {
   hotel: ['Messe. Drei Tage Pumpen und Ventile. Bitte reden Sie nicht mit mir.', 'Ich will nur noch ins Bett. Allein, danke.'],
   office: ['Knöllchen bezahlen. Drei Stück. Reden wir nicht drüber.', 'Hartz-Antrag, Formular vier. Das Leben ist schön.'],
   uni: ['Klausur um Viertel nach. Gelernt wird im Taxi. Jetzt.', 'Zwölftes Semester. Heute geh ich mal hin.'],
-  home: ['Und wenn meine Frau fragt: Wir kommen aus der Kirche.', 'Füße platt, Portemonnaie leer. Ab nach Hause.', 'Bei mir steht noch ein Döner im Kühlschrank. Hoff ich.', 'Schlafanzug, Spätfilm auf Video, fertig.'],
+  home: ['Und wenn meine Frau fragt: Wir kommen aus der Kirche.', 'Füße platt, Portemonnaie leer. Ab nach Hause.', 'Bei mir steht noch ein Döner im Kühlschrank. Hoff ich.', spoken('Schlafanzug, Harald Schmidt auf Video, fertig.', 'Schlafanzug, Spätfilm auf Video, fertig.')],
 };
 const NIGHT_HOME = ['Wenn mir schlecht wird, sag ich Bescheid. Vielleicht.', 'Isch hab nur zwei getrunken. Zwei Kästen.', 'Pssst. Nich’ so laut bremsen.', REASONS.home[0]!];
 const LEAD = ['Einmal {x}.', '{x}, und zwar zügig.', '{x}, wenn’s geht heute noch.', 'Tach! {x}, bitte.', 'Ah, endlich. {x}.'];

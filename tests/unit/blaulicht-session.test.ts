@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { buildContent } from '../../src/core/content';
 import { createEvents, type Events, type PursuitView } from '../../src/core/events';
 import { setSwitch } from '../../src/core/switches';
-import type { PlayerApi, TileData, WorldApi } from '../../src/core/types';
+import type { PlayerApi, RoadLine, RoadUse, TileData, WorldApi } from '../../src/core/types';
 import { Session } from '../../src/game/blaulicht/session';
 import { Wallet } from '../../src/game/wallet';
 import { Dialogue } from '../../src/game/dialogue';
@@ -29,7 +29,7 @@ beforeAll(async () => {
   physics.step();
 });
 
-function game(events: Events = createEvents(), more: { grip?: number; openGround?: (x: number, z: number) => boolean } = {}) {
+function game(events: Events = createEvents(), more: { grip?: number; on?: Pick<RoadLine, 'class' | 'maxspeed'>; openGround?: (x: number, z: number) => boolean } = {}) {
   const me = { x: 454, z: -760, heading: 0, speed: 0, mode: 'foot' as 'foot' | 'car', car: { x: 0, z: 0 } };
   const body = createBody(physics);
   const at = () => ({ x: me.x, y: world.standAt(me.x, me.z) ?? 0, z: me.z });
@@ -52,9 +52,14 @@ function game(events: Events = createEvents(), more: { grip?: number; openGround
   events.on('pursuit.view', (e) => (view.now = e.view));
   events.on('pursuit.changed', (e) => lamps.push(`${e.stage}${e.searching ? ' blinkt' : ''}`));
   events.on('toast', (e) => toasts.push(e.text));
+  // `on`: the real streets, but the one under the player is of this kind
+  const nearestRoad = (x: number, z: number, o: { for: RoadUse; maxDistance?: number }) => {
+    const r = net.nearestRoad(x, z, o);
+    return r && more.on ? { ...r, class: more.on.class } : r;
+  };
   const s = new Session({
     events, content, player, wallet, dialogue,
-    world: { ...{ nearestRoad: net.nearestRoad.bind(net), route: net.route.bind(net), roadSpots: net.roadSpots.bind(net) }, bounds: world.manifest.bounds, standAt: world.standAt, gripAt: () => more.grip ?? 1, mapTiles } as unknown as WorldApi,
+    world: { ...{ nearestRoad, roadAt: () => more.on ?? null, route: net.route.bind(net), roadSpots: net.roadSpots.bind(net) }, bounds: world.manifest.bounds, standAt: world.standAt, gripAt: () => more.grip ?? 1, mapTiles } as unknown as WorldApi,
     money: () => {}, commit: () => {}, closeAll: () => {}, people: () => [], random: rng(5), ...(more.openGround && { openGround: more.openGround }),
   });
   s.test.calm();
@@ -77,7 +82,7 @@ function game(events: Events = createEvents(), more: { grip?: number; openGround
     s.suspend();
     physics.step();
   };
-  return { s, me, wallet, dialogue, view, lamps, toasts, events, run, talk, patrol, end };
+  return { s, me, player, wallet, dialogue, view, lamps, toasts, events, run, talk, patrol, end };
 }
 
 describe('Blaulicht in the real streets', () => {
@@ -222,6 +227,21 @@ describe('Blaulicht in the real streets', () => {
     });
   });
 
+  it('run into somebody with nobody else about: three stars in the same moment, once for one blow', () => {
+    const events = createEvents();
+    const g = game(events);
+    const r = net.nearestRoad(454, -760, { for: 'car' })!;
+    Object.assign(g.me, { mode: 'car', x: r.x, z: r.z, speed: 12 });
+    events.emit('deed.done', { deed: 'mensch', x: r.x, z: r.z });
+    expect([g.s.rules.phase, g.s.rules.stage]).toEqual(['jagd', 3]);
+    events.emit('deed.done', { deed: 'mensch', x: r.x, z: r.z });
+    g.s.report('blech');
+    expect(g.s.rules.stage).toBe(3);
+    expect(g.toasts.filter((t) => t.includes('Augen im Kopf'))).toHaveLength(1);
+    g.run(5);
+    expect(g.s.rules.stage, 'and they do not go again by themselves').toBeGreaterThanOrEqual(3);
+  });
+
   it('one star, the car dark or lit in the yard behind the houses: the patrol comes, looks round the place, never at him, and the star goes', () => {
     const g = game();
     const r = net.nearestRoad(454, -760, { for: 'car' })!;
@@ -334,6 +354,79 @@ describe('Blaulicht in the real streets', () => {
     g.end();
   });
 
+  describe('speed limits by kind of road', () => {
+    /** In sight of a patrol at this speed; with `told` the free-roam part reports its fixed speed as well. */
+    const drive = (on: Pick<RoadLine, 'class' | 'maxspeed'>, kmh: number, told = false) => {
+      const g = game(createEvents(), { on });
+      const r = net.nearestRoad(454, -760, { for: 'car' })!;
+      Object.assign(g.me, { mode: 'car', x: r.x, z: r.z });
+      g.patrol(40);
+      expect(g.run(6, () => g.s.seen()), 'the patrol sees him').toBeGreaterThanOrEqual(0);
+      g.me.speed = kmh / 3.6;
+      if (told) g.events.emit('deed.done', { deed: 'auffaellig', x: r.x, z: r.z });
+      else g.run(0.2);
+      const { phase } = g.s.rules;
+      g.end();
+      return phase;
+    };
+    /** What he reads while they look at him, and whether this speed is all right. */
+    const sign = (on: Pick<RoadLine, 'class' | 'maxspeed'>, kmh: number) => {
+      const g = game(createEvents(), { on });
+      const r = net.nearestRoad(454, -760, { for: 'car' })!;
+      Object.assign(g.me, { mode: 'car', x: r.x, z: r.z });
+      g.patrol(40);
+      g.run(6, () => g.s.seen());
+      g.s.report('schmiererei');
+      g.me.speed = kmh / 3.6;
+      g.run(0.2);
+      const { signs } = g.view.now!;
+      g.end();
+      return [signs.length, signs[0]!.text, signs[0]!.ok];
+    };
+
+    it.each([
+      ['residential', undefined, 30], ['living_street', undefined, 30], ['service', undefined, 30], ['secondary', undefined, 50],
+      ['secondary', 70, 50], ['residential', 50, 30], // in town the mapped limit is not asked
+      ['trunk', undefined, 100], ['trunk_link', undefined, 100], ['trunk', 80, 80], ['trunk_link', 40, 40],
+      ['motorway', 120, 120], ['motorway_link', 60, 60],
+    ])('%s, mapped %s: %i, and 5 more are let pass', (cls, maxspeed, limit) => {
+      const on = { class: cls, maxspeed };
+      expect(sign(on, limit + 4)).toEqual([3, `höchstens ${limit} fahren`, true]);
+      expect(sign(on, limit + 7)).toEqual([3, `höchstens ${limit} fahren`, false]);
+      expect([drive(on, limit + 23), drive(on, limit + 28)]).toEqual(['ruhe', 'gucken']);
+    });
+
+    it.each(['motorway', 'motorway_link'])('%s without a mapped limit: no speed is too fast', (cls) => {
+      expect(sign({ class: cls }, 180)).toEqual([3, 'hier gilt kein Tempolimit', true]);
+      expect([drive({ class: cls }, 180), drive({ class: cls }, 180, true)]).toEqual(['ruhe', 'ruhe']);
+    });
+
+    it('the fixed speed of the free-roam part counts in town only', () => {
+      expect(drive({ class: 'secondary' }, 100, true)).toBe('gucken');
+      expect(drive({ class: 'motorway', maxspeed: 120 }, 110, true)).toBe('ruhe');
+      expect(drive({ class: 'trunk' }, 100, true)).toBe('ruhe');
+    });
+
+    it('driving away from them within the limit is no flight', () => {
+      const flee = (on: Pick<RoadLine, 'class' | 'maxspeed'>, kmh: number) => {
+        const g = game(createEvents(), { on });
+        const r = net.nearestRoad(454, -760, { for: 'car' })!;
+        Object.assign(g.me, { mode: 'car', x: r.x, z: r.z });
+        g.patrol(20);
+        g.run(6, () => g.s.seen());
+        g.s.report('schmiererei');
+        g.me.speed = kmh / 3.6;
+        g.run(2.2, () => ((g.me.z += kmh / 3.6 / 30), g.s.rules.phase === 'jagd'));
+        const { phase } = g.s.rules;
+        g.end();
+        return phase;
+      };
+      expect(flee({ class: 'secondary' }, 70)).toBe('jagd');
+      expect(flee({ class: 'motorway', maxspeed: 120 }, 70)).toBe('gucken');
+      expect(flee({ class: 'motorway' }, 70)).toBe('gucken');
+    });
+  });
+
   it('is saved and comes back; rubbish in the save does no harm', () => {
     const g = game();
     g.s.akte.push('Probe');
@@ -343,5 +436,50 @@ describe('Blaulicht in the real streets', () => {
     expect(h.s.save()).toEqual(g.s.save());
     for (const bad of [null, 7, { akte: 3, towed: 'x', note: 1 }]) expect(() => game().s.restore(bad)).not.toThrow();
     g.end();
+  });
+
+  describe('for a race that he starts again', () => {
+    const held = (impound: { id: string; own: boolean } | null, towed: number | null) => {
+      const g = game();
+      g.s.restore({ ...(g.s.save() as object), impound, towed });
+      return g;
+    };
+    it('freeVehicle gives back his own from the pound and the yard, for nothing, and only once', () => {
+      for (const g of [held({ id: 'mine', own: true }, null), held(null, 300)]) {
+        expect(g.s.freeVehicle()).toBe(true);
+        expect([g.s.impound, g.s.towed, g.s.pound(), g.wallet.get('money')]).toEqual([null, null, null, 10000]);
+        expect(g.s.freeVehicle()).toBe(false);
+        g.end();
+      }
+      // a stolen one goes to its owner
+      const g = held({ id: 'theirs', own: false }, null);
+      expect(g.s.freeVehicle()).toBe(false);
+      expect(g.s.impound).not.toBeNull();
+      g.end();
+    });
+    it('arresting lasts from the hands on the roof until he stands outside, also between the talks', () => {
+      setSwitch('arrest', true);
+      try {
+        const g = game();
+        Object.assign(g.me, { mode: 'car' });
+        Object.assign(g.player, { stage: () => {}, setCamera: () => {}, vehicleNow: () => ({ id: 'mine' }) });
+        expect(g.s.arresting()).toBe(false);
+        g.s.test.caught(3);
+        expect(g.run(2, () => g.s.arresting())).toBeGreaterThanOrEqual(0);
+        expect(g.s.freeVehicle()).toBe(false);
+        expect(g.run(30, () => g.dialogue.open)).toBeGreaterThanOrEqual(0);
+        expect(g.s.arresting()).toBe(true);
+        g.talk();
+        g.run(0.1);
+        expect([g.dialogue.open, g.s.arresting()]).toEqual([false, true]);
+        expect(g.run(30, () => !g.s.arresting())).toBeGreaterThanOrEqual(0);
+        expect(g.s.impound).toEqual({ id: 'mine', own: true });
+        const money = g.wallet.get('money');
+        expect([g.s.freeVehicle(), g.s.impound, g.wallet.get('money')]).toEqual([true, null, money]);
+        g.end();
+      } finally {
+        setSwitch('arrest', false);
+      }
+    });
   });
 });

@@ -1,19 +1,18 @@
 // The plate after a jump: distance large, air time and height, the best one of this place, and the key for "again".
 import type { Events } from '../../../core/events';
 import { h, show } from '../../../ui/dom';
-import { FACE } from '../../../ui/hud-style';
+import { ALARM, FONT, NUMBER, PLATE, STAR } from '../../../ui/look';
 import type { Prompts } from '../../../ui/prompts';
 
 const CSS = `
-#stunt-plate { position: absolute; left: 50%; top: 21%; translate: -50% 0; min-width: 300px; max-width: min(560px, 60vw); box-sizing: border-box; padding: 12px 50px 13px 58px; text-align: center; color: #fff; pointer-events: none;
-  font-family: ${FACE}, 'Arial Narrow', sans-serif; background: linear-gradient(90deg, rgba(6,9,13,.9) 55%, rgba(6,9,13,.72)); clip-path: polygon(24px 0, 100% 0, calc(100% - 24px) 100%, 0 100%); }
-#stunt-plate::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 38px; background: #5ce1ff; clip-path: polygon(24px 0, 100% 0, 14px 100%, 0 100%); }
-#stunt-plate .far { font-weight: 800; font-style: italic; font-size: 62px; line-height: .95; font-variant-numeric: tabular-nums; }
+#stunt-plate { position: absolute; left: 50%; top: 21%; translate: -50% 0; min-width: 300px; max-width: min(560px, 60vw); box-sizing: border-box; padding: 12px 40px 14px; text-align: center; pointer-events: none;
+  font: 500 20px/1.2 ${FONT}; ${PLATE} box-shadow: inset 0 0 0 2px #5ce1ff; }
+#stunt-plate .far { ${NUMBER} font-size: 62px; }
 #stunt-plate .more { font-size: 24px; line-height: 1.2; margin-top: 2px; }
 #stunt-plate .best { font-size: 21px; line-height: 1.2; margin-top: 4px; white-space: nowrap; color: #a9ecff; }
 #stunt-plate .again { font-size: 19px; line-height: 1.2; margin-top: 7px; opacity: .92; }
-#stunt-plate.record .far, #stunt-plate.record .best { color: #ffd23e; }
-#stunt-plate.bad::before { background: #ff5a46; }
+#stunt-plate.record .far, #stunt-plate.record .best { color: ${STAR}; }
+#stunt-plate.bad { box-shadow: inset 0 0 0 2px ${ALARM}; }
 #stunt-plate.small .far { font-size: 34px; }
 #stunt-plate.race { scale: .72; transform-origin: 50% 0; }
 #ui:has(#pause:not([hidden])) #stunt-plate, #ui:has(#map:not([hidden])) #stunt-plate { visibility: hidden; }

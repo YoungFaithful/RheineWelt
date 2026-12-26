@@ -1,6 +1,6 @@
 // Plants that come and go with their tile stand in the lists of the forest without disturbing the rest.
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Forest, type Atlas, type TreePlacement } from '../../src/world/vegetation/forest';
 import type { Species } from '../../src/world/vegetation/foliage';
 
@@ -69,5 +69,37 @@ describe('plants by tile', () => {
     mesh!.getMatrixAt(0, is);
     should.compose(new THREE.Vector3(here.x, here.y, here.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.7), new THREE.Vector3(here.along ?? here.scale * 1.3, here.scale, here.scale * 1.3));
     is.elements.forEach((v, i) => expect(v).toBeCloseTo(should.elements[i]!, 4));
+  });
+});
+
+describe('a snapped tree', () => {
+  it('tips over the way it was hit, stays down, leaves its neighbour alone and stands again with its tile', () => {
+    const kinds = new Map([['fruit', { id: 'fruit', variants: [{ height: 6, crownRadius: 1, lods: [lod, lod, lod], triangles: [1, 1, 1], impostor: { row: 0, size: 6 }, camera: { trunkRadius: 0.4, crownFrom: 2, crownTo: 6, crownRadius: 1 } }] }]]) as unknown as Map<string, Species>;
+    const tree = (x: number): TreePlacement => ({ species: 'fruit', variant: 0, x, y: 0, z: -12, rotation: 0.4, scale: 1, tint: [1, 1, 1] });
+    const f = new Forest([], kinds, { color: null, normal: null, views: 1, rows: 1 } as unknown as Atlas, () => 0);
+    const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 500);
+    camera.updateMatrixWorld();
+    f.addGroup('a', [tree(-2), tree(2)]);
+    /** Where the tops of the trees are, from left to right. */
+    const tops = (): THREE.Vector3[] => {
+      f.refresh();
+      f.update(camera);
+      const mesh = f.children.find((m) => m.visible && (m as THREE.InstancedMesh).count === 2 && m.name !== 'far cards') as THREE.InstancedMesh;
+      return [0, 1].map((i) => new THREE.Vector3(0, 6, 0).applyMatrix4(new THREE.Matrix4().fromArray(mesh.instanceMatrix.array, i * 16))).sort((a, b) => a.x - b.x);
+    };
+    for (const t of tops()) expect(t.y).toBeCloseTo(6);
+    expect(f.fell(-2.5, -12, 1, 0), 'nobody stands there').toBe(false);
+    expect(f.fell(-2, -12, -3, 0)).toBe(true);
+    let now = performance.now();
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => (now += 5));
+    for (let i = 0; i < 400; i++) (f.refresh(), f.update(camera));
+    clock.mockRestore();
+    const [left, right] = tops();
+    expect(left!.y).toBeLessThan(1.5);
+    expect(left!.x).toBeLessThan(-7);
+    expect([right!.x, right!.y]).toEqual([expect.closeTo(2), expect.closeTo(6)]);
+    f.removeGroup('a');
+    f.addGroup('a', [tree(-2), tree(2)]);
+    for (const t of tops()) expect(t.y).toBeCloseTo(6);
   });
 });
