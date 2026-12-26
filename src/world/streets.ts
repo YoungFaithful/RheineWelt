@@ -10,12 +10,14 @@
 //
 // Light and shadows come from look.ts. Physics gets `collision.bin` through World.
 import * as THREE from 'three';
-import { settleStreets, type BridgeEdit } from './bridges';
+import { lowerStreets, settleStreets, type BridgeEdit } from './bridges';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import type { WaterShape } from '../core/types';
+import { dataUrl } from '../core/base';
+import type { RailLine, WaterShape } from '../core/types';
 import { LAYER_DETAIL } from './look';
 import { pushTo } from './lines';
 import { geometryOf, still } from './meshes';
+import { cutGeometry, type Outline } from './openings';
 import { breathe } from './tiles/pace';
 import { DELIGHT_FN, SURFACE_LOOK, detailTexture, loadStack, type GroundKit, type SurfaceClass } from './surfaces';
 
@@ -92,6 +94,7 @@ const LOOKS: Record<string, Look> = {
   road_motorway: hard('asphalt', 2.4, [0.112, 0.112, 0.113], { hue: 0.05, lo: 0.94, hi: 1.08 }),
 };
 const KINDS = Object.keys(LOOKS);
+const BALLAST = KINDS.indexOf('ballast');
 
 /** Layers of public/textures/streets/marks.webp (tools/assets/street_marks.py); the last one is no layer, but the line in yellow. */
 const MARKS = ['line', 'area', 'bicycle', 'thirty', 'arrow_left', 'arrow_right', 'arrow_straight', 'arrow_straightright', 'line_yellow'];
@@ -151,16 +154,16 @@ function makeMaterial(part: StreetPart, photo: THREE.Texture, rect: THREE.Vector
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec2 aUv; attribute vec4 aStreet;
-        varying vec2 vUvM; varying vec2 vXZ; varying vec2 vMask; flat varying int vKind;
+        varying vec2 vUvM; varying vec2 vXZ; varying vec3 vMask; flat varying int vKind;
         const float S_PULL[ ${n} ] = float[ ${n} ]( ${f1(L.map((l) => l.order - 1))} );`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vUvM = aUv; vXZ = position.xz; vMask = aStreet.yz / 255.0; vKind = int( aStreet.x + 0.5 );`)
+        vUvM = aUv; vXZ = position.xz; vMask = aStreet.yzw / 255.0; vKind = int( aStreet.x + 0.5 );`)
       // kerb over gutter over road: the winner is drawn a hair nearer to the eye, on the same pixel
       .replace('#include <project_vertex>', part === 'solid' ? `#include <project_vertex>
         mvPosition.xyz *= 1.0 - 0.0008 * S_PULL[ vKind ];
         gl_Position = projectionMatrix * mvPosition;` : '#include <project_vertex>');
     const pars = `
-      varying vec2 vUvM; varying vec2 vXZ; varying vec2 vMask; flat varying int vKind;
+      varying vec2 vUvM; varying vec2 vXZ; varying vec3 vMask; flat varying int vKind;
       uniform sampler2D uPhoto; uniform vec3 uRect; uniform sampler2D uDetail; uniform float uRange;
       uniform highp sampler2DArray uKitC; uniform highp sampler2DArray uKitN; uniform highp sampler2DArray uMarks;
       uniform vec3 uKitMean[ ${kit.means.length} ];
@@ -195,6 +198,10 @@ function makeMaterial(part: StreetPart, photo: THREE.Texture, rect: THREE.Vector
       c *= 0.86 + 0.28 * ( sn( vXZ * 0.33 ) * 0.6 + sn( vXZ * 1.7 ) * 0.4 );
       float dirt = vMask.x * ( 0.55 + 0.9 * sn( vXZ * 5.0 ) * sn( vXZ * 1.3 + 7.0 ) );
       c = mix( c, vec3( 0.055, 0.048, 0.036 ), clamp( dirt, 0.0, 1.0 ) * 0.62 );
+      if ( vKind == ${BALLAST} ) { // dust of brakes and rails near the track, washed grey stone beside it
+        float rust = vMask.z * ( 0.55 + 0.6 * sn( vXZ * 1.1 + 3.0 ) );
+        c = mix( vec3( sLum( c ) ) * vec3( 1.1, 1.09, 1.06 ), c * vec3( 1.22, 0.86, 0.62 ), clamp( rust, 0.0, 1.0 ) );
+      }
       if ( more.y > 0.0 ) { // joints between kerb stones or gutter slabs, every stone a little different
         float w = fwidth( vUvM.y ), j = more.y * ( 0.5 - abs( fract( vUvM.y / more.y ) - 0.5 ) );
         c *= mix( 1.0, 0.45, ( 1.0 - smoothstep( 0.004, 0.004 + max( w, 0.004 ), j ) ) * clamp( 0.02 / max( w, 0.001 ), 0.0, 1.0 ) );
@@ -260,6 +267,33 @@ function makeMaterial(part: StreetPart, photo: THREE.Texture, rect: THREE.Vector
   return m;
 }
 
+/** How rusty the ballast is at each corner: full within a metre of the middle of a track, none beyond 2.2 m. */
+export function rustOf(P: Pick<THREE.BufferAttribute, 'count' | 'getX' | 'getZ'>, rails: readonly Pick<RailLine, 'line'>[]): Uint8Array {
+  const CELL = 8;
+  const cells = new Map<number, [number, number, number, number][]>();
+  const key = (i: number, j: number): number => (i + 20000) * 40000 + j + 20000;
+  for (const { line } of rails) {
+    for (let k = 0; k + 3 < line.length; k += 2) {
+      const [ax, az, bx, bz] = [line[k]!, line[k + 1]!, line[k + 2]!, line[k + 3]!];
+      const cell = (v: number): number => Math.floor(v / CELL);
+      for (let i = cell(Math.min(ax, bx) - 2.2); i <= cell(Math.max(ax, bx) + 2.2); i++) {
+        for (let j = cell(Math.min(az, bz) - 2.2); j <= cell(Math.max(az, bz) + 2.2); j++) pushTo(cells, key(i, j), [ax, az, bx, bz]);
+      }
+    }
+  }
+  return Uint8Array.from({ length: P.count }, (_, v) => {
+    const [x, z] = [P.getX(v), P.getZ(v)];
+    const near = cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? [];
+    let d = Infinity;
+    for (const [ax, az, bx, bz] of near) {
+      const [dx, dz] = [bx - ax, bz - az];
+      const f = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      d = Math.min(d, Math.hypot(ax + dx * f - x, az + dz * f - z));
+    }
+    return Math.round(255 * Math.min(1, Math.max(0, (2.2 - d) / 1.2)));
+  });
+}
+
 /** Range of structures: they keep their surfaces at every distance. */
 const ALWAYS = { value: 1e6 };
 
@@ -297,6 +331,8 @@ interface Piece {
   kind: number;
   /** First corners of the triangles, as places in the index. */
   tris: number[];
+  /** 0 … 255 for every corner of the source. */
+  rust?: Uint8Array | null;
 }
 
 /** One geometry out of all pieces; vertices used by several triangles of a piece are kept once. */
@@ -310,7 +346,7 @@ export function mergePieces(pieces: readonly Piece[]): THREE.BufferGeometry {
   const idx = new Uint32Array(corners);
   let n = 0;
   let o = 0;
-  for (const { geometry: g, kind, tris } of pieces) {
+  for (const { geometry: g, kind, tris, rust } of pieces) {
     const [P, N, U, M, I] = [g.getAttribute('position'), g.getAttribute('normal'), g.getAttribute('uv'), g.getAttribute('uv1'), g.index!] as const;
     const at = new Map<number, number>();
     for (const t of tris) {
@@ -323,7 +359,7 @@ export function mergePieces(pieces: readonly Piece[]): THREE.BufferGeometry {
           pos.set([P.getX(v), P.getY(v), P.getZ(v)], k * 3);
           nrm.set([Math.round(N.getX(v) * 127), Math.round(N.getY(v) * 127), Math.round(N.getZ(v) * 127), 0], k * 4);
           uv.set([U.getX(v), U.getY(v)], k * 2);
-          more.set([kind, Math.round(M.getX(v) * 255), Math.round(M.getY(v) * 255), 0], k * 4);
+          more.set([kind, Math.round(M.getX(v) * 255), Math.round(M.getY(v) * 255), rust ? rust[v]! : 0], k * 4);
         }
         idx[o++] = k;
       }
@@ -365,6 +401,10 @@ export interface StreetTileInput {
   /** The tile's ground mesh with the full index of `buildGroundGeometry`; its index is cut down here. */
   ground: THREE.Mesh;
   hide: Uint8Array;
+  /** Left out of the streets: stairs go down there. */
+  openings?: readonly Outline[];
+  /** Tracks: the ballast is brown with rust near them. */
+  rails?: readonly RailLine[];
 }
 
 /** Chunk of a triangle; whole 2 m terrain cells, so that street and terrain below it always go together. */
@@ -446,7 +486,7 @@ export class Streets {
   }
 
   static async create(base: string, kit: GroundKit): Promise<Streets> {
-    return new Streets(base, kit, await loadStack('textures/streets/marks.webp', 256, 512, MARKS.length - 1, false));
+    return new Streets(base, kit, await loadStack(dataUrl('/textures/streets/marks.webp'), 256, 512, MARKS.length - 1, false));
   }
 
   /**
@@ -493,13 +533,16 @@ export class Streets {
         const ch = chunkOf(P, a, b, c, t);
         pushTo(lists, ch, k);
       }
-      for (const [ch, tris] of lists) parts[part][ch]!.push({ geometry, kind, tris });
+      const rust = kind === BALLAST && t.rails?.length ? rustOf(P, t.rails) : null;
+      for (const [ch, tris] of lists) parts[part][ch]!.push({ geometry, kind, tris, rust });
       this.triangles += I.count / 3;
     };
     for (const gltf of [roads, marks]) {
       for (const o of gltf.scene.children as THREE.Mesh[]) {
         await breathe();
         if (edit) settleStreets(o.geometry, edit.settle);
+        if (edit?.lower) lowerStreets(o.geometry, edit.lower);
+        if (t.openings?.length) cutGeometry(o.geometry, t.openings);
         sort(o.geometry, String(o.userData.kind));
       }
     }

@@ -34,7 +34,7 @@ async function start(page: Page): Promise<string[]> {
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(String(e)));
   await page.routeWebSocket(/.*/, () => {});
-  await page.goto('/?on=street,districtPlate,streetKit,signs&off=traffic');
+  await page.goto('/?start=schloss&on=street,districtPlate,streetKit,signs&off=traffic');
   await page.waitForFunction(() => (window as any).__game?.isReady(), null, { timeout: 300_000 });
   await page.evaluate(() => (window as any).__game.start(true));
   return problems;

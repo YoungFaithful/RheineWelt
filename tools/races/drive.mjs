@@ -23,7 +23,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('pageerror', (e) => console.log('page error', e.message));
   await page.exposeFunction('__shot', (name) => page.screenshot({ path: `${o.out}/${name}.jpg`, type: 'jpeg', quality: 80 }).then(() => undefined));
-  await page.goto(`${url}?as=player&off=${typeof o.off === 'string' ? o.off : 'traffic,walkers,cyclists,blaulicht,rails,weather,clock,mapFog,xmas,crash'}${typeof o.on === 'string' ? `&on=${o.on}` : ''}`);
+  await page.goto(`${url}?start=schloss&as=player&off=${typeof o.off === 'string' ? o.off : 'traffic,walkers,cyclists,blaulicht,rails,weather,clock,mapFog,xmas,crash'}${typeof o.on === 'string' ? `&on=${o.on}` : ''}`);
   await page.waitForFunction(() => window.__game?.isReady(), null, { timeout: 300_000, polling: 300 });
   await page.evaluate(() => { const g = window.__game; g.start(true); g.holdTime(true); });
   const settle = () => page.evaluate(async () => {

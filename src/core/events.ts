@@ -167,7 +167,7 @@ export interface GameEvents {
 
   // ---- maps
   /** Game: people and shops the maps show; raised again when that changes. `type` = kind of business (src/core/names.ts). */
-  'map.marks': { marks: { id: string; kind: 'shop' | 'garage' | 'dealer' | 'tuner' | 'race' | 'delivery' | 'taxi' | 'ambulance' | 'line' | 'flucht' | 'air' | 'camp' | 'jump' | 'event'; name: string; type?: string; x: number; z: number }[] };
+  'map.marks': { marks: { id: string; kind: 'shop' | 'garage' | 'dealer' | 'tuner' | 'race' | 'delivery' | 'taxi' | 'ambulance' | 'line' | 'flucht' | 'air' | 'camp' | 'jump' | 'trail' | 'event'; name: string; type?: string; /** A race that carries a ★. */ star?: boolean; x: number; z: number }[] };
   /** Any part: set the way-point here, as if the player had done it on the map. */
   'waypoint.ask': { x: number; z: number };
   /** Interface: the player set a way-point, or cleared or reached it (null). Without a goal the arrows on the road lead there. */
@@ -218,9 +218,13 @@ export interface GameEvents {
   'look.preset': { preset: 'day' | 'dusk' | 'night'; clock?: boolean; back?: boolean };
   /** Where the sun stands by the game's calendar, in degrees (bearing from north, height above the horizon). */
   'look.sun': { bearing: number; elevation: number };
+  /** Somebody wants a deeper night: 1 = the usual one, 0.35 = hardly more than the lamps; null = done with it. The lowest level asked for counts. By day it changes nothing. */
+  'look.night': { who: string; level: number | null };
 
   /** The calendar (src/game/calendar/) shows another day. `jumped`: the player chose it; otherwise midnight has passed. */
   'calendar.day': { day: string; season: Season; jumped: boolean };
+  /** Streets were closed for an event or opened again (src/game/events/closures.ts): all that are closed now. */
+  'streets.closed': { ids: readonly string[] };
 
   // ---- weather (World)
   /** The sky turns to this state within minutes (`now`: at once). `label` is German. */

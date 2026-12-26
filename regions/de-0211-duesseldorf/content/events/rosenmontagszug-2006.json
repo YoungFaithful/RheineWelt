@@ -1,0 +1,26 @@
+{
+  "id": "rosenmontagszug-2006",
+  "title": "Rosenmontagszug",
+  "text": "Der Zoch kütt: Garden, Musik, Mottowagen und Kamelle, einmal quer durch die Altstadt und an der Tribüne vorm Rathaus vorbei.",
+  "days": ["2006-02-27"],
+  "hours": [13, 16],
+  "ahead": 2,
+  "after": 1,
+  "place": [-6586, -8307],
+  "radius": 800,
+  "minutes": 11,
+  "part": "carnival",
+  "closed": {
+    "streets": [
+      {"name": "Heinrich-Heine-Allee", "from": [-6216, -8725], "to": [-6224, -8500]},
+      {"name": "Grabbeplatz", "from": [-6205, -8514], "to": [-6332, -8515]},
+      {"name": "Mühlenstraße", "from": [-6328, -8515], "to": [-6456, -8473]},
+      {"name": "Mühlenstraße", "from": [-6456, -8473], "to": [-6559, -8441]},
+      {"name": "Burgplatz", "from": [-6553, -8445], "to": [-6550, -8330]},
+      {"name": "Benrather Straße", "from": [-6518, -7989], "to": [-6424, -7986]},
+      {"name": "Carlsplatz", "from": [-6513, -8068], "to": [-6516, -7988]}
+    ],
+    "areas": [[-6602, -8334, -6538, -8334, -6538, -8272, -6602, -8272], [-6552, -8274, -6536, -8274, -6530, -8100, -6552, -8100]],
+    "trams": true
+  }
+}

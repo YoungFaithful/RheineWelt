@@ -23,6 +23,25 @@ describe('lamps in use', () => {
     expect(bright(b)).toBeCloseTo(dark);
   });
 
+  it.each(['mini_retro', 'suv_turbo', 'saloon_80s', 'motorbike'])('%s: the indicators of one side blink, on that side alone', (id) => {
+    const { root, setLamp } = kindOf(id).view(null as never);
+    root.updateMatrixWorld(true);
+    const lit = (): number[] =>
+      meshes(root).flatMap((mesh) => {
+        const m = mesh.material as THREE.MeshStandardMaterial;
+        if (m.emissive?.getHex() !== 0xff8a10 || !m.emissiveIntensity) return [];
+        const p = mesh.geometry.getAttribute('position');
+        return [...mesh.geometry.index!.array].map((i) => new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld).x);
+      });
+    expect(lit()).toEqual([]);
+    setLamp('ind_l', 1);
+    expect(lit().length).toBeGreaterThan(0);
+    expect(Math.max(...lit())).toBeLessThan(0);
+    setLamp('ind_l', 0);
+    setLamp('ind_r', 1);
+    expect(Math.min(...lit())).toBeGreaterThan(0);
+  });
+
   it('a car made in code loses the headlight on the worse side, the other stays', () => {
     const { body } = kindOf('mini_retro').view(null as never);
     const reach = (): number[] => {

@@ -61,6 +61,7 @@ export async function loadSpecies(base: string, id: string, manifest: Vegetation
 const VERT_HEAD = /* glsl */ `
 attribute vec3 _wind;        // x sway of the limb, y flutter of the leaf, z phase
 uniform float uTime; uniform vec3 uWind;
+varying vec3 vPlant;         // its colour factor: its own number for the year's colours
 #ifdef USE_INSTANCING
 attribute vec4 aTree;        // xyz colour factor, w fade (0 gone .. 1 solid, negative = the other half of the dither, 2 = solid and withered: greyer than the picture)
 varying vec4 vTree;
@@ -69,7 +70,9 @@ attribute vec3 aStem;        // a street tree pruned up: lowest leaf, where it g
 `
 /** Moves `transformed` in tree space; the phase comes from the place in the world so neighbours differ. */
 const WIND = /* glsl */ `
+  vPlant = vec3(1.0);
 #ifdef USE_INSTANCING
+  vPlant = aTree.rgb;
   vec3 origin = instanceMatrix[3].xyz; mat3 toWorld = mat3(instanceMatrix); vTree = aTree;
   if (aStem.z > 0.0) transformed.y = position.y < aStem.x ? position.y * aStem.y / max(aStem.x, 0.01) : aStem.y + (position.y - aStem.x) * (aStem.z - aStem.y) / (aStem.z - aStem.x);
 #else
@@ -115,9 +118,11 @@ export const thinOut = (uv: string, seed: string, keep: string) => /* glsl */ `
 /** Leaves right in front of the lens thin out the same way. */
 const LEAF_FADE = `
 #ifdef USE_INSTANCING
-${thinOut('vMapUv * 40.0', 'vTree.rgb', 'min(min(abs(vTree.w), 1.0) * (uTurns > 0.5 ? uYear.z : 1.0), mix(0.06, 1.0, smoothstep(1.0, 4.4, vViewPosition.z)))')}
+${thinOut('vMapUv * 40.0', 'vTree.rgb', 'min(min(abs(vTree.w), 1.0), mix(0.06, 1.0, smoothstep(1.0, 4.4, vViewPosition.z)))')}
 #endif
 `
+/** Few leaves in April and in November. */
+const FEWER = thinOut('vMapUv * 40.0', 'vPlant', 'uTurns > 0.5 ? uYear.z : 1.0')
 const FRAG_HEAD = /* glsl */ `
 #ifdef USE_INSTANCING
 varying vec4 vTree;
@@ -153,8 +158,8 @@ function patch(m: THREE.MeshLambertMaterial, foliage: boolean) {
     let f = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAG_HEAD}uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uLeafFill; uniform float uThin;`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n#ifdef USE_INSTANCING\n diffuseColor.rgb *= vTree.rgb;\n\n if (vTree.w > 1.5) diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), diffuseColor.rgb, 0.45);\n#endif`)
     if (foliage) {
-      f = f.replace('#include <common>', `#include <common>\nuniform vec3 uYear; uniform float uTurns; ${LEAF_YEAR}`)
-        .replace('#include <color_fragment>', `#include <color_fragment>\n#ifdef USE_INSTANCING\n if (uTurns > 0.5) diffuseColor.rgb = leafYear(diffuseColor.rgb, fract(dot(vTree.rgb, vec3(17.3, 31.7, 11.9))), uYear);\n#endif`)
+      f = f.replace('#include <common>', `#include <common>\nvarying vec3 vPlant; uniform vec3 uYear; uniform float uTurns; ${LEAF_YEAR}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>\n if (uTurns > 0.5) diffuseColor.rgb = leafYear(diffuseColor.rgb, fract(dot(vPlant, vec3(17.3, 31.7, 11.9))), uYear);`)
       f = f.replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
   {
     // Small mip levels average the gaps away; raise alpha so far crowns stay as dense as near ones.
@@ -185,7 +190,7 @@ function patch(m: THREE.MeshLambertMaterial, foliage: boolean) {
   }`)
     }
     s.fragmentShader = foliage
-      ? f.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>\n${LEAF_FADE}`)
+      ? f.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>\n${FEWER}${LEAF_FADE}`)
       : f.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${FADE}`)
   }
   m.customProgramCacheKey = () => `vegetation-${foliage}-${leafyFace}`

@@ -3,6 +3,7 @@
 // the far view, so that no edge of the data shows.
 import * as THREE from 'three';
 import { LAND, skyEdge } from '../look';
+import { LAMP_NOW, dark } from '../night/dark';
 import { LEAF_YEAR, leaf, winter } from '../season';
 import { SURFACE_LOOK, detailTexture, makePhotoMaterial, surfaceClock } from '../surfaces';
 
@@ -66,9 +67,39 @@ export function farGround(photo: THREE.Texture): THREE.MeshStandardMaterial {
   return finish(m, 'far-ground', (s) => own.call(m, s, undefined as unknown as THREE.WebGLRenderer));
 }
 
+/**
+ * Lit windows of the far houses, worked out from the place on the wall: a third of them is lit, in the warm colours of
+ * living rooms and now and then a cool one; a few go on or off in the course of minutes. Farther off than a window is
+ * wide in the picture, the wall gets their average, so that nothing flickers.
+ */
+const WINDOWS = /* glsl */ `
+if ( uDark > 0.0 && vWall.w > 0.5 ) {
+  vec2 at = vWallAt / vec2( 2.7, 3.2 ), wide = max( fwidth( at ), vec2( 1e-4 ) );
+  vec2 cell = floor( at ), off = abs( fract( at ) - vec2( 0.5, 0.53 ) );
+  float own = windowDice( cell + vWall.z ), other = windowDice( cell * 1.7 + vWall.z + 5.3 );
+  float home = windowDice( vec2( floor( cell.x / 3.0 ), cell.y ) + vWall.z * 2.3 ); // rooms of one flat go together
+  float lit = step( mix( own, home, 0.55 ), 0.4 );
+  if ( other > 0.93 ) lit = step( 0.5, fract( uClock / 240.0 + own * 7.0 ) );
+  vec2 pane = clamp( ( vec2( 0.23, 0.25 ) - off ) / wide + 0.5, 0.0, 1.0 );
+  float far = smoothstep( 0.45, 1.1, max( wide.x, wide.y ) );
+  float shine = mix( lit * pane.x * pane.y * ( 0.45 + 0.9 * other ), 0.08, far ) * lampNow( uDark, mix( own, 0.4, far ) );
+  vec3 tint = other < 0.12 ? vec3( 0.62, 0.8, 1.0 ) : mix( vec3( 1.0, 0.5, 0.17 ), vec3( 1.0, 0.76, 0.45 ), own );
+  totalEmissiveRadiance += mix( tint, vec3( 1.0, 0.66, 0.34 ), far ) * shine * 0.85;
+}`;
+const wallDark = { get value() { return dark.value; } };
+
 /** Houses: roof and wall colours come as sRGB with the corners. */
 export function farBlocks(): THREE.MeshStandardMaterial {
   return finish(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 }), 'far-blocks', (s) => {
+    s.uniforms.uDark = wallDark;
+    s.uniforms.uClock = surfaceClock;
+    // x, y along the wall; z = a number of its own for every wall, w = 1 on walls
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vWallAt; flat varying vec4 vWall;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWallAt = vec2( dot( position.xz, vec2( - normal.z, normal.x ) ), position.y );\nvWall = vec4( 0.0, 0.0, floor( dot( position.xz, normal.xz ) ) * 0.37, step( abs( normal.y ), 0.3 ) );');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec2 vWallAt; flat varying vec4 vWall; uniform float uDark; uniform float uClock;\nfloat windowDice( vec2 p ) { vec3 q = fract( p.xyx * vec3( 0.1031, 0.103, 0.0973 ) ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }\n${LAMP_NOW}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${WINDOWS}`);
     s.vertexShader = s.vertexShader.replace('#include <color_vertex>', '#include <color_vertex>\nvColor.rgb = pow( vColor.rgb, vec3( 2.2 ) ) * ( normal.y > 0.5 ? 0.74 : 0.9 );');
   });
 }

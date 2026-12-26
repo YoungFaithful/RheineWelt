@@ -118,6 +118,8 @@ export class CityBuses {
     tracks: readonly Path[];
     /** Are the roads there read? */
     known(x: number, z: number): boolean;
+    /** Does this straight piece lead into a street that is closed for a while? */
+    closed?(ax: number, az: number, bx: number, bz: number): boolean;
     /** Here the fixed timetable is enough: buses come through, none begins. */
     quiet(x: number, z: number): boolean;
     /** Puts a bus with its front axle `from` metres on this way; null = somebody is there. */
@@ -138,13 +140,15 @@ export class CityBuses {
     return servicePath(piece, { all: all.filter((e) => reach(e.ax, e.bx, x0, x1) && reach(e.az, e.bz, z0, z1)), junction }, this.o.tracks);
   }
 
-  /** As far as the roads are read, from there on. */
+  /** As far as the roads are read and open, from there on. A bus that comes to such an end leaves its line and drives out of sight (`driveOn`). */
   private readTo(line: Line, s: number, most: number, dir: 1 | -1): number {
     let to = s;
     while (Math.abs(to - s) < most) {
       const next = Math.max(0, Math.min(line.length, to + dir * 20));
       const p = line.at(next);
       if (next === to || !this.o.known(p.x, p.z)) break;
+      const q = line.at(to);
+      if (this.o.closed?.(q.x, q.z, p.x, p.z)) break;
       to = next;
     }
     return to;

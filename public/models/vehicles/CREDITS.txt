@@ -15,7 +15,7 @@ Vehicles: attribution. Show these lines in the game (credits page) when it is pu
 "Generic USA/EU Station wagon" (https://sketchfab.com/3d-models/c14f271c9d414b8e8d25e7cec3bb44f5) by Anserkon, licensed under CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) — modified: inside-out parts turned; floor, new wheels, plates, dirt, taxi sign, lamps split; reduced levels.
   used in: car_estate_b, car_taxi
 
-"BMW 320i E90 Low Polly" (https://sketchfab.com/3d-models/28f0bc2f0083417a8e521150529034d6) by rifdanzz, licensed under CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) — modified: maker badges, lettering and grille removed and replaced; new wheels, plates, dirt, lamps split; resized; reduced levels.
+"BMW 320i E90 Low Polly" (https://sketchfab.com/3d-models/28f0bc2f0083417a8e521150529034d6) by rifdanzz, licensed under CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) — modified: maker badges, lettering and grille removed and replaced, also in the lamp picture; new wheels, plates, dirt, lamps split; resized; reduced levels.
   used in: car_saloon_a, car_sport
 
 Made by code for this game, no outside material: tram_u72, train_sbahn, train_regional, bus_12m, bicycle_city;

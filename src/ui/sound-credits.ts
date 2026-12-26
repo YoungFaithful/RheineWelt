@@ -1,9 +1,10 @@
 // The credit lines of the world's sounds for the credits page. They are read from the list that
 // ships with the sounds (public/audio/world/CREDITS-audio.md), so that the two cannot drift apart.
 import { h } from './dom';
+import { dataUrl } from '../core/base';
 
 /** A list that fills itself the first time it is asked to. Shows nothing when the sounds are not there. */
-export function soundCredits(base = 'audio/world/'): { el: HTMLElement; load(): void } {
+export function soundCredits(base = dataUrl('/audio/world/')): { el: HTMLElement; load(): void } {
   const list = h('ul', { id: 'credits-sounds' });
   const el = h('div', { id: 'credits-sounds-box' }, h('h3', {}, 'Geräusche (bearbeitet)'), list);
   el.hidden = true;

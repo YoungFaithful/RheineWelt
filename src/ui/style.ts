@@ -51,9 +51,11 @@ export const CSS = `
 #map-legend .rows::after { content: ''; position: sticky; bottom: 0; display: block; height: 24px; background: linear-gradient(transparent, ${INK}); pointer-events: none; }
 #map-legend .row { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 4px; ${LABEL} font-size: 16px; cursor: pointer; }
 #map-legend .row:hover { background: ${land(0.14)}; }
+#map-legend .row.star, #map-legend .row.star:hover { cursor: default; background: none; }
 #map-legend .row.on { background: ${LAND}; color: ${INK}; } /* not orange: that is the route */
 #map-legend .row canvas { width: 24px; height: 24px; flex: none; }
 #map-legend .label { flex: 1; }
+@media (max-height: 880px) { #map-legend .row { padding-top: 2px; padding-bottom: 2px; line-height: 1.15; } #map-legend .title { padding-bottom: 5px; } }
 #map-legend .count { opacity: .7; font-variant-numeric: tabular-nums; }
 #map-way { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); font-weight: 600; font-variant-numeric: tabular-nums; border: 2px solid ${GUIDE.way}; pointer-events: none; }
 #map-note { position: absolute; left: 50%; top: 74px; transform: translateX(-50%); font-weight: 600; pointer-events: none; }

@@ -2,6 +2,7 @@
 import { isOn } from '../core/switches';
 import type { WaterShape } from '../core/types';
 import { depthAt } from '../water/depth';
+import { level } from '../water/level';
 import { StreamField } from '../water/stream';
 
 type P = { x: number; z: number };
@@ -50,7 +51,7 @@ export class Water {
   private surfaces: Surface[] = [];
   private rivers: River[] = [];
   /** The Rhine: its current fills the whole bed, not only the surroundings of the map's line. */
-  private stream = new StreamField(this);
+  private stream = new StreamField({ typeAt: (x, z) => this.mapType(x, z), bank: (x, z, reach) => this.mapBank(x, z, reach) });
 
   constructor(shapes: readonly WaterShape[]) {
     for (const s of shapes) {
@@ -75,7 +76,7 @@ export class Water {
           const [nx, nz] = [(-(e.bz - e.az) / len) * 0.4, ((e.bx - e.ax) / len) * 0.4];
           const seam = [0.25, 0.5, 0.75].every((t) => {
             const [x, z] = [e.ax + (e.bx - e.ax) * t, e.az + (e.bz - e.az) * t];
-            return this.at(x + nx, z + nz) && this.at(x - nx, z - nz);
+            return this.onMap(x + nx, z + nz) && this.onMap(x - nx, z - nz);
           });
           if (!seam) s.banks.push(e);
         }
@@ -87,23 +88,44 @@ export class Water {
     return x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1 && s.rings.reduce((n, r) => n + (insideRing(r, x, z) ? 1 : 0), 0) % 2 === 1;
   }
 
-  at(x: number, z: number): boolean {
+  /** By the map alone, whatever the level of the river. */
+  private onMap(x: number, z: number): boolean {
     return this.surfaces.some((s) => this.on(s, x, z));
   }
 
+  private mapType(x: number, z: number): string | null {
+    return this.surfaces.find((s) => this.on(s, x, z))?.type ?? null;
+  }
+
+  /** Is there water now? The river may be over its banks, or its bed may lie dry (src/water/level/). */
+  readonly at = (x: number, z: number): boolean => {
+    const deep = level.now?.water(x, z) ?? null;
+    return deep === null ? this.onMap(x, z) : deep > 0;
+  };
+
+  /** Away from its ordinary level the river's bank has to be searched for, which takes long. */
+  readonly searched = (): boolean => !!level.now && level.now.rise !== 0;
+
   /** The map's word for the water there; null on land. */
   typeAt(x: number, z: number): string | null {
-    return this.surfaces.find((s) => this.on(s, x, z))?.type ?? null;
+    const deep = level.now?.water(x, z) ?? null;
+    return deep === null ? this.mapType(x, z) : deep > 0 ? (this.mapType(x, z) ?? 'river') : null;
   }
 
   /** Metres of water over the bed; 0 on land. The map knows no depths: they are worked out from the kind of water and the bank (src/water/depth.ts). */
   depth(x: number, z: number): number {
-    const type = this.typeAt(x, z);
+    const deep = level.now?.water(x, z) ?? null;
+    if (deep !== null) return Math.max(0, deep);
+    const type = this.mapType(x, z);
     return type === null ? 0 : depthAt(type, this.bank(x, z, 20)?.distance ?? 20);
   }
 
   /** The nearest bank within `reach`, whichever side of it the point is on. */
   bank(x: number, z: number, reach = 30): (P & { distance: number }) | null {
+    return level.now?.moves(x, z) ? level.now.bank(x, z, reach, this.at) : this.mapBank(x, z, reach);
+  }
+
+  private mapBank(x: number, z: number, reach = 30): (P & { distance: number }) | null {
     let best: (P & { distance: number }) | null = null;
     for (const s of this.surfaces) {
       if (x < s.x0 - reach || x > s.x1 + reach || z < s.z0 - reach || z > s.z1 + reach) continue;
@@ -134,7 +156,10 @@ export class Water {
   current(x: number, z: number): P {
     if (!isOn('current')) return { x: 0, z: 0 };
     const wide = this.stream.at(x, z);
-    if (wide.x || wide.z) return wide;
+    if (wide.x || wide.z) {
+      const pace = level.now?.pace ?? 1;
+      return pace === 1 ? wide : this.at(x, z) ? { x: wide.x * pace, z: wide.z * pace } : { x: 0, z: 0 };
+    }
     for (const r of this.rivers) {
       const reach = r.width / 2 + 6;
       for (let i = 0; i + 3 < r.line.length; i += 2) {

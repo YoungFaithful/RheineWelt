@@ -11,7 +11,7 @@ import { districtOf, levelsOf, shaped, type CareerLevel } from '../../../src/gam
 import { RACES } from '../../../src/game/street/races/defs';
 import { levelOf } from '../../../src/game/street/races/levels';
 import { labelOf } from '../../../src/game/street/catalogue';
-import { useRealNames } from '../../../src/core/names';
+import { usePrivateNames } from '../../../src/core/names';
 import { KINDS, kindOf } from '../../../src/vehicles/kinds';
 
 const levels = levelsOf(RACES);
@@ -45,7 +45,7 @@ describe('career: the level of a race', () => {
     const turned = levelsOf([...RACES].reverse());
     for (const d of RACES) expect(turned.get(d.id)).toBe(levels.get(d.id));
   });
-  it('lets the racing cars drive in some races of level 4 only, and the Audi in the finale alone', () => {
+  it('lets the racing cars drive in some races of level 4 only, and the prototype in the finale alone', () => {
     const career = createCareer(context({}))!;
     const finale = career.debugState().finale;
     /** As begin() picks them. */
@@ -123,11 +123,11 @@ describe('career: levels open by wins', () => {
     const labels = () => ['gt_track', 'suv_turbo', 'coupe_biturbo'].map((id) => labelOf(kindOf(id)));
     const invented = labels();
     const makers = ['gt_track', 'suv_turbo', 'coupe_biturbo'].map((id) => kindOf(id).maker);
-    useRealNames(true);
-    expect(labels()).toEqual(['Porsche 911 GT3', 'Porsche Cayenne Turbo', 'Tanuka Ryujin Biturbo']);
-    useRealNames(false);
+    usePrivateNames({ 'vehicle:gt_track': 'Echt Eins', 'vehicle:suv_turbo': 'Echt Zwei' });
+    expect(labels()).toEqual(['Echt Eins', 'Echt Zwei', 'Tanuka Ryujin Biturbo']);
+    usePrivateNames(null);
     invented.forEach((l, i) => {
-      expect(l).not.toContain('Porsche');
+      expect(l).not.toContain('Echt');
       expect(l.split(makers[i]!).length, l).toBe(2); // the maker once
     });
   });

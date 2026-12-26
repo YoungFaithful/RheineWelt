@@ -1,6 +1,6 @@
 // Settings, "Datum": a season, any day of the calendar sheet, or one of the town's events (docs/contracts/calendar.md).
 import type { Calendar } from '../game/calendar';
-import { RANGE, SEASON_DAY, SEASON_NAMES, WEEKDAYS, dayOf, longDay, monthName, numberOf, weekday, type Season } from '../game/calendar/dates';
+import { FIRST_DAY, SEASON_DAY, SEASON_NAMES, WEEKDAYS, dayOf, lastDay, longDay, monthName, numberOf, weekday, type Season } from '../game/calendar/dates';
 import type { GameDate } from '../game/street/clock';
 import { dayNumber } from '../world/sun';
 import { h, show } from './dom';
@@ -20,7 +20,7 @@ export function datePanel(calendar: () => Calendar | null, say: (text: string) =
   const dates = h('h3', {}, 'Was in der Stadt los ist');
   const list = h('div', { class: 'pm-list' });
   const el = h('div', { class: 'pm-date' }, today, h('h3', {}, 'Jahreszeit'), seasons, h('h3', {}, 'Tag'), h('div', { class: 'pm-month' }, back, title, on), sheet, dates, list);
-  const [first, last] = [numberOf(RANGE.first)!, numberOf(RANGE.last)!];
+  const first = numberOf(FIRST_DAY)!;
   /** The month on the sheet; null = that of the game's day. */
   let month: { year: number; month: number } | null = null;
 
@@ -37,6 +37,7 @@ export function datePanel(calendar: () => Calendar | null, say: (text: string) =
     if (!c) return;
     const focus = el.contains(document.activeElement) ? document.activeElement!.id : '';
     const now = c.date();
+    const last = lastDay(numberOf(c.today())!);
     const season = c.season();
     today.textContent = `${longDay(c.today())}, ${clockTime(now)} Uhr. Die Tage gehen von hier an weiter, Geld und Fahrzeuge bleiben.`;
     seasons.replaceChildren(...(Object.keys(SEASON_DAY) as Season[]).map((s) => {

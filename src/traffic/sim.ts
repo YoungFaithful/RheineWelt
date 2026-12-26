@@ -3,7 +3,7 @@
 import type { GroundAt } from '../core/types';
 import { gapBetween } from './bodies';
 import { streetColour } from '../vehicles/palette';
-import { FREE, accelerate, mustWait, slowFor, type Ahead, type AtJunction } from './drive';
+import { FREE, HARD, accelerate, mustWait, slowFor, type Ahead, type AtJunction } from './drive';
 import { CORNER, Path, type PathPoint, type Clear, type Crossing, type Edge, type Lanes } from './lanes';
 
 export interface Kind {
@@ -223,6 +223,8 @@ const AGAIN = 20;
 /** Turning round: how far the bend swings out ahead, metres, and its points. */
 const SWING = 4;
 const TURN_STEPS = 12;
+/** Seconds until the brakes grip fully: the next look, and the pedal. */
+const REACTS = 0.3;
 
 type Spot = { x: number; z: number; y: number | null };
 const spot = (): Spot => ({ x: 0, z: 0, y: null });
@@ -308,6 +310,8 @@ export class Vehicle {
   sweep: { x: number; z: number; ux: number; uz: number; far: boolean }[] = [];
   /** Of a bus: metres along its way where its line ends; from there on it only drives out of sight. */
   lineEnd = Infinity;
+  /** Of a tram: metres on its track where it goes no further, because the street behind is closed; null = nowhere. */
+  cut: number | null = null;
   /** When it last looked for another way because it was stuck. */
   rerouted = -Infinity;
   /** Of a bus: narrow places ahead, and the one it is in or has taken for itself. */
@@ -577,6 +581,8 @@ export class TrafficSim {
   course: (() => readonly { x: number; z: number }[]) | null = null;
   /** The start of a race: nobody drives in, nobody is put there, until the field has left it. A line of points and metres to each side of it. */
   shut: { points: readonly { x: number; z: number }[]; half: number } | null = null;
+  /** Streets closed for a while (closure.ts), at this height; null = none. Whoever's way leads there stops before it. */
+  closed: ((x: number, z: number, y: number | null) => boolean) | null = null;
   private wait = 0;
   private bodies: { b: Body; of: Vehicle | null }[] = [];
 
@@ -634,21 +640,21 @@ export class TrafficSim {
 
   /** Is this spot in a lane of the course that is still to be raced? */
   onCourse(x: number, z: number): boolean {
-    return beside(this.course?.() ?? [], x, z, COURSE) || this.isShut(x, z);
+    return beside(this.course?.() ?? [], x, z, COURSE) || this.isShut(x, z) || !!this.closed?.(x, z, null);
   }
 
   private isShut(x: number, z: number): boolean {
     return !!this.shut && beside(this.shut.points, x, z, this.shut.half);
   }
 
-  /** Metres his nose may still go before the start of a race; whoever is in there already drives out of it. */
-  private toShut(v: Vehicle, front: number, reach: number): number {
+  /** Metres his nose may still go before a place he must not enter; whoever is in there already drives out of it. */
+  private before(v: Vehicle, front: number, reach: number, no: (x: number, z: number, y: number | null) => boolean): number {
     const p = spot();
     v.path.at(front, p);
-    if (this.isShut(p.x, p.z)) return Infinity;
+    if (no(p.x, p.z, p.y)) return Infinity;
     for (let d = 1.5; d < reach; d += 1.5) {
       v.path.at(front + d, p);
-      if (this.isShut(p.x, p.z)) return Math.max(0, d - 2.5);
+      if (no(p.x, p.z, p.y)) return Math.max(0, d - 2.5);
     }
     return Infinity;
   }
@@ -841,11 +847,22 @@ export class TrafficSim {
       if (!v.kind.bicycle) this.atNarrow(v, front, reach);
     }
     if (this.shut && !rail) {
-      const d = this.toShut(v, front, reach);
+      const d = this.before(v, front, reach, (x, z) => this.isShut(x, z)); // the start of a race
       if (d < v.hold) {
         v.hold = d;
         v.reason ||= 'signal'; // like a red light: nobody goes round him, nobody turns back
       }
+    }
+    if (this.closed && !rail) {
+      const d = this.before(v, front, reach, this.closed);
+      if (d < v.hold) {
+        v.hold = d;
+        v.reason ||= 'end'; // he turns back like in a dead end
+      }
+    }
+    if (v.cut !== null && v.cut - front < Math.min(reach, v.hold)) {
+      v.hold = Math.max(0, v.cut - front);
+      v.reason ||= 'end';
     }
     // the end of the world, or of the line, or of what is loaded
     const d = path.length - front - 1.5;
@@ -1679,6 +1696,23 @@ export class TrafficSim {
       this.vehicles.splice(i, 1);
       this.count.gone++;
     }
+  }
+
+  /** Out of a street that has just been closed: whoever is in it with any part, or can no longer stop before it, is gone, except on rails. */
+  clearClosed(): void {
+    const { closed } = this;
+    if (!closed) return;
+    const p = spot();
+    const reaches = (v: Vehicle): boolean => {
+      // `before` lets a nose that is over the edge drive on, so none may be left there
+      const to = v.s + v.nose + v.v * REACTS + (v.v * v.v) / (2 * HARD);
+      for (let s = v.s - v.tail; s < to + 1; s += 1) {
+        v.path.at(Math.min(s, to), p);
+        if (closed(p.x, p.z, p.y)) return true;
+      }
+      return false;
+    };
+    for (const v of [...this.vehicles]) if (!v.kind.rail && !v.guided && (v.boxes().some((b) => closed(b.x, b.z, v.y)) || reaches(v))) this.leave(v);
   }
 
   /** Takes one away. */

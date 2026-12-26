@@ -8,10 +8,10 @@ import * as THREE from 'three';
 /** An upright box to cut out of houses: centre [x, z], unit vector along, half lengths [along, across], y [from, to]. */
 export interface Carve {
   structure: string;
-  centre: [number, number];
-  along: [number, number];
-  half: [number, number];
-  y: [number, number];
+  centre: readonly [number, number];
+  along: readonly [number, number];
+  half: readonly [number, number];
+  y: readonly [number, number];
 }
 
 /** Side of a square, metres. */

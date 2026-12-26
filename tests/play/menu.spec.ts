@@ -32,7 +32,7 @@ test('menus: start screen, every entry of the pause menu by keyboard, way-point,
   page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && problems.push(`console error: ${m.text()}`));
   await page.routeWebSocket(/.*/, () => {});
-  await page.goto('/?on=street&off=traffic');
+  await page.goto('/?start=schloss&on=street&off=traffic');
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await page.waitForFunction(() => document.querySelector('#start .pm-percent b')?.textContent !== '0', null, { timeout: 60_000 }).catch(() => {});
@@ -63,7 +63,7 @@ test('menus: start screen, every entry of the pause menu by keyboard, way-point,
   await expect(page.locator('#pause')).toBeVisible();
   expect(await page.evaluate(() => (window as any).__game.state().paused)).toBe(true);
   expect(await focused(page)).toBe('resume');
-  await expect(page.locator('#pause .pm-entry')).toHaveText(['Weiter', 'Karte', 'Garage', 'Rennen', 'Einstellungen', 'Schummeln', 'Mitwirkende']);
+  await expect(page.locator('#pause .pm-entry:visible')).toHaveText(['Weiter', 'Karte', 'Garage', 'Rennen', 'Einstellungen', 'Schummeln', 'Mitwirkende']);
   await picture(page, '02-pause');
   for (const id of ['pm-map', 'pm-garage', 'pm-races', 'pm-settings', 'pm-cheats', 'pm-credits']) {
     await key(page, 'ArrowDown');

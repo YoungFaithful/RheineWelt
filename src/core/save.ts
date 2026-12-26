@@ -20,10 +20,20 @@ export interface SaveSections {
   street: unknown;
   /** Best jumps by place (src/game/street/stunts/). */
   stunts: unknown;
+  /** Best rides down the trail (src/game/trail/). */
+  trail: unknown;
+  /** Tickets for the town's events: event id → the day it is for (src/game/events/). */
+  events: Record<string, string>;
   /** What the player has uncovered of the map (src/core/explored.ts). */
   explored: unknown;
   /** Where the containers stand and whether the hint was shown (src/vehicles/air/hoist.ts). */
   winch: unknown;
+  /** Best results at the drums and the firing desk, in percent, by piece (src/game/events/japan-day/play.ts). */
+  japanDay: unknown;
+  /** Best time at the cartwheel contest, seconds (src/game/events/cartwheel/). */
+  cartwheel: unknown;
+  /** Strokes on the beer mat and the round (src/game/events/pubs). */
+  pubs: unknown;
 }
 
 const KEY = REGION.saveKey ?? `rheinewelt.save.v1.${REGION.id}`;
