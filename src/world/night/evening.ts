@@ -6,8 +6,8 @@ import { minuteOfDay, isDriven } from '../light-clock';
 
 /** Share of the home windows with light, by the hour. Homes go dark slowly from seven in the evening on; a few never sleep. */
 export const HOMES: readonly (readonly [hour: number, share: number])[] = [
-  [0, 0.17], [1, 0.1], [2, 0.06], [3.5, 0.04], [5, 0.08], [6.5, 0.24], [7.5, 0.3], [9, 0.18], [14, 0.16], [16, 0.28], [17.5, 0.42],
-  [19, 0.5], [20.5, 0.47], [22, 0.36], [23, 0.27], [24, 0.17],
+  [0, 0.17], [1, 0.1], [2, 0.06], [3.5, 0.04], [5, 0.08], [6.5, 0.24], [7.5, 0.3], [9, 0.18], [14, 0.16], [16, 0.32], [17.5, 0.54],
+  [19, 0.66], [20.5, 0.62], [22, 0.44], [23, 0.29], [24, 0.17],
 ];
 
 export function homeShare(hour: number): number {
@@ -34,8 +34,8 @@ export function setEvening(night: number): void {
 /** Who has light: `r.x` belongs to the flat, `r.y` to the room. Both wander with the hours, so that lamps go on as well as off. */
 export const WHO = /* glsl */ `
 uniform vec4 uEvening;
-float homeLit(vec2 r) { return step(fract(r.x + uEvening.z * .017), pow(uEvening.y, .45)) * step(fract(r.y + uEvening.z * .053), pow(uEvening.y, .55)); }
-vec3 homeTone(float t) { return t < .5 ? vec3(1., .60, .27) : t < .78 ? vec3(1., .69, .39) : t < .92 ? vec3(1., .82, .60) : vec3(.84, .93, 1.); }`;
+float homeLit(vec2 r) { return step(fract(r.x + uEvening.z * .017), pow(uEvening.y, .3)) * step(fract(r.y + uEvening.z * .053), pow(uEvening.y, .7)); }
+vec3 homeTone(float t) { return t < .4 ? vec3(1., .50, .17) : t < .74 ? vec3(1., .61, .27) : t < .92 ? vec3(1., .77, .50) : vec3(.80, .92, 1.); }`;
 
 /** Vertex shader of the parts: which flat a window belongs to, from its place on the wall. Storeys of 2.9 m, flats 7 m wide, shops 12 m. */
 export const WHERE = /* glsl */ `
@@ -76,21 +76,21 @@ void homeRoom(vec3 p, vec3 rd, float seed, vec4 who, vec2 wh, float on, out vec3
   // corners are darker than walls
   float cx = min(hw - abs(h.x), min(y1 - h.y, h.z - zb)); if (m == t.x) cx = min(y1 - h.y, h.z - zb); else if (m == t.y) cx = min(hw - abs(h.x), h.z - zb); else cx = min(hw - abs(h.x), y1 - h.y);
   lit *= .72 + .28 * smoothstep(0., .45, cx);
-  glow = col * lit * tone * power * 2.1;
+  glow = col * lit * tone * power * 2.4;
   float al = dot(lamp - p, rd); vec3 off = p + rd * al - lamp;
   if (!tele && al > 0. && al < m + .1) { // the shade, wider than high, and its cord
     float r = length(off * vec3(1., kitchen ? 2.6 : 1.35, 1.)), size = kitchen ? .2 : .17;
     if (!table && !kitchen && abs(off.x) < .008 && off.y > 0.) glow *= .3;
-    glow = mix(glow, tone * power * (table ? vec3(3.4, 3., 2.6) : vec3(4.2)), smoothstep(size, size * .75, r)); }
+    glow = mix(glow, tone * power * (table ? vec3(3.4, 3., 2.6) : vec3(3.4)), smoothstep(size, size * .75, r)); }
   // on the sill and behind the glass: a plant, then net curtains, drapes, blinds
   vec3 q = p + rd * (.10 / max(-rd.z, .15)); float x = abs(q.x) / (wh.x * .5), y = q.y / wh.y;
   if (fract(seed * 51.7) > .66) { float px = q.x - (a - .5) * wh.x * .6, leaf = bn(q.xy * vec2(17., 13.) + seed * 70.) + .5 * bn(q.xy * 34.);
     float plant = max(step(abs(px), .07) * step(q.y, .11), step(length(vec2(px, (q.y - .27) * .9)), .10 + .13 * leaf) * step(.5, leaf)); glow *= 1. - .9 * plant; day = mix(day, vec3(.035, .06, .025), plant); }
-  float fold = .82 + .18 * sin(q.x * 38. + 6. * bn(vec2(q.x * 3., seed * 90.))), cover = 0., through = .5; vec3 cloth = vec3(.62, .61, .58);
+  float fold = .80 + .20 * sin(q.x * 38. + 6. * bn(vec2(q.x * 3., seed * 90.))), cover = 0., through = .72; vec3 cloth = vec3(.62, .61, .58);
   float drawn = on * step(.74, fract(who.w * 23.1)); // in the evening some draw the curtains
-  if (drawn > .5) { cover = x < .015 ? .5 : .97; cloth = c < .4 ? vec3(.66, .56, .42) : c < .6 ? vec3(.62, .40, .20) : c < .75 ? vec3(.52, .24, .17) : c < .88 ? vec3(.42, .47, .36) : vec3(.60, .60, .62); through = .34; }
+  if (drawn > .5) { cover = x < .015 ? .5 : .97; cloth = c < .4 ? vec3(.66, .56, .42) : c < .6 ? vec3(.62, .40, .20) : c < .75 ? vec3(.52, .24, .17) : c < .88 ? vec3(.42, .47, .36) : vec3(.60, .60, .62); through = .62; }
   else if (a < .30) cover = .62;                                                                                    // full net curtain
-  else if (a < .58) { cover = smoothstep(.60, .64, x + .03 * sin(q.y * 3. + seed * 20.)) * .95; cloth = mix(vec3(.50, .47, .42), vec3(.47, .28, .20), c * c); through = .3; } // side drapes
+  else if (a < .58) { cover = smoothstep(.60, .64, x + .03 * sin(q.y * 3. + seed * 20.)) * .95; cloth = mix(vec3(.50, .47, .42), vec3(.47, .28, .20), c * c); through = .42; } // side drapes
   else if (a < .68) cover = step(y, .46 + .012 * sin(q.x * 38.)) * .8;                                              // half height
   else if (a < .76) { cover = step(.35, y) * .92; cloth = vec3(.55, .53, .48); fold = .8 + .2 * step(.3, fract(q.y * 22.)); through = .3; } // venetian blind
   // cloth lit from behind: brightest where the lamp stands behind it
@@ -98,6 +98,13 @@ void homeRoom(vec3 p, vec3 rd, float seed, vec4 who, vec2 wh, float on, out vec3
   day = mix(day, cloth * fold * .5, cover); glow = mix(glow, back, cover);
 }
 /** Light of a shop or a café: 1 while it is open, less for what stays on in the window at night, 0 where all is dark. \`z\`: hours since noon. */
+vec3 cafeGlow(vec3 p, vec3 rd, vec3 r) { // lamps hang low over the tables, each lights its own piece of the wall
+  float tz = (-2. - p.z) / rd.z; vec3 q = p + rd * tz, h = p + rd * ((-5. - p.z) / rd.z);
+  vec2 l = vec2((fract(q.x / 1.7) - .5) * 1.7, q.y - 1.82), w = vec2((fract(h.x / 1.7) - .5) * 1.7, h.y - 1.7);
+  vec3 c = r * vec3(1., .56, .24) * (.45 + 2.6 / (1. + 3.2 * dot(w, w)));
+  if (abs(l.x) < .008 && l.y > 0.) c *= .4;
+  return mix(c, vec3(4.2, 2.5, 1.15), smoothstep(.15, .11, length(l * vec2(1., 1.5))));
+}
 float tradeLit(vec4 who, bool service) {
   float z = uEvening.z, shut = service ? 9.5 + 2.8 * who.x : 6.5 + 1.5 * who.x, opens = service ? 21. + 2. * who.z : 19. + 2.5 * who.z;
   return z < shut || z > opens ? 1. : (service ? step(.6, who.z) * .12 : step(.35, who.z) * .3);

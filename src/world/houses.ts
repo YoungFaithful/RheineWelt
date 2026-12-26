@@ -216,10 +216,10 @@ function kitMaterial(night: { value: number }, signs: THREE.Texture): THREE.Mate
           if (vPF.y > .5) { // a shop or a café
             bool service = vPF.y > 1.5; float open = tradeLit(vHome, service);
             vec3 r = shopRoom(vL, look, service ? 1. : 0.);
-            vec3 lamp = service ? vec3(3.5, 2.35, 1.25) : vHome.z > .8 ? vec3(2.5, 2.8, 3.1) : vec3(3.2, 2.8, 2.2);
-            diffuseColor.rgb = r; kitGlow = r * open * (.35 + up * lamp);
+            vec3 lamp = vHome.z > .8 ? vec3(1.9, 2.2, 2.5) : vec3(2.6, 2.1, 1.4);
+            diffuseColor.rgb = r; kitGlow = r * open * .35 * (1. - up) + open * up * (service ? cafeGlow(vL, look, r) : r * lamp);
           } else {
-            vec3 r, g; homeRoom(vL, look, vSeed + .003, vHome, vWH, step(.3, uNight), r, g);
+            vec3 r, g; homeRoom(vL, look, vSeed + .003, vHome, vWH, step(.2 + .4 * vHome.x, uNight), r, g);
             diffuseColor.rgb = r; kitGlow = g * homeLit(vHome.xy) * up;
           }`)
       // no pane stands quite straight: each mirrors its own piece of the sky, slightly bent
