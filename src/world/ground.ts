@@ -1,12 +1,15 @@
 // The visible ground of one tile, built from the same height grid and the same
 // cell diagonal as `groundAt` and the physics heightfield.
 import * as THREE from 'three';
-import type { GroundAt } from '../core/types';
+import { isOn } from '../core/switches';
+import type { GroundAt, WaterShape } from '../core/types';
+import { overWater } from '../water/over-level';
 import { boundsOfTiles, type HeightTile } from './heightgrid';
 import { geometryOf, still } from './meshes';
 import { makeLandMaterial } from './surfaces';
 
-export function buildGroundGeometry(t: HeightTile, groundAt: GroundAt): THREE.BufferGeometry {
+/** `water`: the waters on and round the tile; the shader keeps them in their beds (switch `waterBanks`). */
+export function buildGroundGeometry(t: HeightTile, groundAt: GroundAt, water: readonly WaterShape[] = []): THREE.BufferGeometry {
   const s = t.samples;
   const n = s - 1;
   const step = t.size / n;
@@ -55,6 +58,9 @@ export function buildGroundGeometry(t: HeightTile, groundAt: GroundAt): THREE.Bu
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  // without water the attribute is left out: the shader then reads 0
+  const over = isOn('waterBanks') ? overWater(water, t, groundAt) : null;
+  if (over) g.setAttribute('waterOver', new THREE.BufferAttribute(over, 1));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   g.computeBoundingSphere();
   g.computeBoundingBox();

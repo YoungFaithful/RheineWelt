@@ -163,6 +163,8 @@ const DEFAULTS = {
   kerbs: PLAYER,
   /** The water near the eye shows its current, shallow edges, a line of foam and the banks mirrored in it (src/water/river-map.ts, src/world/surfaces.ts). */
   riverLook: PLAYER,
+  /** Streams stay in their bed: where the ground climbs out of the water, a stony bank is drawn instead of water (src/water/over-level.ts, src/world/surfaces.ts). */
+  waterBanks: PLAYER,
   /** Real jumps: a moment of slow motion, a side view, a plate with distance, air time and height, the best one per place, ten marked
    *  places, and the key "again" (G) that puts the car back before the ramp (src/game/street/stunts/); needs `street`.
    *  Slow motion and side view are off by themselves where the computer asks for reduced motion. */

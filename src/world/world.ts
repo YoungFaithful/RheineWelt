@@ -360,7 +360,7 @@ export class World implements WorldApi {
 
       const tileGroup = new THREE.Group();
       tileGroup.name = `tile ${f.t.id}`;
-      const ground = new THREE.Mesh(buildGroundGeometry(ht, this.groundAt), makePhotoMaterial(f.photo, { detail: true, surface: f.surface, kit }));
+      const ground = new THREE.Mesh(buildGroundGeometry(ht, this.groundAt, fetched.flatMap((o) => o.data?.water ?? [])), makePhotoMaterial(f.photo, { detail: true, surface: f.surface, kit }));
       ground.name = 'ground';
       ground.userData.shadow = 'receive'; // flat land throws no shadows worth their cost
       ground.matrixAutoUpdate = false;
