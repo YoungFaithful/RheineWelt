@@ -32,6 +32,7 @@ import { createCyclists, type Cyclists } from './cyclists';
 import { createSignals, type SignalLights } from './signals';
 import { createTraffic, type Traffic } from './traffic';
 import { TramDriver } from './traffic/rails/drive';
+import { Rider, either } from './traffic/rails/ride';
 import { stepStreet } from './traffic/street';
 import { FIXED_DT } from './player/physics';
 import { Knocks } from './player/knock';
@@ -209,6 +210,8 @@ async function boot(): Promise<void> {
   let traffic: Traffic | null = null;
   const crowd = isOn('passengers') && isOn('traffic') ? new Crowd(scene, models.figures, world.roadLiftAt) : null;
   const tram = isOn('rails') ? new TramDriver(player, events, { trains: () => traffic?.trains() ?? [], trackOf: (t) => traffic?.trackOf(t) ?? null, turn: (t) => traffic?.turn(t) ?? null, ground: world.standAt, sound: (id) => sounds?.pack?.shot(id, 0.8) }, uiRoot) : null;
+  const rider = tram && isOn('railRide') ? new Rider(player, events, { trains: () => traffic?.trains() ?? [], ground: world.standAt }, uiRoot) : null;
+  const inRails = tram && rider ? either(tram, rider) : tram;
   /** Who rides with him on a line, for the picture. */
   const aboard = (): Own | null => {
     const people = game.street?.jobs.aboard()?.load;
@@ -218,13 +221,13 @@ async function boot(): Promise<void> {
     return kind ? { people, bus: { kind, root: vehicle.root, body: vehicle.body } } : null;
   };
   if (tram && game.street) {
-    game.street.setCab(tram);
+    game.street.setCab(inRails!);
     game.street.jobs.line('tram', tram.cab);
   }
   let cyclists: Cyclists | null = null;
   if (isOn('traffic') || isOn('rails') || isOn('cyclists')) {
     events.on('area.ready', () => {
-      traffic = createTraffic({ scene, camera, world, base: isOn('fullWorld') ? '/world-full' : '/world', player, models, quality: () => look.quality, cars: isOn('traffic'), rails: isOn('rails'), cab: tram, lights: signals?.plan ?? null, sounds: () => sounds?.pack ?? null });
+      traffic = createTraffic({ scene, camera, world, base: isOn('fullWorld') ? '/world-full' : '/world', player, models, quality: () => look.quality, cars: isOn('traffic'), rails: isOn('rails'), cab: inRails, lights: signals?.plan ?? null, sounds: () => sounds?.pack ?? null });
       traffic.link({ events, walkers: () => walkers, riders: () => cyclists, patrol: () => game.police });
       traffic.sim.onFright = (v) => {
         const [me, reach] = [player.getPosition(), 60];

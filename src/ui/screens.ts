@@ -4,7 +4,7 @@
 import { isOn } from '../core/switches';
 import type { Events } from '../core/events';
 import { REGION } from '../core/region';
-import { GAME_TITLE } from '../core/title';
+import { ENGINE_TITLE, GAME_TITLE } from '../core/title';
 import { deviceTable, type KeyRow } from './controls';
 import { h, show } from './dom';
 import { cheatsPage, garagePage, phonePage, racesPage, standPage, textPage, type PageContext } from './menu-pages';
@@ -164,7 +164,7 @@ export function startScreen(hasSave: boolean, start: (fresh: boolean) => void, p
   const ask: Page = { el: h('div', { class: 'pm-text' }, h('p', {}, 'Dein Spielstand wird dabei überschrieben: Geld, Fahrzeuge, Bestwerte. Zurückholen geht nicht.'), h('div', { class: 'pm-choices' }, no, yes)) };
   const shell = createShell(
     'start',
-    [h('h1', {}, GAME_TITLE), h('p', { class: 'dedication' }, DEDICATION), loading, status],
+    [GAME_TITLE.startsWith(ENGINE_TITLE) ? h('h1', { class: 'marked' }, h('span', { class: 'brand' }), GAME_TITLE.slice(ENGINE_TITLE.length)) : h('h1', {}, GAME_TITLE), h('p', { class: 'dedication' }, DEDICATION), loading, status],
     [
       ...(hasSave ? [{ id: 'continue', label: 'Weiterfahren', verb: 'losfahren', page: textPage('Dein Wagen steht noch da, wo du ihn gelassen hast.'), run: () => start(false) }] : []),
       hasSave

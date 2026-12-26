@@ -190,3 +190,7 @@ moped's buzzer, the bicycle bell and the train's horn still come from the pack a
 
 Both machines are own designs made in code, without marks of any maker. The propeller engine is own synthesis in code
 (`src/vehicles/air/sound.ts`), and so is the slap of the rotor blades; the rotor itself is `helicopter_loop` of the pack above, its source and licence stand in `licences.json`.
+
+## Word mark and favicon (`public/brand`)
+
+The word mark "RheineWelt" and the favicon are own drawings of the project, made in code, under the project's licence.

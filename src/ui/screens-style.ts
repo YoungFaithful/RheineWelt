@@ -6,6 +6,7 @@ const HEAVY = `font-family: ${FACE}, 'Arial Narrow', sans-serif; font-weight: 80
 const HOT = '#ff7a1a';
 const INK = '#0b0e13';
 /** The two menus; ALL: with the pages that lie over them. */
+const BRAND = 'brand/logo.svg'; // relative to the page, as all files under public/
 const M = '#ui :is(#start, #pause)';
 const ALL = '#ui :is(#start, #pause, #controls, #remap)';
 
@@ -146,6 +147,8 @@ ${M} .pm-keys kbd { margin-right: 10px; }
 #ui #start h1 { font-size: 72px; margin-top: 86px; letter-spacing: -.02em; } /* eleven letters within the list's width */
 #ui #start .dedication { margin: 6px 0 0 50px; font-size: 21px; opacity: .9; }
 #ui #start .pm-nav { top: 226px; }
+#ui #start h1.marked { display: flex; align-items: center; gap: 18px; font-size: 56px; }
+#ui #start h1 .brand { display: block; width: 300px; height: 47px; background: #d5e4dc; -webkit-mask: url(${BRAND}) left center / contain no-repeat; mask: url(${BRAND}) left center / contain no-repeat; } /* the engine's word mark, flat, no box or glow; the region's number follows as text */
 #ui #start .pm-loading { position: fixed; left: 474px; right: 60px; bottom: 96px; }
 #ui #start .pm-percent { ${HEAVY} font-size: 60px; }
 #ui #start .pm-percent b { font-size: 150px; letter-spacing: -.03em; }

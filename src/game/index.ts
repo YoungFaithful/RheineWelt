@@ -412,7 +412,8 @@ export function createGame(ctx: GameContext): Game {
       people.update(dt, pos, talkingTo);
       navigation.setGoal(street?.goal() ?? null);
       // the arrows lead to the way-point of the map while the free-roam game has no goal
-      guide.update(pos, player.mode, navigation.get('goal') ?? navigation.get('way'));
+      const goal = navigation.get('goal');
+      guide.update(pos, player.mode, goal ?? navigation.get('way'), goal ? 'goal' : 'way');
       updateHint();
       sinceSave += dt;
       if (sinceSave > SAVE_EVERY) commit();

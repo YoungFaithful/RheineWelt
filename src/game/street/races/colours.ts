@@ -1,11 +1,13 @@
 // A colour for every rival's dot on the map: the paint of its car, or one from the list where that paint is too dark or
 // too pale to tell on the map, or too much like the dot of another. Pure.
+import { GUIDE } from '../../../core/guide-colours';
+
 type RGB = readonly [number, number, number];
 
 /** Bright, far apart, and none of the map's own: the way there is orange, the way-point pink, the player white, water blue. */
 const LIST = ['#ff2d2d', '#35e0ff', '#ffe03a', '#4ade5f', '#b57bff', '#c98a5a'];
 /** What else moves or lies on the map. */
-const TAKEN = ['#ffffff', '#ff8a2a', '#ff3fa0', '#2c78b8'];
+const TAKEN = ['#ffffff', GUIDE.goal, GUIDE.way, '#2c78b8'];
 const APART = 90;
 
 const rgb = (hex: string): RGB => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as unknown as RGB;
