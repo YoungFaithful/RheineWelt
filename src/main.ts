@@ -42,7 +42,7 @@ import { RiverMap } from './water/river-map';
 import { TyreEffects } from './vehicles/tyre-effects';
 import { Hoist } from './vehicles/air/hoist';
 import { RotorWind } from './vehicles/air/rotor-wind';
-import { ParkedCars } from './player/parked';
+import { ParkedCars, hornOfModel } from './player/parked';
 import { DRESSING } from './world/dressing/switches';
 import { Player } from './player/player';
 import { createUi } from './ui';
@@ -194,7 +194,7 @@ async function boot(): Promise<void> {
   let walkers: Walkers | null = null;
   if (isOn('walkers')) {
     events.on('area.ready', () => {
-      walkers = createWalkers({ scene, camera, figures: models.figures, world, player, quality: () => look.quality, standing: () => game.standing() });
+      walkers = createWalkers({ scene, camera, figures: models.figures, world, player, quality: () => look.quality, standing: () => game.standing(), struck: (x, z) => events.emit('deed.done', { deed: 'mensch', x, z }) });
       game.street?.jobs.people(walkers);
     });
     events.on('look.preset', ({ preset }) => walkers && (walkers.hour = preset === 'night' ? 23 : 15.5));
@@ -229,7 +229,7 @@ async function boot(): Promise<void> {
       traffic.sim.onFright = (v) => {
         const [me, reach] = [player.getPosition(), 60];
         const d = Math.hypot(v.x - me.x, v.z - me.z);
-        if (d < reach) sounds?.pack?.shot(v.kind.length > 6 ? 'horn_large' : 'horn_mid', 0.7 * (1 - d / reach) ** 1.5);
+        if (d < reach) sounds?.pack?.shot(hornOfModel(v.kind.id), 0.7 * (1 - d / reach) ** 1.5);
       };
       if (isOn('cyclists')) cyclists = createCyclists({ scene, camera, world, player, models, events, traffic, quality: () => look.quality, sounds: () => sounds?.pack ?? null });
       traffic.setPeople((x, z, r) => [...(walkers?.near(x, z, r) ?? []), ...(cyclists?.near(x, z, r) ?? [])]);

@@ -26,6 +26,10 @@ police", and `chase()` returns false: say that it cannot start.
 
 Anything in the game can report a deed with the event `deed.done`.
 
+Running into somebody with a motor vehicle (`mensch`, reported by the walkers and the cyclists) needs no witness
+and no telephone: three stars at once, four when the police see it, two more when they are after him already. It
+counts when the car touches a person, or when he falls over in getting out of its way.
+
 How fast is too fast (`limit()` in `session.ts`): in town 30 on residential, living and service roads and 50 on
 all others. On motorways, expressways (`trunk`) and their slip roads the mapped `maxspeed` of the stretch; without
 one 100 on an expressway and no limit on a motorway. There the fixed 97 km/h of the free-roam part, reported as

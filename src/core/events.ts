@@ -245,6 +245,10 @@ export interface GameEvents {
   'streich.view': { view: { streak: number; points: number; best: number; left: number; note: string; tone: 'wait' | 'good' | 'bad'; said: string | null } | null };
   /** The course of the race that runs, for both maps: corner points along the roads from start to finish (a circuit: one lap). null = no race. */
   'map.course': { points: { x: number; z: number }[] | null };
+  /** At every point passed in a race: the course from the next one on, the next few legs. null = no race. */
+  'map.legs': { legs: { x: number; z: number }[][] | null };
+  /** Every frame of a race: where the rivals are, each with the colour of its dot on the small map. null = no race. */
+  'race.field': { rivals: { x: number; z: number; color: string }[] | null };
 }
 
 type Handler<T> = (payload: T) => void;

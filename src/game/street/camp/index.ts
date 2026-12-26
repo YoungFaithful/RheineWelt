@@ -6,6 +6,7 @@ import type { Mixer } from '../../../audio/mixer';
 import { prompt } from '../../../core/actions';
 import type { Events, GameEvents } from '../../../core/events';
 import type { BoxCollision, PlayerApi, WorldApi } from '../../../core/types';
+import { CAMPER } from '../../../vehicles/camper';
 import { kindOf } from '../../../vehicles/kinds';
 import { setTrodden } from '../../../world/vegetation/trodden';
 import type { ListMenu } from '../../menu';
@@ -64,6 +65,8 @@ export interface Camping {
   debugState(): Record<string, unknown>;
 }
 
+/** What has a tent on its roof. */
+const ROOFS: readonly (string | undefined)[] = ['suv_turbo', CAMPER];
 const SUV = 'suv_turbo';
 const BUILT = 240;
 const GONE = 300;
@@ -83,7 +86,7 @@ interface Camp {
   site: CampSite | null;
   /** The fire, and the heading of the frame. */
   at: { x: number; z: number; heading: number };
-  /** The off-roader whose roof tent is open. */
+  /** The off-roader or camping estate whose roof tent is the tent of this camp. */
   roof: string | null;
 }
 
@@ -202,15 +205,18 @@ export function createCamping(c: CampContext): Camping {
     }
     const moved = camp;
     strike(false);
-    cloth++;
-    camp = { site, at, roof: null };
+    // the camping estate brings its own tent
+    const own = c.door()?.current();
+    const roof = own?.kind === CAMPER && Math.hypot(own.x - at.x, own.z - at.z) < 14 && c.door()!.roofTent?.(own.id, 'open') ? own.id : null;
+    if (!roof) cloth++;
+    camp = { site, at, roof };
     if (pitch?.site !== site) buildPitch(site);
     buildCamp(camp);
     const stand = place(at, { x: 0.6, z: 2.4 });
     events.emit('screen.dip', {});
     events.emit('sound.play', { name: 'cloth', gain: 0.8 });
     player.teleport(stand.x, stand.z, at.heading);
-    toast(moved?.site ? 'Altes Zelt eingepackt, neues steht. Diesmal ohne übrige Stangen.' : 'Zelt steht. Zwei Stangen sind übrig. Wird schon.', 5);
+    toast(roof ? 'Klappe auf, Bett fertig. Nebenan sucht noch einer seine Heringe.' : moved?.site ? 'Altes Zelt eingepackt, neues steht. Diesmal ohne übrige Stangen.' : 'Zelt steht. Zwei Stangen sind übrig. Wird schon.', 5);
     c.commit();
   }
 
@@ -230,7 +236,7 @@ export function createCamping(c: CampContext): Camping {
   /** Level ground, no carriageway: asked while the off-roader stands. */
   function couldOpen(): boolean {
     const car = c.door()?.current();
-    if (!car || car.kind !== SUV || player.mode !== 'car') return false;
+    if (!car || !ROOFS.includes(car.kind) || player.mode !== 'car') return false;
     if (world.nearestRoad(car.x, car.z, { for: 'car', maxDistance: 3 })) return false;
     const h = (x: number, z: number): number => {
       const p = place(car, { x, z });
@@ -242,7 +248,7 @@ export function createCamping(c: CampContext): Camping {
   function openRoof(): void {
     const door = c.door();
     const car = door?.current();
-    if (!door?.roofTent || !car || car.kind !== SUV || player.mode !== 'car') return;
+    if (!door?.roofTent || !car || !ROOFS.includes(car.kind) || player.mode !== 'car') return;
     const no = why();
     if (no) return toast(no);
     if (player.getSpeed() > 0.5) return toast('Erst anhalten.');
@@ -499,7 +505,7 @@ export function createCamping(c: CampContext): Camping {
       if (camp?.roof && door) {
         const car = door.current();
         // drives off, or it is gone: the tent folds itself, the fire is out
-        if (!door.has(camp.roof) || (car?.id === camp.roof && player.mode === 'car' && player.getSpeed() > 1.2)) {
+        if (!door.has(camp.roof) || door.tentUp?.(camp.roof) === false || (car?.id === camp.roof && player.mode === 'car' && player.getSpeed() > 1.2)) {
           strike(false);
           toast('Zelt zugeklappt, Feuer aus. Weiter gehts.', 3);
         }
@@ -523,10 +529,10 @@ export function createCamping(c: CampContext): Camping {
         return { hint: `${e} – ${water.hint}`, run: () => water.open(b) };
       }
       if (!site || camp?.site === site || player.getSpeed() > 6 || (player.mode === 'car' && player.getSpeed() > 1.5)) return null;
-      return { hint: `${e} – Zelt aufschlagen: ${site.name}`, run: () => pitchAt(site) };
+      return { hint: `${e} – ${c.door()?.camper?.() ? 'Lager' : 'Zelt'} aufschlagen: ${site.name}`, run: () => pitchAt(site) };
     },
     roofAction(e) {
-      if (stood < 1 || !level || player.mode !== 'car' || !c.door()?.roofTent) return null;
+      if (stood < 1 || !level || player.mode !== 'car' || !c.door()?.roofTent || c.door()?.current()?.kind !== SUV) return null;
       return {
         hint: `${e} – aussteigen · ${prompt('decline')} – Dachzelt aufklappen`,
         run: () => {
@@ -534,10 +540,10 @@ export function createCamping(c: CampContext): Camping {
         },
       };
     },
-    bagRows: () => (player.mode === 'car' && c.door()?.current()?.kind === SUV ? [{ id: 'camp-roof', label: 'Dachzelt aufklappen', detail: 'Feuer daneben, Aussicht inklusive', enabled: true, run: () => (menu.close(), openRoof()) }] : []),
+    bagRows: () => (player.mode === 'car' && ROOFS.includes(c.door()?.current()?.kind) ? [{ id: 'camp-roof', label: 'Lager unterm Dachzelt', detail: 'Feuer daneben, Aussicht inklusive', enabled: true, run: () => (menu.close(), openRoof()) }] : []),
     marks: () => SITES.map((s) => ({ id: `camp-${s.id}`, kind: 'camp' as const, name: `Zeltplatz: ${s.name}`, x: s.x, z: s.z })),
     is: (what) => (what === 'pitched' ? camp !== null : slept),
-    save: () => ({ ...(camp?.site && { site: camp.site.id }), nights, cloth, golden, sold, ...(water && { water: water.save() }) }),
+    save: () => ({ ...(camp?.site && !camp.roof && { site: camp.site.id }), nights, cloth, golden, sold, ...(water && { water: water.save() }) }),
     restore(raw) {
       const s = (raw && typeof raw === 'object' ? raw : {}) as CampSave;
       const num = (v: unknown, or: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : or);

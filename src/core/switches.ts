@@ -116,6 +116,12 @@ const DEFAULTS = {
   motorwayRaces: false,
   /** Camping by the Rhine and at Unterbacher See, and in the roof tent of the big off-roader (src/game/street/camp/); needs `street`. */
   camping: PLAYER,
+  /** The camping estate: a second kind of the estate with a roof tent that pops up by key, for sale and standing by two camps
+   *  (src/vehicles/camper/, src/game/street/camper.ts); the key and the stands need `street`. */
+  camperTent: PLAYER,
+  /** The inside of cars as one sees it from the seat: grain and relief of each stuff, light only as far as it comes through the
+   *  windows, sunk dials, sewn wheel (src/vehicles/cabin-look/, src/player/inside/cabin-shapes.ts). Off until somebody has seen it. */
+  cabinLook: false,
   /** Fishing at the water beside the camps, with an album (src/game/street/waterside/); needs `camping`. */
   fishing: PLAYER,
   /** Skipping stones at the same banks (src/game/street/waterside/); needs `camping`. */

@@ -227,6 +227,21 @@ describe('Blaulicht in the real streets', () => {
     });
   });
 
+  it('run into somebody with nobody else about: three stars in the same moment, once for one blow', () => {
+    const events = createEvents();
+    const g = game(events);
+    const r = net.nearestRoad(454, -760, { for: 'car' })!;
+    Object.assign(g.me, { mode: 'car', x: r.x, z: r.z, speed: 12 });
+    events.emit('deed.done', { deed: 'mensch', x: r.x, z: r.z });
+    expect([g.s.rules.phase, g.s.rules.stage]).toEqual(['jagd', 3]);
+    events.emit('deed.done', { deed: 'mensch', x: r.x, z: r.z });
+    g.s.report('blech');
+    expect(g.s.rules.stage).toBe(3);
+    expect(g.toasts.filter((t) => t.includes('Augen im Kopf'))).toHaveLength(1);
+    g.run(5);
+    expect(g.s.rules.stage, 'and they do not go again by themselves').toBeGreaterThanOrEqual(3);
+  });
+
   it('one star, the car dark or lit in the yard behind the houses: the patrol comes, looks round the place, never at him, and the star goes', () => {
     const g = game();
     const r = net.nearestRoad(454, -760, { for: 'car' })!;

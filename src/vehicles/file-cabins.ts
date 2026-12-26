@@ -37,7 +37,7 @@ interface Fit {
   seam?: true;
 }
 
-const cloth = (color: number): THREE.MeshStandardMaterial => roomLight(new THREE.MeshStandardMaterial({ color, roughness: 0.9 }));
+const cloth = (color: number): THREE.MeshStandardMaterial => roomLight(new THREE.MeshStandardMaterial({ color, roughness: 0.9 }), 'weave');
 const SCUTTLE = new THREE.MeshStandardMaterial({ color: 0x0b0c0d, roughness: 1 });
 const raised = (f: Fit, y: number, more: Partial<Fit>): Fit => ({ ...f, wheel: [f.wheel[0], f.wheel[1] + y, f.wheel[2]], cowl: [f.cowl[0] + y, f.cowl[1] + y], belt: f.belt + y, roof: f.roof + y, ...more });
 const ESTATE: Fit = { wheel: [-0.41, 0.92, -0.39], z: [-1.12, 2.08], cowl: [0.985, 0.945], belt: 0.965, half: 0.765, roof: 1.46, ends: [-2.2, 2.24], sill: 0.2, rear: 1.1, load: 2.02, seat: 0x55585e };

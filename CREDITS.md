@@ -181,6 +181,11 @@ The **public** pack (`pnpm world:get`) leaves out the five loops `engine_large_p
 the licence of their source is not confirmed: the game plays the small petrol engine in their place. What the public
 pack leaves out or replaces is listed in `tools/world/public-sounds.json`.
 
+## Horns (`src/vehicles/horns.ts`)
+
+The horns of cars, vans, lorries, buses, motorbikes and motorboats are own synthesis in code, no recordings. Only the
+moped's buzzer, the bicycle bell and the train's horn still come from the pack above.
+
 ## Helicopter and plane (`src/vehicles/air`)
 
 Both machines are own designs made in code, without marks of any maker. The propeller engine is own synthesis in code

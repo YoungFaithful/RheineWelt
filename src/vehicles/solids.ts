@@ -182,9 +182,13 @@ export const cornersOf = (part: readonly Section[], inset = 0): number[] =>
 /** Edges and corners are round. With sharp ones a car sliding along a wall sometimes stopped dead, as the old block did. */
 const ROUND = 0.06;
 
+/** The same body as another kind's. */
+const SAME: Readonly<Record<string, string>> = { estate_camper: 'estate' };
+const partsOf = (id: string): readonly (readonly Section[])[] => SOLIDS[SAME[id] ?? id] ?? [];
+
 /** The parts in the body's own frame, whose middle is `up` above the ground; none for what is still a block. */
 export function solidOf(id: string, up: number): RAPIER.ColliderDesc[] {
-  return (SOLIDS[id] ?? []).flatMap((part) => {
+  return partsOf(id).flatMap((part) => {
     const hull = RAPIER.ColliderDesc.roundConvexHull(new Float32Array(cornersOf(part, ROUND).map((v, i) => (i % 3 === 1 ? v - up : v))), ROUND);
     return hull ? [hull] : [];
   });
@@ -195,7 +199,7 @@ const spans = new Map<string, { halfWidth: number; halfLength: number; back: num
 export function spanOf(id: string): { halfWidth: number; halfLength: number; back: number } | null {
   let out = spans.get(id);
   if (out === undefined) {
-    const all = (SOLIDS[id] ?? []).flat();
+    const all = partsOf(id).flat();
     const [z0, z1] = [Math.min(...all.map((q) => q[0])), Math.max(...all.map((q) => q[0]))];
     out = all.length ? { halfWidth: Math.max(...all.map((q) => Math.max(q[2], q[4]))), halfLength: (z1 - z0) / 2, back: (z0 + z1) / 2 } : null;
     spans.set(id, out);

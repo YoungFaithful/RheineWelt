@@ -1,0 +1,7 @@
+{
+  "lettering": "YURTE",
+  "stands": [
+    {"id": "kaempe", "name": "Kombi mit Dachzelt am Rheinufer", "x": -760.9, "z": 134.9, "nose": 150},
+    {"id": "nordstrand", "name": "Kombi mit Dachzelt am Nordstrand", "x": 1543.2, "z": -4901.7, "nose": 13, "tent": "brown"}
+  ]
+}

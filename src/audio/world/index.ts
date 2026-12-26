@@ -18,7 +18,7 @@ import { wetHiss, type Seat } from './scene';
 const FIRST = [
   'step_asphalt_walk', 'step_asphalt_run', 'step_paving_walk', 'step_paving_run', 'step_grass_walk', 'step_grass_run', 'step_gravel_walk', 'step_gravel_run',
   'cloth', 'jump', 'landing', 'ui_click', 'ui_confirm', 'ui_back', 'money_gained', 'money_spent',
-  'engine_large_petrol', 'engine_large_petrol_start', 'engine_large_petrol_stop', 'tyre_asphalt', 'tyre_gravel', 'tyre_grass', 'skid_loop', 'skid', 'horn', 'handbrake',
+  'engine_large_petrol', 'engine_large_petrol_start', 'engine_large_petrol_stop', 'tyre_asphalt', 'tyre_gravel', 'tyre_grass', 'skid_loop', 'skid', 'horn_twin', 'handbrake',
   'crash', 'kerb_bump', 'engine_small_petrol', 'engine_small_petrol_start', 'engine_small_petrol_stop',
   'step_forest_floor_walk', 'step_wood_walk', 'step_wood_run',
 ];
@@ -43,7 +43,7 @@ const familyOf = (car: NonNullable<PlayerSound['car']>): string | null => (car.s
 export class WorldSounds {
   /** Chain, freewheel, oars, rotor: loops of the vehicle beside its engine. */
   private extras = new Map<string, LoopVoice>();
-  private hornId = 'horn_mid';
+  private hornId = 'horn_twin';
   private bank: SoundBank | null = null;
   private around: Around | null = null;
   /** Weather, birds, town and water around the player; null until `surround` and the pack are there. */
@@ -257,7 +257,7 @@ export class WorldSounds {
       this.engine = null;
     }
     this.engine ??= this.makeEngine(car);
-    this.hornId = car.sound?.horn ?? 'horn_mid';
+    this.hornId = car.sound?.horn ?? 'horn_twin';
     this.cabin?.frequency.setTargetAtTime(p.inside ? INDOORS : OPEN_AIR, bank.mixer.ctx.currentTime, 0.12);
     this.playExtras(car.sound);
     const rolls = car.sound?.rolls !== false;

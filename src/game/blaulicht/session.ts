@@ -153,9 +153,16 @@ export class Session implements PursuitApi {
   report(deed: string, at?: XZ): boolean {
     if (!isDeed(deed) || this.job?.excused?.(deed) || (this.pause.get(deed) ?? 0) > this.time) return false;
     const spot = at ?? this.c.player.getPosition();
-    const witness = this.witness(deed, spot);
+    const grave = deed === 'mensch';
+    // the one who was run into has seen it himself
+    const witness: Witness | null = grave ? { kind: this.report_.seen ? 'police' : 'passerby', id: 'betroffen', x: spot.x, z: spot.z } : this.witness(deed, spot);
     if (!this.rules.deed(deed, { x: spot.x, z: spot.z }, witness)) return false;
-    this.pause.set(deed, this.time + 12);
+    this.pause.set(deed, this.time + (grave ? 4 : 12));
+    if (grave) {
+      this.rules.note.see(this.look(), 20);
+      this.pause.set('blech', this.time + 3); // the bang of the same blow
+      this.say(SHOUTS.mensch, 4);
+    }
     if (!this.arranged) this.c.wallet.add('aerger', DEEDS[deed].aerger);
     return true;
   }
@@ -650,6 +657,7 @@ const SHOUTS: Record<DeedId, string> = {
   klettern: '„Komm da runter!“',
   auffaellig: '„Wie fährst du denn?!“',
   fahrzeugklau: '„He! Das ist nicht deiner!“',
+  mensch: '„Sag mal, hast du keine Augen im Kopf?! Hier laufen Leute!“',
   bruch: '„Was machst du da?!“',
 };
 const CAUGHT = ['So, Feierabend. Schön stehen bleiben und durchatmen.', 'Du schon wieder. Wir sollten uns duzen.', 'Weißt du, was ich heute noch vorhatte? Nichts. Es war so schön ruhig.'];

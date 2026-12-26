@@ -2,6 +2,9 @@
 // feels, and puts the camera to his eyes. `Player` asks it once per physics step and once per picture.
 import * as THREE from 'three';
 import { isOn } from '../../core/switches';
+import { bakeLight } from '../../vehicles/cabin-look/light';
+import { dialGlow, dialsAt, roomIn } from '../../vehicles/cabin-look/surface';
+import { lampOn } from '../../world/night/dark';
 import type { VehicleGauge } from '../../core/types';
 import type { VehicleKind } from '../../vehicles/kinds';
 import type { VehicleView } from '../../vehicles/view';
@@ -21,6 +24,9 @@ export class Inside {
   private last: { x: number; y: number; z: number } | null = null;
   private turn = new THREE.Quaternion();
   private euler = new THREE.Euler(0, 0, 0, 'YXZ');
+  /** The light of this cabin, being worked out. */
+  private light: Generator<void, number> | null = null;
+  private lit = new WeakSet<Place>();
   private glass = [0, 1, 2, 3].map(() => new THREE.Vector3());
 
   constructor(still: boolean) {
@@ -44,6 +50,11 @@ export class Inside {
     if (this.now !== c) {
       this.close();
       this.now = c;
+      this.light = null;
+      if (c instanceof Cockpit && isOn('cabinLook')) {
+        roomIn.value = this.lit.has(c) ? 1 : 0;
+        if (!this.lit.has(c)) this.light = bakeLight(view.body, c.eye.z - 2.2, c.eye.z + 2.6);
+      }
     }
     c.show(true);
     return c;
@@ -54,6 +65,8 @@ export class Inside {
     if (!this.now) return;
     this.now.show(false);
     this.now = null;
+    this.light = null;
+    dialGlow.value.setScalar(0);
     this.head.reset();
     this.last = null;
   }
@@ -86,6 +99,8 @@ export class Inside {
     head.deep = c.deep;
     head.update(dt, input, { speed: car.forwardSpeed(), steer: car.steer / Math.max(0.2, car.profile.steerLock), slip: car.slipAngle() }, atOnce);
     c.update(car, gauge, dt, atOnce);
+    const fine = c instanceof Cockpit && isOn('cabinLook') ? c : null;
+    if (fine) this.work(fine, dt);
 
     view.root.updateMatrixWorld(true);
     // turned round he leans to the middle and sees out between the seats
@@ -95,7 +110,24 @@ export class Inside {
     camera.position.set(c.eye.x * (1 - 0.8 * round) + head.x - Math.sin(head.yaw) * 0.36 * under, c.eye.y + head.y + 0.03 * round + (c.over?.up ?? 0) * over, c.eye.z + head.z - 0.05 * round - Math.max(0, Math.cos(head.yaw)) * 0.24 * under);
     view.body.localToWorld(camera.position);
     camera.quaternion.copy(view.root.quaternion).multiply(view.body.quaternion).multiply(this.turn.setFromEuler(this.euler.set(head.pitch - c.down * (1 - Math.max(round, under)) - (c.over?.down ?? 0) * over, head.yaw, head.roll)));
+    if (fine) {
+      dialGlow.value.set(fine.style.look.night).multiplyScalar(0.0026 * lampOn(0.2));
+      camera.updateMatrixWorld();
+      fine.hood.localToWorld(dialsAt.value.set(0, 0, 0.05)).applyMatrix4(camera.matrixWorldInverse);
+    }
     return head.yaw;
+  }
+
+  /** The light of the cabin: up to two thousandths of a second in each picture, then it comes in softly. */
+  private work(c: Cockpit, dt: number): void {
+    if (this.light) {
+      const end = performance.now() + 2;
+      while (performance.now() < end) if (this.light.next().done) {
+        this.light = null;
+        this.lit.add(c);
+        break;
+      }
+    } else if (this.lit.has(c)) roomIn.value = Math.min(1, roomIn.value + dt / 0.6);
   }
 
   /** The windscreen's corners in the world, for the drops on it: left below, right below, right above, left above. */
