@@ -1,9 +1,10 @@
 // Reads the models made with Blender (tools/assets/finer/). They carry points, normals and colours only and are
 // drawn with materials the game already has, so that no new shader program comes with them.
 import * as THREE from 'three';
+import { dataUrl } from '../../core/base';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
-const BASE = 'models/finer';
+const BASE = dataUrl('/models/finer');
 export type Shapes = Map<string, THREE.BufferGeometry>;
 
 /** Meshes of a file by the name in the file. `keep` = attributes the material reads; the rest would change its program. */

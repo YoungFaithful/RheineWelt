@@ -948,7 +948,7 @@ export class TileStream {
     if (this.vegetation && !t.planted) {
       t.planted = true;
       for (let k = 0; k < things.plants.length; k += PLANTS) {
-        this.vegetation.forest.addGroup(t.id, things.plants.slice(k, k + PLANTS));
+        this.vegetation.plant(t.id, things.plants.slice(k, k + PLANTS));
         await breathe();
       }
     }
@@ -1167,7 +1167,7 @@ export class TileStream {
       }
       if (trees) {
         sink.addObjects(t.id, trees.posts, [], trees.keepOut);
-        this.vegetation?.forest.addGroup(t.id, trees.placements);
+        this.vegetation?.plant(t.id, trees.placements);
         await breathe();
       }
     }
@@ -1181,7 +1181,7 @@ export class TileStream {
       await breathe();
     }
     sink.addObjects(t.id, [], [], made.keepOut);
-    this.vegetation?.forest.addGroup(t.id, made.placements);
+    this.vegetation?.plant(t.id, made.placements);
     await breathe();
   }
 
