@@ -212,6 +212,8 @@ const DEFAULTS = {
   loadingPictures: PLAYER,
   /** The key "again" also before a missed drift and to the start of a race. Off: nobody has seen it in the game yet. Needs `stuntJumps`. */
   againKey: false,
+  /** Clear air: glow only round the sun, lamps and glints, mixed in instead of added, on every quality setting; real blacks (src/world/glow.ts). Off: the old glow with its white veil. */
+  clearView: PLAYER,
   /** Shows and measures what each picture costs, by system (docs/dev/perf.md). */
   perf: false,
 };
