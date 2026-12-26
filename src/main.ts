@@ -5,6 +5,7 @@ import { dataUrl } from './core/base';
 import type { ActionName } from './core/actions';
 import { hush } from './audio/mixer';
 import { createRadio } from './audio/radio';
+import { carsInFull, nearCars } from './world/near-cars';
 import { WorldSounds } from './audio/world';
 import { isOn, setSwitch, switchStates } from './core/switches';
 import type { Manifest } from './core/types';
@@ -343,12 +344,12 @@ async function boot(): Promise<void> {
 
   /**
    * How much the world shows per quality setting: metres of fully detailed houses, and the
-   * shares for plants and landmarks (see `World.detail`).
+   * shares for plants and landmarks (see `World.detail`); `cars`: at most so many metres of cars in full (near-cars.ts).
    */
   const DETAIL = {
-    low: { houses: 90, trees: 0.55, grass: 0.4, grassReach: 20, landmarks: 0.35, people: 0.6 },
-    medium: { houses: 140, trees: 0.65, grass: 0.65, grassReach: 26, landmarks: 0.5, people: 0.85 },
-    high: { houses: 220, trees: 1, grass: 1, grassReach: 30, landmarks: 1, people: 1.25 },
+    low: { houses: 90, trees: 0.55, cars: 24, grass: 0.5, grassReach: 26, landmarks: 0.35, people: 0.6 },
+    medium: { houses: 140, trees: 0.65, cars: 40, grass: 0.8, grassReach: 45, landmarks: 0.5, people: 0.85 },
+    high: { houses: 220, trees: 1, cars: 60, grass: 1, grassReach: 60, landmarks: 1, people: 1.25 },
   };
   const headlight = new Headlight(scene);
   const surroundings = Surroundings.make(renderer, scene);
@@ -359,6 +360,7 @@ async function boot(): Promise<void> {
     const d = DETAIL[look.quality];
     world.detailRange = d.houses;
     world.detail = d;
+    nearCars.metres = carsInFull(camera.projectionMatrix.elements[5]!, renderer.domElement.height, d.cars);
     world.update(camera.position);
     if (level.now) {
       const d = game.street?.date();

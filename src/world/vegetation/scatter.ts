@@ -1,7 +1,8 @@
 /** Ferns, ivy, litter and flowers around the camera, chunked like the grass; plants shrink away at the rim. */
 import * as THREE from 'three'
+import type { Bounds } from '../../core/types'
 import { loadParts, type Part } from './foliage'
-import { Unread, type GrassWorld, type Ground } from './grass'
+import { Unread, forgetIn, type GrassWorld, type Ground } from './grass'
 import { winter } from '../season'
 import { squaresOf, type Trodden } from './trodden'
 
@@ -28,6 +29,7 @@ export class Scatter extends THREE.Group {
   /** Lay out anew with the next picture. */
   refresh(): void { this.last.set(1e9, 0, 0) }
   forgetAt(circles: readonly Trodden[]): void { for (const k of squaresOf(circles, S)) this.chunks.delete(k); this.refresh() }
+  forgetIn(b: Bounds): void { forgetIn(this.chunks, S, b); this.refresh() }
   drawn = { instances: 0, triangles: 0 }
 
   static async load(base: string, world: GrassWorld) { return new Scatter(await loadParts(`${base}models/groundcover.glb`), world) }
@@ -56,6 +58,9 @@ export class Scatter extends THREE.Group {
         const lump = 0.5 + 0.5 * Math.sin(x * 0.8 + k * 2 + Math.sin(z * 0.6 + k)) * Math.sin(z * 0.7 + k * 3 + Math.sin(x * 0.5))
         if (patchy && dice > 1 - patchy + patchy * Math.max(0, lump * 2.2 - 1)) continue
         if (this.world.groundAt(x, z) !== ground) continue
+        // no leaf over a kerb: grass all round, as wide as the plant is
+        const wide = kind.startsWith('fern') ? 0.5 : 0.2
+        if ([[wide, 0], [-wide, 0], [0, wide], [0, -wide]].some(([a, b]) => this.world.groundAt(x + a!, z + b!) === 'none')) continue
         list.push({ kind, x, z, t: 0.82 + R() * 0.3, m: new THREE.Matrix4().compose(new THREE.Vector3(x, this.world.heightAt(x, z), z), q.setFromAxisAngle(up, turn), new THREE.Vector3(s, s, s)) })
       }
     })

@@ -7,10 +7,9 @@ import { CarLamps } from '../world/night/car-lamps';
 import { lampOn, seedOf } from '../world/night/dark';
 import { lampSpots, type LampSpots } from '../world/night/lamp-spots';
 import { shapeOf } from './shapes';
+import { nearCars } from '../world/near-cars';
 import type { Kind, Vehicle } from './sim';
 
-/** Metres up to which the full shape is drawn. */
-const FULL = 28;
 const NONE: readonly Vehicle[] = [];
 const WHITE = new THREE.Color(1, 1, 1);
 
@@ -87,6 +86,8 @@ export class TrafficView {
   private one = new THREE.Vector3(1, 1, 1);
   private sphere = new THREE.Sphere();
   private clock = 0;
+  /** Drawn in full in the last picture: they stay so until they are 5 % farther away. */
+  private close = new WeakSet<Vehicle>();
 
   constructor(
     scene: THREE.Scene,
@@ -207,7 +208,9 @@ export class TrafficView {
       // shadows of vehicles just outside the picture may fall into it
       this.sphere.radius = d.radius + (away < 40 ? 6 : 0);
       if (!this.frustum.intersectsSphere(this.sphere)) continue;
-      const full = away < FULL + d.radius - 3 && ++d.full <= this.most;
+      const full = away < (nearCars.metres + d.radius - 3) * (this.close.has(v) ? 1.05 : 1) && ++d.full <= this.most;
+      if (full) this.close.add(v);
+      else this.close.delete(v);
       if (!full && ++d.plain > this.mostFar) continue;
       this.stats[full ? 'near' : 'far']++;
       this.m.compose(this.p.set(v.x, y, v.z), this.q.setFromEuler(this.e.set(v.pitch, v.heading, 0)), this.one);

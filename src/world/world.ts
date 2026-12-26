@@ -488,7 +488,7 @@ export class World implements WorldApi {
     else this.group.add(buildApron([...heightTiles.values()], this.groundAt, VIEW_DISTANCE * 3, LAND));
 
     if (models && planted && this.ground) {
-      const vegetation = new Vegetation(models, planted.placements, this.ground, this.standAt, sunlight());
+      const vegetation = new Vegetation(models, planted.placements, this.ground, this.standAt, sunlight(), undefined, this.streets?.cover);
       this.vegetation = vegetation;
       this.view.add(vegetation);
       this.view.followers.push((camera) => vegetation.update(camera));

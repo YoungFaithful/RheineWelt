@@ -85,6 +85,8 @@ export class InstanceLayer {
   readonly group = new THREE.Group();
   /** Scales every distance (quality setting). */
   reach = 1;
+  /** Metres up to which the first level is drawn, whatever `reach` says; 0 = as the model has it. */
+  first = 0;
   readonly stats = { copies: 0, meshes: 0, drawn: 0, updateMs: 0 };
   private models: Kind[] = [];
   private number = new Map<string, number>();
@@ -99,6 +101,7 @@ export class InstanceLayer {
   private planes = new THREE.Frustum();
   private fov = 0;
   private lastReach = 1;
+  private lastFirst = 0;
   private stale = true;
   private static M = new THREE.Matrix4();
   private static V = new THREE.Vector3();
@@ -279,13 +282,14 @@ export class InstanceLayer {
     const eye = InstanceLayer.V.setFromMatrixPosition(camera.matrixWorld);
     const e = camera.matrixWorld.elements;
     const turned = -e[8]! * this.look.x - e[9]! * this.look.y - e[10]! * this.look.z;
-    if (!this.stale && turned > TURN && eye.distanceToSquared(this.eye) < MOVE * MOVE && this.fov === camera.projectionMatrix.elements[5] && this.reach === this.lastReach) return;
+    if (!this.stale && turned > TURN && eye.distanceToSquared(this.eye) < MOVE * MOVE && this.fov === camera.projectionMatrix.elements[5] && this.reach === this.lastReach && this.first === this.lastFirst) return;
     const t0 = performance.now();
     this.stale = false;
     this.eye.copy(eye);
     this.look.set(-e[8]!, -e[9]!, -e[10]!);
     this.fov = camera.projectionMatrix.elements[5]!;
     this.lastReach = this.reach;
+    this.lastFirst = this.first;
     this.planes.setFromProjectionMatrix(InstanceLayer.M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const casters = eye.distanceToSquared(this.casterEye) > CASTER_MOVE * CASTER_MOVE;
     if (casters) this.casterEye.copy(eye);
@@ -344,8 +348,7 @@ export class InstanceLayer {
         if (out) continue;
       }
       // a copy keeps its level until it is 5 % beyond the border, so that nothing flickers
-      let level = m.levels.findIndex((l, i) => d < l.to * this.reach * (c.level === i ? 1.05 : 1));
-      if (c.level >= 0 && level > c.level && d < m.levels[c.level]!.to * this.reach * 1.05) level = c.level;
+      const level = m.levels.findIndex((l, i) => d < (i === 0 && this.first > 0 ? this.first : l.to * this.reach) * (c.level === i ? 1.05 : 1));
       c.level = level;
       if (level < 0) continue;
       this.drawn++;
