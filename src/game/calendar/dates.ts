@@ -8,8 +8,10 @@ export type { Season };
 /** "2006-02-27". */
 export type Day = string;
 
-/** What a player may choose in the settings, first and last day. The clock itself runs on past the end. */
-export const RANGE = { first: '2005-01-01', last: '2006-12-31' } as const;
+/** The first day a player may choose in the settings. */
+export const FIRST_DAY: Day = '2005-01-01';
+/** The last one: the end of the year after the present one, so that every season has a next day ahead. */
+export const lastDay = (today: number): number => dayNumber(dateOfDay(today).year + 1, 12, 31);
 
 /** The day a season stands for when the player picks only a season: the middle of its look, not its first day. */
 export const SEASON_DAY: Readonly<Record<Season, string>> = { winter: '01-15', spring: '05-05', summer: '07-15', autumn: '10-20' };

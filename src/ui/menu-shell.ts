@@ -69,7 +69,8 @@ export function tabbed(tabs: { id: string; label: string; el: HTMLElement; open?
     slideIn(bodies[i]!);
   };
   buttons.forEach((b, i) => {
-    b.addEventListener('click', () => choose(i));
+    // not every browser gives the focus to a button that is clicked, and the highlight is the focus
+    b.addEventListener('click', () => (choose(i), b.focus()));
     b.addEventListener('focusin', (e) => {
       if (i === at) return;
       // along the row the page follows; from anywhere else one comes back to the tab that is open

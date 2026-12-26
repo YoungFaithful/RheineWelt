@@ -70,10 +70,13 @@ describe('another day', () => {
     expect(calendar.goToSeason('summer')).toBeNull();
     expect(calendar.date()).toMatchObject({ day: 15, month: 7, year: 2006, hour: 14 });
     expect(days).toEqual(['2006-07-15 summer true']);
-    expect(calendar.goToSeason('spring')).toBeNull(); // none ahead in the range: the first one
-    expect(calendar.today()).toBe('2005-05-05');
+    for (const [season, day] of [['autumn', '2006-10-20'], ['winter', '2007-01-15'], ['spring', '2007-05-05'], ['winter', '2008-01-15']] as const) {
+      expect(calendar.goToSeason(season)).toBeNull();
+      expect(calendar.today()).toBe(day);
+    }
   });
   it('is refused outside the range and while something runs', () => {
+    expect(calendar.goTo('2004-12-31')).toMatch(/Kalender/);
     expect(calendar.goTo('2007-01-01')).toMatch(/Kalender/);
     why = 'Erst das Rennen zu Ende fahren.';
     expect(calendar.goTo('2006-01-01')).toBe(why);

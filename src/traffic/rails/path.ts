@@ -6,8 +6,8 @@ export interface RailLine {
   ref: string;
   kind: 'tram' | 'sbahn';
   to: string;
-  /** Metres along the way where the middle of the train stands. */
-  stops: { name: string; s: number }[];
+  /** Metres along the way where the middle of the train stands; `side` = where the platform is, seen in the direction of travel, if the map has one. */
+  stops: { name: string; s: number; side?: 'left' | 'right' }[];
   /** x, y, z, … with y = top of the rail. */
   line: number[];
   /** Fastest at each point, km/h. */

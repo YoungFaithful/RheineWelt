@@ -12,7 +12,7 @@ Code: `src/game/calendar/` (rules and interface), `src/game/events/index.ts` (li
 - Choosing a date moves the clock by whole days: `clock.shift`, saved in the section `street` as `shift` beside `calendar` (seconds
   of play). A save without it has 0, so old saves keep their day. What counts days of play (the bus shift, a night in the tent) is not
   touched by a jump.
-- Days are written `"2006-02-27"`. A player can choose 1 January 2005 to 31 December 2006 (`RANGE`); the clock itself runs on past it.
+- Days are written `"2006-02-27"`. A player can choose any day from 1 January 2005 (`FIRST_DAY`) to the end of the year after the present one (`lastDay`). A season button always goes to the next such day ahead.
 - `calendar` is null without the switches `street`, `clock` and `calendar`. Then there is no date, no season, and no event.
 
 ## The season

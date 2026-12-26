@@ -46,7 +46,7 @@ export interface Calendar {
   isToday(id: string): boolean;
   /** Goes to a day; the time of day stays unless `hour` is given. Null = done, otherwise why not, in German. */
   goTo(day: Day, hour?: number): string | null;
-  /** Goes to a day that looks like this season (SEASON_DAY), forward if there is one ahead. */
+  /** Goes to the next day ahead that looks like this season (SEASON_DAY), never back. */
   goToSeason(season: Season): string | null;
   /** Goes to the event's next day, shortly before it opens, and sets the way-point there. The clock waits until the player has arrived. */
   visit(id: string): string | null;

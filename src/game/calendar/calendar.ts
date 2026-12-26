@@ -7,7 +7,7 @@ import { isOn } from '../../core/switches';
 import { dayNumber } from '../../world/sun';
 import type { MenuSpec } from '../menu';
 import type { Clock } from '../street/clock';
-import { RANGE, SEASON_DAY, dayOf, longDay, nextDay, numberOf, seasonOfDay } from './dates';
+import { FIRST_DAY, SEASON_DAY, dayOf, lastDay, longDay, nextDay, numberOf, seasonOfDay } from './dates';
 import { dayFor, loadEvents, runAt, type Dated } from './events';
 import type { Calendar, EventPart, EventRun } from './index';
 
@@ -54,7 +54,7 @@ export function createCalendar(c: CalendarContext): CalendarControl | null {
   const parts = new Map<string, EventPart>();
   /** By part: it shows one event at a time. */
   const going = new Map<string, Going>();
-  const [first, last] = [numberOf(RANGE.first)!, numberOf(RANGE.last)!];
+  const first = numberOf(FIRST_DAY)!;
   /** The clock stands until he is at this event, or so many seconds of play are over. */
   let waiting: { event: Dated; left: number } | null = null;
   let told = '';
@@ -170,17 +170,13 @@ export function createCalendar(c: CalendarContext): CalendarControl | null {
     },
     goTo(day, hour) {
       const n = numberOf(day);
-      if (n === null || n < first || n > last) return 'Diesen Tag kennt der Kalender nicht.';
+      if (n === null || n < first || n > lastDay(now().day)) return 'Diesen Tag kennt der Kalender nicht.';
       const why = street.bound();
       if (why) return why;
       move(n, hour);
       return null;
     },
-    goToSeason(season) {
-      const today = now().day;
-      const next = nextDay([SEASON_DAY[season]], today + 1);
-      return calendar.goTo(dayOf(next !== null && next <= last ? next : nextDay([SEASON_DAY[season]], first)!));
-    },
+    goToSeason: (season) => calendar.goTo(dayOf(nextDay([SEASON_DAY[season]], now().day + 1)!)),
     visit(id) {
       const e = find(id);
       const today = now();

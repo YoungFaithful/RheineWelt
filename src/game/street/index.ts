@@ -1198,7 +1198,7 @@ export function createStreet(c: StreetContext): Street | null {
     if (site.kind === 'garage') return player.mode === 'car' && fetched > 0 ? null : { hint: `${e} – Garage: Fahrzeug holen`, run: () => openGarage(site) };
     if (site.kind === 'tuner') return slow ? { hint: `${e} – ${site.name}: Tuning und Lack`, run: openTuner } : null;
     if (site.kind === 'dealer') return slow ? { hint: `${e} – ${site.name}`, run: () => openDealer(site) } : null;
-    if (player.mode !== 'car') return { hint: `${TYPE_NAMES[site.race!.type]} „${site.name}“: komm mit einem Fahrzeug`, run: () => toast('Zum Start fährt man. Hol dir ein Fahrzeug.') };
+    if (player.mode !== 'car') return (player.mode === 'foot' ? cab?.action(e) : null) ?? { hint: `${TYPE_NAMES[site.race!.type]} „${site.name}“: komm mit einem Fahrzeug`, run: () => toast('Zum Start fährt man. Hol dir ein Fahrzeug.') };
     return slow ? { hint: `${e} – ${TYPE_NAMES[site.race!.type]} „${site.name}“ · ${formatEuro(prizeOf(site.race!))}`, run: () => openRace(site.race!, site) } : null;
   }
 

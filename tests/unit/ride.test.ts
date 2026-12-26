@@ -51,9 +51,34 @@ describe('a passenger', () => {
       if (train.v > 1) expect(seat.mayLeave()).toBe(false);
     }
     expect(seen).toEqual(names.slice(names.indexOf('Düsseldorf-Benrath')));
+    expect(names, 'the whole line in the built area').toHaveLength(11);
     const out = seat.leave()!;
     expect(train.away(out.x, out.z)).toBeLessThan(2);
     expect(seat.train).toBeNull();
+  });
+
+  it('is let in from a few metres away and below, until the train leaves', () => {
+    const { seat, step, train } = waiting('S6', 'Essen', 'Düsseldorf-Reisholz', 0);
+    const at = (body: number, off: number, down: number) => {
+      const b = train.boxes()[body]!;
+      const d = b.halfWidth + off;
+      return { x: b.x + Math.cos(b.heading) * d, y: b.y! - down, z: b.z - Math.sin(b.heading) * d };
+    };
+    train.boxes().forEach((_, body) => expect(seat.offer(at(body, 5.5, 3.5)), `coach ${body}`).toMatchObject({ train }));
+    expect(seat.offer(at(1, 7, 0)), 'too far').toBeNull();
+    while (train.staying > 0.1) step();
+    expect(seat.offer(at(1, 2, 0)), 'in the last moment').toMatchObject({ train });
+  });
+
+  it('gets out where the platform is', () => {
+    for (const [name, side] of [['Düsseldorf-Benrath', -1], ['Düsseldorf-Reisholz', 1]] as const) {
+      const { seat, train, me } = waiting('S6', 'Köln', name, 1);
+      seat.board(train, seat.offer(me)!.body);
+      const p = seat.place()!;
+      const out = seat.leave()!;
+      const right = (out.x - p.x) * Math.cos(p.heading) - (out.z - p.z) * Math.sin(p.heading);
+      expect(Math.sign(right), name).toBe(side);
+    }
   });
 
   it('stays in his train where the ground is not loaded yet', () => {

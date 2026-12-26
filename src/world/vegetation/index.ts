@@ -45,12 +45,16 @@ export async function loadVegetation(base = VEGETATION_BASE): Promise<Vegetation
     };
     const [first, ...species] = await Promise.all([atlas(winter.value > 0), ...Object.keys(manifest.species).map((id) => loadSpecies(base, id, manifest))]);
     const looks = new Map<boolean, { species: Map<string, Species>; atlas: Atlas }>();
-    const look = (bare: boolean, a: Atlas): { species: Map<string, Species>; atlas: Atlas } => {
-      const made = { species: new Map(species.map((s) => [s.id, bare ? bareSpecies(s) : s])), atlas: a };
+    const look = async (bare: boolean, a: Atlas): Promise<{ species: Map<string, Species>; atlas: Atlas }> => {
+      const made = { species: new Map<string, Species>(), atlas: a };
+      for (const s of species) {
+        made.species.set(s.id, bare ? bareSpecies(s) : s);
+        if (bare) await new Promise((r) => setTimeout(r)); // pictures go on between two species
+      }
       looks.set(bare, made);
       return made;
     };
-    return { manifest, base, ...look(winter.value > 0, first), dressed: async (bare) => looks.get(bare) ?? look(bare, await atlas(bare)) };
+    return { manifest, base, ...(await look(winter.value > 0, first)), dressed: async (bare) => looks.get(bare) ?? look(bare, await atlas(bare)) };
   } catch (err) {
     console.warn('vegetation: models missing, drawing none', err);
     return null;
