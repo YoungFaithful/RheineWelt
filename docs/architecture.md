@@ -16,6 +16,8 @@ regions/<id>/ --@region--> src/ + content/ --> page --fetch--> /world, /world-fu
 
 Code and region content are bundled together, so one build is one region. The world is fetched while the game runs. Some of Düsseldorf is still in the engine's code: [new-region.md](new-region.md).
 
+Every address of a file under `public/` goes through `dataUrl()` (`src/core/base.ts`): `dataUrl('/models/x.glb')`. So a build with Vite's `--base` runs in a sub-folder of a web address too. `tests/unit/base.test.ts` finds addresses that go past it.
+
 | Folder | What |
 |---|---|
 | `src/core/` | types, events, switches, content loader, coordinates, saves, settings |

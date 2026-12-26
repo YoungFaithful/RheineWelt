@@ -3,7 +3,7 @@
   "messages": [
     { "id": "hallo", "from": "pascalito", "text": "Bruder, langweilig zu Hause am 25.? Lust eine Runde zu drehen?" },
     { "id": "erstes", "from": "pascalito", "when": { "after": "hallo" }, "until": { "wins": 1 }, "text": "Straßen sind leer, alle liegen satt rum. Fang klein an: {rennen}. Den Pfeilen nach. Wer da verliert, fährt Bus. Pascalito" },
-    { "id": "karte", "from": "pascalito", "when": { "minutes": 5 }, "until": { "level": 2 }, "text": "Fahr rum, die Stadt geht erst beim Fahren auf. Benrath, Urdenbach, Hassels, Garath: Überall steht wer am Start. Hat ja keiner was vor. Drück M." },
+    { "id": "karte", "from": "pascalito", "when": { "minutes": 5 }, "until": { "level": 2 }, "text": "Fahr rum, die Stadt geht erst beim Fahren auf. Altstadt, Pempelfort, Bilk, ganz unten Benrath: Überall steht wer am Start. Hat ja keiner was vor. Drück M." },
     { "id": "verloren", "from": "pascalito", "when": { "lost": 1 }, "until": { "level": 2 }, "text": "Verloren? Egal, nochmal. Kostet ja nix. Und brems VOR der Kurve, nich drin. Sagt sogar mein Fahrlehrer, und der hat selber keinen Lappen mehr." },
     { "id": "sieg-1", "from": "pascalito", "when": { "wins": 1 }, "until": { "level": 2 }, "text": "Hab's gehört. Gewonnen, mit DEM Auto. Respekt. Mach gleich weiter: {rennen}." },
     { "id": "stevie", "from": "stevie", "when": { "job": "line", "any": [{ "raced": 1 }, { "minutes": 60 }] }, "text": "Ey, Stevie hier. Mir ist grad SCHON WIEDER ne Fahrgästin durch die Frontscheibe geflogen. Muss jetzt zum Aufbauseminar. Kannst du meinen Bus übernehmen? Steht am Benrather Marktplatz, Schlüssel steckt." },

@@ -1,11 +1,13 @@
 // Integration: creates the parts, runs the loop, and offers the debug hook.
 // Only the integrator edits this file (PLAN.md section 7, rule 9).
 import * as THREE from 'three';
+import { dataUrl } from './core/base';
 import type { ActionName } from './core/actions';
 import { hush } from './audio/mixer';
 import { createRadio } from './audio/radio';
 import { WorldSounds } from './audio/world';
 import { isOn, setSwitch, switchStates } from './core/switches';
+import type { Manifest } from './core/types';
 import { useHorn } from './player/horn';
 import { SURFACE_CLASSES } from './world/surfaces';
 import { createCrash } from './crash';
@@ -18,6 +20,7 @@ import { loadContent } from './core/content';
 import { compassToHeading } from './core/coords';
 import { createEvents } from './core/events';
 import { trackExplored } from './core/explored';
+import { chooseStart, firstHome, groundIn } from './core/start';
 import { Models } from './core/models';
 import { SaveService } from './core/save';
 import { readSettings, writeSettings } from './core/settings';
@@ -45,6 +48,8 @@ import { Knocks } from './player/knock';
 import { setPaintQuality } from './vehicles/paint';
 import { shadeLight } from './vehicles/shade';
 import { Surroundings } from './vehicles/surroundings';
+import { flooded, level, loadRiverLevel } from './water/level';
+import { HighWater } from './water/level/high-water';
 import { RiverMap } from './water/river-map';
 import { TyreEffects } from './vehicles/tyre-effects';
 import { Hoist } from './vehicles/air/hoist';
@@ -62,6 +67,8 @@ import { fireLight } from './world/night/fire-light';
 import { Headlight } from './world/night/headlight';
 import { dark, lampOn } from './world/night/dark';
 import { Markets } from './world/market';
+import { Pubs } from './game/events/pubs';
+import { peopleFor, tickPeople } from './world/market/people';
 import { Stations } from './world/stations';
 import { keepFree as stationGround } from './world/stations/plan';
 import { keepFree as marketGround, setMarketDay } from './world/market/plan';
@@ -127,7 +134,7 @@ async function boot(): Promise<void> {
   document.addEventListener('visibilitychange', () => hush('hidden', document.hidden));
   events.on('area.ready', () => (ready = true));
 
-  trackExplored(events, save, content.place(content.config.startPlace));
+  trackExplored(events, save, () => content.place(content.config.startPlace), () => firstHome(content));
 
   // Picture quality: what the player picked in the pause menu, otherwise medium once the
   // world is on screen (it stays out of the save game, so "new game" does not forget it).
@@ -172,13 +179,14 @@ async function boot(): Promise<void> {
 
   const models = new Models();
   await models.load();
+  if (isOn('riverLevel')) await loadRiverLevel();
   const world = new World(scene, events, renderer, models);
   models.figures.groundAt = world.standAt;
   const player = await Player.create({ scene, camera, dom: canvas, events, save, content, groundAt: world.standAt, gripAt: world.gripAt, roadLiftAt: world.roadLiftAt, secure: world.secure, isSolid: world.isSolid, builtAt: (x, z) => !world.stream || world.stream.tileAt(x, z) !== null, firmAt: (x, z) => !['water', 'unknown'].includes(SURFACE_CLASSES[world.surfaceAt(x, z)] ?? 'unknown'), waterShapes: () => world.mapTiles.flatMap((t) => t.water), models });
   weather.attach({ world, player });
   const rotorWind = isOn('rotorWind') ? new RotorWind({ scene, world, player, weather, share: () => (look.quality === 'low' ? 0.5 : 1) }) : null;
   const tyres = isOn('tyreEffects') ? new TyreEffects({ scene, world, player, weather, share: () => (look.quality === 'low' ? 0.5 : 1) }) : null;
-  const markets = isOn('xmas') ? new Markets(scene, world, player.physics) : null;
+  const markets = isOn('xmas') ? new Markets(scene, world, player.physics, 8, peopleFor(scene, models.figures, world.night), () => ({ ...player.getPosition(), r: player.mode === 'foot' ? 0.55 : 1.6 + Math.min(3, Math.abs(player.getSpeed()) * 0.3) })) : null;
   const stations = isOn('stations') ? new Stations(scene, world, player.physics) : null;
   let knocks: Knocks | null = null;
   const parked = new ParkedCars({ physics: player.physics, dressing: () => world.dressing, knocks: () => knocks, save });
@@ -188,6 +196,8 @@ async function boot(): Promise<void> {
   const ui = createUi({ root: uiRoot, events, save, world, street: () => game.street?.overview() ?? null, career: () => game.street?.career ?? null, calendar: () => game.calendar, cheats: () => cheats });
   const stunts = createStunts({ scene, events, root: uiRoot, world, player, save, street: game.street, prompts: ui.prompts, tellMarks: game.tellMarks });
   if (stunts) game.moreMarks.push(() => stunts.marks());
+  const pubs = isOn('pubs') ? new Pubs({ scene, camera, events, world, player, models, save, root: uiRoot, quality: () => look.quality, date: () => game.street?.date() ?? null, calendar: () => game.calendar, openList: game.openList, closeList: game.closeList, pay: game.cheat.money, tellMarks: game.tellMarks, people: peopleFor(scene, models.figures, world.night) }) : null;
+  if (pubs) game.moreMarks.push(() => pubs.marks()), game.moreActions.push((e) => pubs.action(e));
   createFade(events, uiRoot);
   if (isOn('districtPlate')) createDistrictPlate(events, uiRoot).catch((e: unknown) => console.warn('districts: no names,', e));
   if (isOn('klingelstreich')) createStreichPlate(events, uiRoot);
@@ -237,7 +247,7 @@ async function boot(): Promise<void> {
   let cyclists: Cyclists | null = null;
   if (isOn('traffic') || isOn('rails') || isOn('cyclists')) {
     events.on('area.ready', () => {
-      traffic = createTraffic({ scene, camera, world, base: isOn('fullWorld') ? '/world-full' : '/world', player, models, quality: () => look.quality, cars: isOn('traffic'), rails: isOn('rails'), cab: inRails, lights: signals?.plan ?? null, sounds: () => sounds?.pack ?? null });
+      traffic = createTraffic({ scene, camera, world, base: isOn('fullWorld') ? dataUrl('/world-full') : dataUrl('/world'), player, models, quality: () => look.quality, cars: isOn('traffic'), rails: isOn('rails'), cab: inRails, lights: signals?.plan ?? null, sounds: () => sounds?.pack ?? null });
       traffic.link({ events, walkers: () => walkers, riders: () => cyclists, patrol: () => game.police });
       traffic.sim.onFright = (v) => {
         const [me, reach] = [player.getPosition(), 60];
@@ -281,10 +291,14 @@ async function boot(): Promise<void> {
     traffic?.setClosed(list);
     player.roadNetwork?.setClosed?.(list.length ? (s) => !under(s.road) && list.some((c) => c.crosses(s.ax, s.az, s.bx, s.bz)) : null);
     const cleared = list.filter((c) => !c.parked);
-    parked.keepAway(cleared.length ? (x, z) => cleared.some((c) => c.inside(x, z)) : null);
+    parked.keepAway(cleared.length ? (x, z) => cleared.some((c) => c.inside(x, z)) || (level.now?.water(x, z) ?? 0) > 0 : null);
     events.emit('streets.closed', { ids: list.map((c) => c.id) });
   };
   const closures = createClosures(() => world.mapTiles.flatMap((t) => t.roads), closeStreets);
+  const highWater = level.now && flooded.roads ? new HighWater({
+    scene, level: level.now, roads: flooded.roads, standAt: world.standAt, waters: () => player.waters(), closures,
+    solid: (id, boxes) => player.addObstacles(id, boxes), clear: (test) => walkers?.clear(test),
+  }) : null;
   const eventParts: Record<string, EventPart> = {};
   for (const [name, p] of Object.entries(EVENT_PARTS)) {
     if (!isOn(p.switch)) continue;
@@ -312,13 +326,22 @@ async function boot(): Promise<void> {
   const headlight = new Headlight(scene);
   const surroundings = Surroundings.make(renderer, scene);
   const riverMap = isOn('riverLook') ? new RiverMap(() => player.waters()) : null;
+  level.now?.onChange.push(() => riverMap?.again());
   const draw = (dt = 1): void => {
     if (world.night.value !== dark.value) world.setNight(dark.value);
     const d = DETAIL[look.quality];
     world.detailRange = d.houses;
     world.detail = d;
     world.update(camera.position);
+    if (level.now) {
+      const d = game.street?.date();
+      if (d) level.now.day({ month: d.month, day: d.day, hour: d.hour + d.minute / 60 });
+      level.now.update();
+      highWater?.update(started && !paused && !held ? dt : 0, camera.position);
+    }
     if (started) riverMap?.update(camera.position);
+    tickPeople(dt);
+    pubs?.draw(camera.position, dt);
     markets?.update(camera.position, dt);
     stations?.update(camera.position);
     game.calendar?.draw();
@@ -371,6 +394,7 @@ async function boot(): Promise<void> {
       player.render(acc / FIXED_DT, dt);
       hoist?.render(acc / FIXED_DT);
       game.update(dt);
+      pubs?.update(dt);
       stunts?.update(dt);
       crash?.update(dt);
       sounds?.update(dt, player.soundState());
@@ -414,6 +438,8 @@ async function boot(): Promise<void> {
       perf.watch('tyre effects', tyres, 'update');
       perf.watch('rotor wind', rotorWind, 'update');
       perf.watch('river map', riverMap, 'update');
+      perf.watch('river level', level.now, 'update', 'day');
+      perf.watch('high water', highWater, 'update');
       perf.watch('walkers', walkers, 'update');
       perf.watch('traffic', traffic, 'update', 'draw');
       perf.watch('cyclists', cyclists, 'update', 'draw');
@@ -427,6 +453,7 @@ async function boot(): Promise<void> {
       perf.watch('furniture', world.props, 'update');
       perf.watch('barriers', world.barriers, 'update');
       perf.watch('christmas markets', markets, 'update');
+      perf.watch('pubs', pubs, 'update', 'draw');
       perf.watch('stations', stations, 'update');
       for (const [name, part] of Object.entries(eventParts)) perf.watch(name, part, 'update', 'draw', 'picture');
       perf.watch('street kit', world.dressing, 'update');
@@ -516,8 +543,13 @@ async function boot(): Promise<void> {
       game.calendar?.force(day, hour);
       return game.street?.date() ?? null;
     },
+    /** The level of the Rhine (switch `riverLevel`): `set('high' | 'low' | 'normal' | metres | null)`, null = by the calendar; `state()`; or null. */
+    river: level.now,
+    highWater,
     /** Christmas markets (switch `xmas`), or null. */
     markets,
+    /** Breweries and pub lanes (switch `pubs`), or null. */
+    pubs,
     /** The concert in the arena (switch `concert`): `state()`, `hall()` = the hall for pictures (`setOn`, `seek`, `world(x, y, z)` from its frame); or null. */
     concert: (eventParts.concert as ConcertEvening | undefined) ?? null,
     /** Platforms of the railway stations (switch `stations`), or null. */
@@ -569,6 +601,7 @@ async function boot(): Promise<void> {
           stunts?.pace(FIXED_DT * 2); // the camera's way only: `advance` counts in the game's own time
           player.render(1, FIXED_DT * 2);
           game.update(FIXED_DT * 2);
+          pubs?.update(FIXED_DT * 2);
           stunts?.update(FIXED_DT * 2);
           crash?.update(FIXED_DT * 2);
           if (freeCam) {
@@ -586,6 +619,7 @@ async function boot(): Promise<void> {
       player.render(1, FIXED_DT);
       hoist?.render(1);
       game.update(FIXED_DT);
+      pubs?.update(FIXED_DT);
       sounds?.update(FIXED_DT, player.soundState());
       if (freeCam) {
         camera.position.set(...freeCam.pos);
@@ -687,14 +721,18 @@ async function boot(): Promise<void> {
   if (isOn('camping')) world.keepFree.push(...campGround());
   try {
     // a copy of the game without the larger world still starts: the four first tiles
-    if (isOn('fullWorld') && !(await fetch('/world-full/manifest.json').then((r) => r.ok && /json/.test(r.headers.get('content-type') ?? ''), () => false))) {
+    const listed = (base: string): Promise<Manifest | null> => fetch(`${base}/manifest.json`).then((r) => (r.ok && /json/.test(r.headers.get('content-type') ?? '') ? r.json() : null), () => null);
+    let here = isOn('fullWorld') ? await listed(dataUrl('/world-full')) : null;
+    if (isOn('fullWorld') && !here) {
       console.warn('world: the larger world is not here, the four first tiles are used');
       setSwitch('fullWorld', false);
     }
-    await world.load(isOn('fullWorld') ? '/world-full' : '/world', player);
+    here ??= await listed(dataUrl('/world'));
+    if (here) chooseStart(content, groundIn(here), new URLSearchParams(location.search).get('start'));
+    await world.load(isOn('fullWorld') ? dataUrl('/world-full') : dataUrl('/world'), player);
     // light things fall over when a car hits them
     if ((DRESSING.knock && (world.dressing || world.roadside)) || crash) {
-      const made = (knocks = new Knocks(player.physics, (id, p) => crash?.moved(id, p) || markets?.moved(id, p.position, p.rotation) || world.roadside?.moved(id, p.position, p.rotation) || world.dressing?.moveTo(id, p.position, p.rotation)));
+      const made = (knocks = new Knocks(player.physics, (id, p) => crash?.moved(id, p) || markets?.moved(id, p.position, p.rotation) || pubs?.moved(id, p.position, p.rotation) || world.roadside?.moved(id, p.position, p.rotation) || world.dressing?.moveTo(id, p.position, p.rotation)));
       crash?.attach(made);
       player.physics.onStep = made;
       hook.knocks = () => made.state();

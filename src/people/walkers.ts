@@ -247,6 +247,13 @@ export class Walkers {
     this.posts.set(id, spots.map(({ x, z, heading }) => ({ x, z, heading, who: null, over: false, next: 0, company: spots.some((q) => (q.x !== x || q.z !== z) && Math.hypot(q.x - x, q.z - z) < 1.6) })));
   }
 
+  /** Whoever is at such a place is gone at once, and no way leads there any more: the river has come. On a bridge he stays. */
+  clear(test: (x: number, z: number) => boolean): void {
+    for (let i = this.list.length - 1; i >= 0; i--) if (test(this.list[i]!.x, this.list[i]!.z) && !this.onDeck(this.list[i]!)) this.leave(i, true);
+    const { world } = this.ctx;
+    this.ways = this.ways.filter((q) => !q.x.some((x, i) => test(x, q.z[i]!) && q.y[i]! - (world.standAt(x, q.z[i]!) ?? q.y[i]!) < 0.5));
+  }
+
   /** Nobody stands there any more; who is in the picture goes later. */
   standDown(id: string): void {
     for (const p of this.posts.get(id) ?? []) p.over = true;

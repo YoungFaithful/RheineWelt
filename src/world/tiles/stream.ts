@@ -18,6 +18,7 @@
 // In the air (rules.ts, `flightOf`): high and fast, the far view is enough and nothing comes in. Lower than
 // 90 m, or there within 12 s of sinking, the squares below and 8 s ahead get their solids first, in slices.
 import * as THREE from 'three';
+import { dataUrl } from '../../core/base';
 import type { Bounds, BoxCollision, GroundAt, KeepOut, Manifest, ObjectCollision, PostCollision, TileData } from '../../core/types';
 import type { Events } from '../../core/events';
 import { isOn } from '../../core/switches';
@@ -58,6 +59,8 @@ import { Weeds } from '../motorway/weeds';
 import { breathe, nextPicture, picture, setStreaming } from './pace';
 import { REACH, REACHES, atStart, flightOf, footing, gap, toDrop, toLoad, type Anchor, type Flight, type Reach } from './rules';
 import { solidPieces } from './solids';
+import { level } from '../../water/level';
+import { RiverGround } from '../../water/level/ground';
 import { readSettings } from '../../core/settings';
 import { makeThings, type Things } from './things';
 import { Towers, towersOf } from './towers';
@@ -261,6 +264,7 @@ export class TileStream {
 
   constructor(private base: string, private manifest: Manifest, private host: StreamHost, private sink: TileSink) {
     this.size = manifest.tileSize;
+    this.riverGround = level.now && new RiverGround(level.now, sink);
     this.anisotropy = Math.min(8, host.renderer?.capabilities.getMaxAnisotropy() ?? 1);
     this.worker.onmessage = (e: MessageEvent<PictureAnswer>) => {
       this.tickets.get(e.data.ticket)?.(e.data);
@@ -278,11 +282,11 @@ export class TileStream {
     setStreaming(false);
     // asked for first: what the whole city needs is large, and the rest can load meanwhile
     const survey = Far.read(base, m, get);
-    const bridging = m.bridges ? Bridges.create(`${base}/${m.bridges.path}`, m.bridges, 'textures/buildings', this.anisotropy) : null;
+    const bridging = m.bridges ? Bridges.create(`${base}/${m.bridges.path}`, m.bridges, dataUrl('/textures/buildings'), this.anisotropy) : null;
     for (const p of [survey, bridging]) p?.catch(() => undefined); // told where they are awaited
     const [kit, models] = await Promise.all([
       m.tiles.some((t) => 'surface.png' in t.files)
-        ? loadGroundKit('textures/ground').catch((e) => {
+        ? loadGroundKit(dataUrl('/textures/ground')).catch((e) => {
             console.warn('world: ground materials not loaded, the aerial photo alone is used', e);
             return null;
           })
@@ -314,7 +318,7 @@ export class TileStream {
       host.view.add(this.weeds.group);
     }
     if (m.graffiti) {
-      this.graffiti = new Graffiti(`${base}/${m.graffiti.path}`, m.graffiti, 'textures/graffiti', this.anisotropy);
+      this.graffiti = new Graffiti(`${base}/${m.graffiti.path}`, m.graffiti, dataUrl('/textures/graffiti'), this.anisotropy);
       host.view.add(this.graffiti.group);
     }
 
@@ -368,7 +372,7 @@ export class TileStream {
     this.streets = m.roads && this.kit ? await Streets.create(`${base}/${m.roads.path}`, this.kit) : null;
     if (this.streets) host.group.add(this.streets.group);
     const marks = m.landmarks ?? [];
-    const looks = m.houses || marks.length ? await loadHouseMaterials('textures/buildings', this.anisotropy) : null;
+    const looks = m.houses || marks.length ? await loadHouseMaterials(dataUrl('/textures/buildings'), this.anisotropy) : null;
     if (this.bridges && looks) for (const l of Object.values(looks)) this.bridges.passages.add(l);
     for (const entry of marks) {
       const mark = new Landmark(base, entry, looks!, host.night, this.bridges?.passages);
@@ -416,13 +420,14 @@ export class TileStream {
     try {
       // a joined world brings the far view of all its parts; the south's own stands in where a world has none
       const far = await Overview.create(`${this.base}/overview`, host.renderer, host.field.exactAt).catch(() =>
-        Overview.create('/overview', host.renderer, host.field.exactAt),
+        Overview.create(dataUrl('/overview'), host.renderer, host.field.exactAt),
       );
       far.setDetailed(this.shown);
       host.events.on('quality.changed', (q) => far.setQuality(q.level));
       const a = anchors[0] ?? { x: 0, z: 0 };
       await far.prepare(a.x, a.z, 1400);
       host.group.add(far);
+      if (level.now) far.follow(level.now);
       this.overview = far;
       // once the game runs: the tall buildings beyond the far view
       if (isOn('skyline')) void makeSkyline(this.mapTiles, this.far.groundAt, this.landmarks.filter((l) => l.skyline).map((l) => ({ x: l.entry.anchor[0], z: l.entry.anchor[2] }))).then((sky) => far.add(sky)).catch((e: unknown) => console.warn('world: no skyline', e));
@@ -496,16 +501,21 @@ export class TileStream {
     // bus shelters have a model of their own: their building goes, also as a solid
     const rings = this.sheltersIn(t);
     if (f.walls && rings.length) f.walls.indices = cutOutlines(f.walls.vertices, f.walls.indices, rings);
-    host.field.add(f.heights);
+    const land = level.now?.take(f.heights) ?? f.heights;
+    host.field.add(land);
     if (f.road) host.raised.add(f.road.solid, t.id);
     if (f.ways) this.obstacles.addTile(t.x0, t.z0, m.tileSize, f.ways);
-    sink.addTile({ id: `${t.id} ground`, x0: t.x0, z0: t.z0, size: m.tileSize, samples: m.samples, heights: f.heights.heights, buildingVertices: null, buildingIndices: null });
+    sink.addTile({ id: `${t.id} ground`, x0: t.x0, z0: t.z0, size: m.tileSize, samples: m.samples, heights: land.heights, buildingVertices: null, buildingIndices: null });
     for (const f of this.onKnown) f(t.id);
   }
+
+  /** The ground of the river's tiles follows its level (switch `riverLevel`). */
+  private riverGround: RiverGround | null;
 
   private gone(t: Tile): void {
     const { host, sink } = this;
     host.field.remove(t.x0, t.z0);
+    level.now?.drop(t);
     host.raised.remove(t.id);
     this.obstacles.removeTile(t.x0, t.z0, this.size);
     sink.removeTile(`${t.id} ground`);
@@ -578,7 +588,7 @@ export class TileStream {
     return makeThings(
       t.id,
       round.map((o) => ({ id: o.id, x0: o.x0, z0: o.z0, species: o.t.treeSpecies ?? [], data: o.data, near: this.near.get(o.id) ?? null })),
-      { size: this.size, vegetation: this.flora, kit: this.dressing !== null, groundAt: host.field.groundAt, standAt: host.standAt, classAt: this.colours.surfaceAt },
+      { size: this.size, vegetation: this.flora, kit: this.dressing !== null, groundAt: (x, z) => level.now?.groundAt(x, z) ?? host.field.groundAt(x, z), standAt: host.standAt, classAt: this.colours.surfaceAt },
     );
   }
 
@@ -957,20 +967,23 @@ export class TileStream {
     host.group.add(root); // look.ts makes new materials part of the light while they come in
     const material = makePhotoMaterial(photo, { detail: true, surface: t.surface, kit: this.kit });
     material.userData.perTile = true;
-    const ground = new THREE.Mesh(buildGroundGeometry(files.heights, host.field.exactAt), material);
+    const ground = new THREE.Mesh(buildGroundGeometry(files.heights, level.now ? (x, z) => level.now!.groundAt(x, z) ?? host.field.exactAt(x, z) : host.field.exactAt), material);
+    this.riverGround?.begin(t.id, ground);
     ground.name = 'ground';
     ground.userData.shadow = 'receive';
     ground.matrixAutoUpdate = false;
     host.stats.groundTriangles += (m.samples - 1) ** 2 * 2;
     await breathe();
     if (streets && files.road) {
-      const shore = shoreGeometry(t.data?.water ?? [], host.field.groundAt, { x0: t.x0, z0: t.z0, size: m.tileSize });
+      const shore = shoreGeometry(t.data?.water ?? [], level.now ? (x, z) => level.now!.groundAt(x, z) ?? host.field.groundAt(x, z) : host.field.groundAt, { x0: t.x0, z0: t.z0, size: m.tileSize });
       streets.into = root;
       await streets.loadTile({ id: t.id, x0: t.x0, z0: t.z0, size: m.tileSize, photo, ground, hide: files.road.hide }, shore ? [{ geometry: shore, kind: 'path_gravel_edge' }] : [], bridges?.edit(t.id) ?? null);
       streets.into = null;
       await breathe();
     }
-    root.add(chunkGround(ground, t.x0, t.z0, m.tileSize));
+    const pieces = chunkGround(ground, t.x0, t.z0, m.tileSize);
+    this.riverGround?.finish(t.id, ground, pieces, m.samples);
+    root.add(pieces);
     await breathe();
     if (bridges) {
       bridges.into = root;
@@ -996,7 +1009,7 @@ export class TileStream {
     await planned;
     const yards = planBarriers({ runs: this.dressing?.gardensIn(t.id)?.runs ?? [], pieces: [] }, host.standAt);
     if (things.fences || yards.panels.length) {
-      const layer = await drawBarriers([...(things.fences ? [things.fences] : []), yards], 'textures/buildings', this.anisotropy);
+      const layer = await drawBarriers([...(things.fences ? [things.fences] : []), yards], dataUrl('/textures/buildings'), this.anisotropy);
       root.add(layer.group);
       this.barrierLayers.set(t.id, layer);
       await breathe();
@@ -1204,6 +1217,7 @@ export class TileStream {
     this.shown.delete(t.id);
     t.root!.visible = false;
     this.changed();
+    this.riverGround?.gone(t.id);
     await this.free(t);
     await this.dissolve(t);
     t.state = 'out';

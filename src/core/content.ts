@@ -64,6 +64,16 @@ export function buildContent(raw: RawContent, found: string[] = []): Content {
     v.text('model', false);
     v.done();
   }
+  game.text('welcome', false);
+  game.allow('besideRace');
+  for (const s of game.parts('otherStarts', false)) {
+    s.text('id');
+    s.ref('startPlace', 'place', places);
+    s.ref('vehiclePlace', 'place', places);
+    s.text('welcome', false);
+    s.allow('besideRace');
+    s.done();
+  }
   game.done();
   for (const p of raw.people) {
     const c = check('people', p);

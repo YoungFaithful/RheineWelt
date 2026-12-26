@@ -97,6 +97,24 @@ export function drawSymbol(g: CanvasRenderingContext2D, kind: SymbolKind, x: num
   g.drawImage(sprite(kind, size, dpr), x - size / 2, y - size / 2, size, size);
 }
 
+/** The small star at the upper right of a symbol `size` wide at (x, y). */
+export function drawStar(g: CanvasRenderingContext2D, x: number, y: number, size: number): void {
+  const [cx, cy, r] = [x + size * 0.36, y - size * 0.36, size * 0.33];
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = (i * Math.PI) / 5;
+    const d = i % 2 ? r * 0.45 : r;
+    g.lineTo(cx + Math.sin(a) * d, cy - Math.cos(a) * d);
+  }
+  g.closePath();
+  g.lineJoin = 'round';
+  g.strokeStyle = COLORS.rim;
+  g.lineWidth = size * 0.13;
+  g.stroke();
+  g.fillStyle = '#ffe14a';
+  g.fill();
+}
+
 /** The player: an arrow, `angle` clockwise from up. */
 export function drawPlayer(g: CanvasRenderingContext2D, x: number, y: number, angle: number, size: number): void {
   g.save();

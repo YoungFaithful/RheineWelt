@@ -427,6 +427,7 @@ The controller raises the same actions from its own table (see "Controller").
 
 **What E does**, first match wins: continue or accept the dialogue → choose the selected row of a list →
 (input mode `arcade`: nothing) → get out of the car → talk to a person in reach → pick up a bottle → get into the car in reach.
+Parts can add their own (`game.moreActions`, for example ordering in a pub): asked after the police and before the doorbells.
 
 **What talking does:** a person with a shop opens the list, anybody else says a line of small talk.
 

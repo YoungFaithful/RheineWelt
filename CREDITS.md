@@ -26,6 +26,8 @@ here **before** the asset or library is used.
 | Two baked tiles for the unit tests (`tests/fixtures/world/`), cut from the baked world by `tools/fixture/make.mjs` | © OpenStreetMap contributors, https://www.openstreetmap.org/copyright; Geobasis NRW (terrain, buildings, trees) | ODbL 1.0; Datenlizenz Deutschland – Zero – Version 2.0 |
 | Places of the Christmas markets (`regions/de-0211-duesseldorf/content/market/places.json`): set by hand on squares, clear of houses, lamps and trees; huts, tree, carousel, signs and their picture are made in code (`src/world/market/`) | © OpenStreetMap contributors, extract by Geofabrik, https://download.geofabrik.de | ODbL 1.0 |
 | Names and outlines of districts, quarters, parks, woods and neighbouring towns (`regions/de-0211-duesseldorf/content/districts.json`, made by `tools/districts/bake.py`; quarters marked `real: false` have an outline derived from mapped points) | © OpenStreetMap contributors, extract by Geofabrik, https://download.geofabrik.de | ODbL 1.0 |
+| Levels of the Rhine (`regions/de-0211-duesseldorf/content/water/levels.json`, `docs/rhine-levels.md`): gauge zero and characteristic values of the gauge Düsseldorf; the days of flood and low water are invented | Wasserstraßen- und Schifffahrtsverwaltung des Bundes, PEGELONLINE, https://www.pegelonline.wsv.de; list of extremes: https://www.duesseldorf.de/rheinpegel.html (facts) | Datenlizenz Deutschland – Zero – Version 2.0 |
+| Where the river gets to, its bed, roads under water and barriers (`regions/de-0211-duesseldorf/content/water/river.json`, `roads.json`), made by `tools/water/river.py` from the baked world; the bed is a rule, not a sounding | Geobasis NRW (terrain); © OpenStreetMap contributors, https://www.openstreetmap.org/copyright (roads, water) | Datenlizenz Deutschland – Zero – Version 2.0; ODbL 1.0 |
 
 ## Libraries in the game
 
@@ -203,6 +205,8 @@ Both machines are own designs made in code, without marks of any maker. The prop
 ## Word mark and favicon (`public/brand`)
 
 The word mark "RheineWelt" and the favicon are own drawings of the project, made in code, under the project's licence.
+
+The crowds of the town's feasts (`src/game/events/shared/`): bodies from the people pack named above; costumes, hats, wigs, confetti and all movements are own designs made in code, under the project's licence.
 
 ## Rock concert in the arena (`src/game/events/concert`, `regions/de-0211-duesseldorf/content/concert`)
 

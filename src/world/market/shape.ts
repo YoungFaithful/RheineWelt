@@ -77,6 +77,24 @@ export class Shape {
     this.quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], colour, glow);
   }
 
+  /** A board of this width from `p` to `q`, lying on a wall that looks along `n`, a little in front of it. */
+  strip(p: V, q: V, n: V, width: number, colour: Rgb, glow = 0, off = 0.014): void {
+    this.a.set(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
+    this.b.set(n[0], n[1], n[2]).cross(this.a).setLength(width / 2);
+    const [x, y, z] = [this.b.x, this.b.y, this.b.z];
+    const at = (o: V, k: number): V => [o[0] + n[0] * off + x * k, o[1] + n[1] * off + y * k, o[2] + n[2] * off + z * k];
+    this.quad(at(p, -1), at(q, -1), at(q, 1), at(p, 1), colour, glow);
+  }
+
+  /** A flat outline seen from both sides, corners in the plane z = const, round a middle. */
+  flat(x: number, y: number, z: number, corners: readonly (readonly [number, number])[], thick: number, colour: Rgb, glow = 0): void {
+    corners.forEach((c, i) => {
+      const d = corners[(i + 1) % corners.length]!;
+      this.tri([x, y, z + thick], [x + c[0], y + c[1], z], [x + d[0], y + d[1], z], colour, glow);
+      this.tri([x, y, z - thick], [x + d[0], y + d[1], z], [x + c[0], y + c[1], z], colour, glow);
+    });
+  }
+
   /** A round body: radii at heights, from below to above. `colour` per section if a list. */
   turned(x: number, z: number, rings: readonly (readonly [number, number])[], sides: number, colour: Rgb | ((section: number, side: number) => Rgb), glow = 0): void {
     const at = (i: number, k: number): V => {

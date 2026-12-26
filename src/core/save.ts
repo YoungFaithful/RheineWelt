@@ -26,6 +26,8 @@ export interface SaveSections {
   explored: unknown;
   /** Where the containers stand and whether the hint was shown (src/vehicles/air/hoist.ts). */
   winch: unknown;
+  /** Strokes on the beer mat and the round (src/game/events/pubs). */
+  pubs: unknown;
 }
 
 const KEY = REGION.saveKey ?? `rheinewelt.save.v1.${REGION.id}`;

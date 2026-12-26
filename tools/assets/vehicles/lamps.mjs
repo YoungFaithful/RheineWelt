@@ -12,7 +12,7 @@ setTimeout(() => (console.log('too long, stopped'), process.exit(1)), 480_000).u
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
 page.on('pageerror', (e) => console.log('page error:', e.message));
 await page.routeWebSocket(/.*/, () => {});
-await page.goto(`http://127.0.0.1:${process.env.PORT || 5183}/${wanted.includes('job') ? '?as=player&off=clock,blaulicht' : '?on=crash'}`);
+await page.goto(`http://127.0.0.1:${process.env.PORT || 5183}/${wanted.includes('job') ? '?start=schloss&as=player&off=clock,blaulicht' : '?on=crash'}`);
 await page.waitForFunction(() => window.__game?.isReady(), null, { timeout: 240_000 });
 await page.evaluate(() => {
   const g = window.__game;

@@ -96,6 +96,8 @@ const DEFAULTS = {
   worldSounds: true,
   /** Christmas markets: Benrath, later the old town (content/market/places.json of the region). */
   xmas: PLAYER,
+  /** Breweries, serving windows and pub lanes of the old town, ordering there, and the round through all of them (src/game/events/pubs/). */
+  pubs: false,
   /** The rock concert in the arena (src/game/events/concert/). Off until the owner has seen it and the way in is there. */
   concert: false,
   /** Raised platforms of the railway stations with boards, clocks, benches and lamps (src/world/stations/). */
@@ -181,6 +183,7 @@ const DEFAULTS = {
   kerbs: PLAYER,
   /** The water near the eye shows its current, shallow edges, a line of foam and the banks mirrored in it (src/water/river-map.ts, src/world/surfaces.ts). */
   riverLook: PLAYER,
+  riverLevel: false, // the Rhine rises and falls by the calendar: floods, dry gravel (src/water/level/), docs/dev/river-level.md
   /** The dark under every vehicle worked out from its body and tyres instead of a painted patch (src/vehicles/shade.ts). */
   carShade: PLAYER,
   /** Paint and glass near the player's car mirror the real street, from a small picture drawn now and then (src/vehicles/surroundings.ts). Off: at dusk the car mirrors its own tail lights, and the frame time is not measured. */

@@ -147,6 +147,8 @@ export class Race {
   private ahead = 0;
   private lost = 0;
   private walking = 0;
+  /** Metres between him and the course. */
+  off = 0;
   /** He drives on behind a gate that he has not passed: it has to be driven back to. */
   missed = false;
   /** Where he was a step ago, and whether he has been away from the next gate. */
@@ -231,6 +233,7 @@ export class Race {
     // ---- the player on the line
     const at = line.project(me.x, me.z, this.s);
     // … but on the course nobody comes farther than the gate he still has to pass
+    this.off = at.off;
     if (at.off < 60) this.s = Math.min(Math.max(this.s - 4, at.s), (this.gates[this.next] ?? Infinity) + 6);
     this.top = Math.max(this.top, kmh(me.speed));
     this.walking = me.riding ? 0 : this.walking + dt;
@@ -286,6 +289,15 @@ export class Race {
       const way = this.line.at(on.s);
       this.missed = on.off < reach && on.s > s + MISSED.from && (me.x - was.x) * way.ux + (me.z - was.z) * way.uz > 0.7 * step;
     }
+  }
+
+  /** The course from the last gate (or the start) to the next one, in the shape of a way. */
+  wayToGate(): { x: number; z: number; y: number | null }[] {
+    const to = this.gates[this.next];
+    if (to === undefined) return [];
+    const from = this.gates[this.next - 1] ?? 0;
+    const n = Math.max(1, Math.ceil((to - from) / 6));
+    return Array.from({ length: n + 1 }, (_, k) => (({ x, z, y }) => ({ x, z, y }))(this.line.at(from + ((to - from) * k) / n)));
   }
 
   /** The course from the next gate on, gate by gate: what the small map shows beyond the way there. */

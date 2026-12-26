@@ -1,27 +1,44 @@
-// The one material and the one picture all Christmas markets share. The picture is painted here: boards, shingles, striped
-// cloth, signs in plain lettering, shelves with goods. No light sources: what shines, shines by itself (`aGlow`).
+// The one material and the one picture all Christmas markets share. The picture is painted here: boards, plaster, shingles,
+// striped cloth, signs in plain lettering, shelves with goods. No light sources: what shines, shines by itself (`aGlow`).
 import * as THREE from 'three';
-import { KINDS, type Kind } from './plan';
+import { KINDS, MARKETS, type Goods, type Hut } from './plan';
 import { GLOW_MOST, type Rect } from './shape';
 
-const SIZE = 1024;
+const SIZE = 2048;
 /** From pixels of the painting (x, y from the top left, width, height) to a part of the picture. */
-const rect = (x: number, y: number, w: number, h: number): Rect => [(x + 1) / SIZE, 1 - (y + h - 1) / SIZE, (x + w - 1) / SIZE, 1 - (y + 1) / SIZE];
+const rect = (x: number, y: number, w: number, h: number): Rect => [(x + 1.5) / SIZE, 1 - (y + h - 1.5) / SIZE, (x + w - 1.5) / SIZE, 1 - (y + 1.5) / SIZE];
 
-const NAMES = Object.keys(KINDS) as Kind[];
-const GOODS = ['drink', 'food', 'sweet', 'toys'] as const;
+/** Place of the i-th sign; under the full rows the first quarter belongs to the setts. */
+const signAt = (i: number): [number, number] => {
+  const full = SIGN_AT.rows * 4;
+  return i < full ? [(i % 4) * SIGN_AT.w, SIGN_AT.y + Math.floor(i / 4) * SIGN_AT.h] : [(1 + ((i - full) % 3)) * SIGN_AT.w, SIGN_AT.y + (SIGN_AT.rows + Math.floor((i - full) / 3)) * SIGN_AT.h];
+};
+/** So many different signs have room. */
+export const SIGNS_MOST = 68;
+export const signOf = (h: Hut): string => h.name ?? KINDS[h.kind].sign;
+export const SIGNS = [...new Set(MARKETS.flatMap((m) => m.huts.map(signOf)))];
+const SIGN_AT = { y: 896, rows: 14, w: 512, h: 64 };
+const GOODS: readonly Goods[] = ['drink', 'food', 'nuts', 'sweet', 'honey', 'toys', 'pots', 'balls', 'candles', 'knit'];
+const goodsAt = (i: number): [number, number] => [(i % 5) * 400, 384 + Math.floor(i / 5) * 240];
 export const PICTURE = {
   white: rect(0, 0, 48, 48),
   /** Needles, from the twig (left) outwards. */
   fir: rect(64, 0, 128, 60),
+  straw: rect(200, 0, 128, 60),
   boards: rect(0, 64, 512, 240),
   shingles: rect(512, 64, 512, 240),
+  plaster: rect(1024, 64, 512, 240),
+  tiles: rect(1536, 64, 512, 240),
   red: rect(0, 312, 512, 56),
   green: rect(512, 312, 512, 56),
-  goods: Object.fromEntries(GOODS.map((g, i) => [g, rect(i * 256, 376, 256, 128)])) as Record<(typeof GOODS)[number], Rect>,
-  sign: (k: Kind): Rect => {
-    const i = NAMES.indexOf(k);
-    return rect((i % 2) * 512, 512 + Math.floor(i / 2) * 72, 512, 72);
+  gold: rect(1024, 312, 512, 56),
+  blue: rect(1536, 312, 512, 56),
+  goods: Object.fromEntries(GOODS.map((g, i) => [g, rect(...goodsAt(i), 400, 240)])) as Record<Goods, Rect>,
+  /** Stone setts, a metre and a half each way; it goes on without a seam. */
+  setts: rect(0, 1792, 256, 256),
+  sign: (h: Hut): Rect => {
+    const i = SIGNS.indexOf(signOf(h));
+    return i < 0 || i >= SIGNS_MOST ? PICTURE.white : rect(...signAt(i), SIGN_AT.w, SIGN_AT.h);
   },
 };
 
@@ -34,19 +51,23 @@ function paint(): HTMLCanvasElement {
   const grey = (v: number): string => `rgb(${v},${v},${v})`;
   p.fillStyle = '#fff';
   p.fillRect(0, 0, SIZE, SIZE);
-  p.fillStyle = grey(95);
-  p.fillRect(64, 0, 128, 60);
-  p.lineWidth = 1.6;
-  for (let i = 0; i < 150; i++) {
-    p.strokeStyle = grey(110 + rnd() * 145);
-    const [x, y] = [58 + rnd() * 128, rnd() * 60];
-    p.beginPath();
-    p.moveTo(x, y);
-    p.lineTo(Math.min(191, x + 9 + rnd() * 8), Math.max(0, y - 9 - rnd() * 6));
-    p.stroke();
+  for (const [x, dark, light] of [[64, 95, 145], [200, 130, 120]] as const) {
+    p.fillStyle = grey(dark);
+    p.fillRect(x, 0, 128, 60);
+    p.lineWidth = 1.6;
+    for (let i = 0; i < 170; i++) {
+      p.strokeStyle = grey(110 + rnd() * light);
+      const [a, b] = [x - 6 + rnd() * 128, rnd() * 60];
+      const steep = x > 100 ? (rnd() - 0.5) * 30 : -9 - rnd() * 6;
+      p.beginPath();
+      p.moveTo(Math.max(x, a), b);
+      p.lineTo(Math.min(x + 127, a + 9 + rnd() * 8), Math.min(59, Math.max(0, b + steep)));
+      p.stroke();
+    }
   }
   p.fillStyle = '#fff';
   p.fillRect(48, 0, 16, 60);
+  p.fillRect(192, 0, 8, 60);
   // upright boards with grain and gaps; the colour comes from the wood they are used for
   for (let i = 0; i < 20; i++) {
     const x = (i * 512) / 20;
@@ -65,101 +86,234 @@ function paint(): HTMLCanvasElement {
     p.fillStyle = 'rgba(20,14,10,.75)';
     p.fillRect(x, 64, 2, 240);
   }
-  // shingles
-  p.fillStyle = grey(120);
-  p.fillRect(512, 64, 512, 240);
-  for (let r = 0; r < 8; r++) for (let i = -1; i < 22; i++) {
-    const [x, y] = [512 + i * 24 + (r % 2) * 12, 64 + r * 30];
-    p.fillStyle = grey(165 + rnd() * 75);
-    p.fillRect(Math.max(512, x + 1), y, 22, 27);
-    p.fillStyle = 'rgba(0,0,0,.4)';
-    p.fillRect(Math.max(512, x + 1), y + 27, 22, 3);
+  // shingles, and round-ended roof tiles
+  for (const [x0, wide, high] of [[512, 24, 30], [1536, 20, 24]] as const) {
+    p.fillStyle = grey(110);
+    p.fillRect(x0, 64, 512, 240);
+    for (let r = 0; r * high < 240; r++) for (let i = -1; i * wide < 512; i++) {
+      const [x, y] = [x0 + i * wide + ((r % 2) * wide) / 2, 64 + r * high];
+      const from = Math.max(x0, x + 1);
+      p.fillStyle = grey(165 + rnd() * 75);
+      p.fillRect(from, y, Math.min(x0 + 512, x + wide - 1) - from, high - 3);
+      p.fillStyle = 'rgba(0,0,0,.42)';
+      p.fillRect(from, y + high - 3, Math.min(x0 + 512, x + wide - 1) - from, 3);
+    }
   }
-  for (const [x, colour] of [[0, '#a3201c'], [512, '#1f5a34']] as const) {
-    p.fillStyle = '#f0e8d8';
+  // plaster, a little uneven
+  p.fillStyle = grey(236);
+  p.fillRect(1024, 64, 512, 240);
+  for (let i = 0; i < 900; i++) {
+    p.fillStyle = rnd() < 0.5 ? `rgba(255,255,255,${rnd() * 0.25})` : `rgba(90,75,60,${rnd() * 0.09})`;
+    const r = 3 + rnd() * 16;
+    p.beginPath();
+    p.ellipse(1024 + r + rnd() * (512 - 2 * r), 64 + r + rnd() * (240 - 2 * r), r, r * (0.4 + rnd() * 0.6), rnd() * 3, 0, 7);
+    p.fill();
+  }
+  for (const [x, colour, base] of [[0, '#a3201c', '#f0e8d8'], [512, '#1f5a34', '#f0e8d8'], [1024, '#caa04a', '#f7f1e4'], [1536, '#3f7fb5', '#f3f1ea']] as const) {
+    p.fillStyle = base;
     p.fillRect(x, 312, 512, 56);
     p.fillStyle = colour;
     for (let i = 0; i < 12; i++) p.fillRect(x + (i * 512) / 12, 312, 512 / 24, 56);
   }
-  GOODS.forEach((g, i) => shelves(p, g, i * 256, 376, rnd));
+  GOODS.forEach((g, i) => shelves(p, g, ...goodsAt(i), rnd));
+  // setts in rows, every other row half a stone on
+  p.fillStyle = '#4c4844';
+  p.fillRect(0, 1792, 256, 256);
+  for (let r = 0; r < 16; r++) for (let i = 0; i < 16; i++) {
+    const tone = 118 + rnd() * 52;
+    p.fillStyle = `rgb(${tone + 7},${tone + 1},${tone - 8})`;
+    const x = i * 16 + (r % 2) * 8;
+    for (const at of x + 16 > 256 ? [x, x - 256] : [x]) {
+      p.beginPath();
+      p.roundRect(Math.max(0, at + 1), 1792 + r * 16 + 1 + rnd(), Math.min(256, at + 15) - Math.max(0, at + 1), 13.4, 3.5);
+      p.fill();
+    }
+  }
   p.textAlign = 'center';
   p.textBaseline = 'middle';
-  NAMES.forEach((k, i) => {
-    const [x, y] = [(i % 2) * 512, 512 + Math.floor(i / 2) * 72];
-    p.fillStyle = ['#4a2415', '#5c1512', '#1d3b27'][i % 3]!;
-    p.fillRect(x, y, 512, 72);
-    p.strokeStyle = '#d8b36a';
-    p.lineWidth = 3;
-    p.strokeRect(x + 7, y + 7, 498, 58);
-    p.fillStyle = '#ffe9bd';
-    p.font = 'italic 700 42px Georgia, serif';
-    p.fillText(KINDS[k].sign, x + 256, y + 38, 470);
+  SIGNS.forEach((text, i) => {
+    if (i >= SIGNS_MOST) return;
+    const { w, h } = SIGN_AT;
+    const [x, y] = signAt(i);
+    const [ground, edge, ink] = ([['#4a2415', '#d8b36a', '#ffe9bd'], ['#6a1512', '#e0c080', '#fff0cf'], ['#1d3b27', '#d8b36a', '#ffeec6'], ['#1d2f52', '#cfd6e2', '#fdf6e2'], ['#efe4c8', '#8a5a2a', '#5a1a14']] as const)[(i * 7) % 5]!;
+    p.fillStyle = ground;
+    p.fillRect(x, y, w, h);
+    p.strokeStyle = edge;
+    p.lineWidth = 2.5;
+    p.strokeRect(x + 6, y + 6, w - 12, h - 12);
+    for (const k of [22, w - 22]) {
+      p.fillStyle = edge;
+      p.beginPath();
+      for (let q = 0; q < 10; q++) {
+        const [t, r] = [(q / 10) * 2 * Math.PI, q % 2 ? 4 : 10];
+        p.lineTo(x + k + Math.sin(t) * r, y + h / 2 - Math.cos(t) * r);
+      }
+      p.fill();
+    }
+    p.fillStyle = ink;
+    p.font = ['italic 700 38px Georgia, serif', '700 36px Georgia, serif', 'italic 700 36px "Palatino Linotype", Palatino, serif'][i % 3]!;
+    p.fillText(text, x + w / 2, y + h / 2 + 2, w - 78);
   });
   return c;
 }
 
-/** The back wall behind a counter: two shelves full. 256 by 128. */
-function shelves(p: CanvasRenderingContext2D, what: (typeof GOODS)[number], x0: number, y0: number, rnd: () => number): void {
-  const pick = (list: string[]): string => list[Math.floor(rnd() * list.length)]!;
+/** The back wall behind a counter: three shelves full. 400 by 240. */
+function shelves(p: CanvasRenderingContext2D, what: Goods, x0: number, y0: number, rnd: () => number): void {
+  const pick = (list: readonly string[]): string => list[Math.floor(rnd() * list.length)]!;
+  const [W, H] = [400, 240];
+  const disc = (x: number, y: number, r: number): void => {
+    p.beginPath();
+    p.arc(x, y, r, 0, 7);
+    p.fill();
+  };
   p.save();
   p.beginPath();
-  p.rect(x0, y0, 256, 128);
+  p.rect(x0, y0, W, H);
   p.clip();
-  p.fillStyle = '#9a6a3c';
-  p.fillRect(x0, y0, 256, 128);
-  for (let i = 0; i < 16; i++) {
-    p.fillStyle = `rgba(40,20,8,${0.05 + rnd() * 0.15})`;
-    p.fillRect(x0 + i * 16, y0, 14, 128);
+  p.fillStyle = '#8a5c33';
+  p.fillRect(x0, y0, W, H);
+  for (let i = 0; i < 20; i++) {
+    p.fillStyle = `rgba(40,20,8,${0.05 + rnd() * 0.18})`;
+    p.fillRect(x0 + i * 20, y0, 18, H);
   }
-  for (const y of [y0 + 58, y0 + 118]) {
+  // darker into the corners: a room, not a poster
+  const shade = p.createLinearGradient(x0, 0, x0 + W, 0);
+  for (const [at, a] of [[0, 0.45], [0.2, 0], [0.8, 0], [1, 0.45]] as const) shade.addColorStop(at, `rgba(20,8,2,${a})`);
+  for (const y of [y0 + 74, y0 + 150, y0 + 228]) {
+    p.fillStyle = 'rgba(20,10,4,.45)';
+    p.fillRect(x0, y - 66, W, 8);
     p.fillStyle = '#4b2c16';
-    p.fillRect(x0, y, 256, 6);
-    let x = x0 + 5;
-    while (x < x0 + 246) {
+    p.fillRect(x0, y, W, 7);
+    let x = x0 + 6;
+    while (x < x0 + W - 10) {
       if (what === 'drink') {
-        const mug = rnd() < 0.6;
-        const [w, h] = mug ? [13, 15] : [9, 38];
-        p.fillStyle = mug ? pick(['#b3261f', '#23508a', '#f2ead8']) : pick(['#3d1420', '#23402a', '#6d3a14']);
+        const mug = rnd() < 0.62;
+        const [w, h] = mug ? [15, 18] : [11, 40];
+        p.fillStyle = mug ? pick(['#b3261f', '#23508a', '#f2ead8', '#2f6b45']) : pick(['#3d1420', '#23402a', '#6d3a14']);
         p.fillRect(x, y - h, w, h);
-        if (!mug) p.fillRect(x + 3, y - h - 9, 3, 9);
-        else p.fillStyle = 'rgba(255,255,255,.35)', p.fillRect(x + 2, y - h + 2, 2, h - 4);
-        x += w + 4;
+        if (mug) {
+          p.fillRect(x, y - h * 2 - 1, w, h);
+          p.strokeStyle = p.fillStyle;
+          p.lineWidth = 2.5;
+          p.strokeRect(x + w, y - 14, 4, 8);
+          p.fillStyle = 'rgba(255,255,255,.35)';
+          p.fillRect(x + 2, y - h + 2, 2.5, h - 4);
+        } else {
+          p.fillRect(x + 3.5, y - h - 11, 4, 11);
+          p.fillStyle = '#e9dfc6';
+          p.fillRect(x + 1, y - 26, 9, 12);
+        }
+        x += w + 7;
       } else if (what === 'food') {
-        const w = 26 + rnd() * 22;
-        const h = 14 + rnd() * 26;
-        p.fillStyle = pick(['#c9c4ba', '#e8dfc8', '#8c8a86', '#c98f3c', '#7a2b1c']);
+        const [w, h] = [30 + rnd() * 26, 14 + rnd() * 34];
+        p.fillStyle = pick(['#c9c4ba', '#e8dfc8', '#8c8a86', '#c98f3c', '#7a2b1c', '#d8d2c4']);
         p.fillRect(x, y - h, w, h);
-        p.fillStyle = 'rgba(0,0,0,.25)';
-        p.fillRect(x, y - 4, w, 4);
-        x += w + 5;
-      } else if (what === 'sweet') {
-        p.fillStyle = pick(['#6b3516', '#7d4320', '#8f1f1c']);
+        p.fillStyle = 'rgba(255,255,255,.25)';
+        p.fillRect(x + 2, y - h + 2, w - 4, 3);
+        p.fillStyle = 'rgba(0,0,0,.28)';
+        p.fillRect(x, y - 5, w, 5);
+        x += w + 6;
+      } else if (what === 'nuts') {
+        // pointed paper bags
+        p.fillStyle = pick(['#c0261f', '#f0e2c0', '#d9a531', '#c0261f']);
         p.beginPath();
-        p.arc(x + 9, y - 22, 9, 0, 7);
-        p.arc(x + 23, y - 22, 9, 0, 7);
-        p.moveTo(x, y - 18);
-        p.lineTo(x + 16, y - 1);
-        p.lineTo(x + 32, y - 18);
+        p.moveTo(x, y - 40);
+        p.lineTo(x + 20, y - 40);
+        p.lineTo(x + 10, y);
+        p.fill();
+        p.fillStyle = '#5a2c12';
+        for (let k = 0; k < 5; k++) disc(x + 3 + k * 3.6, y - 41 - (k % 2) * 3, 3);
+        x += 23;
+      } else if (what === 'sweet') {
+        p.fillStyle = pick(['#6b3516', '#7d4320', '#5a2a10']);
+        const r = 13;
+        disc(x + r, y - 34, r);
+        disc(x + 3 * r - 4, y - 34, r);
+        p.beginPath();
+        p.moveTo(x + 1, y - 28);
+        p.lineTo(x + 2 * r - 2, y - 2);
+        p.lineTo(x + 4 * r - 5, y - 28);
         p.fill();
         p.strokeStyle = pick(['#fff3e0', '#f3b7c2', '#ffd97a']);
-        p.lineWidth = 2;
-        p.beginPath();
-        p.moveTo(x + 6, y - 22);
-        p.quadraticCurveTo(x + 16, y - 12, x + 26, y - 22);
+        p.lineWidth = 2.5;
         p.stroke();
-        x += 37;
+        p.beginPath();
+        p.moveTo(x + 12, y - 28);
+        p.quadraticCurveTo(x + 24, y - 16, x + 38, y - 28);
+        p.stroke();
+        x += 51;
+      } else if (what === 'honey') {
+        p.fillStyle = pick(['#d98a1a', '#b8620f', '#e8b040', '#8a4210']);
+        p.fillRect(x, y - 27, 19, 27);
+        p.fillStyle = 'rgba(255,240,190,.45)';
+        p.fillRect(x + 3, y - 24, 3, 20);
+        p.fillStyle = pick(['#e9dfc6', '#c9a24a', '#a3201c']);
+        p.fillRect(x - 1, y - 33, 21, 7);
+        x += 24;
+      } else if (what === 'toys') {
+        const h = 20 + rnd() * 34;
+        p.fillStyle = pick(['#c02a22', '#d9a531', '#2f6b45', '#e0c090', '#2b4f8c', '#b77a3a']);
+        if (rnd() < 0.5) {
+          // a little man: body, head, hat
+          p.fillRect(x + 2, y - h * 0.6, 12, h * 0.6);
+          p.fillStyle = '#eec9a0';
+          disc(x + 8, y - h * 0.6 - 5, 5.5);
+          p.fillStyle = pick(['#1c1a1a', '#c02a22', '#2f6b45']);
+          p.fillRect(x + 3, y - h * 0.6 - 16, 10, 8);
+          x += 21;
+        } else {
+          p.fillRect(x, y - h * 0.5, 30, h * 0.4);
+          p.fillStyle = '#5a3218';
+          disc(x + 7, y - 4, 4.5);
+          disc(x + 23, y - 4, 4.5);
+          x += 36;
+        }
+      } else if (what === 'pots') {
+        const [w, h] = [18 + rnd() * 14, 20 + rnd() * 26];
+        p.fillStyle = pick(['#7f8fa3', '#b06a3c', '#d8cdb4', '#4f6b72', '#8a4a2c', '#5b7a94']);
+        p.beginPath();
+        p.moveTo(x + w * 0.25, y);
+        p.quadraticCurveTo(x - 4, y - h * 0.6, x + w * 0.3, y - h);
+        p.lineTo(x + w * 0.7, y - h);
+        p.quadraticCurveTo(x + w + 4, y - h * 0.6, x + w * 0.75, y);
+        p.fill();
+        p.fillStyle = 'rgba(255,255,255,.28)';
+        p.fillRect(x + w * 0.28, y - h * 0.75, 3, h * 0.45);
+        x += w + 7;
+      } else if (what === 'balls') {
+        const r = 6 + rnd() * 6;
+        const high = rnd() < 0.5 ? 0 : 30;
+        p.fillStyle = pick(['#c02a22', '#d9a531', '#c9ced6', '#2f6b45', '#2b4f8c', '#b0407a', '#e9c25a']);
+        disc(x + r, y - r - high, r);
+        p.fillStyle = 'rgba(255,255,255,.75)';
+        disc(x + r * 0.7, y - r * 1.4 - high, r * 0.24);
+        x += r * 2 + 1;
+      } else if (what === 'candles') {
+        const h = 16 + rnd() * 34;
+        p.fillStyle = pick(['#e8d9a8', '#b8322a', '#d9a531', '#efe9dc', '#3f6b45', '#c98a5a']);
+        p.fillRect(x, y - h, 13, h);
+        p.fillStyle = 'rgba(255,255,255,.3)';
+        p.fillRect(x + 2, y - h, 3, h);
+        p.fillStyle = '#ffdf8a';
+        p.beginPath();
+        p.ellipse(x + 6.5, y - h - 5, 2.2, 5, 0, 0, 7);
+        p.fill();
+        x += 17;
       } else {
-        const r = 5 + rnd() * 5;
-        p.fillStyle = pick(['#c02a22', '#d9a531', '#2f6b45', '#e9e2d2', '#2b4f8c', '#b77a3a']);
-        if (rnd() < 0.55) {
-          p.beginPath();
-          p.arc(x + r, y - r - (rnd() < 0.5 ? 0 : 16), r, 0, 7);
-          p.fill();
-        } else p.fillRect(x, y - r * 3, r * 1.8, r * 3);
-        x += r * 2 + 4;
+        // folded wool
+        const w = 38;
+        for (let k = 0; k < 5; k++) {
+          p.fillStyle = pick(['#a3201c', '#d8cfbc', '#2c4a78', '#39603c', '#c98a2b', '#7c2b4a', '#6b6a68', '#5a3a22']);
+          p.fillRect(x, y - 11 * (k + 1), w, 10);
+          p.fillStyle = 'rgba(0,0,0,.2)';
+          p.fillRect(x, y - 11 * (k + 1) + 8, w, 2);
+        }
+        x += w + 7;
       }
     }
   }
+  p.fillStyle = shade;
+  p.fillRect(x0, y0, W, H);
   p.restore();
 }
 

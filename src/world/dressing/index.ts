@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { lampHeads, lampPoints } from '../night/glow';
 import { seedAt, warmUp } from '../night/dark';
+import { dataUrl } from '../../core/base';
 import { measureBounds } from '../../core/bounds';
 import type { GroundAt, Manifest, ObjectCollision } from '../../core/types';
 import { breathe } from '../tiles/pace';
@@ -32,8 +33,8 @@ import { type TilePart } from './tile-plan';
 import { isOn } from '../../core/switches';
 import type { PlanAnswer, PlanRequest } from './worker';
 
-const STREET = 'models/street';
-const CARS = 'models/vehicles';
+const STREET = dataUrl('/models/street');
+const CARS = dataUrl('/models/vehicles');
 
 export { collisionOf, cutOutlines, planDressing, type DressingPlan, type DressingStats, type PlanInput } from './plan';
 

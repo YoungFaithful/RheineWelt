@@ -29,6 +29,8 @@ At least one of `streets` and `areas`. Nothing else is needed: the streets close
 `c.streets.close('parade north', { streets: […] })` and `c.streets.open('parade north')`. The same name again replaces it. Not before
 `area.ready`, and not in every picture: a change looks at every piece of road once. Whoever closes in code opens in `end`.
 
+Instead of streets and areas code can give `where: (x, z) => boolean`: every road at such a place is closed (the river at high water).
+
 ## What it does
 
 - **Cars, lorries, motorcycles, bicycles:** whoever is inside is gone at once. No lane into it is chosen any more, up to the junction before

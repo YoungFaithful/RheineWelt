@@ -560,6 +560,21 @@ export interface GameConfig {
   startPlace: string;
   /** Vehicles in the world. */
   vehicles: { id: string; name: string; place: string; /** Model id in public/models/manifest.json ("vehicles"); default "default". */ model?: string }[];
+  /** Said when a new game of the racing mode begins, German; {interact} and the like stand for keys. */
+  welcome?: string;
+  /** The car waits at the start of the first race and the player beside it, wherever the two places are. */
+  besideRace?: boolean;
+  /** Further places to begin at: taken in this order when the world here has no ground at `startPlace`, or by `?start=<id>` (src/core/start.ts). */
+  otherStarts?: StartDef[];
+}
+
+export interface StartDef {
+  id: string;
+  startPlace: string;
+  /** Where the first vehicle stands. */
+  vehiclePlace: string;
+  welcome?: string;
+  besideRace?: boolean;
 }
 
 // ------------------------------------------------------------------ interfaces between parts

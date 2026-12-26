@@ -11,6 +11,7 @@ import type { World } from '../../world/world';
 import type { SaveService } from '../../core/save';
 import type { Markets } from '../../world/market';
 import type { EventPart } from '../calendar';
+import { evening } from './pubs/evening';
 import type { MenuSpec } from '../menu';
 import type { Closures } from './closures';
 import { ConcertEvening } from './concert/evening';
@@ -45,5 +46,8 @@ export interface EventContext {
 
 /** By the name the event's file gives in `part`. `make` runs once while the game loads, and only when the switch is on. */
 export const EVENT_PARTS: Readonly<Record<string, { switch: SwitchName; make(c: EventContext): EventPart }>> = {
+  pubs: { switch: 'pubs', make: () => evening },
   concert: { switch: 'concert', make: (c) => new ConcertEvening(c) },
+  // nothing of its own: the river follows the calendar by itself (src/water/level/), the event only names the days
+  river: { switch: 'riverLevel', make: () => ({ begin() {}, end() {} }) },
 };

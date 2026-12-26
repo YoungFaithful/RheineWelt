@@ -1,5 +1,5 @@
 // What leads a player through a race, looked at at race speed: the small map with the rivals, the arrows on the road,
-// the boards at the bends. RACE=<id of a race> AT=<metres from the start, by commas> SHOTS=<folder>
+// the boards at the bends. RACE=<id of a race> AT=<metres from the start, by commas> SHOTS=<folder> ON=<switches>
 import { expect, test, type Page } from '@playwright/test';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -22,6 +22,7 @@ const driveTo = (page: Page, s: number): Promise<any> =>
       const want = Math.atan2(-(r.aim.x - p.x), -(r.aim.z - p.z));
       const err = Math.atan2(Math.sin(want - h), Math.cos(want - h));
       const limit = Math.min(Math.sqrt(4.2 * Math.max(10, r.bend)), Math.abs(err) > 0.5 ? 9 : Math.abs(err) > 0.25 ? 15 : 70);
+      if (v < 1 && r.phase === 'run' && t > 12 && !(window as any).stood) (window as any).stood = { x: p.x, y: p.y, z: p.z, s: r.s, stars: g.state().game?.pursuit };
       stuck = v < 1 && r.phase === 'run' ? stuck + 0.1 : 0;
       const back = stuck > 2 && stuck < 4.5;
       if (stuck > 5) stuck = 0;
@@ -30,6 +31,7 @@ const driveTo = (page: Page, s: number): Promise<any> =>
     }
     const r = g.state().game.street.race;
     const p = g.player.getPosition();
+    if (!r) console.warn('over; stood', JSON.stringify((window as any).stood)?.slice(0, 300), document.querySelector('#toasts')?.textContent);
     return { race: r && { s: r.s, next: r.next, rivals: r.rivals }, me: { x: p.x, z: p.z }, kmh: Math.round(g.player.getSpeed() * 3.6), radar: g.map().radar, course: g.map().course, goal: g.state().game.navigation.goal };
   }, s);
 
@@ -37,12 +39,23 @@ test('the way through a race', async ({ page }) => {
   test.setTimeout(900_000);
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(String(e)));
-  page.on('console', (m) => m.type() === 'error' && problems.push(m.text().slice(0, 300)));
-  await page.goto('/?as=player');
+  page.on('console', (m) => {
+    if (m.text().startsWith('over;')) console.log(m.text());
+    if (m.type() === 'error') problems.push(m.text().slice(0, 300));
+  });
+  await page.goto(`/?start=schloss&as=player${process.env.ON ? `&on=${process.env.ON}` : ''}`);
   await page.waitForFunction(() => (window as any).__game?.isReady(), null, { timeout: 400_000 });
-  const field = await page.evaluate((id) => {
+  // to the start first, in running time: the ground there has to be loaded before anybody stands on it
+  await page.evaluate((id) => {
     const g = (window as any).__game;
     g.start(true);
+    if (g.player.mode === 'foot') g.player.enterVehicle(true);
+    const at = g.game.street.test.races().find((r: any) => r.id === id);
+    if (Math.hypot(at.x - g.player.getPosition().x, at.z - g.player.getPosition().z) > 300) g.player.placeCar(at.x, at.z, 0);
+  }, RACE);
+  await page.waitForTimeout(12_000);
+  const field = await page.evaluate((id) => {
+    const g = (window as any).__game;
     g.holdTime(true);
     g.weather?.setWeather?.('fair', { now: true });
     g.setPreset('day');
@@ -52,6 +65,7 @@ test('the way through a race', async ({ page }) => {
     g.advance(0.3);
     return { began, rivals: g.state().game.street.race?.rivals.length ?? 0, dots: g.map().radar.rivals };
   }, RACE);
+  await page.waitForTimeout(12_000); // the race keeps its whole course loaded
   console.log(`start ${RACE}: ${JSON.stringify(field)}`);
   expect(field.began).toBe(true);
   // a dot for each rival, no two of the same colour
@@ -59,8 +73,12 @@ test('the way through a race', async ({ page }) => {
   expect(new Set(field.dots.map((d: any) => d.color)).size).toBe(field.rivals);
   for (const s of AT) {
     const now = await driveTo(page, s);
-    console.log(`${s} m: ${JSON.stringify({ kmh: now.kmh, me: now.me, s: now.race?.s, next: now.race?.next, rivals: now.race?.rivals.map((r: any) => Math.round(r.s)), dots: now.radar.rivals, routes: now.radar.routes, marks: now.radar.marks.length, goal: now.goal, course: now.course })}`);
-    if (!now.race) break;
+    console.log(`${s} m: ${JSON.stringify({ kmh: now.kmh, me: [now.me.x, now.me.z].map(Math.round), s: now.race && Math.round(now.race.s), next: now.race?.next, rivals: now.race?.rivals.map((r: any) => Math.round(r.s)), range: Math.round(now.radar.range), below: now.radar.below, way: Math.round(now.goal?.left ?? -1), off: Math.round(now.goal?.off ?? -1), legs: now.radar.legs, ground: Math.round(now.radar.cost.groundMs) })}`);
+    if (!now.race) {
+      await page.screenshot({ path: `${OUT}/${RACE}-${s}-over.jpg`, type: 'jpeg', quality: 88 });
+      break;
+    }
+    expect(now.race.s, 'the car gets along the course').toBeGreaterThan(s - 10);
     for (const view of ['chase', 'seat']) {
       await page.evaluate((v) => { const g = (window as any).__game; g.player.setView(v); g.advance(0.05); }, view);
       await page.waitForTimeout(500);
@@ -75,7 +93,7 @@ test('the way through a race', async ({ page }) => {
 
 test('a point left out is said, and has to be driven back to', async ({ page }) => {
   test.setTimeout(900_000);
-  await page.goto('/?as=player');
+  await page.goto('/?start=schloss&as=player');
   await page.waitForFunction(() => (window as any).__game?.isReady(), null, { timeout: 400_000 });
   await page.evaluate(() => {
     const g = (window as any).__game;
@@ -104,4 +122,21 @@ test('a point left out is said, and has to be driven back to', async ({ page }) 
   const back = await from(352, -745, 5);
   console.log(`back: next ${back.next}, missed ${back.missed}, s ${back.s}`);
   expect([back.next, back.missed]).toEqual([1, false]);
+});
+
+test('races with a star carry it on both maps, and the legend says what it means', async ({ page }) => {
+  test.setTimeout(900_000);
+  await page.goto('/?as=player');
+  await page.waitForFunction(() => (window as any).__game?.isReady(), null, { timeout: 400_000 });
+  await page.evaluate(() => { const g = (window as any).__game; g.start(true); if (g.player.mode === 'foot') g.player.enterVehicle(true); });
+  await page.waitForTimeout(3000);
+  const stars = await page.evaluate(() => (window as any).__game.map().radar.marks.filter((m: any) => m.star).map((m: any) => m.kind));
+  console.log(`stars on the small map: ${JSON.stringify(stars)}`);
+  await page.screenshot({ path: `${OUT}/stars-small.jpg`, type: 'jpeg', quality: 88 });
+  test.skip(!stars.length, 'no race with a star in this world'); // the four first tiles have none
+  await page.keyboard.press('m');
+  await expect(page.locator('#map-legend .row.star')).toContainText('Besondere Strecke');
+  await page.locator('#map-legend .row[data-kind="circuit"]').click(); // jumps to the nearest one
+  await page.waitForTimeout(4000);
+  await page.screenshot({ path: `${OUT}/stars-big.jpg`, type: 'jpeg', quality: 90 });
 });

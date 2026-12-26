@@ -29,6 +29,9 @@ const APEX = 0.9;
 const APEX_REACH = 14;
 const SMOOTHING = 10;
 
+/** Of a deck, `t` of the way from a to b; null = the ground. */
+const height = (a: Corner, b: Corner, t: number): number | null => (a.y != null && b.y != null ? a.y + (b.y - a.y) * t : t < 0.5 ? (a.y ?? null) : (b.y ?? null));
+
 /** Cuts every corner twice (Chaikin), so that a right angle of the map becomes a bend one can drive. */
 function soften(p: Corner[], closed: boolean): Corner[] {
   let out = p;
@@ -42,7 +45,7 @@ function soften(p: Corner[], closed: boolean): Corner[] {
       const len = Math.hypot(b.x - a.x, b.z - a.z);
       const t = Math.min(0.25, 11 / Math.max(len, 0.01));
       if (!closed && i === 0) next.push(a);
-      next.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, y: a.y ?? null }, { x: b.x - (b.x - a.x) * t, z: b.z - (b.z - a.z) * t, y: b.y ?? null });
+      next.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, y: height(a, b, t) }, { x: b.x - (b.x - a.x) * t, z: b.z - (b.z - a.z) * t, y: height(b, a, t) });
       if (!closed && i === n - 2) next.push(b);
     }
     out = next;
@@ -78,7 +81,7 @@ export class Line {
       const b = ring[i + 1]!;
       const len = Math.hypot(b.x - a.x, b.z - a.z);
       let d = carry;
-      for (; d < len; d += SPACING) raw.push({ x: a.x + ((b.x - a.x) * d) / len, z: a.z + ((b.z - a.z) * d) / len, y: a.y ?? b.y ?? null });
+      for (; d < len; d += SPACING) raw.push({ x: a.x + ((b.x - a.x) * d) / len, z: a.z + ((b.z - a.z) * d) / len, y: height(a, b, d / len) });
       carry = d - len;
     }
     if (!closed && ring.length) raw.push({ ...ring[ring.length - 1]! });
@@ -187,36 +190,91 @@ export class Line {
   }
 }
 
-export interface Bend {
-  /** Metres from the start where the bend begins. */
-  s: number;
-  /** Where the car turns to. */
-  to: 'left' | 'right';
-  /** Places for boards on the outside of the bend, facing the one who comes: x, z and the heading he drives at there. */
-  boards: { x: number; z: number; ux: number; uz: number }[];
+export interface Board {
+  x: number;
+  z: number;
+  /** Height of the road there where it is a deck or a tunnel, else null: the ground. */
+  y: number | null;
+  /** Unit direction in which somebody looks at it who comes along the course. */
+  ux: number;
+  uz: number;
+  /** Stands ahead of the bend, where one has to brake: larger. */
+  ahead?: boolean;
 }
 
-/** The bends of a line that need a warning: tighter than `radius` metres and turning by more than about 35 degrees. */
-export function bendsOf(line: Line, radius = 55): Bend[] {
+export interface Bend {
+  /** Metres from the start: where the first board stands, and where the bend ends. */
+  s: number;
+  end: number;
+  /** Where the car turns to. */
+  to: 'left' | 'right';
+  /** On the outside of the bend, in the order of the way. */
+  boards: Board[];
+}
+
+/** What a fast car does with the road, m/s²: sideways, in getting faster, in braking. */
+const CAN = { grip: 8.5, pull: 4, brake: 7 };
+/** Bends tighter than this always get boards, metres. */
+const TIGHT = 55;
+/** A wider bend gets them where it has to be taken this much slower than one arrives. */
+const SLOWER = 0.8;
+/** Somebody has to turn by this much, radians: in a tight bend, in a wide one. */
+const TURN = { tight: 0.6, wide: 0.35 };
+const MOST = 8;
+/** A curve tightens little by little: what one arrives with is the most of this many metres before it. */
+const APPROACH = 150;
+
+/** The bends of a line that need a warning: tight ones, and wide ones that are too fast for the speed one arrives with. `top` = the most a car reaches on this road, m/s. */
+export function bendsOf(line: Line, top = 40): Bend[] {
   const pts = line.points;
+  const n = pts.length;
+  const allowed = (i: number): number => Math.sqrt(CAN.grip * pts[i]!.radius);
+  /** How fast one can be at each point, coming from the start. */
+  const speed: number[] = [];
+  let v = 0;
+  for (let lap = line.closed ? 0 : 1; lap < 2; lap++) {
+    for (let i = 0; i < n; i++) speed[i] = v = Math.min(top, allowed(i), Math.sqrt(v * v + 2 * CAN.pull * SPACING));
+  }
   const out: Bend[] = [];
-  for (let i = 0; i < pts.length; i++) {
-    if (pts[i]!.radius >= radius) continue;
+  let before = -SPACING; // where the last bend ended
+  for (let i = 0; i < n; i++) {
+    let arrive = 0;
+    for (let k = Math.max(0, i - APPROACH / SPACING, before / SPACING + 1); k < i; k++) arrive = Math.max(arrive, speed[k]!);
+    const slow = (k: number): boolean => pts[k]!.radius < TIGHT || allowed(k) < SLOWER * arrive;
+    if (!slow(i)) continue;
     let j = i;
-    while (j + 1 < pts.length && pts[j + 1]!.radius < radius) j++;
-    const [a, b] = [pts[Math.max(0, i - 1)]!, pts[Math.min(pts.length - 1, j + 1)]!];
-    const cross = a.ux * b.uz - a.uz * b.ux; // positive = to the right
-    const turned = Math.abs(Math.atan2(cross, a.ux * b.ux + a.uz * b.uz));
-    if (turned > 0.6) {
-      const out1 = cross > 0 ? -1 : 1; // the outside: left of a right-hand bend
-      const boards: Bend['boards'] = [];
-      const n = Math.min(4, Math.max(2, Math.round(turned / 0.45)));
-      for (let k = 0; k < n; k++) {
-        const p = pts[Math.round(i + ((j - i) * (k + 0.5)) / n)]!;
-        const d = (p.half + 1.4) * out1;
-        boards.push({ x: p.x - p.uz * d, z: p.z + p.ux * d, ux: a.ux, uz: a.uz });
+    while (j + 1 < n && slow(j + 1)) j++;
+    let turned = 0;
+    let least = Infinity;
+    for (let k = Math.max(1, i); k <= Math.min(n - 1, j + 1); k++) {
+      turned += Math.atan2(pts[k - 1]!.ux * pts[k]!.uz - pts[k - 1]!.uz * pts[k]!.ux, pts[k - 1]!.ux * pts[k]!.ux + pts[k - 1]!.uz * pts[k]!.uz);
+      least = Math.min(least, pts[k]!.radius);
+    }
+    if (Math.abs(turned) > (least < TIGHT ? TURN.tight : TURN.wide)) {
+      const side = turned > 0 ? -1 : 1; // the outside: left of a right-hand bend
+      const long = (j - i) * SPACING;
+      const boardAt = (k: number, back: number): Board => {
+        const p = pts[k]!;
+        // in a tunnel and on a bridge there is no room beside the carriageway
+        const d = (p.half + (p.y === null ? 1.4 : 0.2)) * side;
+        const [x, z] = [p.x - p.uz * d, p.z + p.ux * d];
+        const from = pts[Math.max(0, k - Math.round(back / SPACING))]!;
+        const far = Math.hypot(x - from.x, z - from.z) || 1;
+        return { x, z, y: p.y, ux: (x - from.x) / far, uz: (z - from.z) / far };
+      };
+      const count = Math.min(MOST, Math.max(3, Math.round(long / 6)));
+      const boards = Array.from({ length: count }, (_, k) => boardAt(Math.round(i + ((j - i) * (k + 0.5)) / count), 30));
+      // the first one where one has to brake, if there is a straight to brake on
+      const need = Math.min(...Array.from({ length: j - i + 1 }, (_, k) => allowed(i + k)));
+      const brake = (arrive ** 2 - need ** 2) / (2 * CAN.brake) + arrive * 0.6;
+      const first = Math.round(i - brake / SPACING);
+      let s = i * SPACING;
+      if (need < SLOWER * arrive && brake > 20 && first > 0 && first * SPACING > before + 5) {
+        boards.unshift({ ...boardAt(first, 40), ahead: true });
+        s = first * SPACING;
       }
-      out.push({ s: i * SPACING, to: cross > 0 ? 'right' : 'left', boards });
+      out.push({ s, end: j * SPACING, to: turned > 0 ? 'right' : 'left', boards });
+      before = j * SPACING;
     }
     i = j;
   }

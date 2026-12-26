@@ -3,6 +3,7 @@
 // on Game through a handful of calls; an error inside switches the part off instead of stopping the game.
 import type * as THREE from 'three';
 import { KEY_LABELS, prompt } from '../../core/actions';
+import type { Content } from '../../core/content';
 import type { Events, GameEvents } from '../../core/events';
 import type { Models } from '../../core/models';
 import { formatEuro, toCents } from '../../core/money';
@@ -33,7 +34,9 @@ import { CLOCK, KEEN, LEVEL_NAMES, TOP, levelMarks, levelOf, prizeFactor, record
 import { APART, between, shareOf } from './races/contact';
 import { dotColours } from './races/colours';
 import { lanesAt, laneSide } from './races/lanes';
-import { Line, bendsOf, overlap, type Bend, type Corner } from './races/line';
+import { RouteTrack } from '../../world/routing/track';
+import type { CourseArrows } from '../route';
+import { Line, SPACING, bendsOf, overlap, type Bend, type Corner } from './races/line';
 import { Rival, type Obstacle, type Pace } from './races/rival';
 import { Race, TYPE_NAMES, TYPE_RULES, type Me, type RaceDef, type Result } from './races/rules';
 import { showTime } from '../../world/light-clock';
@@ -51,6 +54,8 @@ export interface StreetContext {
   player: PlayerApi;
   models: Models;
   wallet: Wallet;
+  /** Where a new game begins, and what is said there. */
+  content: Pick<Content, 'config'>;
   menu: ListMenu;
   /** The mixing desk, once the browser allows sound. */
   audio?: () => { desk: Mixer | null };
@@ -112,7 +117,9 @@ export interface Street {
   /** Counts up whenever `marks()` would answer differently (the places exist now, a race began or ended): the maps are told again. */
   readonly stamp: number;
   /** Where a new player is led first: the nearest easy race, until one was started. */
-  goal(): ReturnType<Jobs['goal']>;
+  goal(): (NonNullable<ReturnType<Jobs['goal']>> & { way?: readonly { x: number; z: number; y?: number | null }[] | null }) | null;
+  /** In a race, while he is on its course: the course itself for the arrows on the road. */
+  course(): CourseArrows | null;
   /** A race is running: other beacons and arrows stay out of the way. */
   readonly racing: boolean;
   /**
@@ -180,6 +187,8 @@ interface Running {
 }
 
 const REACH = 7;
+/** Metres beside the course from which on the arrows lead back to it along the streets. */
+const OFF_COURSE = 25;
 const COUNT = 3.2;
 /** Seconds from "go" in which "again" starts the race anew at the first press, and between two presses later on. */
 const AGAIN = { start: 20, twice: 2.5 };
@@ -302,6 +311,8 @@ export function createStreet(c: StreetContext): Street | null {
   const gateThird = new Beacon(c.scene, floorAt, 0x6a5e22);
   let chevrons: Chevrons | null = null;
   let bends: Bend[] = [];
+  /** The whole course for the arrows on the road, made when they are first asked for. */
+  let courseTrack: RouteTrack | null = null;
   const rivalCars = new RivalCars(c.scene, c.models, floorAt, world.roadLiftAt);
   const smoke = new SmokeTrail(c.scene);
   const flame = new NitroFlame(c.scene);
@@ -793,7 +804,8 @@ export function createStreet(c: StreetContext): Street | null {
     running = { def, line, race: null as unknown as Race, phase: 'count', count: COUNT, rivalKinds, moved: false, health: mine ? healthOf(mine.id) : 1, asBefore: (asItIs && mine && door.wear?.snapshot?.(mine.id)) || null };
     askedAgain = -Infinity;
     guided = true;
-    bends = bendsOf(line);
+    bends = bendsOf(line, def.motorway ? 65 : 40);
+    courseTrack = null;
     kept?.release();
     kept = (world as { keep?: (points: { x: number; z: number }[], margin?: number) => { ready(): boolean; release(): void } }).keep?.(line.points.map((p) => ({ x: p.x, z: p.z })), 250) ?? null;
     keptWait = 0;
@@ -1029,7 +1041,7 @@ export function createStreet(c: StreetContext): Street | null {
     // boards with arrows at the bends of the next 400 m
     const line = r.line;
     const lap = line.closed ? ((race.s % line.length) + line.length) % line.length : race.s;
-    (chevrons ??= new Chevrons(c.scene, floorAt)).set(bends.filter((b) => { const d = line.closed ? (b.s - lap + line.length) % line.length : b.s - lap; return d > -15 && d < 400; }).slice(0, 5));
+    (chevrons ??= new Chevrons(c.scene, floorAt)).set(bends.filter((b) => { const d = line.closed ? (b.s - lap + line.length) % line.length : b.s - lap; const left = b.end - lap; return (d < 400 && d > -15) || (b.s < lap && left > -15); }).slice(0, 5));
     const b = race.board(me);
     events.emit('arcade.state', {
       countdown: r.phase === 'count' ? Math.max(1, Math.ceil(r.count - 0.2)) : null,
@@ -1174,14 +1186,14 @@ export function createStreet(c: StreetContext): Street | null {
     c.commit();
   }
 
-  /** Where the arrows lead a new player: the nearest sprint for the first car from the checked list (wide, no step, room at start and finish). */
+  /** Where the arrows lead a new player: the nearest race marked first, or the nearest sprint for the first car from the checked list (wide, no step, room at start and finish). */
   let firstSite: Site | null = null;
   function firstRace(): Site | null {
     if (firstSite || !sites) return firstSite;
     const from = door?.current() ?? player.getPosition();
     const near = (list: Site[]): Site | null => list.reduce<Site | null>((best, s) => (!best || Math.hypot(s.x - from.x, s.z - from.z) < Math.hypot(best.x - from.x, best.z - from.z) ? s : best), null);
     const races = sites.filter((s) => s.kind === 'race');
-    return (firstSite = races.find((s) => s.race!.first) ?? near(races.filter((s) => s.id.startsWith('kurs-') && s.race!.type === 'sprint' && s.race!.tier === 1)) ?? near(races.filter((s) => s.race!.type === 'sprint')) ?? near(races));
+    return (firstSite = near(races.filter((s) => s.race!.first)) ?? near(races.filter((s) => s.id.startsWith('kurs-') && s.race!.type === 'sprint' && s.race!.tier === 1)) ?? near(races.filter((s) => s.race!.type === 'sprint')) ?? near(races));
   }
 
   let cab: Parameters<Street['setCab']>[0] | null = null;
@@ -1209,12 +1221,20 @@ export function createStreet(c: StreetContext): Street | null {
       door = d;
       tellSky();
     },
+    course() {
+      const r = running;
+      if (!r?.race || r.phase === 'count' || r.race.missed || r.race.off > OFF_COURSE) return null;
+      courseTrack ??= new RouteTrack(Array.from({ length: r.line.closed ? r.def.laps ?? 1 : 1 }, () => r.line.points).flat());
+      const at = Math.max(0, r.race.s) / SPACING; // the points lie a little closer than that where the course was smoothed
+      const i = Math.min(courseTrack.at.length - 1, Math.floor(at));
+      return { track: courseTrack, progress: courseTrack.at[i]! + (at - Math.floor(at)) * SPACING, wide: !!r.def.motorway };
+    },
     goal() {
       if (camp?.seated) return null; // no arrows across the fire
       // in a race: the next point, so that the arrows on the road and the line on the maps lead there
       if (running) {
         const g = running.phase === 'count' ? null : running.race?.gate();
-        return g ? { x: g.x, y: g.y ?? floorAt(g.x, g.z) ?? 0, z: g.z } : null;
+        return g ? { x: g.x, y: g.y ?? floorAt(g.x, g.z) ?? 0, z: g.z, way: running.race.missed ? null : running.race.wayToGate() } : null;
       }
       const job = jobs.goal();
       if (job) return job;
@@ -1270,9 +1290,10 @@ export function createStreet(c: StreetContext): Street | null {
         if (arrive && !quiet) {
           arrive = false;
           let car = door.current();
-          // the Kombi waits on the road, nose towards the first race
+          const { besideRace, welcome } = c.content.config;
+          // where the start asks for it, the Kombi waits on the road, nose towards the first race
           const first = firstRace();
-          if (car && first?.race && player.mode === 'foot') {
+          if (besideRace && car && first?.race && player.mode === 'foot') {
             // … at the kerb some fifty metres BEFORE its start, nose along the course: get in, roll along the arrows, stop in the ring.
             // (Never left where the list has it: that is a plaza no car road leads to.)
             const [c0, c1] = wayOf(first.race).corners;
@@ -1292,8 +1313,8 @@ export function createStreet(c: StreetContext): Street | null {
               }
             }
           }
-          if (car && player.mode === 'foot') player.teleport(car.x + Math.cos(car.heading) * 2, car.z - Math.sin(car.heading) * 2, car.heading);
-          if (!running) events.emit('toast', { text: `Dein Kombi, 500 € in der Tasche. ${prompt('interact')} – einsteigen. Die Pfeile auf der Straße führen zum ersten Rennen; gewinn Geld für schnellere Wagen.`, seconds: 8, onFoot: true });
+          if (besideRace && car && player.mode === 'foot') player.teleport(car.x + Math.cos(car.heading) * 2, car.z - Math.sin(car.heading) * 2, car.heading);
+          if (!running) events.emit('toast', { text: welcome ?? `Dein Kombi, 500 € in der Tasche. ${prompt('interact')} – einsteigen. Die Pfeile auf der Straße führen zum ersten Rennen; gewinn Geld für schnellere Wagen.`, seconds: 8, onFoot: true });
         }
         if (!quiet) pick(dt);
         camp?.update(dt, quiet);
@@ -1358,7 +1379,7 @@ export function createStreet(c: StreetContext): Street | null {
     get stamp() {
       return (sites ? 1 : 0) + (running ? 1 : 0) + ended * 2 + settled * 1000 + jobs.stamp * 1e6 + ((career?.stamp ?? 0) + (stevie?.stamp ?? 0)) * 1e10;
     },
-    marks: () => guard(() => (running || jobs.running ? [] : [...jobs.marks(), ...(stevie?.marks() ?? []), ...(camp?.marks() ?? []), ...(sites ?? []).filter(shown).map((s) => ({ id: s.id, kind: s.kind, name: s.kind === 'race' ? `${s.race!.star ? '★ ' : ''}${TYPE_NAMES[s.race!.type]}: ${s.name} ${levelMarks(taken(s.race!))} · ${formatEuro(prizeOf(s.race!))}` : s.name, x: s.x, z: s.z, ...(s.kind === 'race' && s.race!.type !== 'sprint' && { type: s.race!.type }) }))]), []),
+    marks: () => guard(() => (running || jobs.running ? [] : [...jobs.marks(), ...(stevie?.marks() ?? []), ...(camp?.marks() ?? []), ...(sites ?? []).filter(shown).map((s) => ({ id: s.id, kind: s.kind, name: s.kind === 'race' ? `${s.race!.star ? '★ ' : ''}${TYPE_NAMES[s.race!.type]}: ${s.name} ${levelMarks(taken(s.race!))} · ${formatEuro(prizeOf(s.race!))}` : s.name, x: s.x, z: s.z, ...(s.kind === 'race' && s.race!.type !== 'sprint' && { type: s.race!.type }), ...(s.race?.star && { star: true }) }))]), []),
     date: () => clock?.date() ?? null,
     clock,
     goTo(day, hour) {

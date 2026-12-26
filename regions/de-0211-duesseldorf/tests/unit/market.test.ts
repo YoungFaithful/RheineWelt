@@ -89,7 +89,8 @@ describe('christmas markets', () => {
       const hit = (x: number, z: number, r: number): boolean => s.body.some(([a, b]) => Math.hypot(a - x, b - z) < r);
       for (const p of town.data.flatMap((d) => d.points ?? [])) if (p.kind !== 'manhole' && hit(p.x, p.z, p.kind === 'bus_stop' ? 2.5 : 0.5)) wrong.push(`${s.name} at ${p.kind} ${p.x} ${p.z}`);
       for (const t of town.trees) if (hit(t.x, t.z, 0.6)) wrong.push(`${s.name} at a tree ${t.x} ${t.z}`);
-      for (const o of spots) if (o !== s && o.at.some(([x, z]) => hit(x, z, 0.35))) wrong.push(`${s.name} at ${o.name}`);
+      // huts of one row stand wall to wall, a hand's breadth apart
+      for (const o of spots) if (o !== s && (s.name.startsWith('hut') && o.name.startsWith('hut') ? o.at.some(([x, z]) => s.at.some(([a, b]) => Math.hypot(a - x, b - z) < 0.2)) : o.at.some(([x, z]) => hit(x, z, 0.35)))) wrong.push(`${s.name} at ${o.name}`);
     }
     expect([...new Set(wrong)]).toEqual([]);
   });
@@ -102,13 +103,16 @@ describe('christmas markets', () => {
     for (const m of MARKETS) for (const h of m.huts) for (const [x, z] of [...races, ...stops]) expect(Math.hypot(h.x - x, h.z - z), `${m.id} ${h.kind}`).toBeGreaterThan(4);
   });
 
-  it('is one mesh of modest size, tables last', () => {
+  it('is a few meshes of modest size, tables last', () => {
     for (const m of MARKETS) {
-      const b = buildMarket(m, { ...extent(m), y: 40 }, () => 40);
+      const work = buildMarket(m, { ...extent(m), y: 40 }, () => 40);
+      let step = work.next();
+      while (!step.done) step = work.next();
+      const b = step.value;
       const points = b.body.getAttribute('position').count;
-      const all = [b.body, b.rotor, b.caster].reduce((n, g) => n + (g ? g.getAttribute('position').count / 3 : 0), 0);
+      const all = [b.body, b.sparkle, b.caster, ...b.rotors.map((r) => r.geometry)].reduce((n, g) => n + g.getAttribute('position').count / 3, 0);
       console.info(`${m.id}: ${Math.round(all)} triangles, ${b.halos.length / 3} halos`);
-      expect(all).toBeLessThan(45000);
+      expect(all).toBeLessThan(260000);
       expect([...(b.body.getAttribute('position').array as Float32Array)].every(Number.isFinite)).toBe(true);
       expect(b.tables.reduce((n, t) => n + t.count, 0) + (b.tables[0]?.from ?? points)).toBe(points);
       for (const h of m.huts) expect(h.kind in KINDS).toBe(true);
@@ -117,7 +121,7 @@ describe('christmas markets', () => {
 
   it('comes near, goes far, and not without ground; a table can fall', async () => {
     await initPhysics();
-    vi.stubGlobal('document', { createElement: () => ({ getContext: () => new Proxy({}, { get: (_, k) => (k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => undefined), set: () => true }) }) });
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => new Proxy({}, { get: (_, k) => (String(k).endsWith('Gradient') ? () => ({ addColorStop() {} }) : () => undefined), set: () => true }) }) });
     const THREE = await import('three');
     const { Markets } = await import('../../../../src/world/market');
     const physics = new Physics();

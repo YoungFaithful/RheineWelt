@@ -3,25 +3,36 @@ import { compassToHeading } from '../../core/coords';
 import type { BoxCollision, GroundAt, ObjectCollision } from '../../core/types';
 import data from '@region/content/market/places.json';
 
-/** What a hut sells: the sign over its counter, and which goods lie in it. */
+/** What a hut sells: the sign over its counter if the place gives it no name, and which goods lie in it. */
 export const KINDS = {
   gluehwein: { sign: 'Glühwein', goods: 'drink', awning: null },
   kakao: { sign: 'Kakao & Punsch', goods: 'drink', awning: null },
   bratwurst: { sign: 'Bratwurst', goods: 'food', awning: 'red' },
   reibekuchen: { sign: 'Reibekuchen', goods: 'food', awning: 'green' },
+  champignons: { sign: 'Champignons', goods: 'food', awning: 'green' },
   crepes: { sign: 'Crêpes', goods: 'food', awning: 'red' },
-  maronen: { sign: 'Heiße Maronen', goods: 'food', awning: 'green' },
-  mandeln: { sign: 'Gebrannte Mandeln', goods: 'sweet', awning: 'red' },
+  waffeln: { sign: 'Waffeln', goods: 'food', awning: 'red' },
+  maronen: { sign: 'Heiße Maronen', goods: 'nuts', awning: 'green' },
+  mandeln: { sign: 'Gebrannte Mandeln', goods: 'nuts', awning: 'red' },
   lebkuchen: { sign: 'Lebkuchen', goods: 'sweet', awning: null },
-  honig: { sign: 'Honig & Met', goods: 'sweet', awning: null },
+  stollen: { sign: 'Stollen & Printen', goods: 'sweet', awning: null },
+  honig: { sign: 'Honig & Met', goods: 'honey', awning: null },
   holz: { sign: 'Holzspielzeug', goods: 'toys', awning: null },
-  schmuck: { sign: 'Christbaumschmuck', goods: 'toys', awning: null },
-  kerzen: { sign: 'Kerzen', goods: 'toys', awning: null },
-  strick: { sign: 'Mützen & Schals', goods: 'toys', awning: null },
+  krippen: { sign: 'Krippenfiguren', goods: 'toys', awning: null },
+  keramik: { sign: 'Töpferwaren', goods: 'pots', awning: null },
+  glas: { sign: 'Glasbläser', goods: 'balls', awning: null },
+  schmuck: { sign: 'Christbaumschmuck', goods: 'balls', awning: null },
+  kerzen: { sign: 'Kerzen', goods: 'candles', awning: null },
+  strick: { sign: 'Mützen & Schals', goods: 'knit', awning: null },
+  leder: { sign: 'Lederwaren', goods: 'knit', awning: null },
 } as const;
 export type Kind = keyof typeof KINDS;
-/** Plain wood; brick red like the town hall; white. */
-export type Style = 'wood' | 'red' | 'white';
+export type Goods = (typeof KINDS)[Kind]['goods'];
+/**
+ * wood = plain boards; red = brick red boards; white = white boards; timber = beams and plaster under a steep roof; house = the
+ * fronts of old town houses with stepped gables; angel = white and gold pavilions; star = sky blue with stars.
+ */
+export type Style = 'wood' | 'red' | 'white' | 'timber' | 'house' | 'angel' | 'star';
 
 export interface Hut {
   x: number;
@@ -31,22 +42,39 @@ export interface Hut {
   /** Width along the counter, metres. */
   w: number;
   kind: Kind;
+  /** On the sign instead of what the kind says: an invented name. */
+  name?: string;
+  style?: Style;
 }
 export interface MarketPlace {
   id: string;
   name: string;
+  /** For people: what this market is like in reality. Not used by the game. */
+  about?: string;
   style: Style;
+  /** Stone setts are laid here as long as the world has only plain ground: x and z from, x and z to. */
+  paving?: [number, number, number, number];
   tree?: { x: number; z: number; h: number };
+  /** A wooden pyramid with turning floors. */
+  pyramid?: { x: number; z: number; h: number };
   carousel?: { x: number; z: number; r: number };
+  /** The big wheel: `r` of the rim, `to` = compass degrees its axle points to. */
+  wheel?: { x: number; z: number; r: number; to: number };
   huts: Hut[];
   /** Standing tables: x and z in turn. */
   tables: number[];
-  /** Strings of lights between two of them: `h0` = first hut, `tree`. */
-  strings: [string, string][];
+  /** Free posts that carry strings of lights: x, z, height. */
+  posts?: [number, number, number][];
+  /** Strings of lights between two of them: `h0` = first hut, `p0` = first post, `tree`; `star` = with a large star in the middle. */
+  strings: [string, string, 'star'?][];
+  /** Where people stroll: x and z in turn, how wide, walkers per metre (0.7). */
+  lanes?: { at: number[]; w: number; walkers?: number }[];
+  /** Nobody stands here: x, z, radius. */
+  keepClear?: [number, number, number][];
 }
 
-/** Measures of every hut, metres: half its depth, eaves, ridge, how far the roof stands out in front and at the sides. */
-export const HUT = { half: 1.1, eaves: 2.3, ridge: 3.15, front: 0.75, side: 0.22 };
+/** Measures of every hut, metres: half its depth, eaves, how far the roof stands out in front and at the sides. */
+export const HUT = { half: 1.1, eaves: 2.3, front: 0.75, side: 0.22 };
 export const TABLE = { radius: 0.36, height: 1.1 };
 
 export const MARKETS = (data as unknown as { markets: MarketPlace[] }).markets;
@@ -74,9 +102,15 @@ const mid = (v: number[]): number => (Math.min(...v) + Math.max(...v)) / 2;
 
 /** Every place something stands on; the market shows only when the ground is there under all of them. */
 export function parts(m: MarketPlace): { x: number; z: number }[] {
-  const out: { x: number; z: number }[] = [...m.huts, ...(m.tree ? [m.tree] : []), ...(m.carousel ? [m.carousel] : [])];
+  const out: { x: number; z: number }[] = [...m.huts, ...(m.tree ? [m.tree] : []), ...(m.carousel ? [m.carousel] : []), ...(m.pyramid ? [m.pyramid] : []), ...(m.wheel ? [m.wheel] : []), ...(m.posts ?? []).map(([x, z]) => ({ x, z }))];
   for (let i = 0; i < m.tables.length; i += 2) out.push({ x: m.tables[i]!, z: m.tables[i + 1]! });
   return out;
+}
+
+/** Metres round one of the `parts` that is no hut in which nobody can stand. */
+export function reachOf(m: MarketPlace, p: { x: number; z: number }): number {
+  const at = (o?: { x: number; z: number }): boolean => o?.x === p.x && o.z === p.z;
+  return at(m.tree) ? 1.5 : at(m.carousel) ? m.carousel!.r + 0.4 : at(m.pyramid) ? m.pyramid!.h * 0.2 + 0.5 : at(m.wheel) ? 5 : (m.posts ?? []).some(([x, z]) => at({ x, z })) ? 0.3 : TABLE.radius;
 }
 
 /** What stands fast: huts, the foot of the tree, the carousel. */
@@ -92,6 +126,9 @@ export function solids(m: MarketPlace, standAt: GroundAt): BoxCollision[] {
   };
   if (m.tree) round(m.tree.x, m.tree.z, 0.95, m.tree.h * 0.8);
   if (m.carousel) round(m.carousel.x, m.carousel.z, m.carousel.r, 3);
+  if (m.pyramid) round(m.pyramid.x, m.pyramid.z, m.pyramid.h * 0.2, m.pyramid.h * 0.6);
+  if (m.wheel) out.push(box(m.wheel.x, m.wheel.z, 2.2, m.wheel.r * 0.55, 2, compassToHeading(m.wheel.to)));
+  for (const [x, z, h] of m.posts ?? []) out.push(box(x, z, 0.12, 0.12, h, 0));
   return out;
 }
 
@@ -109,6 +146,6 @@ export function tables(m: MarketPlace, standAt: GroundAt): ObjectCollision[] {
 export function keepFree(): { ax: number; az: number; bx: number; bz: number; r: number }[] {
   return MARKETS.flatMap((m) => [
     ...m.huts.map((h) => ({ ax: h.x, az: h.z, bx: h.x, bz: h.z, r: h.w / 2 + 0.9 })),
-    ...[m.tree, m.carousel].flatMap((p) => (p ? [{ ax: p.x, az: p.z, bx: p.x, bz: p.z, r: 3.4 }] : [])),
+    ...[m.tree, m.carousel, m.pyramid].flatMap((p) => (p ? [{ ax: p.x, az: p.z, bx: p.x, bz: p.z, r: 3.4 }] : [])),
   ]);
 }

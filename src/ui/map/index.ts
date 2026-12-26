@@ -19,7 +19,7 @@ import { Painter } from './paint';
 import { inTheOpen, Pieces } from './pieces';
 import { createRadar, type Radar } from './radar';
 import { MapState, metres, strokeRoute } from './state';
-import { COURSE, MANY_KINDS, RACE_KINDS, TOWN_KINDS, drawPlayer, drawSymbol, KINDS, spread, sprite, SYMBOLS, type SymbolKind } from './symbols';
+import { COURSE, MANY_KINDS, RACE_KINDS, TOWN_KINDS, drawPlayer, drawStar, drawSymbol, KINDS, spread, sprite, SYMBOLS, type SymbolKind } from './symbols';
 
 export interface MapScreen {
   el: HTMLElement;
@@ -289,7 +289,7 @@ export function createMap(events: Events, world: WorldApi, onClose: () => void, 
   /** The symbols on the picture right now, the most important first. */
   function visible(): Shown[] {
     const v = view();
-    const put = (m: MapMark): Shown => ({ id: m.id, kind: m.kind, label: m.label, ...toPicture(v, m.x, m.z), ground: { x: m.x, z: m.z } });
+    const put = (m: MapMark): Shown => ({ id: m.id, kind: m.kind, label: m.label, ...(m.star && { star: true }), ...toPicture(v, m.x, m.z), ground: { x: m.x, z: m.z } });
     const inside = (m: Shown): boolean => m.x > -20 && m.y > -20 && m.x < width() + 20 && m.y < height() + 20;
     const list = spread(state.marks().filter((m) => zoom >= JOBS_ZOOM || !MANY_KINDS.includes(m.kind) || m.kind === selected).map(put).filter(inside), 22);
     const others = town().filter((m) => zoom >= BUSINESS_ZOOM || ALWAYS.includes(m.kind) || m.kind === selected);
@@ -378,6 +378,8 @@ export function createMap(events: Events, world: WorldApi, onClose: () => void, 
         });
         return row;
       }),
+      // what the star means; nothing to choose
+      ...(state.marks().some((m) => m.star) ? [h('div', { class: 'row star' }, starPicture(), h('span', { class: 'label' }, 'Besondere Strecke'))] : []),
     );
     legendRows.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
   }
@@ -452,7 +454,11 @@ export function createMap(events: Events, world: WorldApi, onClose: () => void, 
     }
 
     const list = visible();
-    for (const m of [...list].reverse()) drawSymbol(g, m.kind, m.x, m.y, ALWAYS.includes(m.kind) ? 28 : 22, dpr);
+    for (const m of [...list].reverse()) {
+      const size = ALWAYS.includes(m.kind) ? 28 : 22;
+      drawSymbol(g, m.kind, m.x, m.y, size, dpr);
+      if (m.star) drawStar(g, m.x, m.y, size);
+    }
     if (state.me) {
       const p = at(state.me);
       drawPlayer(g, p.x, p.y, -state.me.heading, 27);
@@ -730,6 +736,13 @@ export function createMap(events: Events, world: WorldApi, onClose: () => void, 
       radar: radar.debugState(),
     }),
   };
+}
+
+function starPicture(): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = c.height = 48;
+  drawStar(c.getContext('2d')!, 24 - 48 * 0.36, 24 + 48 * 0.36, 48);
+  return c;
 }
 
 function legendPicture(k: LegendKind): HTMLCanvasElement {

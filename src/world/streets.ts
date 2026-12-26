@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { settleStreets, type BridgeEdit } from './bridges';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { dataUrl } from '../core/base';
 import type { WaterShape } from '../core/types';
 import { LAYER_DETAIL } from './look';
 import { pushTo } from './lines';
@@ -446,7 +447,7 @@ export class Streets {
   }
 
   static async create(base: string, kit: GroundKit): Promise<Streets> {
-    return new Streets(base, kit, await loadStack('textures/streets/marks.webp', 256, 512, MARKS.length - 1, false));
+    return new Streets(base, kit, await loadStack(dataUrl('/textures/streets/marks.webp'), 256, 512, MARKS.length - 1, false));
   }
 
   /**
