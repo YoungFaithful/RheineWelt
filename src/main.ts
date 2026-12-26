@@ -207,7 +207,7 @@ async function boot(): Promise<void> {
   const parked = new ParkedCars({ physics: player.physics, dressing: () => world.dressing, knocks: () => knocks, save });
   const hoist = isOn('winch') ? new Hoist({ scene, events, player, parked, save, world, ground: (x, z) => SURFACE_CLASSES[world.surfaceAt(x, z)] ?? 'unknown', people: (x, z, r) => traffic?.people(x, z, r).length ?? 0 }) : null;
   player.hoist = hoist;
-  const game = createGame({ scene, events, world, player, save, content, models, audio: () => ({ desk: radio.desk }) });
+  const game = createGame({ scene, events, world, player, save, content, models, audio: () => ({ desk: radio.desk }), weather: () => weather.getWeather() });
   const ui = createUi({ root: uiRoot, events, save, world, street: () => game.street?.overview() ?? null, career: () => game.street?.career ?? null, calendar: () => game.calendar, cheats: () => cheats });
   const stunts = createStunts({ scene, events, root: uiRoot, world, player, save, street: game.street, prompts: ui.prompts, tellMarks: game.tellMarks });
   if (stunts) game.moreMarks.push(() => stunts.marks());

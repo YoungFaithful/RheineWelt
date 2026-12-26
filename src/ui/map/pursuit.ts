@@ -23,7 +23,7 @@ export function drawPursuit(g: CanvasRenderingContext2D, view: MapView, v: Pursu
   for (const u of v.units) {
     if (u.kind === 'sky' || u.kind === 'block') continue;
     const p = at(u.x, u.z);
-    const reach = (u.kind === 'foot' ? 40 : 60) * view.scale;
+    const reach = u.reach * view.scale;
     const half = ((u.kind === 'foot' ? 120 : 110) * Math.PI) / 360;
     const up = -Math.PI / 2 + view.up - u.heading;
     g.beginPath();

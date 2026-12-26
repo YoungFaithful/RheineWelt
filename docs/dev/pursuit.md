@@ -17,7 +17,7 @@ police", and `chase()` returns false: say that it cannot start.
 |---|---|
 | `available` | the police are switched on |
 | `state()` | `stage` 0 to 5, `phase`, `searching` (they have lost him, the lamps blink), `seen`, `unseenFor` (seconds), `searchLeft` (seconds or null) |
-| `seen()` | "am I seen": an officer, a patrol car or the helicopter has eyes on the player right now. A glimpse of less than 0.4 to 1 second does not count |
+| `seen()` | "am I seen": an officer, a patrol car or the helicopter has eyes on the player right now. A glimpse of less than 0.4 to 1 second does not count. How far they see depends on light and weather (`sight.ts`): thick fog and a downpour shorten it to 25 m from a car and 15 m on foot; snow and common rain do not. The cones on the radar have that length |
 | `report(deed, at?)` | the player did something, at his place or at `at`. It only counts when somebody notices: returns false when nobody did. The deeds are the keys of `DEEDS` in `rules.ts` |
 | `addAerger(delta, reason)` | changes Ärger and writes the reason (German, as spoken) into the Akte. No police come of it |
 | `chase(options)` | starts an arranged chase (below). False when one is running already or the police are off |

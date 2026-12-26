@@ -26,7 +26,7 @@ import { createClaims } from '../crash/claims';
 import { createBlaulicht } from './blaulicht';
 import { PLACES } from './street/stunts/places';
 import { onOwnGround } from './street/stunts/rules';
-import { NO_POLICE, type Session } from './blaulicht/session';
+import { NO_POLICE, type Session, type SessionContext } from './blaulicht/session';
 import { createStreet, type Street, type StreetContext } from './street';
 import { START } from './street/catalogue';
 import type { Action } from './events';
@@ -42,6 +42,8 @@ export interface GameContext {
   models: Models;
   /** The mixing desk, once the browser allows sound (the camp fire). Missing = silent. */
   audio?: StreetContext['audio'];
+  /** The air now: thick fog and a downpour shorten the sight of the police. Missing = clear. */
+  weather?: SessionContext['weather'];
 }
 
 export interface Game extends Updatable {
