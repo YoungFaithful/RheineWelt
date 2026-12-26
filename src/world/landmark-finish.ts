@@ -26,6 +26,7 @@ export interface Finish {
 
 /** Two colours of the same hue may differ this much, as a share, after being stored in bytes. */
 const HUE = 0.035;
+const FULL = 0.996;
 
 export const finishOf = (name: string): Finish | null => (data as unknown as Record<string, Finish | undefined>)[name] ?? null;
 
@@ -49,10 +50,12 @@ export function recolour(geometry: THREE.BufferGeometry, part: string, material:
         c.setXYZ(i, x, y, z);
       } else if (rule.like) {
         const [p, q, s] = rule.like;
-        const k = r / p;
+        // the shade is read from the darkest channel: a highlight may be cut off at 1 in the others
+        const k = Math.max(b / s, ...[r / p, g / q].filter((_, at) => [r, g][at]! < FULL));
         // dark corners are stored coarsely: one byte step is allowed on top
-        if (Math.abs(g / q - k) > HUE * k + 0.004 / q || Math.abs(b / s - k) > HUE * k + 0.004 / s) continue;
-        c.setXYZ(i, Math.min(1, (r * x) / p), Math.min(1, (g * y) / q), Math.min(1, (b * z) / s));
+        const fits = (is: number, like: number): boolean => is >= FULL || Math.abs(is / like - k) <= HUE * k + 0.004 / like;
+        if (!fits(r, p) || !fits(g, q) || !fits(b, s)) continue;
+        c.setXYZ(i, Math.min(1, k * x), Math.min(1, k * y), Math.min(1, k * z));
       } else continue;
       changed++;
       break;

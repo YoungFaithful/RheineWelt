@@ -4,9 +4,9 @@
     "extra": ["schloss-edges.glb"],
     "keepSteps": true,
     "colours": [
-      { "what": "plaster: pale rose instead of coral", "material": "render", "like": [0.761, 0.388, 0.361], "to": [0.8, 0.51, 0.435] },
-      { "what": "treads of the outside stairs", "parts": ["terrace"], "material": "stone", "exact": [[36, 35, 34], [41, 40, 38], [55, 54, 51], [59, 57, 54], [65, 63, 60], [68, 65, 62], [74, 71, 68], [75, 71, 68]], "faces": "up", "to": [0.4, 0.385, 0.35] },
-      { "what": "risers, nearly as light as the treads: a dark one breaks up into dashes from the pond", "parts": ["terrace"], "material": "stone", "exact": [[36, 35, 34], [41, 40, 38]], "faces": "side", "to": [0.46, 0.44, 0.4] },
+      { "what": "plaster: pale rose instead of coral", "material": "render", "like": [0.761, 0.388, 0.361], "to": [0.8, 0.5, 0.465] },
+      { "what": "treads of the outside stairs", "parts": ["terrace"], "material": "stone", "exact": [[36, 35, 34], [41, 40, 38], [55, 54, 51], [59, 57, 54], [65, 63, 60], [68, 65, 62], [74, 71, 68], [75, 71, 68]], "faces": "up", "to": [0.27, 0.26, 0.24] },
+      { "what": "risers, lighter than the treads, because they stand in shade: a dark one breaks up into dashes from the pond", "parts": ["terrace"], "material": "stone", "exact": [[36, 35, 34], [41, 40, 38]], "faces": "side", "to": [0.5, 0.48, 0.44] },
       { "what": "lions, pedestals and garden figures: weathered stone instead of chalk", "parts": ["terrace", "garden"], "material": "stone", "like": [0.839, 0.823, 0.768], "to": [0.6, 0.575, 0.505] },
       { "what": "slates of the wings and gatehouses as light as those of the main house", "parts": ["wing_west", "wing_east", "gatehouse_east", "gatehouse_west"], "material": "slate", "like": [0.0745, 0.0765, 0.0885], "to": [0.125, 0.132, 0.15] }
     ]

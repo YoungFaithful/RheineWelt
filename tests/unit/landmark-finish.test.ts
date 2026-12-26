@@ -17,7 +17,7 @@ describe('landmark finish', () => {
       const g = corner(rgb);
       expect(recolour(g, 'corps', 'render', rules)).toBe(1);
       const c = g.getAttribute('color');
-      expect(c.getY(0) / c.getX(0)).toBeCloseTo(0.51 / 0.8, 1);
+      expect(c.getY(0) / c.getX(0)).toBeCloseTo(0.5 / 0.8, 1);
       expect((c.array as Uint8Array)[3]).toBe(90);
     }
   });
@@ -26,12 +26,18 @@ describe('landmark finish', () => {
     expect(recolour(corner([152, 144, 125]), 'terrace', 'stone', rules)).toBe(0);
     expect(recolour(corner([36, 35, 34]), 'corps', 'stone', rules)).toBe(0);
   });
-  it('makes risers and treads nearly the same', () => {
+  it('darkens a sculpture evenly, also where its highlight was cut off at full white', () => {
+    const lit = corner([255, 253, 235]);
+    const plain = corner([214, 210, 196]);
+    expect(recolour(lit, 'terrace', 'stone', rules) + recolour(plain, 'terrace', 'stone', rules)).toBe(2);
+    expect(lit.getAttribute('color').getX(0)).toBeLessThan(0.8);
+  });
+  it('makes risers lighter than treads', () => {
     const riser = corner([36, 35, 34], 0);
     const tread = corner([59, 57, 54], 1);
     recolour(riser, 'terrace', 'stone', rules);
     recolour(tread, 'terrace', 'stone', rules);
-    expect(Math.abs(riser.getAttribute('color').getX(0) - tread.getAttribute('color').getX(0))).toBeLessThan(0.1);
+    expect(riser.getAttribute('color').getX(0)).toBeGreaterThan(tread.getAttribute('color').getX(0));
   });
   it('has nothing to correct at other landmarks', () => expect(finishOf('rathaus')).toBeNull());
 });
