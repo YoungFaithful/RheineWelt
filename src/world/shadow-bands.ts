@@ -10,12 +10,14 @@ export interface BandSpec {
   /** where each band ends, metres from the camera */
   cascades: readonly [number, number, number];
   shadowMapSize: number;
+  /** The two near bands may have finer maps: `shadowMapSize` times this. In coarser ones posts and rails blur away. */
+  finer: 1 | 2;
 }
 
 export const BANDS: Record<'low' | 'medium' | 'high', BandSpec> = {
-  low: { cascades: [14, 40, 90], shadowMapSize: 1024 },
-  medium: { cascades: [14, 55, 180], shadowMapSize: 1024 },
-  high: { cascades: [14, 60, 250], shadowMapSize: 2048 },
+  low: { cascades: [14, 40, 90], shadowMapSize: 1024, finer: 1 },
+  medium: { cascades: [14, 55, 180], shadowMapSize: 1024, finer: 2 },
+  high: { cascades: [14, 60, 250], shadowMapSize: 2048, finer: 1 },
 };
 
 type Options = Omit<ConstructorParameters<typeof CSM>[0], 'cascades' | 'maxFar' | 'mode' | 'customSplitsCallback' | 'shadowMapSize'>;
@@ -48,7 +50,7 @@ export class ShadowBands extends CSM {
     this.maxFar = spec.cascades[2];
     this.shadowMapSize = spec.shadowMapSize;
     this.lights.forEach((l, i) => {
-      l.shadow.mapSize.set(spec.shadowMapSize, spec.shadowMapSize); // three gives the map its new size when it draws it
+      l.shadow.mapSize.setScalar(spec.shadowMapSize * (i < 2 ? spec.finer : 1)); // three gives the map its new size when it draws it
       const end = spec.cascades[i]!;
       l.shadow.normalBias = end <= 22 ? 0.03 : end <= 90 ? 0.09 : 0.35;
     });

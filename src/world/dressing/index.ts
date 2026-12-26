@@ -507,10 +507,13 @@ export class Dressing {
       const near = parts('near');
       const far = m.tris.far ? parts('far') : near;
       const small = m.collision.shape === 'none';
-      const caster = m.tall ? far.find((p) => p.material === look.opaque)?.geometry : undefined;
+      const thrown = isOn('furnitureShadows');
+      const slender = thrown && m.tall === true && m.collision.shape === 'cylinder' && Math.max(m.size[0], m.size[2]) < m.size[1];
+      const shadow = small || slender ? 'receive' : 'both';
+      const caster = m.tall || (thrown && !small) ? far.find((p) => p.material === look.opaque)?.geometry : undefined;
       models.set(id, {
-        levels: [{ parts: near, to: m.near, shadow: small ? 'receive' : 'both' }, { parts: far, to: m.far, shadow: small ? 'receive' : 'both' }],
-        ...(caster ? { caster } : {}),
+        levels: [{ parts: near, to: m.near, shadow }, { parts: far, to: m.far, shadow }],
+        ...(caster ? { caster, ...(slender ? { throws: 'slender' } : m.tall ? {} : { throws: 'low' }) } : {}),
         radius: Math.hypot(m.size[0], m.size[1], m.size[2]),
       });
     }

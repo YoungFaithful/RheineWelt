@@ -3,7 +3,7 @@
 // in the picture (and those close by, whose shadows fall into it). Every copy keeps its id: it can
 // be taken out or moved on its own.
 import * as THREE from 'three';
-import { LAYER_DETAIL, LAYER_SHADOW_FAR } from '../look';
+import { LAYER_DETAIL, LAYER_SHADOW_FAR, LAYER_SHADOW_MIDDLE, LAYER_SHADOW_NEAR } from '../look';
 
 /** One look of a model at a range of distances. */
 export interface LayerLevel {
@@ -16,6 +16,8 @@ export interface LayerModel {
   levels: LayerLevel[];
   /** Simple shape that throws the shadow in the far bands. */
   caster?: THREE.BufferGeometry;
+  /** `low`: the simple shape is too small for the farthest band. `slender`: it throws the shadow in the nearest band as well, where that of a far lamp may end. */
+  throws?: 'low' | 'slender';
   /** Metres from the foot to the farthest point. */
   radius: number;
 }
@@ -55,6 +57,8 @@ const MOVE = 0.6;
 const TURN = Math.cos((2 * Math.PI) / 180);
 /** Reach of the far shadow stand-ins, and how far the camera moves before they are listed anew. */
 const CASTER_REACH = 190;
+/** Reach of the low ones: the middle band ends before it, also after the next move. */
+const LOW_REACH = 75;
 const CASTER_MOVE = 10;
 const SQUARE = 40;
 
@@ -170,8 +174,9 @@ export class InstanceLayer {
     const room = old ? Math.max(count, old.room * 2) : count;
     if (old) this.free(old);
     const lists = m.levels.map((l, i) => l.parts.map((p) => this.list(p.geometry, p.material, p.material.transparent && l.shadow === 'both' ? 'none' : l.shadow, `${id}:${i}`, LAYER_DETAIL, room, p.depth)));
-    const caster = m.caster ? this.list(m.caster, CASTER, 'cast', `shadow ${id}`, LAYER_SHADOW_FAR, room) : null;
+    const caster = m.caster ? this.list(m.caster, CASTER, 'cast', `shadow ${id}`, m.throws === 'low' ? LAYER_SHADOW_MIDDLE : LAYER_SHADOW_FAR, room) : null;
     if (caster) caster.mesh.castShadow = true;
+    if (m.throws === 'slender') caster?.mesh.layers.enable(LAYER_SHADOW_NEAR);
     const kind: Kind = { model: m, levels: m.levels, lists, caster, most: Math.max(...m.levels.map((l) => l.to)), count, room };
     if (n === undefined) {
       this.number.set(id, this.models.length);
@@ -267,6 +272,7 @@ export class InstanceLayer {
     c.item.matrix.copy(matrix);
     [c.x, c.y, c.z] = [matrix.elements[12]!, matrix.elements[13]!, matrix.elements[14]!];
     this.stale = true;
+    if (this.models[c.model]!.caster) this.casterEye.x = Infinity; // its shadow falls with it
   }
 
   /** Ids of the copies standing within `r` metres of a point. */
@@ -326,7 +332,7 @@ export class InstanceLayer {
       const m = this.models[c.model]!;
       const [dx, dy, dz] = [c.x - eye.x, c.y - eye.y, c.z - eye.z];
       const d2 = dx * dx + dy * dy + dz * dz;
-      if (casters && m.caster && d2 < CASTER_REACH * CASTER_REACH) put(m.caster, c);
+      if (casters && m.caster && d2 < (m.model.throws === 'low' ? LOW_REACH * LOW_REACH : CASTER_REACH * CASTER_REACH)) put(m.caster, c);
       const most = m.most * this.reach * 1.05;
       if (d2 > most * most) {
         c.level = -1;

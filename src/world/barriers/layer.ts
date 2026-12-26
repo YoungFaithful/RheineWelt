@@ -2,8 +2,8 @@
 // further out, nothing beyond. Cells are switched as a whole, as in props.ts.
 import * as THREE from 'three';
 import { isOn } from '../../core/switches';
-import { LAYER_SHADOW_NEAR } from '../look';
-import { type Box, cellKey, growBox, noBox, showLevel } from '../cells';
+import { LAYER_SHADOW_MIDDLE, LAYER_SHADOW_NEAR } from '../look';
+import { type Box, cellKey, distanceToBox, growBox, noBox, showLevel } from '../cells';
 import { type BarrierPlan, type Panel, SORTS } from './plan';
 import { OWN, PAINT, type PanelShape, panelShape, pieceShape, wirePicture } from './shapes';
 import { geometryOf, wallMaterial, type WallLook } from '../meshes';
@@ -13,6 +13,8 @@ import type { Shapes } from '../finer/load';
 
 /** Metres to the nearest edge of a cell up to which it shows full panels, and simple bands. */
 const LIMITS = [40, 150] as const;
+/** The same for the shadows of thin things: beyond the end of the middle shadow band (look.ts), so that nobody sees them come and go. */
+const SHADOW_LIMIT = 75;
 
 export interface BarrierStats {
   panels: number;
@@ -38,6 +40,8 @@ interface Cell {
   batches: Map<string, Batch>;
   bands: { position: number[]; normal: number[]; colour: number[] };
   levels: THREE.Mesh[][];
+  /** Stand-ins for the shadow maps, whatever level is shown. */
+  shadows: THREE.Mesh[];
 }
 
 export class BarrierLayer {
@@ -67,7 +71,7 @@ export class BarrierLayer {
       const key = cellKey(x, z);
       let c = cells.get(key);
       if (!c) {
-        c = { box: noBox(), current: -1, batches: new Map(), bands: { position: [], normal: [], colour: [] }, levels: [] };
+        c = { box: noBox(), current: -1, batches: new Map(), bands: { position: [], normal: [], colour: [] }, levels: [], shadows: [] };
         cells.set(key, c);
       }
       growBox(c.box, x, y, z);
@@ -119,7 +123,6 @@ export class BarrierLayer {
     const thinShadows = isOn('furnitureShadows');
     const tint = new THREE.Color();
     for (const c of cells.values()) {
-      const shadows: THREE.Mesh[] = [];
       const near: THREE.Mesh[] = [...c.batches].map(([name, b]) => {
         const mesh = new THREE.InstancedMesh(b.geometry, b.material, b.matrices.length);
         mesh.name = `barriers ${name}`;
@@ -129,25 +132,19 @@ export class BarrierLayer {
         });
         mesh.computeBoundingSphere();
         mesh.userData.shadow = b.shadow ? 'both' : 'receive';
-        if (name.endsWith(' shade')) {
-          // drawn into the shadow map only
-          mesh.userData.shadow = 'cast';
-          mesh.count = 0;
-          mesh.onBeforeShadow = () => void (mesh.count = b.matrices.length);
-          mesh.onAfterShadow = () => void (mesh.count = 0);
-          return mesh;
-        }
         this.stats.nearTriangles += ((b.geometry.index ?? b.geometry.getAttribute('position')).count / 3) * b.matrices.length;
         this.stats.nearMeshes++;
         if (thinShadows && !b.shadow && !b.material.transparent) {
-          const caster = new THREE.InstancedMesh(stout(b.geometry), CASTER, 0);
-          caster.instanceMatrix = mesh.instanceMatrix; // what falls over takes its shadow with it
-          caster.count = b.matrices.length;
-          caster.name = `barriers shadow ${name}`;
-          caster.boundingSphere = mesh.boundingSphere;
-          caster.castShadow = true;
-          caster.layers.set(LAYER_SHADOW_NEAR);
-          shadows.push(caster);
+          for (const [layer, more] of STOUTER) {
+            const caster = new THREE.InstancedMesh(stout(simple.get(b.geometry) ?? b.geometry, more), CASTER, 0);
+            caster.instanceMatrix = mesh.instanceMatrix; // what falls over takes its shadow with it
+            caster.count = b.matrices.length;
+            caster.name = `barriers shadow ${name}`;
+            caster.boundingSphere = mesh.boundingSphere;
+            caster.castShadow = true;
+            caster.layers.set(layer);
+            c.shadows.push(caster);
+          }
         }
         return mesh;
       });
@@ -160,9 +157,8 @@ export class BarrierLayer {
         this.stats.farMeshes++;
         far.push(mesh);
       }
-      near.push(...shadows);
       c.levels = [near, far];
-      for (const mesh of [...near, ...far]) {
+      for (const mesh of [...near, ...far, ...c.shadows]) {
         mesh.visible = false;
         mesh.matrixAutoUpdate = false;
         this.group.add(mesh);
@@ -178,6 +174,7 @@ export class BarrierLayer {
   /** Panels that wear the cast-iron railing (switch `finerProps`): rails from joint to joint, posts upright at the joints. */
   private railings(planned: readonly Panel[], shapes: Shapes, mats: Materials, cellAt: (x: number, y: number, z: number) => Cell, put: (c: Cell, key: string, g: THREE.BufferGeometry, m: THREE.Material, shadow: boolean, at: THREE.Matrix4, colour: RGB) => void): void {
     const panels = planned.filter((p) => railOf(p));
+    for (const part of ['rails', 'bars', 'post']) simple.set(shapes.get(`${part}.near`)!, shapes.get(`${part}.far`)!);
     const mine = [...panels, ...bridges(panels)].map((p) => {
       const kind = railOf(p)!;
       const [dx, dy, dz] = [p.b[0] - p.a[0], p.b[1] - p.a[1], p.b[2] - p.a[2]];
@@ -185,9 +182,8 @@ export class BarrierLayer {
       const m = new THREE.Matrix4().set(dx / 2, 0, -dz / flat, p.a[0], dy / 2, 1, 0, p.a[1], dz / 2, 0, dx / flat, p.a[2], 0, 0, 0, 1);
       const cell = cellAt((p.a[0] + p.b[0]) / 2, p.a[1], (p.a[2] + p.b[2]) / 2);
       const key = `park ${kind}`;
-      const l: BarrierLayer['laid'][number] = { panel: p, cell, near: [key, `${key} shade`].map((k) => ({ key: k, index: cell.batches.get(k)?.matrices.length ?? 0 })), far: [cell.bands.position.length / 3, 0] };
+      const l: BarrierLayer['laid'][number] = { panel: p, cell, near: [{ key, index: cell.batches.get(key)?.matrices.length ?? 0 }], far: [cell.bands.position.length / 3, 0] };
       put(cell, key, shapes.get(`${kind}.near`)!, mats.metal, false, m, paintAt(p.a[0], p.a[2]));
-      put(cell, `${key} shade`, shadeOf(shapes.get(`${kind}.far`)!), mats.metal, true, m, SHADE);
       model(cell.bands, shapes.get(`${kind}.far`)!, m);
       l.far[1] = cell.bands.position.length / 3;
       this.laid.push(l);
@@ -198,9 +194,8 @@ export class BarrierLayer {
     for (const { panel, at } of postsOf(panels)) {
       const { cell, panel: p } = mine[panel]!;
       const m = new THREE.Matrix4().makeRotationY(Math.atan2(p.a[2] - p.b[2], p.b[0] - p.a[0]) + (Math.floor(Math.abs(at[0] * 7 + at[2] * 3)) % 4) * (Math.PI / 2)).setPosition(...at);
-      const post: BarrierLayer['laid'][number] = { panel: p, cell, near: ['park post', 'park post shade'].map((k) => ({ key: k, index: cell.batches.get(k)?.matrices.length ?? 0 })), far: [cell.bands.position.length / 3, 0] };
+      const post: BarrierLayer['laid'][number] = { panel: p, cell, near: [{ key: 'park post', index: cell.batches.get('park post')?.matrices.length ?? 0 }], far: [cell.bands.position.length / 3, 0] };
       put(cell, 'park post', shapes.get('post.near')!, mats.metal, false, m, paintAt(at[0] + 7, at[2]));
-      put(cell, 'park post shade', shadeOf(shapes.get('post.far')!), mats.metal, true, m, SHADE);
       model(cell.bands, shapes.get('post.far')!, m);
       post.far[1] = cell.bands.position.length / 3;
       (this.posts.get(p) ?? this.posts.set(p, []).get(p)!).push(post);
@@ -261,7 +256,11 @@ export class BarrierLayer {
 
   update(camera: THREE.Camera): void {
     const e = camera.matrixWorld.elements;
-    for (const c of this.cells) showLevel(c, LIMITS, e[12]!, e[13]!, e[14]!);
+    for (const c of this.cells) {
+      showLevel(c, LIMITS, e[12]!, e[13]!, e[14]!);
+      const seen = distanceToBox(e[12]!, e[13]!, e[14]!, c.box) < SHADOW_LIMIT;
+      for (const m of c.shadows) m.visible = seen;
+    }
   }
 }
 
@@ -277,19 +276,6 @@ function paintAt(x: number, z: number): RGB {
   const h = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
   const k = h - Math.floor(h);
   return [0.8 + 0.5 * k, 0.86 + 0.28 * k, 0.8 + 0.36 * k];
-}
-
-const SHADE: RGB = [1, 1, 1];
-const shades = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
-/** The simple shape, a finger thicker: rails of 4 cm are hardly wider than a point of the shadow map and would throw next to no shadow. */
-function shadeOf(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  let s = shades.get(g);
-  if (!s) {
-    shades.set(g, (s = g.clone()));
-    const [at, n] = [s.getAttribute('position'), s.getAttribute('normal')];
-    for (let i = 0; i < at.count; i++) at.setXYZ(i, at.getX(i) + 0.018 * n.getX(i), at.getY(i) + 0.018 * n.getY(i), at.getZ(i) + 0.018 * n.getZ(i));
-  }
-  return s;
 }
 
 /** A simple model, stood where `m` says, among the bands. */
@@ -333,21 +319,23 @@ function bars(out: Cell['bands'], a: readonly number[], b: readonly number[], { 
   for (let i = 0; i < n; i++) band(out, at((i + 0.5) / n - share), at((i + 0.5) / n + share), y0 * h, y1 * h, colour, 0);
 }
 
-/** Throws the shadow of thin things, in the nearest band only; farther out the bars are finer than the shadow map. */
+/** Throws the shadow of thin things in the two near bands. In the farthest, bars are finer than the points of the map. */
 const CASTER = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
-/** Metres a bar is thickened on every side for its shadow: one of 2 cm slips between the points of the map, 3 cm apart. */
-const STOUTER = 0.024;
-const stouts = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
-function stout(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  let out = stouts.get(g);
+/** By band the metres a bar is thickened on every side: thinner than about two points of the map (2 and 6 cm apart) it would come and go. */
+const STOUTER = [[LAYER_SHADOW_NEAR, 0.012], [LAYER_SHADOW_MIDDLE, 0.03]] as const;
+/** The simple shape that throws the shadow of a detailed one. */
+const simple = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+const stouts = new Map<number, WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>>(STOUTER.map(([, more]) => [more, new WeakMap()]));
+function stout(g: THREE.BufferGeometry, more: number): THREE.BufferGeometry {
+  let out = stouts.get(more)!.get(g);
   if (!out) {
     const [P, N] = [g.getAttribute('position'), g.getAttribute('normal')];
     const moved = new Float32Array(P.count * 3);
-    for (let i = 0; i < P.count; i++) moved.set([P.getX(i) + N.getX(i) * STOUTER, P.getY(i) + N.getY(i) * STOUTER, P.getZ(i) + N.getZ(i) * STOUTER], i * 3);
+    for (let i = 0; i < P.count; i++) moved.set([P.getX(i) + N.getX(i) * more, P.getY(i) + N.getY(i) * more, P.getZ(i) + N.getZ(i) * more], i * 3);
     out = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(moved, 3));
     out.setAttribute('normal', N); // or it would be a shader program of its own
     out.setIndex(g.index);
-    stouts.set(g, out);
+    stouts.get(more)!.set(g, out);
   }
   return out;
 }
