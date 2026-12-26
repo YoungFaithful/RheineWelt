@@ -299,9 +299,9 @@ export async function deepenFronts(chunks: readonly ChunkLike[], buildings: read
   }
 
   /** A plain block on a wall: middle, lower edge, size, how far its back lies in front of the wall. */
-  function block(p: Plane, t: number, y: number, w: number, h: number, d: number, tint: Rgb, out = 0): void {
+  function block(p: Plane, t: number, y: number, w: number, h: number, d: number, tint: Rgb, out = 0, part = 'depth_block'): void {
     const o = p.d + out;
-    put(p.chunk, 'depth_block', { x: o * p.nx + t * p.nz, y, z: o * p.nz - t * p.nx, nx: p.nx, nz: p.nz, w, h, d, param: 0, seed: 0.5, flag: 0, wall: [1, 1, 1], tint: linear(tint) });
+    put(p.chunk, part, { x: o * p.nx + t * p.nz, y, z: o * p.nz - t * p.nx, nx: p.nx, nz: p.nz, w, h, d, param: 0, seed: 0.5, flag: 0, wall: [1, 1, 1], tint: linear(tint) });
   }
   function hits(p: Plane, h: Hole, room: number, but?: Seat, what = INWAY): boolean {
     return p.seats.some((s) => {
@@ -407,7 +407,7 @@ export async function deepenFronts(chunks: readonly ChunkLike[], buildings: read
         for (const side of [-1, 1]) block(p, t + side * (s.w / 2 + w / 2), s.y, w, s.h, 0.028, look.band);
         block(p, t, above, s.w + 2 * w, w, 0.028, look.band);
         if (f.era === 'old' && s.w < 1.4) block(p, t, above + w, s.w + 2 * w + 0.12, 0.07, 0.1, look.band); // drip mould
-      } else if (brick && isRoom(s) && above + 0.26 < p.y1 - 0.1 && beside(0.14)) block(p, t, above, s.w + 0.24, 0.23, 0.014, mix(look.paint, [0.25, 0.17, 0.14], 0.35));
+      } else if (brick && isRoom(s) && above + 0.26 < p.y1 - 0.1 && beside(0.14)) block(p, t, above, s.w + 0.24, 0.23, 0.014, mix(look.paint, [0.25, 0.17, 0.14], 0.2), 0, 'depth_soldiers');
       if (look.shutters && isRoom(s) && s.h < 1.7 && s.w < 1.7 && beside(0.58)) put(p.chunk, 'shutter', { ...s, param: 0, d: 0, tint: linear(look.shutters) });
       if (look.panels && s.w > 1.15) {
         const next = windows.find((o) => o !== s && Math.abs(at(p, o) - t) < 0.12 && o.w > 1.15 && o.y - above > 0.5 && o.y - above < 1.9);

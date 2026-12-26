@@ -36,7 +36,7 @@ export async function loadHouseMaterials(base: string, maxAnisotropy: number): P
     const mat = await wallMaterial(base, name, m, maxAnisotropy);
     for (const [t, s] of [[mat.map!, m.size], [mat.normalMap!, m.normalSize]] as const) t.repeat.set(1 / (UV * s[0]), 1 / (UV * s[1]));
     if (name === 'render') mat.normalScale.set(0.55, 0.55);
-    weather(mat, ['tiles', 'slate', 'gravel', 'bitumen'].includes(name));
+    weather(mat, ['tiles', 'slate', 'gravel', 'bitumen'].includes(name), name);
     out[name] = mat;
   }));
   const trim = new THREE.MeshStandardMaterial({ roughness: 0.7, vertexColors: true });
@@ -47,7 +47,7 @@ export async function loadHouseMaterials(base: string, maxAnisotropy: number): P
 }
 
 /** Splash dirt at the foot of walls and slow stains, so large faces are not one flat colour. */
-function weather(mat: THREE.MeshStandardMaterial, roof: boolean): void {
+function weather(mat: THREE.MeshStandardMaterial, roof: boolean, name = ''): void {
   mat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUp; varying vec3 vW;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef USE_MAP\n vUp = uv.y / ${UV}.0;\n#else\n vUp = 9.;\n#endif\n vW = (modelMatrix * vec4(position, 1.)).xyz;`);
@@ -63,7 +63,7 @@ function weather(mat: THREE.MeshStandardMaterial, roof: boolean): void {
           diffuseColor.rgb *= 1. - .27 * smoothstep(.12, .55, run) * exp(-max(under, 0.) * .85) * step(under, 19.);`} }`)
       // plaster, brick and tiles are dusty: without this they glare white at flat angles
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= .3; material.specularColorBlended *= .3; material.specularF90 = .25;');
-    if (!roof && isOn('deepFronts')) wallDepth(s);
+    if (mat.map && isOn('deepFronts')) wallDepth(s, name, roof, UV);
   };
   mat.customProgramCacheKey = () => `weather${roof}${!!mat.map}`;
 }

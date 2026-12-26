@@ -8,6 +8,7 @@ const [OWN, WALL, PART, GLASS] = [0, 1, 2, 3];
 export const STEEL = 7;
 export const LAMP = 8;
 export const WOOD = 9;
+const SOLDIERS = 10;
 
 type Rgb = readonly [number, number, number];
 /** anchor, metres added to it */
@@ -162,6 +163,7 @@ export function depthKit(): Map<string, THREE.BufferGeometry> {
   const kit = new Map<string, Part>();
   // a plain block in its own colour: origin in the middle of its lower back edge
   kit.set('depth_block', new Part().box([L, 0], [R, 0], [B, 0], [T, 0], [0, 0], [1, 0]));
+  kit.set('depth_soldiers', new Part().box([L, 0], [R, 0], [B, 0], [T, 0], [0, 0], [1, 0], 'flrtd', SOLDIERS)); // bricks on edge over an opening
 
   // ---- house doors: origin at the threshold
   const four = leaf(house()); // four raised panels
