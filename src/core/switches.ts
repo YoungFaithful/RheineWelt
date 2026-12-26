@@ -234,6 +234,9 @@ const DEFAULTS = {
   loadingPictures: PLAYER,
   /** The key "again" also before a missed drift and to the start of a race. Off: nobody has seen it in the game yet. Needs `stuntJumps`. */
   againKey: false,
+  /** House fronts with depth: socles, sills, bands, eaves, doors and garage doors as real geometry, windows in walls the bake left bare,
+   *  colours that tell neighbours apart, weathering by maths (src/world/house-depth/). */
+  deepFronts: PLAYER,
   /** Shows and measures what each picture costs, by system (docs/dev/perf.md). */
   perf: false,
 };
