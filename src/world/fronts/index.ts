@@ -7,7 +7,7 @@ import { insideRing } from '../lines';
 import { LAYER_DETAIL } from '../look';
 import { breathe } from '../tiles/pace';
 import { DRESSED, EMPTY, MODE, layers, pictureGeometry } from './look';
-import { dice, isRoomWindow, planFronts, type Front, type House, type Opening } from './plan';
+import { dice, isRoomWindow, planFronts, storeysOf, type Front, type House, type Opening } from './plan';
 
 interface TileData {
   buildings: { id: string; fn: string; h: number; ring: number[] }[];
@@ -228,17 +228,24 @@ export async function dressFronts(dataUrl: string, chunks: readonly ChunkLike[],
     const pane = (chunk: ChunkLike, o: Opening, layer: string, deep: number, seed: number): void =>
       put(chunk, { x: o.x - o.nx * deep, y: o.y, z: o.z - o.nz * deep, nx: o.nx, nz: o.nz, w: o.w, h: o.h, layer: number(layer), mode: seed * 7 % 1 < 0.5 && !/^d_/.test(layer) ? MODE.paneTurned : MODE.pane, tint: none, seed });
     /** A band whose hole is exactly the opening; false when it does not fit. */
+    const fits = (o: Opening, name: string): boolean => {
+      const [x0, y0, x1, y1] = layers.get(name)!.hole!;
+      return room(o, (Math.max(x0, 1 - x1) * o.w) / (x1 - x0) + 0.04, (y0 * o.h) / (y1 - y0) + 0.05, ((1 - y1) * o.h) / (y1 - y0));
+    };
     const round = (chunk: ChunkLike, o: Opening, name: string, anyway = false): boolean => {
       const l = layers.get(name)!;
       const [x0, y0, x1, y1] = l.hole!;
-      const [w, h] = [o.w / (x1 - x0), Math.min(o.h, name.startsWith('c_door') ? 9 : o.w * 1.6) / (y1 - y0)];
-      if (!anyway && !room(o, Math.max(x0, 1 - x1) * w + 0.04, y0 * h + 0.05, (1 - y1) * h)) return false;
+      const w = o.w / (x1 - x0);
+      if (!anyway && !fits(o, name)) return false;
       const shift = (x0 - (1 - x1)) / 2 * w; // hole not in the middle
       put(chunk, { x: o.x + o.nx * 0.03 - o.nz * shift, y: o.y - (1 - y1) * (o.h / (y1 - y0)), z: o.z + o.nz * 0.03 + o.nx * shift, nx: o.nx, nz: o.nz, w, h: o.h / (y1 - y0), layer: l.index, mode: MODE.cut, tint: none, seed: 0 });
       return true;
     };
     const fitting = (names: readonly string[], o: Opening, most: number): string[] => names.filter((n) => Math.abs(Math.log(o.w / o.h / layers.get(n)!.aspect!)) < Math.log(most));
     const pick = <T>(list: readonly T[], key: string): T => list[Math.floor(dice(key) * list.length)]!;
+    // a band that suits (nearly) all windows of the house, or none: single bare ones look forgotten
+    const most = own.filter((s) => isRoomWindow(s.o)).map((s) => s.o);
+    const band = f.band && ([f.band, 'c_plain'].find((name) => most.filter((o) => fits(o, name)).length >= most.length * 0.85) ?? null);
     const clear = (s: Seat): void => {
       s.mesh.setMatrixAt(s.i, new THREE.Matrix4().makeScale(0, 0, 0));
     };
@@ -256,8 +263,7 @@ export async function dressFronts(dataUrl: string, chunks: readonly ChunkLike[],
           pane(chunk, o, pick(wide, key), DEEP, dice(`${key}s`));
           t2.setW(i, EMPTY.window);
         }
-        const banded = isRoomWindow(o) && !!f.band && round(chunk, o, f.band);
-        if (isRoomWindow(o) && f.band && !banded && f.band !== 'c_plain' && f.band !== 'c_brick_arch') round(chunk, o, 'c_plain');
+        const banded = isRoomWindow(o) && !!band && round(chunk, o, band);
         if (f.shutters && isRoomWindow(o) && o.w < 1.8) {
           const [leaf, off] = [Math.min(0.62, o.w / 2), banded ? 0.16 : 0.05];
           if (room(o, leaf + off, 0, 0)) {
@@ -284,15 +290,14 @@ export async function dressFronts(dataUrl: string, chunks: readonly ChunkLike[],
       t1.needsUpdate = t2.needsUpdate = mesh.instanceMatrix.needsUpdate = true;
     }
     // ---- a wide bare wall to the street gets the windows its storeys would have
-    const sills = own.filter((s) => isRoomWindow(s.o)).map((s) => s.o.y).sort((a, b) => a - b);
-    const storeys = sills.filter((y, i) => i === 0 || y - sills.slice(0, i).reverse().find((q) => q < y - 0.01 || q === sills[0])! > 1.9);
+    const storeys = storeysOf(home);
     const typical = own.filter((s) => isRoomWindow(s.o) && s.o.w < 1.9).map((s) => s.o).sort((a, b) => a.w - b.w);
     const size = typical[typical.length >> 1] ?? { w: 1.3, h: 1.38 };
     for (const b of blanks.values()) {
       const [long, high] = [b.t1 - b.t0, b.y1 - b.y0];
       if (b.home !== home || long < 6 || high < 5 || b.area < 0.8 * long * high || b.nx * home.toRoad[0] + b.nz * home.toRoad[1] < 0.6) continue;
       const on = (o: Opening): boolean => o.nx * b.nx + o.nz * b.nz > 0.98 && Math.abs(o.x * b.nx + o.z * b.nz - b.d) < 0.3;
-      if (own.some((s) => /^(win|strip|door|shop|balcony)/.test(s.o.part) && on(s.o))) continue;
+      if (own.some((s) => (isRoomWindow(s.o) || /^(door|shop|balcony)/.test(s.o.part)) && on(s.o))) continue;
       const n = Math.max(2, Math.round((long - 1) / 3.1));
       for (const y of storeys) {
         if (y + size.h > b.y1 - 0.35 || y < b.y0 + 0.3) continue;
@@ -303,7 +308,7 @@ export async function dressFronts(dataUrl: string, chunks: readonly ChunkLike[],
           const key = `${home.id}${y.toFixed(1)}${k}`;
           const fit = fitting(f.windows, o, 1.6);
           pane(chunk, o, pick(fit.length ? fit : f.windows, key), -0.015, dice(key));
-          round(chunk, o, f.band === 'c_brick_arch' ? f.band : 'c_plain', true);
+          round(chunk, o, band === 'c_brick_arch' ? band : 'c_plain', true);
         }
       }
     }
