@@ -1,7 +1,7 @@
 // Ten cars of the years around 2005, made in code like those of cars.ts: no badge, no lettering, no maker's grille.
 // Outline, lamps, wings and scoops say what kind of car each one is.
 import * as THREE from 'three';
-import { DARK_ROOF, WOOD } from '../cabin';
+import { WOOD } from '../cabin';
 import { CAR_PROFILES, STEERING } from '../car-profiles';
 import { ALLOY, CHROME, GAP, alloyWheel, buildCar, bumper, onSkin } from '../coachwork';
 import { roomLight } from '../room-light';
@@ -196,7 +196,7 @@ export function hatchTurboView(o: Options = {}): VehicleView {
       ...pane([[-0.79, 0.995], [0.13, 1.0], [0.13, 1.355], [-0.33, 1.345]], 0.03, [[GLOSS, 0.024]]),
       ...pane([[0.22, 1.0], [0.92, 1.01], [1.06, 1.06], [0.98, 1.34], [0.22, 1.36]], 0.04, [[GLOSS, 0.024]]),
     ],
-    steering: STEERING.hatch_turbo, trim: { roof: DARK_ROOF }, seats: seats(0x3a3b3f, 1.1),
+    steering: STEERING.hatch_turbo, seats: seats(0x3a3b3f, 1.1),
     wheel: (side) => alloyWheel({ r: 0.317, rim: 0.235, width: 0.225, spokes: 5, arm: 0.085, calliper: MAT.red, side }),
     more: (s, { side }) => {
       s.box(paint, [1.12, 0.035, 0.22], [0, 1.408, 1.6], [0.13, 0, 0], 0.016).box(lamps.brake, [0.3, 0.014, 0.01], [0, 1.393, 1.71]);
@@ -496,7 +496,7 @@ export function coupeSixView(o: Options = {}): VehicleView {
       ...pane([[-0.58, 0.955], [0.57, 0.97], [0.57, 1.25], [-0.05, 1.25]], 0.03, [[GLOSS, 0.022]]),
       ...pane([[0.65, 0.97], [1.05, 0.985], [1.18, 1.03], [0.93, 1.21], [0.65, 1.25]], 0.03, [[GLOSS, 0.022]]),
     ],
-    steering: STEERING.coupe_six, trim: { roof: DARK_ROOF }, seats: seats(0x2a2b2f, 1.05),
+    steering: STEERING.coupe_six, seats: seats(0x2a2b2f, 1.05),
     wheel: (side, i) => alloyWheel({ r: 0.327, rim: 0.25, width: i > 1 ? 0.265 : 0.235, spokes: 7, arm: 0.024, pairs: true, side }),
     more: (s, { side, body }) => {
       dome(s, paint, body, { across: 0.46, from: 0.035, to: 0.28, high: 0.034 }); // over the engine
@@ -551,7 +551,7 @@ export function coupeBiturboView(o: Options = {}): VehicleView {
       ...pane([[-0.52, 0.89], [0.62, 0.925], [0.66, 1.14], [0.4, 1.17], [0.1, 1.155]], 0.05, [[GLOSS, 0.018]]),
       ...pane([[0.73, 0.93], [1.36, 0.96], [0.98, 1.08], [0.76, 1.13]], 0.05, [[GLOSS, 0.016]]),
     ],
-    steering: STEERING.coupe_biturbo, trim: { wheel: 'sport', accent: MAT.frame, roof: DARK_ROOF }, seats: seats(0x232427, null),
+    steering: STEERING.coupe_biturbo, trim: { wheel: 'sport', accent: MAT.frame }, seats: seats(0x232427, null),
     wheel: (side, i) => alloyWheel({ r: 0.325, rim: 0.245, width: i > 1 ? 0.265 : 0.235, spokes: 5, arm: 0.07, mat: GUNMETAL, calliper: MAT.red, side }),
     more: (s, { side, body }) => {
       for (const x of [-1, 1]) {
@@ -679,7 +679,7 @@ export function wedgeV10View(o: Options = {}): VehicleView {
       ...[0.14, 0.23, 0.32, 0.41, 0.5, 0.59].map((v) => one('rear', rect(-0.74, v, 0.74, v + 0.05), paint, true)),
       ...pane([[-0.72, 0.79], [0.5, 0.845], [0.42, 1.04], [0.0, 1.055]], 0.03, [[GLOSS, 0.018]]), ...pane([[0.58, 0.86], [0.98, 0.885], [0.56, 1.01], [0.51, 1.015]], 0.02, [[GLOSS, 0.014]]),
     ],
-    steering: STEERING.wedge_v10, trim: { wheel: 'sport', accent: MAT.frame, roof: DARK_ROOF }, seats: seats(0x1a1a1c, null, 0.62),
+    steering: STEERING.wedge_v10, trim: { wheel: 'sport', accent: MAT.frame }, seats: seats(0x1a1a1c, null, 0.62),
     wheel: (side, i) => alloyWheel({ r: 0.335, rim: 0.26, width: i > 1 ? 0.3 : 0.245, spokes: 5, arm: 0.04, pairs: true, mat: GUNMETAL, calliper: MAT.lampAmber, side }),
     more: (s, { body }) => {
       pipes(s, [0.4, 0.52], 0.29, 2.03, 0.05);

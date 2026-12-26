@@ -1,13 +1,14 @@
 // The inside of cars and vans from files, for the one that is driven: the file's low dashboard, seats and doors make way for
-// the cabin of the cars made in code (cabin.ts), measured to the file's own windows. What hangs under the roof stays. The
+// the cabin of the cars made in code (cabin.ts), measured to the file's own windows. Roof and pillars get a dark cloth. The
 // traffic draws the plain inside of the file, many at once; so nothing here costs anything until somebody gets in.
 import * as THREE from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { isOn } from '../core/switches';
-import { DARK_ROOF, TAN, WOOD, buildCabin, type Room, type Trim } from './cabin';
+import { LINING, TAN, WOOD, buildCabin, type Room, type Trim } from './cabin';
 import { renewWheels } from './rims';
 import { roomLight } from './room-light';
-import { Sketch, type V3 } from './sketch';
+import { MAT, Sketch, type V3 } from './sketch';
 
 interface Fit {
   /** Middle of the steering wheel, as the file has it. */
@@ -30,14 +31,15 @@ interface Fit {
   seat: number;
   trim?: Trim;
   hip?: number;
+  /** How far the bonnet falls on its first 0.3 m, if it is a steep one. */
+  fall?: number;
 }
 
 const cloth = (color: number): THREE.MeshStandardMaterial => roomLight(new THREE.MeshStandardMaterial({ color, roughness: 0.9 }));
-/** What stays of the file's own trim under the roof. */
-const LINING = roomLight(new THREE.MeshStandardMaterial({ name: 'interior', color: 0x8d8b85, roughness: 0.95, side: THREE.DoubleSide }));
+const SCUTTLE = new THREE.MeshStandardMaterial({ color: 0x0b0c0d, roughness: 1 });
 const raised = (f: Fit, y: number, more: Partial<Fit>): Fit => ({ ...f, wheel: [f.wheel[0], f.wheel[1] + y, f.wheel[2]], cowl: [f.cowl[0] + y, f.cowl[1] + y], belt: f.belt + y, roof: f.roof + y, ...more });
 const ESTATE: Fit = { wheel: [-0.41, 0.92, -0.39], z: [-1.12, 2.08], cowl: [0.985, 0.945], belt: 0.965, half: 0.765, roof: 1.46, ends: [-2.2, 2.24], sill: 0.2, rear: 1.1, load: 2.02, seat: 0x55585e };
-const SPORT: Fit = { wheel: [-0.325, 0.95, -0.25], z: [-0.88, 1.86], cowl: [0.935, 0.9], belt: 0.915, half: 0.765, roof: 1.39, ends: [-2.16, 2.38], rear: null, seat: 0x4a4c51, hip: 0.434, trim: { wheel: 'sport', roof: DARK_ROOF } };
+const SPORT: Fit = { wheel: [-0.325, 0.95, -0.25], z: [-0.88, 1.86], cowl: [0.935, 0.9], belt: 0.915, half: 0.765, roof: 1.39, ends: [-2.16, 2.38], rear: null, seat: 0x4a4c51, hip: 0.434, trim: { wheel: 'sport' } };
 const LONG: Fit = { wheel: [-0.36, 0.97, -0.66], z: [-1.07, 2.22], cowl: [1.0, 0.965], belt: 0.96, half: 0.78, roof: 1.49, ends: [-2.32, 2.45], rear: 1.05, load: 2.16, seat: 0x44474c, trim: { accent: WOOD } };
 const FITS: Record<string, Fit> = {
   car_player: ESTATE,
@@ -49,12 +51,12 @@ const FITS: Record<string, Fit> = {
   car_saloon_a: raised(SPORT, 0.035, { hip: undefined, rear: 1.05, seat: 0x5b5e64, trim: {} }),
   car_hatch_a: { wheel: [-0.367, 0.972, -0.517], z: [-1.2, 1.62], cowl: [1.02, 0.985], belt: 1.02, half: 0.71, roof: 1.51, ends: [-2.12, 1.91], rear: 0.95, seat: 0x3f4a5e, trim: { wheel: 'sport' } },
   car_hatch_b: { wheel: [-0.338, 0.97, -0.3], z: [-1.18, 1.82], cowl: [1.0, 0.98], belt: 1.0, half: 0.72, roof: 1.49, ends: [-2.18, 2.09], rear: 1.1, seat: 0x585a5e, trim: { wheel: 'thin' } },
-  car_small_a: { wheel: [-0.32, 0.9, -0.45], z: [-1.21, 1.5], cowl: [0.97, 0.94], belt: 0.975, half: 0.62, roof: 1.48, ends: [-1.91, 1.75], rear: 0.85, seat: 0x3c5a72, trim: { wheel: 'thin' } },
+  car_small_a: { wheel: [-0.32, 0.9, -0.45], z: [-1.21, 1.5], cowl: [0.97, 0.94], belt: 0.975, half: 0.62, roof: 1.48, ends: [-1.91, 1.75], rear: 0.85, fall: 0.13, seat: 0x3c5a72, trim: { wheel: 'thin' } },
   car_small_b: { wheel: [-0.322, 0.827, -0.323], z: [-0.95, 1.45], cowl: [0.945, 0.9], belt: 0.86, half: 0.67, roof: 1.4, ends: [-1.9, 1.76], rear: 0.9, seat: 0x6a3a3a, trim: { wheel: 'thin' } },
   car_suv_a: { wheel: [-0.357, 1.14, -0.3], z: [-1.23, 1.9], cowl: [1.19, 1.17], belt: 1.19, half: 0.76, roof: 1.74, ends: [-2.27, 2.18], sill: 0.36, rear: 1.05, seat: 0x55524c, trim: {} },
   car_suv_b: { wheel: [-0.376, 1.19, -0.3], z: [-1.04, 2.24], cowl: [1.24, 1.21], belt: 1.17, half: 0.74, roof: 1.75, ends: [-2.27, 2.4], sill: 0.38, rear: 1.05, load: 2.18, seat: 0x7b6a52, trim: { lower: TAN, automatic: true } },
-  car_van_a: { wheel: [-0.385, 1.17, -1], z: [-1.6, 2.3], cowl: [1.24, 1.21], belt: 1.26, half: 0.8, roof: 1.93, ends: [-2.39, 2.53], sill: 0.4, rear: 0.6, load: 2.24, seat: 0x474b52, trim: { wheel: 'thin' } },
-  van_delivery: { wheel: [-0.385, 1.26, -1], z: [-1.65, 0.05], cowl: [1.32, 1.28], belt: 1.32, half: 0.81, roof: 2.06, ends: [-2.47, 2.61], sill: 0.42, rear: null, seat: 0x474b52, trim: { wheel: 'thin' } },
+  car_van_a: { wheel: [-0.385, 1.17, -1], z: [-1.6, 2.3], cowl: [1.24, 1.21], belt: 1.26, half: 0.8, roof: 1.93, ends: [-2.39, 2.53], sill: 0.4, rear: 0.6, load: 2.24, fall: 0.16, seat: 0x474b52, trim: { wheel: 'thin' } },
+  van_delivery: { wheel: [-0.385, 1.26, -1], z: [-1.65, 0.05], cowl: [1.32, 1.28], belt: 1.32, half: 0.81, roof: 2.06, ends: [-2.47, 2.61], sill: 0.42, rear: null, fall: 0.16, seat: 0x474b52, trim: { wheel: 'thin' } },
 };
 
 /** The measures as the builder of the cabins wants them. */
@@ -101,11 +103,83 @@ function renewCabin(scene: THREE.Object3D, f: Fit): void {
   const s = new Sketch();
   // a plain box of the glasshouse: only the belts ask for the height of the roof
   const box = (a: number, b: number, c: number): [number, number, number] => [a * (f.half - 0.005 - 0.23 * b), f.belt + (f.roof - f.belt) * b, z0 + (z1 - z0) * c];
-  const wheel = buildCabin(s, roomOf(f), z0, z1, box, (a, _b, c) => [a, f.cowl[0] + (f.cowl[1] - f.cowl[0]) * a * a, front + (rear - front) * c]);
+  line(scene, f);
+  glaze(scene, f);
+  // under the edge of the bonnet: else one looks past the dashboard at the back of the headlamps
+  const scuttle = new THREE.PlaneGeometry(2, 1, 12, 1).rotateX(-Math.PI / 2);
+  const at = scuttle.getAttribute('position');
+  for (let i = 0; i < at.count; i++) {
+    const [a, ahead] = [at.getX(i), at.getZ(i) < 0];
+    at.setXYZ(i, a * (f.half - 0.05), f.cowl[0] + (f.cowl[1] - f.cowl[0]) * a * a - 0.014 - (ahead ? f.fall ?? 0.05 : 0), z0 + (ahead ? -0.32 : 0.3 * a * a + 0.02));
+  }
+  s.add(SCUTTLE, scuttle);
+  const moving = buildCabin(s, roomOf(f), z0, z1, box, (a, _b, c) => [a, f.cowl[0] + (f.cowl[1] - f.cowl[0]) * a * a, front + (rear - front) * c]);
   const made = s.build('cabin');
-  made.add(wheel);
+  made.add(moving);
   made.applyMatrix4(home.matrixWorld.clone().invert());
   home.add(made);
+}
+
+/** The lining: what the file's dark trim turns to the cabin above the windows' lower edge, and where the paint is bare from
+ *  inside, the same metal once more, a finger's width further in. */
+function line(scene: THREE.Object3D, f: Fit): void {
+  scene.updateMatrixWorld(true);
+  const [a, b, c, n, mid] = [0, 0, 0, 0, 0].map(() => new THREE.Vector3()) as [THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3, THREE.Vector3];
+  const heart = new THREE.Vector3(0, f.belt, (f.z[0] + f.z[1]) / 2);
+  const out: Record<'paint' | 'trim', number[]> = { paint: [], trim: [] };
+  scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || Array.isArray(m.material) || !['paint', 'trim'].includes(m.material.name)) return;
+    const paint = m.material.name === 'paint';
+    const at = m.geometry.getAttribute('position');
+    const { index } = m.geometry;
+    const count = index?.count ?? at.count;
+    for (let i = 0; i < count; i += 3) {
+      [a, b, c].forEach((v, k) => v.fromBufferAttribute(at, index ? index.getX(i + k) : i + k).applyMatrix4(m.matrixWorld));
+      if (Math.min(a.y, b.y, c.y) < f.belt + 0.03) continue;
+      mid.copy(a).add(b).add(c).divideScalar(3);
+      if (mid.z < f.z[0] || mid.z > f.z[1] || Math.abs(mid.x) > f.half + 0.02) continue;
+      n.crossVectors(c.clone().sub(b), a.clone().sub(b)).normalize();
+      if (mid.y < f.roof - 0.14 && Math.abs(mid.x) < 0.2 && mid.z < f.wheel[2] + 0.12) continue; // the mirror
+      const inwards = n.dot(heart.clone().sub(mid)) > 0;
+      if (paint === inwards) continue;
+      for (const v of paint ? [a, c, b] : [a, b, c]) out[paint ? 'paint' : 'trim'].push(v.x, v.y, v.z);
+    }
+  });
+  for (const [from, by] of [['paint', 0.01], ['trim', 0.002]] as const) {
+    if (!out[from].length) continue;
+    // shared points move together, so no slits open between the faces
+    const g = mergeVertices(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(out[from], 3)), 1e-3);
+    g.computeVertexNormals();
+    const [at, up] = [g.getAttribute('position'), g.getAttribute('normal')];
+    for (let i = 0; i < at.count; i++) at.setXYZ(i, at.getX(i) + up.getX(i) * by, at.getY(i) + up.getY(i) * by, at.getZ(i) + up.getZ(i) * by);
+    scene.add(new THREE.Mesh(g, LINING));
+  }
+}
+
+/** Dark glass for the outside mirrors: their flat faces to the rear are grey, or painted like the car. */
+function glaze(scene: THREE.Object3D, f: Fit): void {
+  const [a, b, c] = [0, 0, 0].map(() => new THREE.Vector3()) as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
+  scene.updateMatrixWorld(true);
+  scene.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh || Array.isArray(m.material) || !['paint', 'trim', 'plastic', 'chrome', 'glass_dark'].includes(m.material.name) || !m.geometry.index) return;
+    const { index } = m.geometry;
+    const at = m.geometry.getAttribute('position');
+    const [glass, kept]: [number[], number[]] = [[], []];
+    for (let i = 0; i < index.count; i += 3) {
+      const t = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+      [a, b, c].forEach((v, k) => v.fromBufferAttribute(at, t[k]!).applyMatrix4(m.matrixWorld));
+      const there = [a, b, c].every((v) => Math.abs(v.x) > f.half - 0.02 && Math.abs(v.y - f.belt) < 0.24 && Math.abs(v.z - f.wheel[2] + 0.1) < 0.45);
+      (there && Math.abs(a.x + b.x + c.x) / 3 > f.half + 0.03 && c.sub(b).cross(a.sub(b)).normalize().z > 0.8 ? glass : kept).push(...t);
+    }
+    if (!glass.length) return;
+    const pane = m.clone(false);
+    pane.geometry = m.geometry.clone().setIndex(glass);
+    pane.material = MAT.darkGlass;
+    m.geometry = m.geometry.clone().setIndex(kept);
+    m.parent!.add(pane);
+  });
 }
 
 /** Takes triangles out of the meshes with this material; `out` sees their three corners in the car's coordinates. */

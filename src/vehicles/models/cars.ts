@@ -1,7 +1,7 @@
 // The four cars made in code. No badge, no lettering, no maker's grille: what one knows them by is their outline,
 // the shape of the lamps and the proportions.
 import * as THREE from 'three';
-import { DARK_ROOF, WOOD, TAN } from '../cabin';
+import { WOOD, TAN } from '../cabin';
 import { CAR_PROFILES, STEERING } from '../car-profiles';
 import { CHROME, GAP, alloyWheel, buildCar, bumper, cappedWheel, onSkin } from '../coachwork';
 import { roomLight } from '../room-light';
@@ -152,7 +152,7 @@ export function gtTrackView(o: { colour?: number } = {}): VehicleView {
       ...pane([[-0.62, 0.875], [0.5, 0.885], [0.5, 1.155], [0.12, 1.165], [-0.1, 1.135]], 0.05, [[MAT.black, 0.018]]),
       ...pane([[0.56, 0.89], [1.13, 0.925], [0.86, 1.08], [0.56, 1.145]], 0.05, [[MAT.black, 0.018]]),
     ],
-    steering: STEERING.gt_track, trim: { wheel: 'sport', accent: MAT.frame, roof: DARK_ROOF }, seats: { mat: roomLight(new THREE.MeshStandardMaterial({ color: 0x3a3b3f, roughness: 0.85 })), rear: null, high: 0.63 },
+    steering: STEERING.gt_track, trim: { wheel: 'sport', accent: MAT.frame }, seats: { mat: roomLight(new THREE.MeshStandardMaterial({ color: 0x3a3b3f, roughness: 0.85 })), rear: null, high: 0.63 },
     wheel: (side, i) => alloyWheel({ r: 0.325, rim: 0.24, width: i > 1 ? 0.3 : 0.24, spokes: 10, arm: 0.028, calliper: MAT.red, side }),
     more: (s, { side, body }) => {
       for (const x of [-1, 1]) {

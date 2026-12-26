@@ -1,7 +1,7 @@
 // What one sits in, for all cars made in code: dashboard with a hood over the dials, centre stack and console, seats with
 // side bolsters, door cards, lining of roof and pillars, pedals, belts, mirror. Merged into the body by material, so it
-// costs triangles and hardly any draw calls; only the steering wheel is a mesh of its own (`steering_wheel`), for the
-// view from the driver's seat turns it (src/player/inside/). No lettering: dials have marks, no figures.
+// costs triangles and hardly any draw calls; only the steering wheel and the dials are meshes of their own (`steering_wheel`,
+// `steering_dials`), for the view from the driver's seat has its own that move (src/player/inside/). No lettering: dials have marks, no figures.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -14,11 +14,10 @@ import { MAT, Sketch, type V3 } from './sketch';
 export interface Trim {
   /** `race`: bare metal, a plain board with dials, bucket seats with harness, tubes. */
   kind?: 'road' | 'race';
-  /** Upper part of the dashboard and the console; its lower part and the door cards; the strip across; roof lining. */
+  /** Upper part of the dashboard and the console; its lower part and the door cards; the strip across. */
   dash?: THREE.Material;
   lower?: THREE.Material;
   accent?: THREE.Material;
-  roof?: THREE.Material;
   /** Middle panels of the seats. */
   cloth?: THREE.Material;
   wheel?: 'airbag' | 'sport' | 'thin';
@@ -54,9 +53,9 @@ const CARPET = std(0x34363a, 1);
 export const ALUMINIUM = new CarMetal({ color: 0x9a9da0, roughness: 0.34, metalness: 0.85 });
 export const WOOD = std(0x4a2712, 0.28);
 const HARNESS = std(0x9c1b18, 0.8);
-const lining = roomLight(new THREE.MeshStandardMaterial({ color: 0xc9c6bc, roughness: 0.95, side: THREE.DoubleSide }));
 export const TAN = std(0xa58c68, 0.8);
-export const DARK_ROOF = roomLight(new THREE.MeshStandardMaterial({ color: 0x4a4b4f, roughness: 0.95, side: THREE.DoubleSide }));
+/** Roof and pillars of every cabin: one calm dark grey cloth. A light one filled a third of the view from the seat. */
+export const LINING = roomLight(new THREE.MeshStandardMaterial({ name: 'interior', color: 0x5c5d60, roughness: 1, side: THREE.DoubleSide }));
 
 const clamp = THREE.MathUtils.clamp;
 const smooth = (a: number, b: number, v: number): number => THREE.MathUtils.smoothstep(v, a, b);
@@ -112,6 +111,7 @@ function pad(w: number, l: number, h: number, bolster: number, pleats: number, r
 /** Places a cushion: `lean` 0 = lying, a right angle = standing with its soft side forwards. */
 const laid = (g: THREE.BufferGeometry, at: V3, lean = 0): THREE.BufferGeometry => g.rotateX(-lean).translate(...at);
 
+/** Returns what the view from the seat replaces: the steering wheel and the dials. */
 export function buildCabin(s: Sketch, o: Room, z0: number, z1: number, k: Bend, metal: Bend): THREE.Group {
   const t = o.trim ?? {};
   const race = t.kind === 'race';
@@ -166,17 +166,18 @@ export function buildCabin(s: Sketch, o: Room, z0: number, z1: number, k: Bend, 
   // ---- dials: rings, marks and needles under the hood
   const [dy, dz, tilt] = [sy + 0.066, zf - 0.062, -0.2];
   const place = new THREE.Matrix4().compose(new THREE.Vector3(sx, dy, dz), new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, 0, 0)), new THREE.Vector3(1, 1, 1));
-  const on = (m: THREE.Material, g: THREE.BufferGeometry): Sketch => s.add(m, g.applyMatrix4(place));
+  const still = new Sketch();
+  const on = (m: THREE.Material, g: THREE.BufferGeometry): Sketch => still.add(m, g.applyMatrix4(place));
   on(DIAL, new RoundedBoxGeometry(0.29, 0.118, 0.012, 2, 0.005).translate(0, 0, -0.008));
   for (const [x, y, r, marks] of race ? [[0, 0.004, 0.053, 9], [-0.098, -0.002, 0.036, 7], [0.098, -0.002, 0.036, 7]] as const : [[-0.077, 0, 0.05, 9], [0.077, 0, 0.05, 9], [0, 0.022, 0.022, 5], [0, -0.028, 0.02, 5]] as const) {
-    on(accent ?? ALUMINIUM, new THREE.RingGeometry(r * 0.95, r * 1.05, 28).translate(x, y, 0.0005));
+    on(PRINT, new THREE.RingGeometry(r * 0.97, r * 1.02, 28).translate(x, y, 0.0005));
     const all = (marks - 1) * (r > 0.03 ? 4 : 1);
     for (let i = 0; i <= all; i++) {
       const [a, big] = [(1.25 - (1.5 * i) / all) * Math.PI, i % 4 === 0 || r < 0.03];
       on(i > all * 0.86 && x >= 0 ? NEEDLE : PRINT, new THREE.PlaneGeometry(r * (big ? 0.16 : 0.08), big ? 0.0019 : 0.0009).translate(r * (big ? 0.82 : 0.86), 0, 0.001).rotateZ(a).translate(x, y, 0));
     }
     on(NEEDLE, new THREE.PlaneGeometry(r * 0.78, 0.0022).translate(r * 0.32, 0, 0.004).rotateZ(1.18 * Math.PI).translate(x, y, 0));
-    on(dash, new THREE.CylinderGeometry(r * 0.13, r * 0.15, 0.005, 14).rotateX(Math.PI / 2).translate(x, y, 0.004));
+    on(DIAL, new THREE.CylinderGeometry(r * 0.13, r * 0.15, 0.005, 14).rotateX(Math.PI / 2).translate(x, y, 0.004));
   }
   /** A round or flat outlet for air. */
   const vent = (x: number, y: number, z: number, wv: number, hv: number, turn = 0): void => {
@@ -317,14 +318,13 @@ export function buildCabin(s: Sketch, o: Room, z0: number, z1: number, k: Bend, 
   // ---- roof, pillars and the frames of the windows from inside: the glasshouse once more, a finger's width smaller
   const { cabinCuts } = o;
   if (cabinCuts) {
-    const roof = t.roof ?? (race ? DARK_ROOF : lining);
     const middle = (z0 + z1) / 2;
     shell(s, {
       bend: (a, b, c) => {
         const [x, y, z] = k(a, b, c);
         return [x - Math.sign(a) * Math.min(Math.abs(x), 0.016), y - 0.016 * smooth(0.8, 1, b), z + Math.sign(middle - z) * 0.018 * (c === 0 || c === 1 ? 1 : 0)];
       },
-      a: even(-1, 1, 8), b: even(0, 1, 5), c: even(0, 1, 16), mat: roof,
+      a: even(-1, 1, 8), b: even(0, 1, 5), c: even(0, 1, 16), mat: LINING,
       cuts: cabinCuts.filter((c) => !c.mat || c.mat instanceof CarGlass || c.mat === MAT.darkGlass).map((c) => ({ ...c, mat: null })), crease: 50,
     });
     const head = k(0, 0.94, 0);
@@ -332,7 +332,7 @@ export function buildCabin(s: Sketch, o: Room, z0: number, z1: number, k: Bend, 
       s.box(DIAL, [0.21, 0.052, 0.02], [0, head[1] - 0.055, head[2] + 0.055], [0.12, sx < 0 ? 0.25 : -0.25, 0], 0.01, 3).tube(LEATHER, [0, head[1] - 0.04, head[2] + 0.045], [0, head[1] - 0.004, head[2] + 0.02], 0.006, 6);
       if (!race && k(0, 1, 0.3)[1] > head[1]) for (const x of [-1, 1]) {
         const v = k(x * 0.48, 1, 0.07);
-        s.box(roof === lining ? lining : DARK_ROOF, [0.34, 0.012, 0.14], [v[0], v[1] - 0.032, v[2] + 0.05], [0.12, 0, 0]);
+        s.box(LINING, [0.34, 0.012, 0.14], [v[0], v[1] - 0.032, v[2] + 0.05], [0.12, 0, 0]);
       }
     }
   }
@@ -343,7 +343,7 @@ export function buildCabin(s: Sketch, o: Room, z0: number, z1: number, k: Bend, 
   const wheel = steeringWheel(t.wheel ?? (race ? 'sport' : 'airbag'), race);
   wheel.position.set(sx, sy, sz);
   wheel.rotation.x = -0.35;
-  return wheel;
+  return new THREE.Group().add(wheel, still.build('steering_dials'));
 }
 
 function steeringWheel(kind: NonNullable<Trim['wheel']>, race: boolean): THREE.Group {

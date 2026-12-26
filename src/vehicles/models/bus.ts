@@ -252,7 +252,7 @@ function outside(s: Sketch, o: Section, bend: Bend): void {
     // mirrors on their arms, hanging from the corners of the roof
     for (const x of [-1, 1]) {
       s.pipe(MAT.black, [[x * 1.05, 2.66, z0 + 0.22], [x * 1.2, 2.7, z0 - 0.02], [x * 1.33, 2.62, z0 - 0.14], [x * 1.36, 2.4, z0 - 0.16]], 0.02, 8);
-      s.box(MAT.black, [0.24, 0.46, 0.12], [x * 1.37, 2.14, z0 - 0.17], [0, x * 0.14, 0], 0.05).box(CHROMED, [0.2, 0.28, 0.006], [x * 1.362, 2.2, z0 - 0.108], [0, x * 0.14, 0]).box(CHROMED, [0.2, 0.11, 0.006], [x * 1.362, 1.98, z0 - 0.108], [0, x * 0.14, 0]);
+      s.box(MAT.black, [0.24, 0.46, 0.12], [x * 1.37, 2.14, z0 - 0.17], [0, x * 0.14, 0], 0.05).box(MAT.darkGlass, [0.2, 0.28, 0.006], [x * 1.362, 2.2, z0 - 0.108], [0, x * 0.14, 0]).box(MAT.darkGlass, [0.2, 0.11, 0.006], [x * 1.362, 1.98, z0 - 0.108], [0, x * 0.14, 0]);
     }
     // number and destination behind their own glass
     const step = 0.0205;

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Car } from '../../player/car';
 import { isOn } from '../../core/switches';
-import { buildCabin } from '../cabin';
+import { LINING, buildCabin } from '../cabin';
 import { MORE_PROFILES } from '../profiles';
 import { roomLight } from '../room-light';
 import { MAT, Sketch, groundShadow, paint, truckWheel, type V3 } from '../sketch';
@@ -58,18 +58,17 @@ function cab(s: Sketch, c: Cab): THREE.Group | null {
 }
 
 const CLOTH = roomLight(new THREE.MeshStandardMaterial({ color: 0x3d4a5c, roughness: 0.9 }));
-const LINING = roomLight(new THREE.MeshStandardMaterial({ color: 0xb5b2a8, roughness: 0.95 }));
 
 /** The cabin of the cars at the measures of a lorry, and what only a lorry has: a shelf over the screen, a lined back wall with a net of straps, grips to climb in. */
 function furnish(s: Sketch, c: Cab, sill: number): THREE.Group {
   const { roof, floor, half } = c;
   const [z0, z1, w] = [c.z0 + 0.08, c.z1 - 0.04, half - 0.055];
-  const wheel = buildCabin(s, {
+  const moving = buildCabin(s, {
     steering: c.wheel, seats: { mat: CLOTH, rear: null, high: 0.68 }, trim: { wheel: 'thin' },
     body: { front: c.z0, rear: c.z1, belt: [[z0, sill], [z1, sill]], sill: [[z0, floor - 0.01], [0, floor - 0.01]], half: [[z0, half], [z1, half]] },
     cabin: { low: [[z0, w], [z1, w]], roof: [[z0, roof], [z1, roof]], bow: [0.01, 0] },
   }, z0, z1, (a, b, k) => [a * w, sill + (roof - sill) * b, z0 + (z1 - z0) * k], (a, _b, k) => [a * half, sill, c.z0 + (c.z1 - c.z0) * k]);
-  wheel.rotation.x = -0.75;
+  moving.getObjectByName('steering_wheel')!.rotation.x = -0.75;
   s.box(LINING, [w * 2, 0.02, z1 - z0], [0, roof - 0.045, (z0 + z1) / 2]).box(LINING, [w * 2, roof - floor - 0.05, 0.02], [0, (roof + floor) / 2, z1 - 0.005])
     .box(LINING, [w * 1.96, 0.02, 0.34], [0, roof - 0.125, z0 + 0.2], undefined, 0.012).box(LINING, [w * 1.96, 0.05, 0.02], [0, roof - 0.11, z0 + 0.37], undefined, 0.008)
     .box(MAT.frame, [0.18, 0.036, 0.02], [c.wheel[0] + 0.62, roof - 0.108, z0 + 0.378], undefined, 0.006).box(MAT.lampWhite, [0.24, 0.016, 0.1], [0, roof - 0.06, (z0 + z1) / 2], undefined, 0.006);
@@ -78,7 +77,7 @@ function furnish(s: Sketch, c: Cab, sill: number): THREE.Group {
       .pipe(MAT.black, [[x * (w - 0.02), sill + 0.1, z1 - 0.42], [x * (w - 0.07), sill + 0.14, z1 - 0.42], [x * (w - 0.07), sill + 0.42, z1 - 0.42], [x * (w - 0.02), sill + 0.46, z1 - 0.42]], 0.012, 6)
       .box(MAT.black, [0.5, 0.012, 0.13], [x * 0.6, roof - 0.142, z0 + 0.17], [0.12, 0, 0], 0.005);
   }
-  return wheel;
+  return moving;
 }
 
 function steering(s: Sketch, at: V3): void {
