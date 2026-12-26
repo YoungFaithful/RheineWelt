@@ -3,7 +3,9 @@
 // gutters, balconies ...). Copied from tools/assets/buildings-viewer/src/buildings.ts.
 // Formats: docs/contracts/world.md.
 // Light and shadows come from look.ts by themselves; `userData.shadow` says who casts.
+import { isOn } from '../core/switches';
 import { LAMP_NOW } from './night/dark';
+import { EVENING, FAR_GLOW, HOME_ROOM, WHERE, WHO, setEvening } from './night/evening';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { LAYER_DETAIL } from './look';
@@ -65,6 +67,7 @@ function weather(mat: THREE.MeshStandardMaterial, roof: boolean): void {
 /** Far level: a window grid computed from uv, so it needs no texture and does not shimmer. */
 function farMaterial(): THREE.Material {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.9, vertexColors: true });
+  const evening = isOn('eveningWindows');
   mat.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 uv0; attribute vec4 _win; varying vec2 vCell; varying vec4 vWin;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvCell = uv0 / ${UV}.0; vWin = _win;`);
@@ -80,8 +83,15 @@ function farMaterial(): THREE.Material {
           float tiny = clamp(max(w.x, w.y) * 1.6 - .5, 0., 1.);
           glass = mix(glass, vWin.x * vWin.y * .72, tiny); whole = mix(whole, vWin.x * vWin.y, tiny);
           vec3 pane = vWin.w > .25 ? vec3(.50) : vec3(.14, .16, .19);
-          diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(.55), whole), pane, glass);
+          diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(.55), whole), pane, glass);${evening ? '\n          farGlass = glass;' : ''}
         }`);
+    if (!evening) return;
+    s.uniforms.uEvening = EVENING;
+    // the colour and the direction of a wall are its own: no two walls near each other light the same windows
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nflat varying float vWall;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWall = floor(fract(dot(color.rgb, vec3(91.7, 57.3, 33.1)) + dot(floor(normal * 8. + .5), vec3(.37, .11, .71))) * 97.);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nflat varying float vWall; float farGlass = 0.;\n${LAMP_NOW}\n${WHO}`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\nvec3 farGlow = vec3(0.);\n${FAR_GLOW}\ntotalEmissiveRadiance += farGlow;`);
   };
   return mat;
 }
@@ -136,9 +146,17 @@ vec3 room(vec3 p, vec3 rd, float seed, vec2 wh, out float lit) {
   return mix(col, cloth * fold * .55, cover);
 }`;
 
+/** The light behind a pane; the switch `eveningWindows` puts another in its place. */
+const ROOM_LIGHT = /* glsl */ `float lit; vec3 r = room(vL, normalize(vL - vCamL), vSeed + .003, vWH, lit);
+          float tone = fract(vSeed * 57.7), power = .5 + fract(vSeed * 83.1);
+          vec3 lamp = tone > .9 ? vec3(1.6, 2.4, 4.2) : mix(vec3(5.5, 3.1, 1.3), vec3(4.6, 3.6, 2.3), tone); // 1 in 10 is a television
+          if (vPF.y > .5) { r = shopRoom(vL, normalize(vL - vCamL), step(1.5, vPF.y)); lit = .7; lamp = vec3(3.4, 3.1, 2.6); kitGlow = r * .35; }
+          diffuseColor.rgb = r; kitGlow += r * lit * power * lampNow(uNight, fract(vSeed * 71.3)) * lamp;`;
+
 /** Every window and shop sign has its own moment in the dusk. */
 function kitMaterial(night: { value: number }, signs: THREE.Texture): THREE.Material {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.55 });
+  const evening = isOn('eveningWindows');
   mat.onBeforeCompile = (s) => {
     s.uniforms.uNight = night;
     s.uniforms.uSigns = { value: signs };
@@ -154,11 +172,7 @@ function kitMaterial(night: { value: number }, signs: THREE.Texture): THREE.Mate
         vec3 kitGlow = vec3(0.);
         bool glass = vKind > 2.5 && vKind < 3.5;
         if (glass) {
-          float lit; vec3 r = room(vL, normalize(vL - vCamL), vSeed + .003, vWH, lit);
-          float tone = fract(vSeed * 57.7), power = .5 + fract(vSeed * 83.1);
-          vec3 lamp = tone > .9 ? vec3(1.6, 2.4, 4.2) : mix(vec3(5.5, 3.1, 1.3), vec3(4.6, 3.6, 2.3), tone); // 1 in 10 is a television
-          if (vPF.y > .5) { r = shopRoom(vL, normalize(vL - vCamL), step(1.5, vPF.y)); lit = .7; lamp = vec3(3.4, 3.1, 2.6); kitGlow = r * .35; }
-          diffuseColor.rgb = r; kitGlow += r * lit * power * lampNow(uNight, fract(vSeed * 71.3)) * lamp;
+          ${ROOM_LIGHT}
         } else {
           diffuseColor.rgb = vOwn * vT;
           if (vKind > 5.5) { // shop sign: one word, 26 cm high, light on dark or dark on light
@@ -175,6 +189,22 @@ function kitMaterial(night: { value: number }, signs: THREE.Texture): THREE.Mate
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += kitGlow;')
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
         if (glass) { material.specularColor = vec3(.13); material.specularColorBlended = vec3(.13); } // two panes, four faces`);
+    if (!evening) return;
+    s.uniforms.uEvening = EVENING;
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nflat varying vec4 vHome;\n${NOISE}`).replace(KIT_PLACE, `${KIT_PLACE}\n${WHERE}`);
+    s.fragmentShader = s.fragmentShader.replace(ROOM, `${ROOM}\nflat varying vec4 vHome;\n${WHO}\n${HOME_ROOM}`)
+      .replace(ROOM_LIGHT, `vec3 look = normalize(vL - vCamL); float up = lampNow(uNight, fract(vHome.y * 71.3));
+          if (vPF.y > .5) { // a shop or a café
+            bool service = vPF.y > 1.5; float open = tradeLit(vHome, service);
+            vec3 r = shopRoom(vL, look, service ? 1. : 0.);
+            vec3 lamp = service ? vec3(3.5, 2.35, 1.25) : vHome.z > .8 ? vec3(2.5, 2.8, 3.1) : vec3(3.2, 2.8, 2.2);
+            diffuseColor.rgb = r; kitGlow = r * open * (.35 + up * lamp);
+          } else {
+            vec3 r, g; homeRoom(vL, look, vSeed + .003, vHome, vWH, step(.3, uNight), r, g);
+            diffuseColor.rgb = r; kitGlow = g * homeLit(vHome.xy) * up;
+          }`)
+      // no pane stands quite straight: each mirrors its own piece of the sky, slightly bent
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (glass) normal = normalize(normal + vec3((vHome.y - .5) * .035 + vL.x / vWH.x * .02, (vHome.w - .5) * .035 + (vL.y / vWH.y - .5) * .02, 0.));');
   };
   return mat;
 }
@@ -364,6 +394,7 @@ export class Houses {
 
   /** Near level inside `near` metres, far level outside. */
   update(eye: THREE.Vector3, near = 220): void {
+    setEvening(this.night.value);
     for (const c of this.chunks) {
       c.near.visible = c.box.distanceToPoint(eye) < near;
       c.far.visible = !c.near.visible;

@@ -212,6 +212,8 @@ const DEFAULTS = {
   loadingPictures: PLAYER,
   /** The key "again" also before a missed drift and to the start of a race. Off: nobody has seen it in the game yet. Needs `stuntJumps`. */
   againKey: false,
+  /** Windows light up by the hour, by flat, room and shop, in warm and cool tones, with furnished rooms and curtains behind them (src/world/night/evening.ts). */
+  eveningWindows: PLAYER,
   /** Shows and measures what each picture costs, by system (docs/dev/perf.md). */
   perf: false,
 };
