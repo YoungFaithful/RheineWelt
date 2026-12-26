@@ -88,7 +88,8 @@ handbrake + gas + lock below 9 m/s turns the car on the spot (`donutRate`). Ther
 
 Grip: `gripAt(x, z)` gives `SURFACE_LOOK[class].grip` under each wheel; the tyre friction is
 multiplied with the profile's grip and by `grip ^ CAR.gripPower` (front 1, rear 2.5, so that the tail goes first on gravel and
-grass). Asphalt has grip 1 and drives as before.
+grass). Asphalt has grip 1 and drives as before. Rain and snow come on top through `Car.weatherAt(x, z)` (`weather.gripAt`),
+weighted with `CAR.weatherGrip`: the same share off both axles, the pedal brake and the lock the driver gets, so the tail stays in line.
 
 Other vehicles (`src/vehicles/`): `kinds.ts` is the plain list of every kind, cars included: id, German name, maker (invented),
 doors, ways out, camera distances, dial scale, real height, sounds, controller layout, `make()` and `view()`. Ids: `bicycle`, `bmx`,

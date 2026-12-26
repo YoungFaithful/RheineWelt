@@ -92,6 +92,7 @@ interface Ride {
   /** Seconds since he fell, null = he rides. */
   down: number | null;
   grip: TwoWheeler['gripAt'];
+  weather: TwoWheeler['weatherAt'];
   /** How often the machine was put somewhere by the game itself (src/player/car.ts). */
   recoveries: number;
 }
@@ -173,7 +174,7 @@ export class Trail {
     const rider = new Rider(car, here.course, c.world.standAt, DECK);
     rider.waits = true;
     rider.stick = () => player.input.weight();
-    this.ride = { rider, bike: car, id, tally: new Tally(), count: COUNT, down: null, grip: car.gripAt, recoveries: car.recoveries };
+    this.ride = { rider, bike: car, id, tally: new Tally(), count: COUNT, down: null, grip: car.gripAt, weather: car.weatherAt, recoveries: car.recoveries };
     car.skill = rider;
     this.last = null;
   }
@@ -190,6 +191,7 @@ export class Trail {
     if (!r) return;
     r.bike.skill = null;
     r.bike.gripAt = r.grip;
+    r.bike.weatherAt = r.weather;
     this.ride = null;
     this.plate.running(null);
   }
@@ -234,7 +236,9 @@ export class Trail {
     if (r.count > 0) return;
     // set every step: tuning and weather set theirs as well
     const grip = this.ground() === 'mud' ? GRIP.mud : GRIP.dry;
-    r.bike.gripAt = Math.abs(r.rider.across) < here.course.half + 0.6 ? () => grip : r.grip;
+    const on = Math.abs(r.rider.across) < here.course.half + 0.6;
+    r.bike.gripAt = on ? () => grip : r.grip;
+    r.bike.weatherAt = on ? () => 1 : r.weather; // the mud is the rain already
     r.tally.step(dt, r.rider.aloft > 0 ? 9 : Math.abs(r.bike.forwardSpeed()));
     const touch = r.rider.step(dt);
     if (touch) {
