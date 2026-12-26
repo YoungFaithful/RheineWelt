@@ -21,22 +21,24 @@ export interface RiderPose {
 }
 
 const FINGERS = ['L_Finger1', 'L_Finger2', 'L_Finger4', 'R_Finger1', 'R_Finger2', 'R_Finger4'] as const;
-const BONES = [...FINGERS, 'Pelvis', 'Spine', 'Head', 'L_Thigh', 'L_Calf', 'L_Foot', 'L_Toe0', 'R_Thigh', 'R_Calf', 'R_Foot', 'R_Toe0', 'L_UpperArm', 'L_Forearm', 'L_Hand', 'R_UpperArm', 'R_Forearm', 'R_Hand'] as const;
-type BoneName = (typeof BONES)[number];
-const cache = new WeakMap<THREE.Object3D, Record<BoneName, THREE.Object3D>>();
+const BONES = ['Pelvis', 'Spine', 'Head', 'L_Thigh', 'L_Calf', 'L_Foot', 'L_Toe0', 'R_Thigh', 'R_Calf', 'R_Foot', 'R_Toe0', 'L_UpperArm', 'L_Forearm', 'L_Hand', 'R_UpperArm', 'R_Forearm', 'R_Hand'] as const;
+/** The simple body, shown from a distance, has no fingers. */
+type Bones = Record<(typeof BONES)[number], THREE.Object3D> & Partial<Record<(typeof FINGERS)[number], THREE.Object3D>>;
+const cache = new WeakMap<THREE.Object3D, Bones>();
 
-function bonesOf(root: THREE.Object3D): Record<BoneName, THREE.Object3D> | null {
+function bonesOf(root: THREE.Object3D): Bones | null {
   const child = root.children[0];
   if (!child) return null;
   let found = cache.get(child);
   if (!found) {
-    const map: Partial<Record<BoneName, THREE.Object3D>> = {};
+    const map: Partial<Bones> = {};
     for (const b of BONES) {
       const o = child.getObjectByName(b);
       if (!o) return null; // the placeholder figure
       map[b] = o;
     }
-    cache.set(child, (found = map as Record<BoneName, THREE.Object3D>));
+    for (const b of FINGERS) map[b] = child.getObjectByName(b);
+    cache.set(child, (found = map as Bones));
   }
   return found;
 }
@@ -71,12 +73,14 @@ function limb(upper: THREE.Object3D, lower: THREE.Object3D, end: THREE.Object3D,
 }
 
 /** Closes a hand round a grip: knuckles ahead and a little down, thumb and first finger inwards. */
-function hold(bones: Record<BoneName, THREE.Object3D>, s: 'L' | 'R', ahead: THREE.Vector3, inward: THREE.Vector3): void {
+function hold(bones: Bones, s: 'L' | 'R', ahead: THREE.Vector3, inward: THREE.Vector3): void {
   const hand = bones[`${s}_Hand`];
-  aim(hand, bones[`${s}_Finger2`], at(hand).add(ahead));
+  const [first, middle, last] = [bones[`${s}_Finger1`], bones[`${s}_Finger2`], bones[`${s}_Finger4`]];
+  if (!first || !middle || !last) return;
+  aim(hand, middle, at(hand).add(ahead));
   const f = ahead.clone().normalize();
   const flat = (d: THREE.Vector3): THREE.Vector3 => d.addScaledVector(f, -d.dot(f)).normalize();
-  const now = flat(at(bones[`${s}_Finger1`]).sub(at(bones[`${s}_Finger4`])));
+  const now = flat(at(first).sub(at(last)));
   turnWorld(hand, new THREE.Quaternion().setFromUnitVectors(now, flat(inward.clone())));
 }
 
