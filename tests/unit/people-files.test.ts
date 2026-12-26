@@ -9,6 +9,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function library(answers: (() => unknown)[]) {
@@ -17,8 +18,9 @@ function library(answers: (() => unknown)[]) {
   (l as unknown as { loader: unknown }).loader = { loadAsync };
   return { l, loadAsync };
 }
+/** Without a status: the line broke, as `fetch` reports it. */
 const broken = (status?: number) => () => {
-  throw Object.assign(new Error('no file'), status ? { response: { status } } : {});
+  throw status ? Object.assign(new Error('no file'), { response: { status } }) : new TypeError('Failed to fetch');
 };
 const there = () => ({ scene: 'there' });
 
@@ -39,4 +41,28 @@ it('a file the server does not have is not asked for again', async () => {
   expect(await l.file('a.far.glb')).toBeNull();
   await vi.advanceTimersByTimeAsync(60_000);
   expect(loadAsync).toHaveBeenCalledTimes(1);
+});
+
+it('a page of text instead of the model is not asked for again', async () => {
+  // what the dev server answers for a file that is missing: 200 and its start page, read by the real loader
+  const fetched = vi.fn(async () => new Response('<!doctype html><title>x</title>', { status: 200, headers: { 'content-type': 'text/html' } }));
+  vi.stubGlobal('fetch', fetched);
+  vi.stubGlobal('ProgressEvent', Event); // node has none, the loader makes some
+  let got: unknown = 'waiting';
+  void new FigureLibrary('http://game').file('a.far.glb').then((g) => (got = g));
+  await vi.waitFor(() => expect(got).toBeNull());
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(fetched).toHaveBeenCalledTimes(1);
+});
+
+it('a file that keeps failing counts as missing after four requests, and nobody waits longer', async () => {
+  const { l, loadAsync } = library([broken(500)]);
+  let got: unknown = 'waiting';
+  void l.file('a.far.glb').then((g) => (got = g));
+  await vi.advanceTimersByTimeAsync(6900);
+  expect(got).toBe('waiting');
+  await vi.advanceTimersByTimeAsync(200);
+  expect(got).toBeNull();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(loadAsync).toHaveBeenCalledTimes(4);
 });

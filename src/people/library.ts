@@ -57,9 +57,8 @@ const THIRD_RATE = 55;
 /** Always beside the camera: these keep the pictures as they are in their files. */
 const PLAYERS = /^(teen_)?player/;
 
-/** Seconds before a file that did not arrive is asked for again: the first pause, doubled each time up to the longest. */
-const AGAIN = 1;
-const AGAIN_MOST = 30;
+/** Seconds before each further request for a file that did not arrive; after the last one it counts as missing. */
+const AGAIN = [1, 2, 4];
 
 const PICTURES = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap'] as const;
 
@@ -138,18 +137,18 @@ export class FigureLibrary {
     return p;
   }
 
-  /** Asks until the file is there: everybody who waits for it gets it then. Gives up only when the server says there is none. */
+  /** Asks again when the line broke (the browser's TypeError) or the server failed; any other answer stands, e.g. "not found" or a page of text. */
   private async fetched(path: string): Promise<GLTF> {
-    for (let pause = AGAIN; ; pause = Math.min(AGAIN_MOST, pause * 2)) {
+    for (const pause of AGAIN) {
       try {
         return await this.loader.loadAsync(`${this.base}/${path}`);
       } catch (err) {
         const status = (err as { response?: Response }).response?.status ?? 0;
-        if (status >= 400 && status < 500) throw err;
-        console.warn(`people: ${path} did not arrive, asking again in ${pause} s`, err);
+        if (!(err instanceof TypeError) && status < 500) throw err;
         await new Promise((r) => setTimeout(r, pause * 1000));
       }
     }
+    return this.loader.loadAsync(`${this.base}/${path}`);
   }
 
   /** The clips a figure can play: its own file plus every file that adds to it. */
