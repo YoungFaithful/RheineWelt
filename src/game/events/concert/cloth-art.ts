@@ -5,6 +5,7 @@
 import hall from '@region/content/concert/hall.json';
 import { clubName } from './names';
 import { random } from './plan';
+import { dataUrl } from '../../../core/base';
 
 export interface Marks {
   skull: HTMLImageElement;
@@ -41,7 +42,7 @@ export function fit(ctx: CanvasRenderingContext2D, image: HTMLImageElement, x: n
 const FACE = 'Concert Cloth';
 let face: Promise<void> | null = null;
 export const loadFace = (): Promise<void> =>
-  (face ??= new FontFace(FACE, "url(fonts/barlow-semi-condensed-latin-600-normal.woff2) format('woff2')", { weight: '600 900' }).load().then((f) => void document.fonts.add(f), (e) => console.warn('concert: typeface', e)));
+  (face ??= new FontFace(FACE, `url(${dataUrl('/fonts/barlow-semi-condensed-latin-600-normal.woff2')}) format('woff2')`, { weight: '600 900' }).load().then((f) => void document.fonts.add(f), (e) => console.warn('concert: typeface', e)));
 
 export function letters(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, w: number, h: number, colour: string): void {
   let size = h * 1.25;

@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { isOn } from '../core/switches';
 import { GARDEN_COLOUR, GARDEN_PARS, gardenGround } from './dressing/gardens/ground';
 import { river } from '../water/river-map';
+import { riverTint } from '../water/level/tint';
 import { LAST_PICTURE, wx } from './weather/uniforms';
 import { WINTER_GREEN, lawn } from './season';
 
@@ -246,7 +247,7 @@ const RIVER_MIRROR = `#include <lights_fragment_end>
       }`;
 
 /** Borders between the ground classes: the four nearest pixels of the class picture, blended along a wobbling line. */
-const ROUGH_SEAMS = `
+const roughSeams = (level: boolean): string => `
             // class borders: wobble them by a third of a metre so they are not straight steps
             vec2 wob = ( texture2D( uDetail, vGroundXZ * 0.29 ).gb - 0.5 ) * 1.6 + ( texture2D( uDetail, vGroundXZ * 1.1 ).gb - 0.5 ) * 0.5;
             vec2 sj = st + wob;
@@ -257,6 +258,7 @@ const ROUGH_SEAMS = `
             float c10 = floor( texture2D( uSurface, b + vec2( px1, 0.0 ) ).r * 255.0 + 0.5 );
             float c01 = floor( texture2D( uSurface, b + vec2( 0.0, px1 ) ).r * 255.0 + 0.5 );
             float c11 = floor( texture2D( uSurface, b + vec2( px1, px1 ) ).r * 255.0 + 0.5 );
+            ${level ? 'c00 = levelClass( c00 ); c10 = levelClass( c10 ); c01 = levelClass( c01 ); c11 = levelClass( c11 );' : ''}
             vec3 kc; vec3 kr; float ks;
             kitTap( c00, vGroundXZ, gx, gz, c, photoLow, ripple, kc, kr, ks );
             if ( c10 != c00 || c01 != c00 || c11 != c00 ) {
@@ -274,14 +276,15 @@ const ROUGH_SEAMS = `
  * weigh the same: an edging stone on the built side, a worn strip of earth on the other. Grown grounds run into each other
  * over half a metre, broken up by noise.
  */
-const CLEAN_SEAMS = `
+const cleanSeams = (level: boolean): string => `
             vec2 cellAt = floor( st + 0.5 ), off = st - cellAt;
             vec2 b0 = 0.5 * ( 0.5 - off ) * ( 0.5 - off ), b1 = 0.75 - off * off, b2 = 0.5 * ( 0.5 + off ) * ( 0.5 + off );
             float share[ 12 ] = float[ 12 ]( 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 );
             for ( int j = 0; j < 9; j ++ ) {
               int jx = j % 3, jy = j / 3;
               float w = ( jx == 0 ? b0.x : jx == 1 ? b1.x : b2.x ) * ( jy == 0 ? b0.y : jy == 1 ? b1.y : b2.y );
-              share[ int( clamp( texture2D( uSurface, ( cellAt + vec2( float( jx ), float( jy ) ) - 0.5 ) / 1024.0 ).r * 255.0 + 0.5, 0.0, 11.0 ) ) ] += w;
+              float cls = floor( texture2D( uSurface, ( cellAt + vec2( float( jx ), float( jy ) ) - 0.5 ) / 1024.0 ).r * 255.0 + 0.5 );
+              share[ int( clamp( ${level ? 'levelClass( cls )' : 'cls'}, 0.0, 11.0 ) + 0.5 ) ] += w;
             }
             float built = share[ 1 ] + share[ 2 ] + share[ 9 ] + share[ 11 ];
             float wet = share[ 8 ];
@@ -321,6 +324,17 @@ const CLEAN_SEAMS = `
               float worn = smoothstep( 0.02, 0.5, edge + ( broad.r - 0.5 ) * 0.35 + ( fine.a - 0.5 ) * 0.3 ) * ( 1.0 - builtK ) * ( 1.0 - wetK );
               kc = mix( kc, mix( K_COLOUR[ 7 ], photoLow, 0.3 ) * 0.62 * ( 0.8 + 0.4 * fine.a ), worn * 0.7 );
             }`;
+
+// ---- the level of the river (switch `riverLevel`, src/water/level/): vWater = metres of water, below 0 = dry bed, 0 = as the class says
+const LEVEL_PARS = `
+        varying float vWater; uniform vec4 uRiverTint;
+        float levelClass( float cls ) { return vWater > 0.0 ? 8.0 : ( vWater < 0.0 && cls == 8.0 ? 3.0 : cls ); }`;
+const LEVEL_COLOUR = `
+          if ( clsHere == 8.0 && vWater > 0.0 ) c = mix( c, uRiverTint.rgb * ( 0.85 + 0.3 * texture2D( uDetail, vGroundXZ * 0.013 + uClock * 0.004 ).r ), uRiverTint.a );
+          if ( clsMap == 8.0 && vWater < 0.0 ) { // gravel and sand of the bed, dark where it is still wet
+            vec3 bed = K_COLOUR[ 3 ] * ( 0.7 + 0.5 * texture2D( uDetail, vGroundXZ * 0.031 ).r );
+            c = mix( bed, c, nearK * 0.7 ) * mix( 1.0, 0.5, smoothstep( -0.5, 0.0, vWater ) );
+          }`;
 
 /** Within NEAR_FULL metres the tiling materials show fully; beyond NEAR_END only the photo. */
 const NEAR_FULL = 26;
@@ -377,6 +391,8 @@ export function makePhotoMaterial(
     const flows = !!kit && !!surface && isOn('riverLook');
     const clean = isOn('cleanGround');
     const gardens = !!kit && !!surface && isOn('gaerten');
+    const moves = !!kit && !!surface && isOn('riverLevel');
+    if (moves) shader.uniforms.uRiverTint = riverTint;
     if (gardens) Object.assign(shader.uniforms, { uGarden: gardenGround.map, uGardenAt: gardenGround.at });
     if (flows) Object.assign(shader.uniforms, { uRiver: river.map, uRiverAt: river.at, uRiverMirror: river.mirror, wxPicture: wx.wxPicture, wxPictureMatrix: wx.wxPictureMatrix });
     if (kit && surface) {
@@ -386,7 +402,7 @@ export function makePhotoMaterial(
       shader.uniforms.uKitMean = { value: kit.means };
       const L = SURFACE_CLASSES.map((c) => SURFACE_LOOK[c]);
       const layerOf = L.map((l) => (l.layer ? kit.layers.indexOf(l.layer) : -1));
-      kitPars = `${flows ? RIVER_PARS : ''}${gardens ? GARDEN_PARS : ''}
+      kitPars = `${moves ? LEVEL_PARS : ''}${flows ? RIVER_PARS : ''}${gardens ? GARDEN_PARS : ''}
         uniform sampler2D uSurface;
         uniform highp sampler2DArray uKitC;
         uniform highp sampler2DArray uKitN;
@@ -430,12 +446,13 @@ export function makePhotoMaterial(
           vec2 ripple = ( texture2D( uDetail, vGroundXZ * 0.045 + uClock * vec2( 0.006, 0.004 ) ).gb + texture2D( uDetail, vGroundXZ * 0.083 - uClock * vec2( 0.005, 0.007 ) ).gb - 1.0 ) * 0.07 * ( 1.0 - smoothstep( 30.0, 160.0, length( vViewPosition ) ) );
           vec2 st = vMapUv * 1024.0 - 0.5;
           float clsHere = floor( texture2D( uSurface, ( floor( st + 0.5 ) + 0.5 ) / 1024.0 ).r * 255.0 + 0.5 );
+          ${moves ? 'float clsMap = clsHere; clsHere = levelClass( clsHere );' : ''}
           ${flows ? RIVER_WAVES : ''}
           if ( nearK > 0.0 ) {
             vec2 gx = dFdx( vGroundXZ );
             vec2 gz = dFdy( vGroundXZ );
             vec3 photoLow = photoDelight( textureLod( map, vMapUv, 3.4 ).rgb, ${lift}, ${gain} );
-            ${clean ? CLEAN_SEAMS : ROUGH_SEAMS}
+            ${(clean ? cleanSeams : roughSeams)(moves)}
             c = mix( c, kc, nearK );
             groundSlope = mix( groundSlope, kr.xy, nearK );
             groundRough = mix( groundRough, kr.z, nearK );
@@ -447,11 +464,12 @@ export function makePhotoMaterial(
             groundRough = mix( 0.05, groundRough, nearK );
             groundShine = mix( 1.0, groundShine, nearK );
           }
-          ${flows ? RIVER_COLOUR : ''}`;
+          ${flows ? RIVER_COLOUR : ''}
+          ${moves ? LEVEL_COLOUR : ''}`;
     }
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vGroundXZ;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGroundXZ = ( modelMatrix * vec4( position, 1.0 ) ).xz;');
+      .replace('#include <common>', `#include <common>\nvarying vec2 vGroundXZ;${moves ? '\nattribute float aWater;\nvarying float vWater;' : ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvGroundXZ = ( modelMatrix * vec4( position, 1.0 ) ).xz;${moves ? '\nvWater = aWater;' : ''}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec2 vGroundXZ;\nuniform sampler2D uDetail;\nuniform float uClock;\nuniform float uWinter;\n${WINTER_GREEN}\n${DELIGHT_FN}\n${kitPars}`)
       .replace(

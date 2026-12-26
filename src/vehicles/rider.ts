@@ -20,25 +20,30 @@ export interface RiderPose {
   look?: number;
 }
 
+/** Only the near body of a figure has them. */
 const FINGERS = ['L_Finger1', 'L_Finger2', 'L_Finger4', 'R_Finger1', 'R_Finger2', 'R_Finger4'] as const;
-const BONES = [...FINGERS, 'Pelvis', 'Spine', 'Head', 'L_Thigh', 'L_Calf', 'L_Foot', 'L_Toe0', 'R_Thigh', 'R_Calf', 'R_Foot', 'R_Toe0', 'L_UpperArm', 'L_Forearm', 'L_Hand', 'R_UpperArm', 'R_Forearm', 'R_Hand'] as const;
+const BONES = ['Pelvis', 'Spine', 'Head', 'L_Thigh', 'L_Calf', 'L_Foot', 'L_Toe0', 'R_Thigh', 'R_Calf', 'R_Foot', 'R_Toe0', 'L_UpperArm', 'L_Forearm', 'L_Hand', 'R_UpperArm', 'R_Forearm', 'R_Hand'] as const;
 type BoneName = (typeof BONES)[number];
-const cache = new WeakMap<THREE.Object3D, Record<BoneName, THREE.Object3D>>();
+type Bones = Record<BoneName, THREE.Object3D> & Partial<Record<(typeof FINGERS)[number], THREE.Object3D>>;
+const cache = new WeakMap<THREE.Object3D, Bones>();
 
-function bonesOf(root: THREE.Object3D): Record<BoneName, THREE.Object3D> | null {
-  const child = root.children[0];
-  if (!child) return null;
-  let found = cache.get(child);
-  if (!found) {
-    const map: Partial<Record<BoneName, THREE.Object3D>> = {};
-    for (const b of BONES) {
-      const o = child.getObjectByName(b);
-      if (!o) return null; // the placeholder figure
-      map[b] = o;
-    }
-    cache.set(child, (found = map as Record<BoneName, THREE.Object3D>));
+function bonesOf(root: THREE.Object3D): Bones | null {
+  // the body is not always the first child: something may be in his hand
+  for (const child of root.children) {
+    const found = cache.get(child);
+    if (found) return found;
   }
-  return found;
+  for (const child of root.children) {
+    const map: Partial<Record<BoneName | (typeof FINGERS)[number], THREE.Object3D>> = {};
+    for (const b of [...BONES, ...FINGERS]) {
+      const o = child.getObjectByName(b);
+      if (o) map[b] = o;
+    }
+    if (!BONES.every((b) => map[b])) continue; // the placeholder figure, or a thing
+    cache.set(child, map as Bones);
+    return map as Bones;
+  }
+  return null;
 }
 
 const at = (o: THREE.Object3D): THREE.Vector3 => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
@@ -71,12 +76,14 @@ function limb(upper: THREE.Object3D, lower: THREE.Object3D, end: THREE.Object3D,
 }
 
 /** Closes a hand round a grip: knuckles ahead and a little down, thumb and first finger inwards. */
-function hold(bones: Record<BoneName, THREE.Object3D>, s: 'L' | 'R', ahead: THREE.Vector3, inward: THREE.Vector3): void {
+function hold(bones: Bones, s: 'L' | 'R', ahead: THREE.Vector3, inward: THREE.Vector3): void {
   const hand = bones[`${s}_Hand`];
-  aim(hand, bones[`${s}_Finger2`], at(hand).add(ahead));
+  const [first, middle, little] = [bones[`${s}_Finger1`], bones[`${s}_Finger2`], bones[`${s}_Finger4`]];
+  if (!first || !middle || !little) return;
+  aim(hand, middle, at(hand).add(ahead));
   const f = ahead.clone().normalize();
   const flat = (d: THREE.Vector3): THREE.Vector3 => d.addScaledVector(f, -d.dot(f)).normalize();
-  const now = flat(at(bones[`${s}_Finger1`]).sub(at(bones[`${s}_Finger4`])));
+  const now = flat(at(first).sub(at(little)));
   turnWorld(hand, new THREE.Quaternion().setFromUnitVectors(now, flat(inward.clone())));
 }
 
@@ -147,5 +154,18 @@ export function poseRider(person: THREE.Object3D, frame: THREE.Object3D, pose: R
   limb(bones.R_UpperArm, bones.R_Forearm, bones.R_Hand, right, dir(0.9 * back, -0.7, 0.25 * back));
   if (aheadL) hold(bones, 'L', aheadL, dir(1, 0, 0));
   if (aheadR) hold(bones, 'R', aheadR, dir(-1, 0, 0));
+  return true;
+}
+
+/** Puts one or both wrists of a standing figure at places in the world (null = that arm stays); `bend` = radians the back leans forward first. */
+export function handsTo(person: THREE.Object3D, left: THREE.Vector3 | null, right: THREE.Vector3 | null, bend = 0): boolean {
+  const bones = bonesOf(person);
+  if (!bones) return false;
+  person.updateWorldMatrix(true, true);
+  const world = person.getWorldQuaternion(new THREE.Quaternion());
+  const dir = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, y, z).applyQuaternion(world);
+  if (bend) turnWorld(bones.Spine, new THREE.Quaternion().setFromAxisAngle(dir(-1, 0, 0), bend));
+  if (left) limb(bones.L_UpperArm, bones.L_Forearm, bones.L_Hand, left, dir(-0.7, -0.7, 0.4));
+  if (right) limb(bones.R_UpperArm, bones.R_Forearm, bones.R_Hand, right, dir(0.7, -0.7, 0.4));
   return true;
 }

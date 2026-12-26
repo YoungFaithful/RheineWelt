@@ -74,6 +74,15 @@ export interface Own {
   tram?: object;
 }
 
+/** A coach he sees from inside: people sit on its seats, not at its panes. */
+export interface OwnCoach {
+  part: Part;
+  /** Their feet, in the frame of the body as it is drawn; all look to its front. */
+  seats: readonly { x: number; y: number; z: number }[];
+  /** The room as it is drawn: a step ahead of the train's own place. */
+  at: THREE.Matrix4;
+}
+
 export interface Place {
   /** 1 = right, -1 = left, seen in the way the body is drawn. */
   side: 1 | -1;
@@ -221,7 +230,7 @@ export class Crowd {
     this.stats.people++;
   }
 
-  update({ sim, trains }: Traffic, camera: THREE.PerspectiveCamera, night: boolean, own: Own | null = null): void {
+  update({ sim, trains }: Traffic, camera: THREE.PerspectiveCamera, night: boolean, own: Own | null = null, coach: OwnCoach | null = null): void {
     this.stats.people = this.stats.meshes = 0;
     const all = [...this.busts, ...this.whole, ...this.upright];
     for (const mesh of all) mesh.count = 0;
@@ -231,7 +240,7 @@ export class Crowd {
         if (v instanceof Bus) this.fill(v, v.parts, camera, night, true);
         else if (v.kind.id === 'car_taxi' && !v.hidden) this.taxi(v, camera, night);
       }
-      for (const t of trains()) this.fill(t, t.parts, camera, night, false, own?.tram === t ? own.people : undefined);
+      for (const t of trains()) this.fill(t, t.parts, camera, night, false, own?.tram === t ? own.people : undefined, coach);
       if (own?.bus) this.ride(own.bus, own.people, night);
     }
     for (const mesh of all) {
@@ -249,7 +258,7 @@ export class Crowd {
     return this.sphere.center.distanceTo(camera.position) < reach + radius && this.frustum.intersectsSphere(this.sphere);
   }
 
-  private fill(v: object, parts: readonly Part[], camera: THREE.PerspectiveCamera, night: boolean, road: boolean, people?: number): void {
+  private fill(v: object, parts: readonly Part[], camera: THREE.PerspectiveCamera, night: boolean, road: boolean, people?: number, coach: OwnCoach | null = null): void {
     const seed = this.seed(v);
     let share = FULL[night ? 'night' : 'day'] * (0.4 + 1.2 * dice(seed, 999));
     if (people !== undefined) {
@@ -266,6 +275,13 @@ export class Crowd {
       if (!part.shown || !this.seen(part.x, y, part.z, LENGTH[part.id] / 2, REACH, camera)) continue;
       const heading = part.heading + (part.back ? Math.PI : 0);
       this.m.compose(this.p.set(part.x, y, part.z), this.q.setFromEuler(this.e.set(part.back ? -part.pitch : part.pitch, heading, 0)), this.s.set(1, 1, 1));
+      if (coach?.part === part) {
+        this.m.copy(coach.at);
+        coach.seats.forEach((at, k) => {
+          if (dice(seed, k + 500) < share) this.put(this.whole, dice(seed, k + 600), at.x, at.y, at.z, 0, 1, INSIDE[night ? 'night' : 'day']);
+        });
+        continue;
+      }
       places.forEach((at, k) => {
         if (dice(seed, from + k) >= share) return;
         // in a bus all look ahead, in a tram some the other way

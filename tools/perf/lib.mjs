@@ -166,7 +166,7 @@ export async function open(browser, names, { quality = null, weather = 'rain', b
   await before?.(page);
   const off = Object.entries(switches()).filter(([n, on]) => on && !names.includes(n)).map(([n]) => n);
   const t0 = Date.now();
-  await page.goto(`http://127.0.0.1:${PORT}/?on=${['perf', ...names].join(',')}&off=${off.join(',')}`);
+  await page.goto(`http://127.0.0.1:${PORT}/?start=schloss&on=${['perf', ...names].join(',')}&off=${off.join(',')}`);
   await page.waitForFunction(() => window.__game?.isReady(), null, { timeout: 300_000, polling: 100 });
   const readyMs = Date.now() - t0;
   const atReady = { ...bytes };

@@ -176,10 +176,10 @@ const ride = (page: Page) =>
 test('larger world: a drive with and without the kit, and two streets for the eye', async ({ page }) => {
   test.skip(!existsSync('public/world-full/manifest.json'), 'public/world-full is not linked in');
   test.setTimeout(1_800_000);
-  const problems = await open(page, '?on=fullWorld');
+  const problems = await open(page, '?start=schloss&on=fullWorld');
   const off = await ride(page);
   console.log(`drive, kit off: ${JSON.stringify(off)}`);
-  problems.push(...(await open(page, `?on=fullWorld,streetKit,parkedCars${process.env.WITH ? `,${process.env.WITH}` : ''}`)));
+  problems.push(...(await open(page, `?start=schloss&on=fullWorld,streetKit,parkedCars${process.env.WITH ? `,${process.env.WITH}` : ''}`)));
   const on = await ride(page);
   console.log(`drive, kit on: ${JSON.stringify(on)}`);
   console.log(`after the drive ${JSON.stringify(await look(page))}`);

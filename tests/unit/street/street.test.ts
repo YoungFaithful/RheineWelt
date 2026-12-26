@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 // The free-roam game's rules without a browser: prices, wear, the race line, rivals, the six kinds of race.
 import { bendSpeed } from '../../../src/game/street/races/rival';
 import { gripAtSpeed } from '../../../src/vehicles/racer';
@@ -238,16 +239,66 @@ describe('races', () => {
     const bends = bendsOf(l);
     expect(bends).toHaveLength(1);
     expect(bends[0]!.to).toBe('right');
-    expect(Math.abs(bends[0]!.s - 300)).toBeLessThan(40);
-    expect(bends[0]!.boards.length).toBeGreaterThanOrEqual(2);
+    expect(Math.abs(bends[0]!.end - 300)).toBeLessThan(40);
+    expect(bends[0]!.boards.length).toBeGreaterThanOrEqual(3);
+    // the first one stands where one has to brake
+    expect(bends[0]!.boards.map((b) => b.ahead === true)).toEqual([true, ...bends[0]!.boards.slice(1).map(() => false)]);
+    expect(300 - bends[0]!.s).toBeGreaterThan(60);
+    expect(300 - bends[0]!.s).toBeLessThan(200);
     // outside = beyond the corner: further north or west than the road, never on the carriageway
-    for (const b of bends[0]!.boards) {
+    for (const b of bends[0]!.boards.filter((o) => !o.inner)) {
       const near = l.points.reduce((best, p) => (Math.hypot(p.x - b.x, p.z - b.z) < Math.hypot(best.x - b.x, best.z - b.z) ? p : best));
       expect(Math.hypot(near.x - b.x, near.z - b.z)).toBeGreaterThan(4.5);
       expect((b.x - near.x) * -near.uz + (b.z - near.z) * near.ux).toBeLessThan(0); // to the left of the way: the outside of a right-hand bend
     }
     const left = bendsOf(new Line([{ x: 0, z: 0 }, { x: 0, z: -300 }, { x: -300, z: -300 }], false, () => 4));
     expect(left[0]!.to).toBe('left');
+  });
+  it('no board stands in the first stretch after the start, near the way, or hides the next one', () => {
+    // the first corner comes 70 m after the start, the last one ends right before it
+    const lap = new Line([{ x: 0, z: 0 }, { x: 0, z: -70 }, { x: 200, z: -70 }, { x: 200, z: 60 }, { x: 0, z: 60 }], true, () => 3);
+    const all = bendsOf(lap);
+    expect(all.length).toBeGreaterThanOrEqual(4);
+    for (const b of all) {
+      const outer = b.boards.filter((o) => !o.inner);
+      outer.forEach((q, i) => {
+        const far = lap.points.map((p) => Math.hypot(p.x - q.x, p.z - q.z));
+        const k = far.indexOf(Math.min(...far));
+        expect(far[k]).toBeGreaterThan(4.5);
+        expect(k * 3).toBeGreaterThanOrEqual(42);
+        const next = outer[i + 1];
+        if (next) expect(Math.hypot(next.x - q.x, next.z - q.z)).toBeGreaterThan(4);
+      });
+    }
+  });
+  it('on the real courses no board stands on the way', () => {
+    const ways = JSON.parse(readFileSync('regions/de-0211-duesseldorf/content/races/carriageway.json', 'utf8')) as Record<string, number[][]>;
+    let boards = 0;
+    for (const [id, way] of Object.entries(ways)) {
+      const l = new Line(way.map(([x, z]) => ({ x: x!, z: z! })), id.startsWith('circuit'), () => 3.25);
+      for (const q of bendsOf(l).flatMap((b) => b.boards.filter((o) => !o.ahead && !o.inner))) {
+        boards++;
+        expect(Math.min(...l.points.map((p) => Math.hypot(p.x - q.x, p.z - q.z))), id).toBeGreaterThan(4.4);
+      }
+    }
+    expect(boards).toBeGreaterThan(100);
+  });
+  it('a low board marks the inside where a tight bend begins, off the carriageway', () => {
+    const l = new Line([{ x: 0, z: 0 }, { x: 0, z: -300 }, { x: 300, z: -300 }], false, () => 4);
+    const low = bendsOf(l)[0]!.boards.filter((b) => b.inner);
+    expect(low).toHaveLength(1);
+    expect(low[0]!.x).toBeGreaterThan(4); // the right-hand side: inside a right-hand bend
+    expect(low[0]!.z).toBeGreaterThan(-300);
+    expect(Math.min(...l.points.map((p) => Math.hypot(p.x - low[0]!.x, p.z - low[0]!.z)))).toBeGreaterThan(4);
+  });
+  it('a long bend gets boards only where it is too fast for the speed one arrives with', () => {
+    // 1 km straight, then a quarter circle
+    const curve = (r: number): Line => new Line([{ x: 0, z: 0 }, ...Array.from({ length: 31 }, (_, i) => ({ x: r * (1 - Math.cos((i * Math.PI) / 60)), z: -1000 - r * Math.sin((i * Math.PI) / 60) }))], false, () => 6);
+    expect(bendsOf(curve(150), 65)).toHaveLength(1);
+    expect(bendsOf(curve(150), 65)[0]!.boards[0]!.ahead).toBe(true);
+    expect(bendsOf(curve(150), 65)[0]!.end - bendsOf(curve(150), 65)[0]!.s).toBeGreaterThan(200);
+    expect(bendsOf(curve(800), 65)).toEqual([]);
+    expect(bendsOf(curve(300), 40)).toEqual([]); // in town nobody gets there that fast
   });
   it('races from the checked list: a class, a prize and a name of its own each; beyond the Rhine only with a road there', () => {
     const c = (over: object) => ({ id: 'a', kind: 'sprint', district: 'Benrath', via: [[0, 0], [0, -900]], length: 900, streets: ['Tönisstraße'], ...over });
@@ -483,10 +534,10 @@ describe('time of day', () => {
 });
 
 describe('the first race', () => {
-  it('the course marked first is an easy sprint with one rival; the Rhine run is a starred solo run for the first car', () => {
+  it('the courses marked first are easy sprints with one rival; the Rhine run is a starred solo run for the first car', () => {
     const first = COURSES.filter((r) => r.first);
-    expect(first).toHaveLength(1);
-    expect(first[0]).toMatchObject({ type: 'sprint', tier: 1, rivals: 1, prize: 300 });
+    expect(first.map((r) => r.id).sort()).toEqual(['kurs-sprint-erstes-rennen', 'kurs-sprint-maximilian-weyhe-allee']); // one for each start
+    for (const r of first) expect(r).toMatchObject({ type: 'sprint', tier: 1, rivals: 1, prize: 300 });
     expect(COURSES.some((r) => r.id === 'kurs-checkpoint-floesserstrasse')).toBe(true);
     expect(COURSES.find((r) => r.id === 'kurs-checkpoint-rheinlauf')).toMatchObject({ type: 'checkpoint', tier: 1, star: true });
   });

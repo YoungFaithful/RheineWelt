@@ -29,7 +29,7 @@ page.on('console', (m) => (m.type() === 'error' || m.type() === 'warning') && no
 page.on('pageerror', (e) => note(`[pageerror] ${e.message}`));
 const shot = (name) => page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 85 });
 
-await page.goto(`http://127.0.0.1:${process.env.PORT || 5174}/?as=player`);
+await page.goto(`http://127.0.0.1:${process.env.PORT || 5174}/?start=schloss&as=player`);
 const missing = await page.evaluate(async (need) => {
   const have = new Set((await (await fetch('/world-full/manifest.json')).json()).tiles.map((t) => t.id));
   return need.filter((id) => !have.has(id));

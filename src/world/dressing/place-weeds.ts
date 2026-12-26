@@ -57,6 +57,9 @@ const FOOT: Bed = { p: 0.85, low: 0.09, high: 0.3, stalks: 0.08, leaves: 0.1, se
 const PIT: Bed = { p: 0.9, low: 0.09, high: 0.27, stalks: 0.06, leaves: 0.34, seen: 0.4 };
 const PATH: Bed = { p: 0.36, low: 0.08, high: 0.26, stalks: 0.08, leaves: 0.14, seen: 0.5 };
 const TRACK: Bed = { p: 0.36, low: 0.12, high: 0.42, stalks: 0.36, leaves: 0.02, seen: 0.8 };
+/** Sidings hardly used, and the strip between the ballast and the bank. */
+const SIDING: Bed = { p: 0.8, low: 0.14, high: 0.55, stalks: 0.4, leaves: 0.02, seen: 0.7 };
+const BANK: Bed = { p: 0.6, low: 0.18, high: 0.6, stalks: 0.42, leaves: 0.03, seen: 0.8 };
 const WASTE: Bed = { p: 0.5, low: 0.15, high: 0.5, stalks: 0.42, leaves: 0.04, seen: 1 };
 
 /** `own`: only what grows inside it is kept (a tile). `most`: the budget. */
@@ -202,6 +205,13 @@ export function placeWeeds(site: Site, tiles: readonly SiteTile[], objects: read
         const h = hash(x, z + 9);
         const o = h < 0.12 ? (h / 0.12 - 0.5) * 1 : (h < 0.56 ? 1 : -1) * (1.35 + 1.3 * hash(z + 2, x));
         grow(x + nx * o, z + nz * o, TRACK, true);
+        const side = hash(x + 4, z) < 0.5 ? 1 : -1;
+        const far = side * (2.4 + 1.9 * hash(z + 8, x));
+        grow(x + nx * far, z + nz * far, BANK, true);
+      });
+      if (r.service || r.class === 'disused') along(r.line, 0.35, (x, z, nx, nz) => {
+        const w = (hash(x + 6, z) - 0.5) * 3.6;
+        grow(x + nx * w, z + nz * w, SIDING, true);
       });
     }
     for (const a of t.areas ?? []) {
