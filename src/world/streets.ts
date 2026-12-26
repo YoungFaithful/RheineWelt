@@ -13,11 +13,15 @@ import * as THREE from 'three';
 import { settleStreets, type BridgeEdit } from './bridges';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { dataUrl } from '../core/base';
-import type { WaterShape } from '../core/types';
+import type { RoadLine, WaterShape } from '../core/types';
 import { LAYER_DETAIL } from './look';
 import { pushTo } from './lines';
 import { geometryOf, still } from './meshes';
 import { breathe } from './tiles/pace';
+import { isOn } from '../core/switches';
+import { ownersOf, readLines, type MarkOwner, type MarkShape } from './street-wear/marks';
+import { StreetWear, paintLoss, type Way } from './street-wear/rule';
+import { WEAR_ASPHALT, WEAR_PAINT, WEAR_PARS, WEAR_VERTEX, WEAR_VERTEX_PARS } from './street-wear/shader';
 import { DELIGHT_FN, SURFACE_LOOK, detailTexture, loadStack, type GroundKit, type SurfaceClass } from './surfaces';
 
 interface Look {
@@ -152,10 +156,10 @@ function makeMaterial(part: StreetPart, photo: THREE.Texture, rect: THREE.Vector
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec2 aUv; attribute vec4 aStreet;
-        varying vec2 vUvM; varying vec2 vXZ; varying vec2 vMask; flat varying int vKind;
+        varying vec2 vUvM; varying vec2 vXZ; varying vec2 vMask; flat varying int vKind;${WEAR_VERTEX_PARS}
         const float S_PULL[ ${n} ] = float[ ${n} ]( ${f1(L.map((l) => l.order - 1))} );`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vUvM = aUv; vXZ = position.xz; vMask = aStreet.yz / 255.0; vKind = int( aStreet.x + 0.5 );`)
+        vUvM = aUv; vXZ = position.xz; vMask = aStreet.yz / 255.0; vKind = int( aStreet.x + 0.5 );${WEAR_VERTEX}`)
       // kerb over gutter over road: the winner is drawn a hair nearer to the eye, on the same pixel
       .replace('#include <project_vertex>', part === 'solid' ? `#include <project_vertex>
         mvPosition.xyz *= 1.0 - 0.0008 * S_PULL[ vKind ];
@@ -172,6 +176,7 @@ function makeMaterial(part: StreetPart, photo: THREE.Texture, rect: THREE.Vector
       const vec4 S_MORE[ ${n} ] = vec4[ ${n} ]( ${L.map((l) => `vec4( ${f1([l.shine, l.joint ?? 0, l.metal ?? 0, l.blur])} )`).join(', ')} );
       float sLum( vec3 c ) { return dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); }
       ${NOISE}
+      ${WEAR_PARS}
       ${DELIGHT_FN}`;
     const surface = /* glsl */ `
       float far = smoothstep( uRange * ${FADE_FROM.toFixed(2)}, uRange, length( vViewPosition ) );
@@ -225,10 +230,13 @@ function makeMaterial(part: StreetPart, photo: THREE.Texture, rect: THREE.Vector
         float seam = abs( lx - floor( lx + 0.5 ) ) * 3.75;
         c *= 1.0 - 0.22 * ( 1.0 - smoothstep( 0.01, 0.035, seam ) ) * clamp( 0.03 / max( fwidth( vUvM.x ), 0.001 ), 0.0, 1.0 );
       }
+      ${WEAR_ASPHALT}
       diffuseColor.rgb = mix( c, sPhoto, far );
       float sRough = mix( S_LAYER[ vKind ] < -0.5 ? ( more.z > 0.0 ? 0.52 : 0.95 ) : clamp( 0.72 + 0.28 * sBump.z, 0.6, 1.0 ), 0.9, far );
       float sMetal = more.z * ( 1.0 - far );
-      float sShine = mix( more.x, 0.25, far );
+      sRough -= ( 0.13 * worn + 0.2 * fresh ) * ( 1.0 - far );
+      sBump.xy *= 1.0 - 0.6 * max( worn, fresh );
+      float sShine = mix( more.x + 0.2 * worn + 0.25 * fresh, 0.25, far );
       sBump.xy *= 1.0 - far;
       ${part === 'edge' ? 'diffuseColor.a *= smoothstep( 0.15, 0.85, vMask.y + ( sn( vXZ * 9.0 ) * 0.6 + sn( vXZ * 2.3 ) * 0.4 - 0.5 ) * 0.7 ) * ( 1.0 - far );' : ''}`;
     const paint = /* glsl */ `
@@ -237,7 +245,8 @@ function makeMaterial(part: StreetPart, photo: THREE.Texture, rect: THREE.Vector
       vec2 muv = mark == 0 ? vUvM * vec2( 1.0, 0.25 ) : mark == 1 ? vUvM * 0.5 : vUvM;
       float laid = texture( uMarks, vec3( muv, float( mark ) ) ).r;
       diffuseColor.rgb = ( mark == vKind ? ${PAINT} : vec3( 0.62, 0.36, 0.02 ) ) * ( 0.9 + 0.2 * sn( vXZ * 3.0 ) );
-      diffuseColor.a *= laid * vMask.y * ( 1.0 - far );
+      ${WEAR_PAINT}
+      diffuseColor.a *= laid * share * ( 1.0 - far );
       float sRough = 0.8, sMetal = 0.0, sShine = 0.35;`;
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\n${pars}`)
@@ -298,7 +307,17 @@ interface Piece {
   kind: number;
   /** First corners of the triangles, as places in the index. */
   tris: number[];
+  /** The street of every triangle (carriageways) or of every corner (paint), where wear is drawn. */
+  worn?: { wear: StreetWear; ways?: (Way | null)[]; owners?: readonly (MarkOwner | null)[] };
 }
+
+/** Kinds with wheel tracks, age and repairs. */
+const WORN = [KINDS.indexOf('road_asphalt'), KINDS.indexOf('road_asphalt_quiet')];
+
+const shapeOf = (g: THREE.BufferGeometry): MarkShape => {
+  const P = g.getAttribute('position');
+  return { count: P.count, x: (v) => P.getX(v), z: (v) => P.getZ(v), index: g.index!.array };
+};
 
 /** One geometry out of all pieces; vertices used by several triangles of a piece are kept once. */
 export function mergePieces(pieces: readonly Piece[]): THREE.BufferGeometry {
@@ -309,18 +328,33 @@ export function mergePieces(pieces: readonly Piece[]): THREE.BufferGeometry {
   const uv = new Float32Array(corners * 2);
   const more = new Uint8Array(corners * 4);
   const idx = new Uint32Array(corners);
+  const wears = pieces.some((p) => p.worn);
+  const [lane, worn, road] = wears ? [new Float32Array(corners * 2), new Uint8Array(corners * 4), new Uint8Array(corners * 4)] : [null, null, null];
   let n = 0;
   let o = 0;
-  for (const { geometry: g, kind, tris } of pieces) {
+  for (const { geometry: g, kind, tris, worn: w } of pieces) {
     const [P, N, U, M, I] = [g.getAttribute('position'), g.getAttribute('normal'), g.getAttribute('uv'), g.getAttribute('uv1'), g.index!] as const;
     const at = new Map<number, number>();
-    for (const t of tris) {
+    const places = new Map<Way, number>(); // a corner on the seam of two streets is kept once for each
+    for (const [i, t] of tris.entries()) {
+      const way = w?.ways?.[i] ?? null;
+      if (way && !places.has(way)) places.set(way, places.size + 1);
+      const own = way ? places.get(way)! * P.count : 0;
       for (let c = 0; c < 3; c++) {
         const v = I.getX(t + c);
-        let k = at.get(v);
+        let k = at.get(v + own);
         if (k === undefined) {
           k = n++;
-          at.set(v, k);
+          at.set(v + own, k);
+          const mark = w?.owners?.[v] ?? null;
+          const on = way ?? mark?.way;
+          if (w && on && lane && worn && road) {
+            const f = w.wear.at(on, P.getX(v), P.getZ(v), !!mark);
+            // a line along the street lies between the tracks: evenly worn, more at a junction's mouth
+            lane.set([mark?.along ? 0 : f.lane, f.along], k * 2);
+            worn.set([mark ? (mark.along ? 0 : paintLoss(on.road.class)) : f.wear, f.age, f.mouth, 0].map((x) => Math.round(x * 255)), k * 4);
+            road.set(w.wear.bytes(on), k * 4);
+          }
           pos.set([P.getX(v), P.getY(v), P.getZ(v)], k * 3);
           nrm.set([Math.round(N.getX(v) * 127), Math.round(N.getY(v) * 127), Math.round(N.getZ(v) * 127), 0], k * 4);
           uv.set([U.getX(v), U.getY(v)], k * 2);
@@ -335,6 +369,11 @@ export function mergePieces(pieces: readonly Piece[]): THREE.BufferGeometry {
   out.setAttribute('normal', new THREE.BufferAttribute(nrm.slice(0, n * 4), 4, true));
   out.setAttribute('aUv', new THREE.BufferAttribute(uv.slice(0, n * 2), 2));
   out.setAttribute('aStreet', new THREE.BufferAttribute(more.slice(0, n * 4), 4));
+  if (lane && worn && road) {
+    out.setAttribute('aLane', new THREE.BufferAttribute(lane.slice(0, n * 2), 2));
+    out.setAttribute('aWear', new THREE.BufferAttribute(worn.slice(0, n * 4), 4, true));
+    out.setAttribute('aRoad', new THREE.BufferAttribute(road.slice(0, n * 4), 4));
+  }
   out.setIndex(new THREE.BufferAttribute(n > 65535 ? idx : new Uint16Array(idx), 1));
   out.computeBoundingBox();
   out.computeBoundingSphere();
@@ -366,6 +405,8 @@ export interface StreetTileInput {
   /** The tile's ground mesh with the full index of `buildGroundGeometry`; its index is cut down here. */
   ground: THREE.Mesh;
   hide: Uint8Array;
+  /** The tile's roads: where wheels run and how old the asphalt is (street-wear/). */
+  roads?: readonly RoadLine[];
 }
 
 /** Chunk of a triangle; whole 2 m terrain cells, so that street and terrain below it always go together. */
@@ -479,6 +520,8 @@ export class Streets {
     const [roads, marks] = await Promise.all([this.loader.loadAsync(`${dir}/roads.glb`), this.loader.loadAsync(`${dir}/markings.glb`)]);
     const parts: Record<StreetPart, Piece[][]> = { solid: [], edge: [], mark: [] };
     for (const k of Object.keys(parts) as StreetPart[]) for (let i = 0; i < PER * PER; i++) parts[k].push([]);
+    const wear = isOn('markingWear') && t.roads?.length ? new StreetWear(t.roads) : null;
+    if (wear) for (const o of marks.scene.children as THREE.Mesh[]) if (o.userData.kind === 'mark_line') readLines(wear, shapeOf(o.geometry));
     const sort = (geometry: THREE.BufferGeometry, name: string): void => {
       const { part, kind } = kindOf(name);
       if (kind < 0) {
@@ -494,7 +537,14 @@ export class Streets {
         const ch = chunkOf(P, a, b, c, t);
         pushTo(lists, ch, k);
       }
-      for (const [ch, tris] of lists) parts[part][ch]!.push({ geometry, kind, tris });
+      const owners = wear && part === 'mark' ? ownersOf(wear, shapeOf(geometry), MARKS[kind]!) : null;
+      const middle = (k: number, by: (v: number) => number): number => (by(I.getX(k)) + by(I.getX(k + 1)) + by(I.getX(k + 2))) / 3;
+      for (const [ch, tris] of lists) {
+        const piece: Piece = { geometry, kind, tris };
+        if (wear && owners) piece.worn = { wear, owners };
+        else if (wear && part === 'solid' && WORN.includes(kind)) piece.worn = { wear, ways: tris.map((k) => wear.ownerAt(middle(k, (v) => P.getX(v)), middle(k, (v) => P.getZ(v)))) };
+        parts[part][ch]!.push(piece);
+      }
       this.triangles += I.count / 3;
     };
     for (const gltf of [roads, marks]) {
