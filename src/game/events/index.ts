@@ -8,8 +8,18 @@ import type { SwitchName } from '../../core/switches';
 import type { Player } from '../../player/player';
 import type { Quality } from '../../world/look';
 import type { World } from '../../world/world';
+import type { SaveService } from '../../core/save';
+import type { Markets } from '../../world/market';
 import type { EventPart } from '../calendar';
+import type { MenuSpec } from '../menu';
 import type { Closures } from './closures';
+import { ConcertEvening } from './concert/evening';
+
+/** What E would do right now. */
+export interface Action {
+  hint: string;
+  run: () => void;
+}
 
 export interface EventContext {
   scene: THREE.Scene;
@@ -19,6 +29,15 @@ export interface EventContext {
   player: Player;
   models: Models;
   quality(): Quality;
+  save: SaveService;
+  /** Asked before each picture what E does; the key's name goes into the hint. Null = nothing of this part here. */
+  actions: ((key: string) => Action | null)[];
+  /** Takes money and saves; false = he has not enough, and nothing was taken. */
+  pay(cents: number, label: string): boolean;
+  openList(spec: MenuSpec): boolean;
+  closeList(): void;
+  /** The wooden stalls (switch `xmas`), or null. */
+  markets(): Markets | null;
   /** To close streets that the event's file does not name in `closed`, or not all the time (a parade that moves on). */
   streets: Closures;
   desk(): { ctx: BaseAudioContext; effects: AudioNode } | null;
@@ -26,5 +45,5 @@ export interface EventContext {
 
 /** By the name the event's file gives in `part`. `make` runs once while the game loads, and only when the switch is on. */
 export const EVENT_PARTS: Readonly<Record<string, { switch: SwitchName; make(c: EventContext): EventPart }>> = {
-  // concert: { switch: 'concert', make: (c) => new Concert(c) },
+  concert: { switch: 'concert', make: (c) => new ConcertEvening(c) },
 };

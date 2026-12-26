@@ -1,5 +1,6 @@
 // The calendar: which day it is, which season, and which events of the town are on (docs/contracts/calendar.md).
 // The time of day stays with the clock of the free-roam game (src/game/street/clock.ts); the calendar moves its days.
+import type * as THREE from 'three';
 import type { GameDate } from '../street/clock';
 import type { Day, Season } from './dates';
 import type { Dated } from './events';
@@ -28,6 +29,8 @@ export interface EventPart {
   update?(dt: number, run: EventRun): void;
   /** Right before the picture is drawn, also while the game stands still: the camera is where the picture is taken from. For what depends on who is in view. */
   draw?(): void;
+  /** Like `draw`, but also outside its days and while time stands (`dt` = 0 then). What it returns is called after the picture. */
+  picture?(dt: number, camera: THREE.PerspectiveCamera): (() => void) | void;
   /** It is taken down, or the player went to another day. Everything it put into the world is gone after this. */
   end(): void;
 }

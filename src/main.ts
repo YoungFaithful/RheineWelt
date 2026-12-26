@@ -25,12 +25,13 @@ import { Steady } from './core/steady';
 import { createGame } from './game';
 import { doorFor } from './game/street/door';
 import { createStunts } from './game/street/stunts';
+import type { ConcertEvening } from './game/events/concert/evening';
 import { EVENT_PARTS } from './game/events';
 import { createClosures } from './game/events/closures';
 import { under } from './traffic/closure';
 import { FIRST } from './game/street/clock';
 import { live as instruments } from './vehicles/instruments/live';
-import type { Day } from './game/calendar';
+import type { Day, EventPart } from './game/calendar';
 import { createWalkers } from './people/street';
 import type { Walkers } from './people/walkers';
 import { createCyclists, type Cyclists } from './cyclists';
@@ -284,8 +285,14 @@ async function boot(): Promise<void> {
     events.emit('streets.closed', { ids: list.map((c) => c.id) });
   };
   const closures = createClosures(() => world.mapTiles.flatMap((t) => t.roads), closeStreets);
+  const eventParts: Record<string, EventPart> = {};
   for (const [name, p] of Object.entries(EVENT_PARTS)) {
-    if (game.calendar && isOn(p.switch)) game.calendar.register(name, closures.around(p.make({ scene, camera, events, world, player, models, quality: () => look.quality, streets: closures, desk: () => radio.desk })));
+    if (!isOn(p.switch)) continue;
+    eventParts[name] = p.make({
+      scene, camera, events, world, player, models, save, quality: () => look.quality, desk: () => radio.desk,
+      actions: game.moreActions, pay: game.pay, openList: game.openList, closeList: game.closeList, markets: () => markets, streets: closures,
+    });
+    game.calendar?.register(name, closures.around(eventParts[name]));
   }
   // the cheat "wischiwaschi" goes through the weathers, at once; with the switch `weather` off it keeps saying that nobody listens
   if (weather.enabled) {
@@ -315,6 +322,7 @@ async function boot(): Promise<void> {
     markets?.update(camera.position, dt);
     stations?.update(camera.position);
     game.calendar?.draw();
+    const drawn = Object.values(eventParts).map((p) => p.picture?.(started && !paused && !held ? dt : 0, camera));
     models.figures.nearShare = d.people;
     models.figures.nearPixels = look.quality === 'high' && !qualityPending ? 1024 : 512;
     models.figures.beforeDraw(scene, camera);
@@ -324,6 +332,7 @@ async function boot(): Promise<void> {
     fireLight.aim(camera);
     shadeLight(weather.getWeather().sun);
     look.render(scene, camera);
+    for (const after of drawn) after?.();
     const { figure, vehicle } = player.drawn();
     surroundings?.update(dt, started && look.quality !== 'low', player.getPosition(), [figure, vehicle.root, headlight.points.root]);
   };
@@ -419,6 +428,7 @@ async function boot(): Promise<void> {
       perf.watch('barriers', world.barriers, 'update');
       perf.watch('christmas markets', markets, 'update');
       perf.watch('stations', stations, 'update');
+      for (const [name, part] of Object.entries(eventParts)) perf.watch(name, part, 'update', 'draw', 'picture');
       perf.watch('street kit', world.dressing, 'update');
       perf.watch('look', look, 'render');
       perf.watch('drawing', renderer, 'render');
@@ -494,7 +504,7 @@ async function boot(): Promise<void> {
       frames,
       frameMs,
       cpuMs,
-      renderer: { ...renderer.info.render, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, pixelRatio: renderer.getPixelRatio() },
+      renderer: { ...renderer.info.render, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, programs: renderer.info.programs?.length ?? 0, pixelRatio: renderer.getPixelRatio() },
       worldStats: world.stats,
       player: player.debugState(),
       game: game.debugState(),
@@ -508,6 +518,8 @@ async function boot(): Promise<void> {
     },
     /** Christmas markets (switch `xmas`), or null. */
     markets,
+    /** The concert in the arena (switch `concert`): `state()`, `hall()` = the hall for pictures (`setOn`, `seek`, `world(x, y, z)` from its frame); or null. */
+    concert: (eventParts.concert as ConcertEvening | undefined) ?? null,
     /** Platforms of the railway stations (switch `stations`), or null. */
     stations,
     /** Damage, the last blow and pushed cars (switch `crash`), or null. */

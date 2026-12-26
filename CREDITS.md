@@ -202,3 +202,9 @@ Both machines are own designs made in code, without marks of any maker. The prop
 ## Word mark and favicon (`public/brand`)
 
 The word mark "RheineWelt" and the favicon are own drawings of the project, made in code, under the project's licence.
+
+## Rock concert in the arena (`src/game/events/concert`, `regions/de-0211-duesseldorf/content/concert`)
+
+Hall, stage, instruments, crowd, flags, lettering and light are own work, made in code; the band and the guests close to the
+camera are figures of the people pack listed above and no likenesses of real persons. The letters on the cloths are set in the
+typeface of the interface. No emblem or word mark of a band, no music, lyrics, cover art or film.

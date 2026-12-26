@@ -183,12 +183,15 @@ export function createShell(id: 'start' | 'pause', head: HTMLElement[], entries:
     open() {
       entries.forEach((e, i) => show(buttons[i]!, e.there?.() ?? true));
       at = -1;
-      buttons[usable()[0]!]!.focus();
+      const first = usable()[0]!;
+      choose(first); // a window without the focus sends no focus event, as when the mouse is taken away
+      buttons[first]!.focus();
       // the pages other parts look into are complete from the start, not only once they are opened
       for (const e of entries) if (e.page !== current().page) e.page.open?.();
     },
     enter(entry) {
       const i = entries.findIndex((e) => e.id === entry);
+      choose(i);
       buttons[i]!.focus();
       goIn();
     },

@@ -94,6 +94,8 @@ const DEFAULTS = {
   worldSounds: true,
   /** Christmas markets: Benrath, later the old town (content/market/places.json of the region). */
   xmas: PLAYER,
+  /** The rock concert in the arena (src/game/events/concert/). Off until the owner has seen it and the way in is there. */
+  concert: false,
   /** Raised platforms of the railway stations with boards, clocks, benches and lamps (src/world/stations/). */
   stations: PLAYER,
   /** Weather that changes by itself, wet and snowy ground, rain, snow, fog (src/world/weather/). `?weather=<state>` starts with one. */

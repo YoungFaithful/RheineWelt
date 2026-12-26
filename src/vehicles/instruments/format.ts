@@ -11,7 +11,7 @@ export type Shows =
   /** thousands a minute */ | 'revs'
   /** share of the tank, 0 … 1 */ | 'fuel'
   /** °C */ | 'water' | 'oilTemperature'
-  /** bar */ | 'oil' | 'boost'
+  /** bar; `air` = the brakes' pressure in lorries and buses */ | 'oil' | 'boost' | 'air'
   | 'volts'
   /** litres on 100 km */ | 'economy'
   /** hours, 0 … 12; the hour hand is `needle`, the other one `minute` */ | 'clock'
@@ -19,7 +19,7 @@ export type Shows =
 
 export interface Needle {
   colour: string;
-  /** Shares of the radius: from the axle to the tip, behind the axle, width at the axle and at the tip. */
+  /** Shares of the radius: from the axle to the tip, behind the axle, width at the axle and at the tip. `tail` below nought: it begins that far out. */
   long: number;
   tail: number;
   wide: number;
@@ -51,6 +51,8 @@ export interface Disc {
   sunk: number;
   face: string;
   rim: { colour: string; /** Metres. */ wide: number; /** Polished: light above, dark below. */ shiny?: boolean } | null;
+  /** Cut off straight below, this share of the radius under the middle; the rim follows. */
+  flat?: number;
 }
 
 /** A coloured field on the plate: the strip of the lamps, a dark screen. */
@@ -81,6 +83,8 @@ export interface Dial {
   scale?: readonly (readonly [value: number, angle: number])[];
   /** Instead of every `step`: only these get a number, or these words. */
   labels?: readonly (readonly [value: number, text: string])[];
+  /** Smaller numbers between them, shares of the radius. */
+  minor?: { at: readonly number[]; size: number; out: number };
   /** Broad parts of the edge; without a colour they are as the marks. */
   bands?: readonly { from: number; to: number; colour?: string; /** Shares of the radius. */ in: number; out: number }[];
   /** Marks of their own: the red ones at 30 and 50. */
@@ -95,6 +99,8 @@ export interface Dial {
   edge: number;
   /** Shares of the radius: how wide a long and a short mark is. */
   bold?: readonly [long: number, short: number];
+  /** The numbers lie along the scale instead of upright. */
+  turned?: boolean;
   /** A line along the scale, share of the radius. */
   line?: number;
   prints?: readonly Print[];
@@ -146,7 +152,7 @@ export interface Cluster {
   fields: readonly Field[];
   prints?: readonly Print[];
   /** The lettering on the dials. */
-  type: 'grotesque' | 'narrow' | 'wide';
+  type: 'grotesque' | 'narrow' | 'wide' | 'oblique';
   night: {
     figures: string;
     needles: string;

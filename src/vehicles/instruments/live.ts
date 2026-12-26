@@ -1,6 +1,6 @@
 // What the instruments show at this moment: the needles' values, the running figures and the lit lamps of the vehicle in
 // use. The display while playing steps `live` once per picture, also while it is hidden; the cabin only reads it, so both
-// always agree. Speed, revs and handbrake are the vehicle's own; fuel, warmth, oil, volts and boost are for show: nothing
+// always agree. Speed, revs and handbrake are the vehicle's own; fuel, warmth, oil, volts, air and boost are for show: nothing
 // drives differently for them and a tank never runs dry.
 import type { VehicleGauge } from '../../core/types';
 import { lampOn } from '../../world/night/dark';
@@ -31,7 +31,7 @@ export class Live {
   air: () => { hour: number; degrees: number } = () => ({ hour: 14, degrees: 8 });
   /** Share of the vehicle that is whole. */
   health = 1;
-  readonly values: Record<Shows, number> = { speed: 0, revs: 0, fuel: 0.6, water: 60, oilTemperature: 50, oil: 0, boost: 0, volts: 13.8, economy: 0, clock: 0, height: 0 };
+  readonly values: Record<Shows, number> = { speed: 0, revs: 0, fuel: 0.6, water: 60, oilTemperature: 50, oil: 0, boost: 0, air: 0, volts: 13.8, economy: 0, clock: 0, height: 0 };
   readonly lit = new Set<Sign>();
   private kept = new Map<string, Kept>();
   private id = '';
@@ -82,6 +82,7 @@ export class Live {
     v.water = ease(v.water, k.water, 0.8);
     v.oilTemperature = ease(v.oilTemperature, k.oil, 0.8);
     v.oil = ease(v.oil, dead ? 0 : clamp(0.9 + v.revs * 0.75, 0, 4.8), 0.3);
+    v.air = ease(v.air, dead ? 4 : clamp(9.4 + Math.min(0, pull) * 0.35, 6.5, 9.4), 1.5);
     v.volts = ease(v.volts, dead ? 12 : 13.9, 0.6);
     v.boost = ease(v.boost, v.revs > 1.8 ? clamp(pull / 5, 0, 1) * 0.9 : 0, 0.25);
     v.clock = this.air().hour % 12;

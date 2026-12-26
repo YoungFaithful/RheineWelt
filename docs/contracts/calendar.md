@@ -32,6 +32,7 @@ One file per event, so that two people never edit the same one.
 | `title` | text | yes | German, with invented names |
 | `titleReal` | text | no | the same with the real name; only a private build shows it (`src/core/names.ts`) |
 | `text` | text | yes | German, one or two sentences, for the settings and the offer |
+| `note` | text | no | for those who edit the file: what is real, what is invented; shown nowhere |
 | `days` | list | yes | `"2006-02-27"` = that day, `"11-11"` = every year. A feast that moves gets one full date per year |
 | `hours` | [from, to] | yes | on the town's clocks; may pass midnight: `[20, 25]` |
 | `ahead`, `after` | hours | no | set up before the start (2), taken down after the end (1) |
@@ -71,7 +72,11 @@ While the player is within `radius` between `hours`, the clock goes slower, so t
    (`src/world/market/index.ts`), and keep `begin` cheap.
 5. **No new shader program while playing.** Take the materials that are there. What needs one of its own makes it in `make` and draws it once
    at the start (`warmUp` in `src/world/night/dark.ts`); `end` hides or removes meshes but never disposes of materials.
-6. Other parts ask `calendar.isOn(id)` (between its hours), `calendar.isToday(id)` or `calendar.run(id)`.
+6. `picture(dt, camera)` (not required) comes just before each picture, also outside the event and while time stands; what it returns is
+   called after the picture. A place of its own hides the town in this way.
+7. For what a player does there the part gets `actions` (what E does; asked before the game's own), `pay`, `openList`, `closeList` and
+   `save` (section `events`: event id → day of the ticket). `player.savedAt` says where a save made in such a place puts him.
+8. Other parts ask `calendar.isOn(id)` (between its hours), `calendar.isToday(id)` or `calendar.run(id)`.
 
 An event whose part is missing or switched off is offered nowhere: no player is sent to an empty place.
 

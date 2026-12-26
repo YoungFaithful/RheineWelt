@@ -20,6 +20,8 @@ export interface SaveSections {
   street: unknown;
   /** Best jumps by place (src/game/street/stunts/). */
   stunts: unknown;
+  /** Tickets for the town's events: event id → the day it is for (src/game/events/). */
+  events: Record<string, string>;
   /** What the player has uncovered of the map (src/core/explored.ts). */
   explored: unknown;
   /** Where the containers stand and whether the hint was shown (src/vehicles/air/hoist.ts). */

@@ -13,6 +13,8 @@ export interface TownEvent {
   titleReal?: string;
   /** One or two sentences for the list in the settings and for the offer to go there. */
   text: string;
+  /** For those who edit the file: what is real and what is invented. Shown nowhere. */
+  note?: string;
   /** "2006-02-27" = that day; "11-11" = that day of every year. */
   days: string[];
   /** Hours on the town's clocks between which it is on. The end may pass midnight: [20, 25]. */
@@ -32,7 +34,7 @@ export interface TownEvent {
 }
 
 /** Defaults filled in. */
-export type Dated = Required<Omit<TownEvent, 'titleReal' | 'closed'>> & Pick<TownEvent, 'closed'>;
+export type Dated = Required<Omit<TownEvent, 'titleReal' | 'note' | 'closed'>> & Pick<TownEvent, 'closed'>;
 
 /** What does not fit in the files; empty = all is well. */
 export function problemsOf(file: string, e: Partial<TownEvent>): string[] {

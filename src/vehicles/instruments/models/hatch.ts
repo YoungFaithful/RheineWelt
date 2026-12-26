@@ -31,6 +31,6 @@ export const hatch: Cluster = {
     { shows: 'trip', x: R, y: -0.0353, wide: 0.031, high: 0.0078, ...GLASS, places: 3, tenths: true },
   ],
   type: 'narrow',
-  night: { figures: '#6f9dff', needles: '#ff3a26', fields: '#5f8cf0', lit: 'figures' },
+  night: { figures: '#5596ff', needles: '#ff3a26', fields: '#4a8cff', lit: 'figures' },
   idle: 0.7, thirst: 6.1, tank: 45,
 };

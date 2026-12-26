@@ -29,6 +29,7 @@ import { onOwnGround } from './street/stunts/rules';
 import { NO_POLICE, type Session } from './blaulicht/session';
 import { createStreet, type Street, type StreetContext } from './street';
 import { START } from './street/catalogue';
+import type { Action } from './events';
 import { createCalendar, type CalendarControl } from './calendar/calendar';
 
 export interface GameContext {
@@ -57,6 +58,10 @@ export interface Game extends Updatable {
   /** More marks for the maps; `tellMarks` after one has changed. */
   readonly moreMarks: (() => GameEvents['map.marks']['marks'])[];
   tellMarks(): void;
+  /** More that E can do, asked before the game's own (the events of the town). */
+  readonly moreActions: ((key: string) => Action | null)[];
+  /** Takes money and saves; false = not enough, nothing taken. */
+  pay(cents: number, label: string): boolean;
   /** Shows a list in the style of the bag, instead of one that is open. False while something else has the player. */
   openList(spec: MenuSpec): boolean;
   closeList(): void;
@@ -64,12 +69,6 @@ export interface Game extends Updatable {
   readonly cheat: { money(cents: number, label: string): void; calm(): void; people(): Vec3[] };
   /** The police, or null when they are switched off (for src/traffic/street.ts and tests). */
   readonly police: Session | null;
-}
-
-/** What E would do right now, outside dialogue and lists. */
-interface Action {
-  hint: string;
-  run: () => void;
 }
 
 /** Seconds between two saves when nothing happens, so the played time is kept. */
@@ -235,6 +234,7 @@ export function createGame(ctx: GameContext): Game {
 
   // ---------------------------------------------------------------- the bag
   const bagRows: Game['bagRows'] = [];
+  const moreActions: Game['moreActions'] = [];
 
   function openBag(): void {
     menu.show({
@@ -272,6 +272,10 @@ export function createGame(ctx: GameContext): Game {
     if (player.flying) return street?.inCab() ? street.action(e) : (player.hoist?.winch.action(e) ?? null);
     const police = blaulicht?.action(e);
     if (police) return police;
+    for (const more of moreActions) {
+      const action = more(e);
+      if (action) return action;
+    }
     const streets = street?.action(e);
     if (streets) return streets;
     const repair = claims?.action(e);
@@ -438,6 +442,13 @@ export function createGame(ctx: GameContext): Game {
     },
     bagRows,
     moreMarks,
+    moreActions,
+    pay(cents, label) {
+      if (!wallet.pay(cents)) return false;
+      money(-cents, label);
+      commit();
+      return true;
+    },
     tellMarks,
     street,
     openList,

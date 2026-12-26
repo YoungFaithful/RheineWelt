@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { CLUSTERS } from '../../../src/vehicles/instruments';
 import { angleOf } from '../../../src/vehicles/instruments/draw';
-import { kindOf } from '../../../src/vehicles/kinds';
+import { STREET_KINDS, kindOf } from '../../../src/vehicles/kinds';
 
 describe.each(Object.entries(CLUSTERS))('instrument panel of %s', (id, c) => {
-  it('has a speed dial that reaches the car\'s full scale', () => {
+  // two racing cars never had one: the plain figure beside the panel tells the speed
+  it.skipIf(['flat_twelve', 'proto_silver'].includes(id))('has a speed dial that goes well beyond the car\'s top speed', () => {
     const speed = c.dials.find((d) => d.shows === 'speed')!;
-    expect(speed.most).toBeGreaterThanOrEqual(kindOf(id).scaleKmh);
+    const { scaleKmh, profile } = kindOf(id);
+    expect(speed.most).toBeGreaterThanOrEqual(STREET_KINDS.has(id) ? profile.maxSpeed * 3.6 * 1.1 : scaleKmh);
   });
 
   it('fits the hood and keeps everything within its edge', () => {

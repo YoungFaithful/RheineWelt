@@ -33,7 +33,7 @@ interface Standing {
 
 export class Markets {
   readonly group = new THREE.Group();
-  private list = MARKETS.map((place) => ({ place, ...extent(place), here: null as Standing | null }));
+  private list = MARKETS.map((place) => this.entry(place, marketsOpen));
   private light: THREE.Material;
   private m = new THREE.Matrix4();
   private back = new THREE.Matrix4();
@@ -50,6 +50,21 @@ export class Markets {
     scene.add(this.group);
   }
 
+  private entry(place: MarketPlace, open: () => boolean) {
+    return { place, open, ...extent(place), here: null as Standing | null };
+  }
+
+  /** Stalls of another part (the concert) stand like a market until the returned function takes them away. */
+  guest(place: MarketPlace): () => void {
+    const o = this.entry(place, () => true);
+    this.list.push(o);
+    return () => {
+      if (o.here) this.strike(o.place, o.here);
+      o.here = null;
+      this.list = this.list.filter((p) => p !== o);
+    };
+  }
+
   /** Ids of the markets that stand now. */
   get standing(): string[] {
     return this.list.filter((o) => o.here).map((o) => o.place.id);
@@ -57,9 +72,9 @@ export class Markets {
 
   /** Once per picture. */
   update(eye: { x: number; z: number }, dt: number): void {
-    const open = marketsOpen();
     let built = false;
     for (const o of this.list) {
+      const open = o.open();
       const away = Math.hypot(eye.x - o.x, eye.z - o.z) - o.r;
       if (!o.here) {
         // one per picture

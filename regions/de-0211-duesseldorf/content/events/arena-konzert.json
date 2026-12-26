@@ -1,0 +1,12 @@
+{
+  "id": "arena-konzert",
+  "title": "DTH live in der Arena",
+  "text": "Vierzigtausend Leute, fünf Musiker, ein Zusatzkonzert. Karten gibt es am Tor.",
+  "note": "10 September 2005 stands for the real evening of that September; its exact day is not confirmed. 30 December 2005 is invented for the game.",
+  "days": ["2005-09-10", "2005-12-30"],
+  "hours": [20, 22.5],
+  "place": [-9076.7, -12251.8],
+  "radius": 300,
+  "minutes": 10,
+  "part": "concert"
+}

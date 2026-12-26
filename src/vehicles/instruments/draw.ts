@@ -4,8 +4,8 @@
 import type { Cluster, Dial, Disc, Field, Needle, Print, Sign } from './format';
 
 const RAD = Math.PI / 180;
-const FACES = { grotesque: 'Helvetica, Arial, sans-serif', narrow: "'Barlow UI', 'Arial Narrow', sans-serif", wide: 'Verdana, Helvetica, Arial, sans-serif' } as const;
-const WEIGHT = { grotesque: 500, narrow: 600, wide: 500 } as const;
+const FACES = { grotesque: 'Helvetica, Arial, sans-serif', narrow: "'Barlow UI', 'Arial Narrow', sans-serif", wide: 'Verdana, Helvetica, Arial, sans-serif', oblique: 'Helvetica, Arial, sans-serif' } as const;
+const WEIGHT = { grotesque: '500', narrow: '600', wide: '500', oblique: 'italic 600' } as const;
 type G = CanvasRenderingContext2D;
 
 /** Degrees at which this value stands; a little beyond both ends is allowed, as on a real one. */
@@ -21,7 +21,11 @@ export function angleOf(d: Pick<Dial, 'scale' | 'least' | 'most' | 'from' | 'to'
 }
 
 /** The outline of a needle that points to the right, axle at 0, shares of the radius. */
-export const needleShape = (n: Needle): [number, number][] => [[-n.tail, n.wide * 0.4], [0, n.wide / 2], [n.long - n.tip, n.tip / 2], [n.long, 0], [n.long - n.tip, -n.tip / 2], [0, -n.wide / 2], [-n.tail, -n.wide * 0.4]];
+export function needleShape(n: Needle): [number, number][] {
+  const upper: [number, number][] = n.tail < 0 ? [[-n.tail, n.wide / 2]] : [[-n.tail, n.wide * 0.4], [0, n.wide / 2]];
+  upper.push([n.long - n.tip, n.tip / 2]);
+  return [...upper, [n.long, 0], ...upper.map(([x, y]): [number, number] => [x, -y]).reverse()];
+}
 
 export interface Still {
   /** Points of the canvas per metre. */
@@ -39,12 +43,14 @@ export function drawStill(g: G, c: Cluster, { scale, night = false }: Still): vo
   g.translate(g.canvas.width / 2, g.canvas.height / 2);
   g.scale(scale, scale);
   outline(g, c);
-  g.fillStyle = c.plate;
+  g.fillStyle = night ? scaled(c.plate, 0.6) : c.plate;
   g.fill();
   for (const p of c.patches ?? []) {
     g.beginPath();
     g.roundRect(p.x - p.wide / 2, -p.y - p.high / 2, p.wide, p.high, p.round ?? 0);
-    g.fillStyle = p.colour;
+    // the ground of a crystal field is part of that screen and glows with it
+    const screen = c.fields.some((f) => f.ground === p.colour) && !dark(p.colour);
+    g.fillStyle = !night ? p.colour : screen ? c.night.fields : brightness(p.colour) > 450 ? scaled(p.colour, 0.35) : p.colour;
     g.fill();
   }
   for (const d of c.discs) drawDisc(g, c, d, night);
@@ -81,12 +87,18 @@ export function outline(g: G, c: Cluster): void {
 
 function drawDisc(g: G, c: Cluster, d: Disc, night: boolean): void {
   const { r } = d;
-  const lit = night && c.night.lit === 'face';
+  const lit = night && c.night.lit === 'face' && !dark(d.face);
+  /** Round, or with its lower part cut off. */
+  const edge = (more: number): void => {
+    const cut = d.flat === undefined ? Math.PI / 2 : Math.asin(d.flat);
+    g.beginPath();
+    g.arc(0, 0, r + more, Math.PI - cut, cut + Math.PI * 2);
+    g.closePath();
+  };
   g.save();
   g.translate(d.x, -d.y);
-  g.beginPath();
-  g.arc(0, 0, r, 0, Math.PI * 2);
-  g.fillStyle = lit ? c.night.figures : d.face;
+  edge(0);
+  g.fillStyle = lit ? c.night.figures : night && !dark(d.face) ? scaled(d.face, 0.3) : d.face;
   g.fill();
   // the shade of the tube on the face
   const shade = g.createRadialGradient(0, r * 0.06, r * 0.72, 0, 0, r);
@@ -103,8 +115,7 @@ function drawDisc(g: G, c: Cluster, d: Disc, night: boolean): void {
       g.strokeStyle = shine;
     } else g.strokeStyle = night ? scaled(colour, 0.5) : colour;
     g.lineWidth = wide;
-    g.beginPath();
-    g.arc(0, 0, r + wide / 2, 0, Math.PI * 2);
+    edge(wide / 2);
     g.stroke();
   }
   g.restore();
@@ -149,10 +160,12 @@ function drawScale(g: G, c: Cluster, d: Dial, night: boolean): void {
   }
   for (const m of d.marks ?? []) mark(m.at, m.in, m.out, m.wide, m.colour);
   const labels = d.labels ?? Array.from({ length: n + 1 }, (_, i): [number, string] => [d.least + i * d.step, String(+(d.least + i * d.step).toFixed(2))]);
-  for (const [v, text] of labels) {
-    const [px, py] = on(v, d.out);
-    print(g, c, text, px, -py, d.size * r, figures);
-  }
+  const number = (v: number, text: string, size: number, out: number): void => {
+    const [px, py] = on(v, out);
+    print(g, c, text, px, -py, size * r, figures, 'center', d.turned ? 90 - angleOf(d, v) : 0);
+  };
+  for (const [v, text] of labels) number(v, text, d.size, d.out);
+  for (const v of d.minor?.at ?? []) number(v, String(v), d.minor!.size, d.minor!.out);
   for (const p of d.prints ?? []) put(g, c, p, night && !lit ? c.night.figures : p.colour ?? d.figures);
   g.restore();
 }
@@ -172,9 +185,10 @@ function scaled(hex: string, by: number): string {
 }
 
 /** Letters `high` metres high. Browsers draw no letters below a pixel, so they are made large and shrunk. */
-function print(g: G, c: Pick<Cluster, 'type'>, text: string, x: number, y: number, high: number, colour: string, align: CanvasTextAlign = 'center'): void {
+function print(g: G, c: Pick<Cluster, 'type'>, text: string, x: number, y: number, high: number, colour: string, align: CanvasTextAlign = 'center', turned = 0): void {
   g.save();
   g.translate(x, -y);
+  g.rotate(turned * RAD);
   g.scale(high / 72, high / 72); // capitals are 0.72 of the size
   g.font = `${WEIGHT[c.type]} 100px ${FACES[c.type]}`;
   g.fillStyle = colour;
@@ -222,7 +236,8 @@ export function drawField(g: G, f: Field, text: string, night?: string): void {
     g.fillText(t, (i + 0.5) * one, h * 0.83, one * 0.8);
   });
 }
-const dark = (hex: string): boolean => parseInt(hex.slice(1, 3), 16) + parseInt(hex.slice(3, 5), 16) + parseInt(hex.slice(5, 7), 16) < 300;
+const brightness = (hex: string): number => parseInt(hex.slice(1, 3), 16) + parseInt(hex.slice(3, 5), 16) + parseInt(hex.slice(5, 7), 16);
+const dark = (hex: string): boolean => brightness(hex) < 300;
 
 /** A warning sign in its usual plain form, within −1 … 1 each way, y down, in the canvas' present colours. */
 export function drawSign(g: G, sign: Sign): void {
