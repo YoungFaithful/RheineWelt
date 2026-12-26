@@ -60,6 +60,19 @@ ${M} .pm-tab { font-size: 18px; padding: 7px 14px 8px; }
 ${M} .pm-tabs:has(> :nth-child(8)) { gap: 4px; }
 ${M} .pm-tabs:has(> :nth-child(8)) .pm-tab { padding-inline: 10px; font-size: 17px; }
 ${M} .pm-choice { font-size: 22px; padding: 12px 26px 13px; }
+
+/* ---- the date (date-page.ts) */
+${M} .pm-month { display: flex; align-items: center; gap: 14px; margin: 0 0 10px; }
+${M} .pm-month b { min-width: 210px; text-align: center; font-size: 22px; }
+${M} .pm-month .pm-choice { font-size: 17px; padding: 6px 16px 7px; }
+${M} .pm-choice[disabled], ${M} .pm-day[disabled] { opacity: 0.35; }
+${M} .pm-sheet { display: grid; grid-template-columns: repeat(7, 58px); gap: 5px; margin: 0 0 18px; text-align: center; }
+${M} .pm-sheet small { font-size: 15px; color: ${QUIET}; }
+${M} .pm-day { height: 38px; border-radius: 6px; font-size: 19px; background: ${land(0.55)}; color: ${INK}; }
+${M} .pm-day:hover { background: ${LAND}; }
+${M} .pm-day.event { box-shadow: inset 0 -5px 0 ${ACCENT}; }
+${M} .pm-day.on { background: ${RIVER}; color: ${SHEET}; }
+${M} .pm-day:focus { background: ${ACCENT}; color: ${INK}; }
 ${ALL} :is(.pm-tab, .pm-choice, .second):is(:hover, .on) { background: ${RIVER}; color: ${SHEET}; }
 ${ALL} :is(.pm-tab, .pm-choice, .second):focus { background: ${ACCENT}; border-color: ${ACCENT}; color: ${INK}; }
 ${ALL} :is(.pm-tab, .pm-choice, .second).on:focus { border-color: ${INK}; }

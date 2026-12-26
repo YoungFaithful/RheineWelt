@@ -25,7 +25,9 @@ import { Steady } from './core/steady';
 import { createGame } from './game';
 import { doorFor } from './game/street/door';
 import { createStunts } from './game/street/stunts';
-import { bareOn } from './world/season';
+import { EVENT_PARTS } from './game/events';
+import { FIRST } from './game/street/clock';
+import type { Day } from './game/calendar';
 import { createWalkers } from './people/street';
 import type { Walkers } from './people/walkers';
 import { createCyclists, type Cyclists } from './cyclists';
@@ -56,7 +58,7 @@ import { fireLight } from './world/night/fire-light';
 import { Headlight } from './world/night/headlight';
 import { dark, lampOn } from './world/night/dark';
 import { Markets } from './world/market';
-import { keepFree as marketGround } from './world/market/plan';
+import { keepFree as marketGround, setMarketDay } from './world/market/plan';
 import { World } from './world/world';
 import { createWeather } from './world/weather';
 import { STATES, type WeatherState } from './world/weather/states';
@@ -175,7 +177,7 @@ async function boot(): Promise<void> {
   const hoist = isOn('winch') ? new Hoist({ scene, events, player, parked, save, world, ground: (x, z) => SURFACE_CLASSES[world.surfaceAt(x, z)] ?? 'unknown', people: (x, z, r) => traffic?.people(x, z, r).length ?? 0 }) : null;
   player.hoist = hoist;
   const game = createGame({ scene, events, world, player, save, content, models, audio: () => ({ desk: radio.desk }) });
-  const ui = createUi({ root: uiRoot, events, save, world, street: () => game.street?.overview() ?? null, career: () => game.street?.career ?? null, cheats: () => cheats });
+  const ui = createUi({ root: uiRoot, events, save, world, street: () => game.street?.overview() ?? null, career: () => game.street?.career ?? null, calendar: () => game.calendar, cheats: () => cheats });
   const stunts = createStunts({ scene, events, root: uiRoot, world, player, save, street: game.street, prompts: ui.prompts, tellMarks: game.tellMarks });
   if (stunts) game.moreMarks.push(() => stunts.marks());
   createFade(events, uiRoot);
@@ -185,7 +187,7 @@ async function boot(): Promise<void> {
   const career = game.street?.career;
   if (career) {
     const phone = createPhone({
-      events, root: uiRoot, prompts: ui.prompts, inbox: career.phone, desk: () => radio.desk, openList: game.openList, closeList: game.closeList,
+      events, root: uiRoot, prompts: ui.prompts, calendar: () => game.calendar, inbox: career.phone, desk: () => radio.desk, openList: game.openList, closeList: game.closeList,
       busy: () => player.frozen || (game.street!.racing && !career.phone.inJob),
     });
     // a thumb pressed too hard on the stick while driving takes nothing out, unless there is something to read
@@ -252,13 +254,19 @@ async function boot(): Promise<void> {
   weather.setAudio(() => (sounds?.ambient?.thunders ? null : radio.desk)); // the made thunder only until the recorded one is there
   game.street?.connect(doorFor(player, cheats, () => traffic, weather, crash, parked));
   // by the calendar: before the world loads, with a save, and later at nightfall, when nobody sees it
-  const dressTrees = (): void => {
-    const date = isOn('winterTrees') ? game.street?.date() : null;
-    if (date) world.setWinter(bareOn(date));
+  const dressTrees = (bare = true): void => {
+    // without the clock it stays the first day of the story: the trees of a held day are those of Christmas, not of June
+    if (isOn('winterTrees')) world.setSeason(game.street?.date() ?? FIRST, bare);
   };
   dressTrees();
-  events.on('game.start', dressTrees);
+  if (game.calendar) setMarketDay(game.calendar.today());
+  events.on('calendar.day', ({ day }) => setMarketDay(day));
+  events.on('game.start', () => dressTrees());
+  events.on('calendar.day', ({ jumped }) => dressTrees(jumped));
   events.on('look.preset', ({ preset }) => preset === 'night' && dressTrees());
+  for (const [name, p] of Object.entries(EVENT_PARTS)) {
+    if (game.calendar && isOn(p.switch)) game.calendar.register(name, p.make({ scene, camera, events, world, player, models, quality: () => look.quality, desk: () => radio.desk }));
+  }
   // the cheat "wischiwaschi" goes through the weathers, at once; with the switch `weather` off it keeps saying that nobody listens
   if (weather.enabled) {
     const kinds = (['clear', 'overcast', 'rain', 'storm', 'fog', 'snow'] as const).map((id) => ({ id, name: STATES[id].label }));
@@ -466,6 +474,13 @@ async function boot(): Promise<void> {
       player: player.debugState(),
       game: game.debugState(),
     }),
+    /** The date, the season and the town's events (switch `calendar`), or null. */
+    calendar: () => game.calendar,
+    /** Tests: goes to a day, and to an hour of it, at once; returns the date. The world follows with the next `advance`. */
+    setDate: (day: Day, hour?: number) => {
+      game.calendar?.force(day, hour);
+      return game.street?.date() ?? null;
+    },
     /** Christmas markets (switch `xmas`), or null. */
     markets,
     /** Damage, the last blow and pushed cars (switch `crash`), or null. */

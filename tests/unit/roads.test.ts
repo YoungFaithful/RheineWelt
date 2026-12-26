@@ -197,10 +197,29 @@ describe('barriers along the tracks', () => {
     expect(railBarriers([track()], [road('p', 'footway', [50, -40, 50, 40])])).toHaveLength(1);
   });
 
+  it('leave tram tracks, disused ones and sidings open on level ground, not on a bank, in a cutting or behind a mapped fence', () => {
+    const track = (more: Partial<RailLine>): RailLine => ({ id: 't', class: 'tram', width: 3, line: [0, 0, 100, 0], ...more });
+    const land = (h: (z: number) => number, fences: number[][] = []) => ({ groundAt: (_x: number, z: number) => h(z), fences });
+    const closed = (t: RailLine, l: ReturnType<typeof land>, streets: RoadLine[] = []): number => railBarriers([t], streets, undefined, l).length;
+    const open = [track({}), track({ class: 'light_rail' }), track({ class: 'disused' }), track({ class: 'rail', service: 'siding' }), track({ class: 'rail', service: 'yard' })];
+    for (const t of open) {
+      expect(closed(t, land(() => 0)), `${t.class} level`).toBe(0);
+      expect(closed(t, land((z) => z * 0.08)), `${t.class} on a street that slopes`).toBe(0);
+      expect(closed(t, land((z) => (Math.abs(z) < 2 ? 1 : 0))), `${t.class} on a bank`).toBe(1);
+      expect(closed(t, land((z) => (Math.abs(z) < 3 ? -1 : 0))), `${t.class} in a cutting`).toBe(1);
+      const street = road('s', 'residential', [-20, 15, 120, 15]);
+      expect(closed(t, land(() => 0, [[-10, 5, 110, 5]]), [street]), `${t.class} behind a fence`).toBe(1);
+      expect(closed(t, land(() => 0, [[-10, -5, 110, -5]]), [street]), `${t.class} with a fence behind it`).toBe(0);
+    }
+    expect(closed(track({ class: 'rail' }), land(() => 0)), 'a main line').toBe(1);
+  });
+
   it('stay away where a bus line runs along or across a tram track, not from a railway', () => {
     const track = (kind: string): RailLine => ({ id: 't', class: kind, width: 3, line: [0, 0, 100, 0] });
     const bus = (x: number, z: number, reach: number): boolean => x > 30 && x < 60 && Math.abs(z) < reach;
-    const xs = (kind: string): number[] => railBarriers([track(kind)], [], bus).flat().map(([x]) => x);
+    // on a bank 1 m high, where a tram track is closed at all
+    const bank = { groundAt: (_x: number, z: number): number => (Math.abs(z) < 2 ? 1 : 0), fences: [] };
+    const xs = (kind: string): number[] => railBarriers([track(kind)], [], bus, bank).flat().map(([x]) => x);
     for (const kind of ['tram', 'light_rail']) expect(xs(kind).filter((x) => x > 30 && x < 60)).toEqual([]);
     expect(xs('tram').some((x) => x > 90)).toBe(true);
     expect(railBarriers([track('rail')], [], bus)).toHaveLength(1);

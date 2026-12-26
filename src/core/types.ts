@@ -120,6 +120,8 @@ export interface RailLine extends MapLine {
   class: string;
   width: number;
   embedded?: true;
+  /** `siding`, `spur`, `yard` or `crossover`: no running line. */
+  service?: string;
 }
 /** A watercourse has `line`, a water surface has `rings`. */
 export interface WaterShape {
@@ -340,6 +342,8 @@ export interface PostCollision {
   y0: number;
   y1: number;
   radius: number;
+  /** A young tree: metres it is high. It snaps when a vehicle hits it fast enough (src/crash/gives.ts). */
+  young?: number;
 }
 
 /** An upright box that stops walker and car: bench, shelter, a stretch of hedge. */
@@ -356,6 +360,8 @@ export interface BoxCollision {
   /** Fence, hedge …: what it is, for what a vehicle may break (src/crash/); `step` = length of one panel. */
   sort?: string;
   step?: number;
+  /** Boxes with the same word belong to one thing (the two posts of a gate): they break together. */
+  falls?: string;
   /** Broken through: only this is left of it. */
   left?: BoxCollision[];
 }

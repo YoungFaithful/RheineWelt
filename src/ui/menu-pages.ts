@@ -8,6 +8,9 @@ import { isOn } from '../core/switches';
 import type { WorldApi } from '../core/types';
 import type { StreetOverview } from '../game/street';
 import type { Career } from '../game/street/career';
+import type { Calendar } from '../game/calendar';
+import { clockTime } from './date-page';
+import { longDay } from '../game/calendar/dates';
 import { h, show } from './dom';
 import { tabbed, type Page } from './menu-shell';
 
@@ -21,6 +24,8 @@ export interface PageContext {
   /** Level and messages; null while the career is off. */
   career(): Career | null;
   cheats(): Cheats;
+  /** The date and the town's events; null while they are off. */
+  calendar(): Calendar | null;
   /** Where the player is. */
   me(): Point | null;
   /** Cents in the player's pocket. */
@@ -60,12 +65,14 @@ export function standPage(c: PageContext): Page {
     el,
     open() {
       const s = c.street();
+      const day = c.calendar();
       const figure = (value: string, label: string): HTMLElement => h('div', {}, h('b', {}, value), h('span', {}, label));
       const k = c.career()?.stand();
       const goal = !k ? '' : k.champion ? 'Die Stadt gehört dir' : k.won >= k.need ? 'Das letzte Rennen steht auf der Karte' : `${k.won} von ${k.need} Siegen bis ${k.top ? 'zum letzten Rennen' : `Level ${k.level + 1}`}`;
       el.replaceChildren(
         ...(k ? [figure(`Level ${k.level}`, goal)] : []),
         figure(euros(c.money()), 'in der Tasche'),
+        ...(day ? [figure(`${clockTime(day.date())} Uhr`, longDay(day.today()))] : []),
         ...(s ? [figure(String(s.vehicles.length), s.vehicles.length === 1 ? 'Fahrzeug' : 'Fahrzeuge'), figure(`${s.races.filter((r) => r.best !== null).length} / ${s.races.length}`, 'Rennen gewonnen')] : []),
       );
     },

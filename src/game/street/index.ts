@@ -37,7 +37,8 @@ import { Line, bendsOf, overlap, type Bend, type Corner } from './races/line';
 import { Rival, type Obstacle, type Pace } from './races/rival';
 import { Race, TYPE_NAMES, TYPE_RULES, type Me, type RaceDef, type Result } from './races/rules';
 import { showTime } from '../../world/light-clock';
-import { Clock, FIRST, type GameDate } from './clock';
+import { dateOfDay } from '../../world/sun';
+import { Clock, type GameDate } from './clock';
 import { Duty } from './jobs/duty';
 import { DARING, Daring, type Deed } from './daring';
 import { NITRO, PAINTS, PAINT_PRICE, PARTS, PART_ORDER, STOCK, bottle, brakeFactor, engineFactor, figures, gripFactor, nitroStep, paintHex, readTunes, stagePrice, tunable, type Tune } from './tuning';
@@ -72,6 +73,8 @@ export interface StreetSave {
   guided?: boolean;
   /** Seconds of play on the game's clock since 25 December 2005, 14:00. (`clock` in older saves had no date: they begin on that day.) */
   calendar?: number;
+  /** Whole days the calendar was moved by choosing a date (src/game/calendar/). */
+  shift?: number;
   /** Deliveries and other jobs (jobs/). */
   jobs?: JobsSave;
   /** The career's level (career/). */
@@ -123,6 +126,12 @@ export interface Street {
   raceMenu(): void;
   /** Day, month, year, hour and minute of the game's calendar (switch `clock`); null without it. */
   date(): GameDate | null;
+  /** The clock itself, for the calendar (src/game/calendar/); null without the switch. */
+  readonly clock: Clock | null;
+  /** Goes to a day (its number) and hour: the clock, the sky and the ground under it. */
+  goTo(day: number, hour: number): void;
+  /** Why the date cannot be changed just now, in German; null = it can. */
+  bound(): string | null;
   save(): StreetSave;
   restore(raw: unknown, fresh: boolean): void;
   debugState(): Record<string, unknown>;
@@ -308,6 +317,10 @@ export function createStreet(c: StreetContext): Street | null {
   }) : null;
   const camper = isOn('camperTent') ? createCamper({ events: c.events, player: c.player, world: c.world, door: () => door, busy: () => running !== null || c.menu.open || (camp?.seated ?? false) }) : null;
   let sunTold = { bearing: 0, elevation: 0 };
+  /** The weather runs on the calendar, from the day that is its first now. */
+  const tellSky = (): void => {
+    if (clock) door?.setCalendar(() => clock.hours(), dateOfDay(clock.first));
+  };
   let nitro = { id: '', left: 0, on: false };
   /** Above 0 from a fetch until the player has left the garage's place. */
   let fetched = 0;
@@ -1194,7 +1207,7 @@ export function createStreet(c: StreetContext): Street | null {
     inCab: () => cab?.driven() ?? false,
     connect(d) {
       door = d;
-      if (clock) d.setCalendar(() => clock.hours(), FIRST);
+      tellSky();
     },
     goal() {
       if (camp?.seated) return null; // no arrows across the fire
@@ -1347,14 +1360,29 @@ export function createStreet(c: StreetContext): Street | null {
     },
     marks: () => guard(() => (running || jobs.running ? [] : [...jobs.marks(), ...(stevie?.marks() ?? []), ...(camp?.marks() ?? []), ...(sites ?? []).filter(shown).map((s) => ({ id: s.id, kind: s.kind, name: s.kind === 'race' ? `${s.race!.star ? '★ ' : ''}${TYPE_NAMES[s.race!.type]}: ${s.name} ${levelMarks(taken(s.race!))} · ${formatEuro(prizeOf(s.race!))}` : s.name, x: s.x, z: s.z, ...(s.kind === 'race' && s.race!.type !== 'sprint' && { type: s.race!.type }) }))]), []),
     date: () => clock?.date() ?? null,
-    save: () => ({ owned: [...owned], health: health.toJSON(), races: results, tune: Object.fromEntries(tunes), guided, ...(clock && { calendar: Math.round(clock.seconds) }), jobs: jobs.save(), ...(career && { career: career.save() }), ...(stevie && { stevie: stevie.save() }), ...(streich && { streich: streich.save() }), ...(camp && { camp: camp.save() }) }),
+    clock,
+    goTo(day, hour) {
+      if (!clock) return;
+      clock.goTo(day, hour);
+      tellSky();
+      door?.freeSky();
+      door?.passHours?.(24); // the ground is as that day leaves it: no snow of January in July
+    },
+    bound: () =>
+      running ? 'Erst das Rennen zu Ende fahren.' : stevie?.riding ? 'Erst die Schicht zu Ende fahren.' : jobs.running ? 'Erst den Auftrag zu Ende bringen.' : camp?.seated ? 'Erst aufstehen.' : c.pursuit().state().stage > 0 ? 'Nicht, solange die Polizei hinter dir her ist.' : null,
+    save: () => ({ owned: [...owned], health: health.toJSON(), races: results, tune: Object.fromEntries(tunes), guided, ...(clock && { calendar: Math.round(clock.seconds), ...(clock.shift && { shift: clock.shift }) }), jobs: jobs.save(), ...(career && { career: career.save() }), ...(stevie && { stevie: stevie.save() }), ...(streich && { streich: streich.save() }), ...(camp && { camp: camp.save() }) }),
     restore(raw, fresh) {
       const s = (!fresh && raw && typeof raw === 'object' ? raw : {}) as Partial<StreetSave>;
       owned.length = 0;
       owned.push(...new Set([START.vehicle, ...(Array.isArray(s.owned) ? s.owned.filter((k) => KINDS.has(k) && priceOf(kindOf(k)) !== null) : [])]));
       health.restore(s.health);
       guided = s.guided === true;
-      if (clock) clock.seconds = typeof s.calendar === 'number' && s.calendar >= 0 ? s.calendar : 0;
+      if (clock) {
+        clock.seconds = typeof s.calendar === 'number' && s.calendar >= 0 ? s.calendar : 0;
+        clock.shift = Number.isInteger(s.shift) ? s.shift! : 0;
+        clock.rate = 1;
+        tellSky();
+      }
       arrive = fresh;
       for (const id of Object.keys(results)) delete results[id];
       for (const [id, r] of Object.entries(s.races ?? {})) if (RACES.some((d) => d.id === id.split('@')[0]) && r && typeof r.wins === 'number') results[id] = { wins: r.wins, best: typeof r.best === 'number' ? r.best : null };

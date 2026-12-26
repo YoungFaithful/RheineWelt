@@ -18,7 +18,7 @@ import { warmUp } from '../world/night/dark';
 import type { World } from '../world/world';
 import { Burst } from './burst';
 import { Dents, crackTwin } from './dents';
-import { breakThrough, isCar, slow, yields } from './gives';
+import { breakThrough, isCar, slow, snapTrees, yields } from './gives';
 import { DamageSign } from './hud';
 import { Leaning } from './lean';
 import { CrashNoise, NOISES } from './noise';
@@ -118,6 +118,7 @@ export function createCrash(c: { scene: THREE.Scene; camera: THREE.PerspectiveCa
   let pushed: PushedCars | null = null;
   let shaking = { left: 0, metres: 0 };
   const feel = isOn('crashFeel');
+  const snap = isOn('snapTrees');
   const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let tilt = { left: 0, by: 0, seed: 0 };
   let drop: ((id: string) => void) | null = null;
@@ -249,6 +250,10 @@ export function createCrash(c: { scene: THREE.Scene; camera: THREE.PerspectiveCa
       for (const g of breakThrough(player.physics, car)) {
         sense.note(g.what, g.root, speed, mass); // over its whole width
         world.breakThrough(g.sort === 'hedge', g.ax, g.az, g.bx, g.bz, v.x, v.z);
+      }
+      if (snap) for (const { post, root } of snapTrees(player.physics, car)) {
+        sense.note('tree', root, speed, mass, { x: post.x, y: post.y0 + 1, z: post.z });
+        world.fellTree(post.x, post.z, v.x, v.z);
       }
       pushed?.before(car);
     },
