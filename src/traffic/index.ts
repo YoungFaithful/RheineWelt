@@ -28,6 +28,7 @@ import type { Train } from './rails/train';
 import { RailSounds } from './rails/sounds';
 import type { SignalPlan } from '../signals/plan';
 import { boxesOf } from '../vehicles/boxes';
+import { under, type Closure } from './closure';
 import { CityBuses, type Way } from './roam';
 import { driveOn, extent, servicePath, type LineData } from './service';
 import { StockView } from './stock/view';
@@ -74,6 +75,9 @@ export function clearOf(physics: Physics, groundAt: (x: number, z: number) => nu
 
 export type Traffic = ReturnType<typeof createTraffic>;
 
+/** Metres a road may lie under the ground and still be the street that is closed. */
+const UNDER = 3;
+
 /** The 701 and the S6 of 2005, and the trams of the north as they run today (tools/traffic/rails.py). */
 const RAIL_LINES = [...railData.lines, ...tramData.lines] as RailLine[];
 
@@ -103,6 +107,9 @@ export function createTraffic(o: {
   const busLines = (data.lines as LineData[]).filter((l) => cars && l.mode === 'bus');
   const stay = new Set(stream ? busLines.flatMap((l) => l.line.flatMap((x, i) => (i % 2 ? [] : (stream.tileAt(x, l.line[i + 1]!) ?? [])))) : []);
   const lanes = new Lanes(graph, world.bounds, cars ? clearOf(physics, world.standAt, HALF, stream ? RAPIER.QueryFilterFlags.ONLY_FIXED : undefined) : undefined, cars && stream ? (b) => stream.solidIn(b) : undefined, stream ? [...stay].flatMap((id) => graph.segmentsOf!(id)) : undefined);
+  /** Streets closed for a while, for an event. */
+  let closed: readonly Closure[] = [];
+  const keepsOut = (c: Closure) => (e: Edge): boolean => !under(e.road) && c.crosses(e.ax, e.az, e.bx, e.bz);
   /** Who is told, with the tiles that stay, and what is still to do for tiles that came, one an update: a whole tile at once would be felt. */
   const nets: { net: EdgeNet; stay: ReadonlySet<string> }[] = [];
   const looks: (() => void)[] = [];
@@ -116,6 +123,7 @@ export function createTraffic(o: {
   /** Its edges come when the files of a tile are read and go when they are forgotten. */
   const follow = (net: EdgeNet, stay: ReadonlySet<string> = new Set()): void => {
     nets.push({ net, stay });
+    for (const c of closed) net.closeFor(c.id, keepsOut(c));
     for (const id of stream?.known() ?? []) if (!stay.has(id)) net.grow(id, graph.segmentsOf!(id));
   };
   if (cars) follow(lanes, stay);
@@ -242,8 +250,11 @@ export function createTraffic(o: {
     aside.update(from, many);
     asides.set(v, aside);
   };
+  /** A line with a fixed timetable has only its one way: while that is closed, no bus runs on it. */
+  const cutOff = (l: LineData): boolean => closed.some((c) => l.line.some((x, i) => i % 2 === 0 && i + 3 < l.line.length && c.crosses(x, l.line[i + 1]!, l.line[i + 2]!, l.line[i + 3]!)));
   const addBuses = (dt: number, env: Surroundings): void => {
     lines.forEach((line, i) => {
+      if (cutOff(line)) return;
       if ((wait[i]! -= night ? dt / 2 : dt) > 0) return;
       const way = servicePath(line, lanes, tracks);
       if (!way) return void (wait[i] = Infinity);
@@ -277,6 +288,7 @@ export function createTraffic(o: {
   const { bounds } = world;
   const cityBuses = cars ? new CityBuses({
     lines: cityData.lines, lanes, tracks,
+    closed: (ax, az, bx, bz) => closed.some((c) => c.crosses(ax, az, bx, bz)),
     known: (x, z) => (stream ? read.has(stream.tileAt(x, z) ?? '') : x > bounds.x0 && x < bounds.x1 && z > bounds.z0 && z < bounds.z1),
     quiet: (x, z) => x > inMiddle.x0 - 20 && x < inMiddle.x1 + 20 && z > inMiddle.z0 - 20 && z < inMiddle.z1 + 20,
     put: (way, from, fresh) => {
@@ -298,6 +310,7 @@ export function createTraffic(o: {
   /** At the start and after a jump the buses are out on their lines already, as far apart as the timetable has them. */
   const spreadBuses = (env: Surroundings): void => {
     lines.forEach((line, i) => {
+      if (cutOff(line)) return;
       const gap = BUS_EVERY * BUS_PACE;
       const first = Math.random() * gap;
       wait[i] = BUS_EVERY - first / BUS_PACE;
@@ -359,6 +372,20 @@ export function createTraffic(o: {
     setCourse: (ahead: typeof sim.course): void => void (sim.course = ahead),
     /** The start of a race, closed to everybody until the field has left it; null = open. */
     setShut: (zone: typeof sim.shut): void => void (sim.shut = zone),
+    /** Streets closed for a while (closure.ts), all of them anew; an empty list opens them. Who is in there is gone at once. */
+    setClosed(list: readonly Closure[]): void {
+      const [was, now] = [closed, list];
+      closed = list;
+      const { roughStandAt } = world;
+      sim.closed = list.length ? (x, z, y) => list.some((c) => c.inside(x, z)) && (y === null || y > (roughStandAt(x, z) ?? y) - UNDER) : null;
+      for (const { net } of nets) {
+        for (const c of was) if (!now.includes(c)) net.openAgain(c.id);
+        for (const c of now) if (!was.includes(c)) net.closeFor(c.id, keepsOut(c));
+      }
+      sim.clearClosed();
+      const forTrams = list.filter((c) => c.trams);
+      rails?.close(forTrams.length ? (x, z) => forTrams.some((c) => c.inside(x, z)) : null);
+    },
     /** An ambulance on a call (asked often, null = none): cars ahead of it in its direction pull to the right and slow down. */
     giveWay: (siren: typeof sim.giveWay): void => void (sim.giveWay = siren),
     /** Only those rivals. */

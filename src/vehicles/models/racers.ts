@@ -1,11 +1,14 @@
-// Racing cars of Le Mans, made in code like the cars of cars-2005.ts: plain colours, no badge, no lettering, no number.
+// Racing cars of Le Mans, made in code like the cars of cars-2005.ts: plain colours, no badge, no lettering.
+// The short-tailed coupe wears the start number 23 in its red and white coat; its other coat has none.
 import * as THREE from 'three';
+import { isOn } from '../../core/switches';
 import { CAR_PROFILES, STEERING } from '../car-profiles';
-import { ALLOY, GAP, alloyWheel, buildCar, bumper } from '../coachwork';
+import { ALLOY, CHROME, GAP, alloyWheel, buildCar, bumper } from '../coachwork';
 import { CarMetal } from '../paint';
 import { curve, even, oval, rect, rounded, shell, strip, type Cut, type P2 } from '../shell';
 import { MAT, Sketch, type V3 } from '../sketch';
 import type { VehicleView } from '../view';
+import { startNumber } from './start-number';
 import { amber, both, colourOf, grow, lampSet, lens, mirror, one, wipers, type Colours } from './car-parts';
 
 type Options = { colour?: number };
@@ -17,19 +20,20 @@ const RED = metal(0xb3121a, 0.18, 0);
 const SMOKED = metal(0x3a3f43, 0.06, 0.4);
 const GUNMETAL = metal(0x5a5e62, 0.3, 0.8);
 const SUEDE = metal(0x1a1a1c, 0.9, 0);
+const [WHITE, INK] = [metal(0xe9e8e2, 0.2, 0), metal(0x121315, 0.4, 0)];
 
 export const RACER_COLOURS = {
   proto_silver: [[0xb4b8bb, true]],
-  flat_twelve: [[0xeceae4, false], [0x86bcd8, false]],
+  flat_twelve: [[0xc0141a, false], [0x86bcd8, false]],
   gt_sixties: [[0x86bcd8, false], [0x14264f, true]],
 } as const satisfies Record<string, Colours>;
 
 /** The colour of the stripes goes with that of the paint. */
-const STRIPES = { flat_twelve: [0xb3121a, 0xe8641a], gt_sixties: [0xe8641a, 0xe9e9e6] } as const;
+const STRIPES = { flat_twelve: [0xe9e8e2, 0xe8641a], gt_sixties: [0xe8641a, 0xe9e9e6] } as const;
 const turns = { flat_twelve: 0, gt_sixties: 0 };
-function livery(id: keyof typeof STRIPES, wanted?: number): { paint: THREE.Material; stripe: THREE.Material } {
+function livery(id: keyof typeof STRIPES, wanted?: number): { paint: THREE.Material; stripe: THREE.Material; first: boolean } {
   const i = (wanted ?? turns[id]++) % 2;
-  return { paint: colourOf(id, RACER_COLOURS[id], i), stripe: metal(STRIPES[id][i]!, 0.16, 0) };
+  return { first: i === 0, paint: colourOf(id, RACER_COLOURS[id], i), stripe: metal(STRIPES[id][i]!, 0.16, 0) };
 }
 /** Two of them as low as these were leaned back in their seats: the figure tips about the floor below its hips. */
 const LYING = 0.3;
@@ -37,6 +41,7 @@ const lyingDriver = (v: VehicleView): VehicleView => Object.assign(v, { rider: (
 
 /** Wheel on one central nut. */
 function centreLock(o: Parameters<typeof alloyWheel>[0], nut: THREE.Material): THREE.Group {
+  if (isOn('carRims')) return alloyWheel({ tread: 'slick', dish: 0.045, ...o, nut });
   const wheel = alloyWheel(o);
   const s = new Sketch();
   s.drum(nut, 0.036, 0.05, [o.side * (o.width * 0.35 + 0.005), 0, 0], 6).drum(ALLOY, 0.062, 0.012, [o.side * (o.width * 0.35 - 0.012), 0, 0], 24);
@@ -108,7 +113,7 @@ export function protoSilverView(o: Options = {}): VehicleView {
       one('front', rect(-0.98, 0.0, 0.98, 1.0, 0.02), MAT.glass, true),
       one('side', [[-0.5, 0.2], [2, 0.2], [2, 1.5], [-0.18, 1.5]], null), one('side', [[-2, 0], [2, 0], [2, 2], [-2, 2]], MAT.glass), one('top', rect(-1.1, -0.1, 1.1, 1.1), null, true), one('rear', rect(-1.1, -0.1, 1.1, 1.1), null, true),
     ],
-    steering: STEERING.proto_silver, seats: { mat: SUEDE, rear: null, high: 0.5 },
+    steering: STEERING.proto_silver, trim: { kind: 'race' }, seats: { mat: SUEDE, rear: null, high: 0.5 },
     wheel: (side, i) => centreLock({ r: 0.335, rim: 0.235, width: i > 1 ? 0.36 : 0.32, spokes: 6, arm: 0.034, pairs: true, mat: GUNMETAL, side }, side > 0 ? RED : metal(0x1c4fa0, 0.3, 0.5)),
     more: (s) => {
       // engine cover, falling to the tail, with the air box over the driver's head on it
@@ -145,9 +150,24 @@ function hoop(s: Sketch, x: number, z: number, top: number): void {
 }
 
 // ------------------------------------------------------------------ the short-tailed coupe of 1970
+/** Red coat: a white wave from the nose over each front wing that thins out along the flank, one along the sill that rises to the tail, and three numbers. */
+const wave = (face: 'side' | 'top', low: readonly P2[], high: readonly P2[]): Cut[] => low.slice(1).flatMap((_, i) => {
+  const quad: P2[] = [low[i]!, low[i + 1]!, high[i + 1]!, high[i]!];
+  return face === 'top' ? both('top', quad, WHITE) : [one('side', quad, WHITE)];
+});
+const WHITE_WAVES = {
+  body: [
+    ...wave('top', [[0.3, -2.4], [0.34, -1.9], [0.37, -1.55], [0.42, -1.2], [0.52, -0.85]], [[0.47, -2.4], [0.485, -1.9], [0.5, -1.55], [0.6, -1.2], [0.7, -0.85]]), ...both('front', [[0.3, 0], [0.47, 0], [0.47, 0.6], [0.3, 0.6]], WHITE),
+    ...wave('side', [[-0.86, 0.6], [-0.4, 0.56], [0.2, 0.545], [0.7, 0.57]], [[-0.86, 0.9], [-0.4, 0.655], [0.2, 0.6], [0.7, 0.585]]),
+    ...wave('side', [[-0.8, 0.14], [0, 0.14], [0.8, 0.14]], [[-0.8, 0.17], [0, 0.205], [0.8, 0.29]]), ...wave('side', [[1.5, 0.46], [1.75, 0.5], [2.2, 0.56]], [[1.5, 0.53], [1.75, 0.6], [2.2, 0.7]]),
+    ...startNumber('23', { face: 'top', at: [0, -1.52], along: [-1, 0], up: [0, 1], high: 0.27, disc: 0.235, white: WHITE, black: INK }),
+    ...([1, -1] as const).flatMap((only) => startNumber('23', { face: 'side', at: [-0.03, 0.375], along: [-only, 0], up: [0, 1], high: 0.18, disc: 0.158, only, white: WHITE, black: INK })),
+  ],
+  cabin: [] as Cut[],
+};
 export function flatTwelveView(o: Options = {}): VehicleView {
   const p = CAR_PROFILES.flat_twelve;
-  const { paint, stripe } = livery('flat_twelve', o.colour);
+  const { paint, stripe, first } = livery('flat_twelve', o.colour);
   const lamps = lampSet();
   const LAMP: P2[] = [[0.52, -1.84], [0.68, -1.82], [0.765, -1.71], [0.765, -1.52], [0.62, -1.54]];
   const window: P2[] = [[-0.66, 0.735], [0.36, 0.735], [0.28, 0.93], [-0.2, 0.95]];
@@ -171,9 +191,9 @@ export function flatTwelveView(o: Options = {}): VehicleView {
       low: [[-1.02, 0.6], [-0.3, 0.72], [0.4, 0.68], [1.3, 0.42]], high: [[-0.26, 0.44], [0.36, 0.42], [1.3, 0.34]], bulge: 0.045, bow: [0.36, 0.14],
     },
     bodyCuts: [
-      one('top', rect(-0.2, -2.5, 0.2, 2.5), stripe), one('front', rect(-0.2, 0, 0.2, 0.5), stripe), one('side', [[-0.6, 0.18], [0.72, 0.18], [0.72, 0.3], [-0.6, 0.3]], stripe),
+      ...(first ? WHITE_WAVES.body : [one('top', rect(-0.2, -2.5, 0.2, 2.5), stripe), one('front', rect(-0.2, 0, 0.2, 0.5), stripe), one('side', [[-0.6, 0.18], [0.72, 0.18], [0.72, 0.3], [-0.6, 0.3]], stripe)]),
       one('front', rounded([[-0.34, 0.14], [0.34, 0.14], [0.3, 0.215], [-0.3, 0.215]], 0.03), GAP), ...both('front', rounded([[0.46, 0.15], [0.7, 0.16], [0.68, 0.22], [0.48, 0.215]], 0.025), GAP),
-      ...both('top', rounded(LAMP, 0.05), GAP), ...both('top', rounded(grow(LAMP, -0.013), 0.04), SMOKED), ...both('top', oval(0.625, -1.735, 0.05), lamps.head), ...both('top', oval(0.7, -1.625, 0.044), lamps.head),
+      ...both('top', rounded(LAMP, 0.05), GAP), ...both('top', rounded(grow(LAMP, -0.013), 0.04), SMOKED), ...([[0.63, -1.74, 0.058], [0.7, -1.615, 0.052]] as const).flatMap(([u, v, r]) => [...both('top', oval(u, v, r), ALLOY), ...both('top', oval(u, v, r * 0.84), lamps.head)]),
       // out of the wheel houses, through the flank, into the engine
       ...[-1.2, -1.13, -1.06].flatMap((z) => both('top', strip([0.58, z], [0.8, z], 0.028), GAP)),
       one('side', rounded([[-0.74, 0.3], [-0.62, 0.3], [-0.6, 0.56], [-0.72, 0.56]], 0.03), GAP), one('side', rounded([[0.46, 0.36], [0.72, 0.36], [0.76, 0.58], [0.6, 0.58]], 0.04), GAP),
@@ -181,16 +201,16 @@ export function flatTwelveView(o: Options = {}): VehicleView {
       one('side', strip([-0.5, 0.16], [-0.46, 0.7]), GAP), one('side', strip([0.38, 0.16], [0.42, 0.7]), GAP), one('top', strip([-0.7, -1.9], [0.7, -1.9], 0.008), GAP),
       // the tail is cut off and open
       one('rear', rounded([[-0.78, 0.28], [0.78, 0.28], [0.74, 0.6], [-0.74, 0.6]], 0.05), GAP), ...[0.36, 0.44, 0.52].map((y) => one('rear', strip([-0.72, y], [0.72, y], 0.008), MAT.dullSteel)),
-      ...both('rear', oval(0.62, 0.69, 0.046), lamps.tail), ...both('rear', oval(0.75, 0.69, 0.046), lamps.brake),
+      ...both('rear', rounded([[0.55, 0.625], [0.82, 0.625], [0.82, 0.755], [0.55, 0.755]], 0.05), GAP), ...both('rear', oval(0.62, 0.69, 0.05), CHROME), ...both('rear', oval(0.75, 0.69, 0.05), CHROME), ...both('rear', oval(0.62, 0.69, 0.046), lamps.tail), ...both('rear', oval(0.75, 0.69, 0.046), lamps.brake),
     ],
     cabinCuts: [
-      one('top', rect(-0.2, -2.5, 0.2, 2.5), stripe),
+      ...(first ? WHITE_WAVES.cabin : [one('top', rect(-0.2, -2.5, 0.2, 2.5), stripe)]),
       one('front', rect(-0.96, 0.01, 0.96, 0.95, 0.05), GAP, true), one('front', rect(-0.935, 0.04, 0.935, 0.93, 0.05), MAT.glass, true),
       one('side', rounded(grow(window, 0.012), 0.05), GAP), one('side', rounded(window, 0.04), MAT.glass),
       // a clear pane over the engine, slit for the hot air; one sees the fan through it
       one('rear', rect(-0.8, 0.12, 0.8, 0.92, 0.05), GAP, true), one('rear', rect(-0.76, 0.15, 0.76, 0.89, 0.05), MAT.glass, true), ...[0.25, 0.36, 0.47, 0.58, 0.69, 0.8].map((v) => one('rear', rect(-0.72, v, 0.72, v + 0.025), GAP, true)),
     ],
-    steering: STEERING.flat_twelve, seats: { mat: SUEDE, rear: null, high: 0.5 },
+    steering: STEERING.flat_twelve, trim: { kind: 'race' }, seats: { mat: SUEDE, rear: null, high: 0.5 },
     wheel: (side, i) => centreLock({ r: 0.32, rim: 0.2, width: i > 1 ? 0.38 : 0.28, spokes: 5, arm: 0.062, mat: GUNMETAL, side }, ALLOY),
     more: (s) => {
       // engine and its upright fan
@@ -256,7 +276,7 @@ export function gtSixtiesView(o: Options = {}): VehicleView {
       // the long rear screen under louvres
       one('rear', rect(-0.82, 0.08, 0.82, 0.93, 0.05), GAP, true), one('rear', rect(-0.78, 0.1, 0.78, 0.91, 0.05), MAT.glass, true), ...[0.14, 0.25, 0.36, 0.47, 0.58, 0.69].map((v) => one('rear', rect(-0.76, v, 0.76, v + 0.06), paint, true)),
     ],
-    steering: STEERING.gt_sixties, seats: { mat: metal(0x26262a, 0.85, 0), rear: null, high: 0.52 },
+    steering: STEERING.gt_sixties, trim: { kind: 'race' }, seats: { mat: metal(0x26262a, 0.85, 0), rear: null, high: 0.52 },
     wheel: (side, i) => centreLock({ r: 0.332, rim: 0.2, width: i > 1 ? 0.33 : 0.25, spokes: 6, arm: 0.055, side }, ALLOY),
     more: (s) => {
       s.slab(paint, [[1.78, 0.77], [2.08, 0.84], [2.08, 0.825], [1.78, 0.75]], 1.36);

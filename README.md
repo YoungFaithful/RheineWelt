@@ -15,8 +15,11 @@ It turns open map data of a real town into a world you can drive, walk, fly and 
 | **Built with** | TypeScript, three.js, Rapier, Vite |
 | **Licence** | Code MIT, own content CC BY 4.0, map-derived data ODbL 1.0 ([details](#data-licences-credits)) |
 | **Status** | Playable. Developed on macOS; Linux and Windows are untested. The texts in the game are German. |
+| **Community** | [Discord](https://discord.gg/YuFnGA62p9), in German and English |
 
-**[Quick start](#quick-start) · [What you can do](#what-you-can-do) · [Build on it](#build-on-it) · [Contribute](#contribute) · [Licences](#data-licences-credits)**
+**[Quick start](#quick-start) · [What you can do](#what-you-can-do) · [Bring your town](#bring-your-town) · [Build on it](#build-on-it) · [Contribute](#contribute) · [Discord](https://discord.gg/YuFnGA62p9) · [Licences](#data-licences-credits)**
+
+**Düsseldorf is where it starts, not where it ends.** The engine builds a town from open map data, so every town with open data can become a region. If you want to drive through yours, [build it with us](#bring-your-town).
 
 ## What you can do
 
@@ -44,7 +47,7 @@ The map starts covered and opens up as you get around.</td>
 </tr>
 </table>
 
-The pictures were taken in the game with the whole city installed. Only the places in the first two, the palace and the race, are in the start set you can download today; [the whole city follows](#quick-start).
+The pictures were taken in the game with the whole city installed. The places in the first two, the palace and the race, are in the start set; the others need [the whole city](#quick-start).
 
 ## Quick start
 
@@ -64,7 +67,7 @@ pnpm dev            # then open http://127.0.0.1:5174/
 
 **The start set** is one square kilometre around Schloss Benrath, plus a distant view of the city. Many jobs and races lie outside it; how they behave without the full city has not been tested.
 
-**The whole city follows.** It takes about 7 GB on disk and is not released as a pack yet. Until it is, `pnpm world:get --full` stops with "this pack has no whole city".
+**The whole city** is `pnpm world:get --full`: about 3.4 GB to download in 26 parts, 7.4 GB on disk. It is the city of the game's version 110; data for parts that came later, such as further motorways, follows with the next pack. Each part was unpacked and compared with its source; the whole download in one go was not tried before the release.
 
 | Key | Does |
 |---|---|
@@ -89,6 +92,14 @@ pnpm world:get --manifest <address or path of a pack.json>
 More: [tools/world/README.md](tools/world/README.md).
 
 </details>
+
+## Bring your town
+
+RheineWelt is meant to grow beyond its first region: one engine, many towns, each built by people who know it. A region is a folder with its places, races, jobs and lines, plus a world baked from open data. Its id names country, dialling code and town, like `de-0211-duesseldorf`.
+
+What you need: open map data of the town (OpenStreetMap everywhere; terrain and building models where the state or the country gives them away freely, as North Rhine-Westphalia does), a computer that can bake for some hours, and patience. What is there: the bake tools, the format of a world pack, and [docs/new-region.md](docs/new-region.md), which says honestly what still ties the tools and the engine to Düsseldorf. Nobody has built a second town yet, so the first one will also clear the way for the others: the open work on the tools is in [issue #10](https://github.com/YoungFaithful/RheineWelt/issues/10).
+
+Say which town you are thinking of on the [Discord server](https://discord.gg/YuFnGA62p9) or in an issue, and we help you start.
 
 ## Build on it
 
@@ -118,6 +129,8 @@ Baking world data also needs Python 3.12 through [uv](https://docs.astral.sh/uv/
 ## Contribute
 
 Work in progress is tracked in [GitHub issues](https://github.com/YoungFaithful/RheineWelt/issues), so that people and agents do not edit the same files. Claim an issue before you start: [CONTRIBUTING.md](CONTRIBUTING.md) says how.
+
+**Talk to us:** questions, ideas, pictures and first impressions are welcome on the [RheineWelt Discord server](https://discord.gg/YuFnGA62p9). German and English are both fine. What should last, a fault or a wish, becomes an issue.
 
 **With coding agents:** the repository carries its own instructions for them, [CLAUDE.md](CLAUDE.md), and step-by-step skills for common work in [.claude/skills/](.claude/skills/). If you run several at once, read [docs/working-with-agents.md](docs/working-with-agents.md).
 

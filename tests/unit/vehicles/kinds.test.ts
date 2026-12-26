@@ -8,6 +8,7 @@ import { Boat } from '../../../src/vehicles/boat';
 import { KINDS, doorDistance, kindOf, vehicleList, waysOut } from '../../../src/vehicles/kinds';
 import type { WaterShape } from '../../../src/core/types';
 import { existsSync, readFileSync } from 'node:fs';
+import { HORN_SOUNDS } from '../../../src/vehicles/horns';
 import { soundOf } from '../../../src/vehicles/sounds';
 import { PROPELLER } from '../../../src/vehicles/air/sound';
 import { Ground } from './ground';
@@ -18,7 +19,7 @@ const STICKS = ['move', 'steer', 'look'];
 
 describe('vehicle kinds', () => {
   it('has the cars and all others, with unique names', () => {
-    expect(vehicleList().map((v) => v.id)).toEqual([...Object.keys(PROFILES), 'suv_turbo', 'gt_track', 'saloon_80s', 'saloon_diesel', 'mini_retro', 'hatch_turbo', 'roadster', 'rally_awd', 'coupe_v6', 'muscle_v8', 'coupe_six', 'coupe_biturbo', 'saloon_v8', 'wedge_v10', 'hatch_2000', 'proto_silver', 'flat_twelve', 'gt_sixties', 'bicycle', 'bmx', 'moped', 'moped_tuned', 'motorbike', 'van', 'lorry', 'tipper', 'bus', 'rowboat', 'motorboat', 'helicopter', 'plane']);
+    expect(vehicleList().map((v) => v.id)).toEqual([...Object.keys(PROFILES), 'suv_turbo', 'gt_track', 'saloon_80s', 'saloon_diesel', 'mini_retro', 'hatch_turbo', 'roadster', 'rally_awd', 'coupe_v6', 'muscle_v8', 'coupe_six', 'coupe_biturbo', 'saloon_v8', 'wedge_v10', 'hatch_2000', 'saloon_1997', 'proto_silver', 'flat_twelve', 'gt_sixties', 'bicycle', 'bmx', 'moped', 'moped_tuned', 'motorbike', 'van', 'lorry', 'tipper', 'bus', 'rowboat', 'motorboat', 'helicopter', 'plane']);
     expect(new Set(vehicleList().map((v) => v.name)).size).toBe(KINDS.size);
   });
 
@@ -56,7 +57,7 @@ describe('what they sound like', () => {
   const file = 'public/audio/world/manifest.json';
   const there = existsSync(file);
   const pack = (there ? JSON.parse(readFileSync(file, 'utf8')) : { sounds: [] }) as { sounds: { id: string; variantOf?: string }[] };
-  const known = new Set([PROPELLER.id, ...pack.sounds.flatMap((s) => [s.id, s.variantOf ?? s.id])]);
+  const known = new Set([PROPELLER.id, ...HORN_SOUNDS.map((s) => s.id), ...pack.sounds.flatMap((s) => [s.id, s.variantOf ?? s.id])]);
   it.skipIf(!there).each([...KINDS.values()].map((k) => [k.id, k] as const))(`%s: every sound is in the pack, no engine without one${there ? '' : ' (needs public/audio/world: pnpm world:get)'}`, (_id, k) => {
     const g = new Ground();
     const s = soundOf(k, g.make(k.id));

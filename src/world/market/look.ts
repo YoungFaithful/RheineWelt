@@ -163,16 +163,10 @@ function shelves(p: CanvasRenderingContext2D, what: (typeof GOODS)[number], x0: 
   p.restore();
 }
 
-let shared: { material: THREE.MeshStandardMaterial; night: { value: number } } | null = null;
-
-/** `night` 0 = day … 1 = night, the world's own value. */
-export function marketMaterial(night: { value: number }, anisotropy: number): THREE.MeshStandardMaterial {
-  if (shared) return shared.material;
-  const map = new THREE.CanvasTexture(paint());
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = anisotropy;
+/** A picture, vertex colours and parts that shine at night (`aGlow`): one shader program, whatever it is used for. */
+export function glowMaterial(name: string, map: THREE.Texture, night: { value: number }): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.82 });
-  m.name = 'market';
+  m.name = name;
   m.onBeforeCompile = (s) => {
     s.uniforms.uNight = night;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aGlow; varying float vGlow;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvGlow = aGlow * ${GLOW_MOST.toFixed(1)};`);
@@ -182,6 +176,18 @@ export function marketMaterial(night: { value: number }, anisotropy: number): TH
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1., .7, .4) * vGlow * (.05 + .95 * uNight);');
   };
   m.customProgramCacheKey = () => 'market';
+  return m;
+}
+
+let shared: { material: THREE.MeshStandardMaterial; night: { value: number } } | null = null;
+
+/** `night` 0 = day … 1 = night, the world's own value. */
+export function marketMaterial(night: { value: number }, anisotropy: number): THREE.MeshStandardMaterial {
+  if (shared) return shared.material;
+  const map = new THREE.CanvasTexture(paint());
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = anisotropy;
+  const m = glowMaterial('market', map, night);
   shared = { material: m, night };
   return m;
 }

@@ -1,5 +1,6 @@
 // Connects the walkers to the running game: world, physics, the player and his car.
 import { boxesOf } from '../vehicles/boxes';
+import { kindOf } from '../vehicles/kinds';
 import type * as THREE from 'three';
 import { FEET, WALKER } from '../player/walker';
 import { G_ALL, G_BUILDING, G_OBJECT, G_WALL, RAPIER, groups, type Physics } from '../player/physics';
@@ -32,6 +33,8 @@ export function createWalkers(o: {
   player: Player;
   quality(): Quality;
   standing(): readonly { x: number; z: number }[];
+  /** The player's car ran into somebody there. */
+  struck?(x: number, z: number): void;
 }): Walkers {
   const { world, player } = o;
   /** Reused every step. */
@@ -72,7 +75,8 @@ export function createWalkers(o: {
         if (p.y - rideHeight - (world.standAt(p.x, p.z) ?? p.y) > 2.5) continue;
         const v = car.body.linvel();
         const speed = Math.hypot(v.x, v.z) * (car.forwardSpeed() < 0 ? -1 : 1);
-        for (const b of boxesOf(car)) Object.assign((pool[n++] ??= { x: 0, z: 0, heading: 0, speed: 0, halfWidth: 1, halfLength: 2 }), { x: b.x, z: b.z, heading: b.heading, halfWidth: b.halfWidth, halfLength: b.halfLength, speed });
+        const mine = car === player.car && player.mode === 'car' && kindOf(car.profile.id).group !== 'cycle';
+        for (const b of boxesOf(car)) Object.assign((pool[n++] ??= { x: 0, z: 0, heading: 0, speed: 0, halfWidth: 1, halfLength: 2 }), { mine, x: b.x, z: b.z, heading: b.heading, halfWidth: b.halfWidth, halfLength: b.halfLength, speed });
       }
       boxes.length = 0;
       for (let i = 0; i < n; i++) boxes.push(pool[i]!);
@@ -80,5 +84,6 @@ export function createWalkers(o: {
     },
     standing: o.standing,
     solid: (id, boxes) => player.addObstacles(id, boxes),
+    ...(o.struck && { struck: o.struck }),
   });
 }

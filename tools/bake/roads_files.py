@@ -1,4 +1,4 @@
-"""Writes the files of roads_geom.py and checks them. Formats: docs/research/roads/README.md"""
+"""Writes the files of roads_geom.py and checks them. What each file is for: docs/contracts/world.md, 'Real streets'"""
 import json
 import struct
 from collections import Counter, defaultdict

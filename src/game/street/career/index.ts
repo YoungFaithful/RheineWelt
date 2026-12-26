@@ -35,6 +35,9 @@ export interface CareerContext {
   camp?(what: CampNews): boolean;
 }
 
+/** Which events of the town can be told of; the calendar says so once it is there. */
+export type EventNews = (id: string) => boolean;
+
 export interface CareerSave {
   level: CareerLevel;
   lost: number;
@@ -87,6 +90,8 @@ export interface Career {
   restore(raw: unknown): void;
   /** Cheat: this level is open. */
   setLevel(level: CareerLevel): void;
+  /** Set by the calendar (src/game/index.ts). */
+  tells: EventNews;
   debugState(): Record<string, unknown>;
 }
 
@@ -124,6 +129,7 @@ export function createCareer(c: CareerContext): Career | null {
   }
 
   const facts = (): Facts => ({
+    event: (id) => career.tells(id),
     level, wins: wins(), lost, chased, minutes: seconds / 60, tuned: c.tuned(), euros: c.money() / 100,
     owns: (kind) => c.owned().includes(kind), price: (kind) => priceOf(kindOf(kind)), job: c.job,
     ready, champion: champion(), stevie: (what) => c.stevie?.()?.is(what) ?? false, camp: (what) => c.camp?.(what) ?? false,
@@ -150,7 +156,8 @@ export function createCareer(c: CareerContext): Career | null {
     hunted = stage >= 2 || (hunted && stage > 0);
   });
 
-  return {
+  const career: Career = {
+    tells: () => false,
     races,
     offers,
     ended(victory) {
@@ -209,4 +216,5 @@ export function createCareer(c: CareerContext): Career | null {
     },
     debugState: () => ({ level, wins: wins(), finale, ready, open: races.filter(offers).length, sms: story.inbox(), unread: story.unread }),
   };
+  return career;
 }

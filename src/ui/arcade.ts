@@ -2,6 +2,7 @@
 import type { Events } from '../core/events';
 import { isOn } from '../core/switches';
 import { h, show } from './dom';
+import { ACCENT } from './look';
 import type { Prompts } from './prompts';
 
 export function createArcade(events: Events, prompts: Prompts): HTMLElement {
@@ -81,7 +82,7 @@ export function createArcade(events: Events, prompts: Prompts): HTMLElement {
       if (!place) return void (em.textContent = words);
       const before = em.querySelector('b')?.textContent;
       em.replaceChildren(h('b', {}, place[1]!), h('small', {}, place[2]!));
-      if (before && before !== place[1]) em.animate([{ transform: 'scale(1.45)', color: '#ff7a1a' }, { transform: 'none', color: '#ff7a1a', offset: 0.4 }, { transform: 'none' }], { duration: 700, easing: 'ease-out' });
+      if (before && before !== place[1]) em.animate([{ transform: 'scale(1.45)', color: ACCENT }, { transform: 'none', color: ACCENT, offset: 0.4 }, { transform: 'none' }], { duration: 700, easing: 'ease-out' });
     });
     prompts.write(note, s.note, world ? 'foot' : 'arcade');
     show(note, s.note !== '');

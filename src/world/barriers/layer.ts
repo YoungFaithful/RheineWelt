@@ -40,6 +40,8 @@ export class BarrierLayer {
   readonly group = new THREE.Group();
   readonly stats: BarrierStats = { panels: 0, pieces: 0, cells: 0, nearTriangles: 0, farTriangles: 0, nearMeshes: 0, farMeshes: 0 };
   private cells: Cell[] = [];
+  /** Gates, lift gates, cycle barriers and where their copies are. */
+  private things: { piece: BarrierPlan['pieces'][number]; cell: Cell; index: number }[] = [];
   private laid: { panel: Panel; cell: Cell; near: { key: string; index: number }[]; far: [number, number] }[] = [];
 
   private constructor() {
@@ -99,7 +101,9 @@ export class BarrierLayer {
         const { geometry, stretch } = pieceOf(p.t);
         const [sx, sy] = stretch === 'width' ? [p.w, p.h ?? 1] : [1, 1];
         const m = new THREE.Matrix4().set(p.u[0] * sx, 0, -p.u[1] * sx, p.x, 0, sy, 0, p.y, p.u[1] * sx, 0, p.u[0] * sx, p.z, 0, 0, 0, 1);
-        put(cellAt(p.x, p.y, p.z), p.t, geometry, mats.plain, false, m, (p.c && PAINT[p.c]) || OWN[p.t] || PAINT.zinc!);
+        const cell = cellAt(p.x, p.y, p.z);
+        this.things.push({ piece: p, cell, index: cell.batches.get(p.t)?.matrices.length ?? 0 });
+        put(cell, p.t, geometry, mats.plain, false, m, (p.c && PAINT[p.c]) || OWN[p.t] || PAINT.zinc!);
         this.stats.pieces++;
       }
     }
@@ -138,6 +142,7 @@ export class BarrierLayer {
     this.stats.cells = this.cells.length;
     // what was broken down before the tile went away still lies there
     for (const l of this.laid) if (l.panel.down) this.flat(l);
+    for (const t of this.things) if (t.piece.down) this.tipped(t);
   }
 
   /** The panels between a and b lie down, to the side the vehicle went (dx, dz). */
@@ -151,6 +156,26 @@ export class BarrierLayer {
       l.panel.down = -(b[2] - a[2]) * dx + (b[0] - a[0]) * dz > 0 ? 1 : -1;
       this.flat(l);
     }
+    for (const t of this.things) {
+      const { x, z, u, w, down, t: kind } = t.piece;
+      const [px, pz] = [mx - x, mz - z];
+      // the gap is the box of the thing itself; a longer one is a stretch of fence beside it
+      if (down || kind === 'gate_palace' || half > (kind === 'hoop' ? w / 2 : 0.17) + 0.05 || Math.abs(px * u[0] + pz * u[1]) > w / 2 + 0.3 || Math.abs(px * u[1] - pz * u[0]) > 0.3) continue;
+      // a gate always falls into the garden: the other way its open leaves would stand upright in the air
+      t.piece.down = kind.startsWith('gate') || dz * u[0] - dx * u[1] < 0 ? -1 : 1;
+      this.tipped(t);
+    }
+  }
+
+  /** A gate, lift gate or cycle barrier lies down in one piece. */
+  private tipped({ piece: p, cell, index }: BarrierLayer['things'][number]): void {
+    const mesh = cell.levels[0]!.find((n) => n.name === `barriers ${p.t}`) as THREE.InstancedMesh | undefined;
+    if (!mesh) return;
+    const m = new THREE.Matrix4();
+    mesh.getMatrixAt(index, m);
+    const turn = new THREE.Matrix4().makeRotationAxis(new THREE.Vector3(p.u[0], 0, p.u[1]).normalize(), 1.5 * p.down!);
+    mesh.setMatrixAt(index, m.setPosition(0, 0, 0).premultiply(turn).setPosition(p.x, p.y + 0.06, p.z));
+    mesh.instanceMatrix.needsUpdate = true;
   }
 
   private flat({ panel: p, cell, near, far }: BarrierLayer['laid'][number]): void {

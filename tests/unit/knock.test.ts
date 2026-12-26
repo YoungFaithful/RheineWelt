@@ -140,3 +140,40 @@ describe('knocking over', () => {
     expect(most).toBeLessThanOrEqual(MOST_AWAKE);
   });
 });
+
+describe('a loose car and the thin ground', () => {
+  const parked = (): ObjectCollision => ({ id: 'p', model: 'car_hatch_a', x: 30, y: 0, z: 0, rotation: 0, shape: { kind: 'box', half: [0.9, 0.75, 2], centre: [0, 0.75, 0] }, knock: 'loose', mass: 1200 });
+
+  it('comes to rest on the ground although it was pushed through it', () => {
+    for (const deep of [0.9, 1.5, 6]) {
+      const f = field([]);
+      const body = f.knocks.release(parked(), true);
+      f.run(0.2, 0);
+      const p = body.translation();
+      body.setTranslation({ x: p.x, y: p.y - deep, z: p.z }, true);
+      body.setLinvel({ x: 0, y: -20, z: 0 }, true);
+      f.run(4, 0);
+      expect(body.translation().y, `pushed ${deep} m down`).toBeGreaterThan(-0.1);
+      expect(body.translation().y).toBeLessThan(0.3);
+    }
+  });
+
+  it('comes out again when only its corners are under the ground', () => {
+    const f = field([]);
+    const body = f.knocks.release(parked(), true);
+    f.run(0.2, 0);
+    const p = body.translation();
+    body.setTranslation({ x: p.x, y: p.y - 0.6, z: p.z }, true);
+    f.run(3, 0);
+    expect(body.translation().y).toBeGreaterThan(-0.1);
+  });
+
+  it('stays where it is when the ground under it is taken away', () => {
+    const f = field([]);
+    const body = f.knocks.release({ ...parked(), id: 'traffic 1' }, true);
+    f.run(0.5, 0);
+    f.physics.removeTile('t');
+    for (let i = 0; i < 120; i++) f.physics.step();
+    expect(body.translation().y).toBeGreaterThan(-0.2);
+  });
+});

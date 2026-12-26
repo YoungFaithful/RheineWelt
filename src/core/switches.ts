@@ -26,6 +26,8 @@ const DEFAULTS = {
   signals: PLAYER,
   /** Tram 701 and S-Bahn S6 on their real tracks (src/traffic/rails/); alone or together with `traffic`. */
   rails: PLAYER,
+  /** Riding along in trams and trains as a passenger, from stop to stop (src/traffic/rails/ride/); needs `rails` and `street`. */
+  railRide: PLAYER,
   /** The far view of the whole area (display only). */
   overview: PLAYER,
   /** Tall buildings beyond the far view, faint in the haze (src/world/overview/skyline.ts); needs `overview`. Off until the owner has looked at it. */
@@ -57,6 +59,9 @@ const DEFAULTS = {
   /** Broadleaf trees without leaves, dull lawns and no flowers from 10 November to the end of March by the game's calendar
    *  (src/world/season.ts); needs `clock`. Off = green all year. */
   winterTrees: PLAYER,
+  /** The player chooses the date or the season in the settings, and the town's dated events come on their day
+   *  (src/game/calendar/, docs/contracts/calendar.md); needs `street` and `clock`. */
+  calendar: PLAYER,
   /** The big map's own jump ("J: hierhin springen"). A player explores instead; the tests and looks keep it, and
    *  `?on=mapJump` gives it back. The cheat that opens the map to pick a place does not ask this switch. */
   mapJump: !PLAYER,
@@ -74,6 +79,7 @@ const DEFAULTS = {
   crashSound: PLAYER,
   /** Crashes: the picture tilts for a moment and the nose dips, the headlight on the side that was hit goes out, thin smoke comes earlier (src/crash/index.ts). */
   crashFeel: PLAYER,
+  snapTrees: PLAYER, // src/crash/gives.ts
   /** The garage gives a car back as it is, only running again: dents and damage are the dealer's business, for money (src/game/street/index.ts). */
   garageAsItIs: false, // not seen in the game yet
   /** Dents where the blow landed: a hollow from a post, a corner pressed flat by a wall, instead of a whole side pushed in evenly (`marks` in src/crash/look.ts); needs `clearDents`. */
@@ -88,6 +94,10 @@ const DEFAULTS = {
   worldSounds: true,
   /** Christmas markets: Benrath, later the old town (content/market/places.json of the region). */
   xmas: PLAYER,
+  /** The rock concert in the arena (src/game/events/concert/). Off until the owner has seen it and the way in is there. */
+  concert: false,
+  /** Raised platforms of the railway stations with boards, clocks, benches and lamps (src/world/stations/). */
+  stations: PLAYER,
   /** Weather that changes by itself, wet and snowy ground, rain, snow, fog (src/world/weather/). `?weather=<state>` starts with one. */
   weather: PLAYER,
   /** Police and pursuit (docs/dev/pursuit.md). */
@@ -116,6 +126,12 @@ const DEFAULTS = {
   motorwayRaces: false,
   /** Camping by the Rhine and at Unterbacher See, and in the roof tent of the big off-roader (src/game/street/camp/); needs `street`. */
   camping: PLAYER,
+  /** The camping estate: a second kind of the estate with a roof tent that pops up by key, for sale and standing by two camps
+   *  (src/vehicles/camper/, src/game/street/camper.ts); the key and the stands need `street`. */
+  camperTent: PLAYER,
+  /** The inside of cars as one sees it from the seat: grain and relief of each stuff, light only as far as it comes through the
+   *  windows, sunk dials, sewn wheel (src/vehicles/cabin-look/, src/player/inside/cabin-shapes.ts). Off until somebody has seen it. */
+  cabinLook: false,
   /** Fishing at the water beside the camps, with an album (src/game/street/waterside/); needs `camping`. */
   fishing: PLAYER,
   /** Skipping stones at the same banks (src/game/street/waterside/); needs `camping`. */
@@ -151,8 +167,8 @@ const DEFAULTS = {
   liveCamera: PLAYER,
   /** Views from closer by: near behind, over the bonnet, and from the driver's seat with live instruments; the pick is kept per kind of vehicle (src/player/inside/). */
   insideViews: PLAYER,
-  /** The pilot's seat of the helicopter and the plane in the same round of views, with their hulls hollowed out for it (src/player/inside/flight.ts). Parked: seen in one short test flight only. */
-  airCockpits: false,
+  /** The pilot's seat of the helicopter and the plane in the same round of views, with live instruments (src/player/inside/flight.ts); needs `airModels`. */
+  airCockpits: PLAYER,
   /** Slides after the handbrake last longer and go further (LONG in src/player/car.ts). */
   longSlides: PLAYER,
   /** Tyre smoke, tyre marks, dust, and a denser spray on wet roads, in free roam and races (src/vehicles/tyre-effects.ts). */
@@ -165,6 +181,26 @@ const DEFAULTS = {
   riverLook: PLAYER,
   /** Streams stay in their bed: where the ground climbs out of the water, a stony bank is drawn instead of water (src/water/over-level.ts, src/world/surfaces.ts). */
   waterBanks: PLAYER,
+  /** The dark under every vehicle worked out from its body and tyres instead of a painted patch (src/vehicles/shade.ts). */
+  carShade: PLAYER,
+  /** Paint and glass near the player's car mirror the real street, from a small picture drawn now and then (src/vehicles/surroundings.ts). Off: at dusk the car mirrors its own tail lights, and the frame time is not measured. */
+  carReflection: false,
+  /** The helicopter with a real hull, rotor head and cockpit (src/vehicles/models/heli/); off = the plain one. */
+  airModels: PLAYER,
+  /** The small plane with a rounded hull, a wing with a real section, doors and a furnished cabin (src/vehicles/models/aeroplane/). */
+  planeModel: PLAYER,
+  /** Dashboards, seats, door cards and lining (src/vehicles/cabin.ts), also in the cars and vans from files when they are driven (src/vehicles/file-cabins.ts); fittings in the bus. */
+  carInteriors: PLAYER,
+  /** Wheels with a tread, a deep rim and a vented brake disc (src/vehicles/rims.ts). */
+  carRims: PLAYER,
+  /** Trams with the paint, the mirroring windows and the lit windows of the buses (src/traffic/stock/view.ts). */
+  tramLook: PLAYER,
+  /** Car windows tinted and clear instead of grey (src/vehicles/paint.ts). */
+  carGlass: PLAYER,
+  /** A film of road dust on the paint, thick below and behind the wheels; among the traffic every car has its own share (src/vehicles/paint.ts). Off: it greys dark paint. */
+  carDirt: false,
+  /** The near cars of the traffic have the player's clear coat (src/traffic/view.ts). Off until its frame time is measured. */
+  trafficCoat: false,
   /** Real jumps: a moment of slow motion, a side view, a plate with distance, air time and height, the best one per place, ten marked
    *  places, and the key "again" (G) that puts the car back before the ramp (src/game/street/stunts/); needs `street`.
    *  Slow motion and side view are off by themselves where the computer asks for reduced motion. */
@@ -182,7 +218,7 @@ function fromAddress(key: 'on' | 'off' | 'only'): string[] {
 }
 
 /** A part that cannot work without another: turning the other off turns it off too, unless the address asks for it by name. */
-const NEEDS: Partial<Record<SwitchName, SwitchName>> = { signs: 'streetKit', signals: 'streetKit', parkedCars: 'streetKit', graves: 'streetKit', unkraut: 'streetKit', graffiti: 'streetKit', gaerten: 'streetKit', paintShop: 'blaulicht', skyline: 'overview', dentPlace: 'clearDents', crashGlass: 'dentPlace', looseBumper: 'dentPlace', stuntJumps: 'street', againKey: 'stuntJumps', winch: 'fliegen' };
+const NEEDS: Partial<Record<SwitchName, SwitchName>> = { signs: 'streetKit', signals: 'streetKit', parkedCars: 'streetKit', graves: 'streetKit', unkraut: 'streetKit', graffiti: 'streetKit', gaerten: 'streetKit', paintShop: 'blaulicht', skyline: 'overview', dentPlace: 'clearDents', crashGlass: 'dentPlace', looseBumper: 'dentPlace', stuntJumps: 'street', againKey: 'stuntJumps', winch: 'fliegen', airCockpits: 'airModels', railRide: 'rails', calendar: 'clock' };
 
 const state: Record<string, boolean> = { ...DEFAULTS };
 if (search?.has('only')) for (const name of Object.keys(state)) state[name] = fromAddress('only').includes(name);

@@ -20,6 +20,7 @@ The cars stand here under their invented names (`src/core/names.ts` decides whic
 | Motor ohne Grenze (`speed`) | zackzack | right, up, circle |
 | Bildzeit (`frames`) | guckuck | down, up, cross |
 | Kombi (`vehicle:estate`) | schulausflug | left, left, square |
+| Kombi mit Dachzelt (`vehicle:estate_camper`) | dachterrasse | down, up, triangle |
 | Kleinwagen (`vehicle:hatch`) | flohsack | left, right, square |
 | Sportwagen (`vehicle:sport`) | haifisch | right, right, square |
 | Geländewagen (`vehicle:offroad`) | waldfuchs | left, up, square |
@@ -41,6 +42,7 @@ The cars stand here under their invented names (`src/core/names.ts` decides whic
 | Falkner Zwölf Kurzheck, Rennwagen von 1970 (`vehicle:flat_twelve`) | kurzheck | up, down, triangle |
 | Harlan Vierzig, Rennwagen der Sechziger (`vehicle:gt_sixties`) | flachmann | down, down, triangle |
 | Donau Drei, der Kompakte von 2000 (`vehicle:hatch_2000`) | schlipstraeger | down, left, triangle |
+| Donau Sechs, die große Limousine von 1997 (`vehicle:saloon_1997`) | dienstwagen | down, right, triangle |
 | Fahrrad (`vehicle:bicycle`) | klapprad | down, left, cross |
 | BMX (`vehicle:bmx`) | hopsassa | down, right, cross |
 | Moped (`vehicle:moped`) | fuffziger | up, left, cross |

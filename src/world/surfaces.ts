@@ -12,7 +12,7 @@ import { isOn } from '../core/switches';
 import { GARDEN_COLOUR, GARDEN_PARS, gardenGround } from './dressing/gardens/ground';
 import { river } from '../water/river-map';
 import { LAST_PICTURE, wx } from './weather/uniforms';
-import { WINTER_GREEN, winter } from './season';
+import { WINTER_GREEN, lawn } from './season';
 
 let detail: THREE.DataTexture | null = null;
 
@@ -337,7 +337,7 @@ export function makePhotoMaterial(
     }
     shader.uniforms.uDetail = { value: tex };
     shader.uniforms.uClock = surfaceClock;
-    shader.uniforms.uWinter = winter;
+    shader.uniforms.uWinter = lawn;
     let kitPars = '';
     let kitCode = '';
     const flows = !!kit && !!surface && isOn('riverLook');

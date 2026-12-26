@@ -2,10 +2,10 @@
 // cards a picture of twigs instead of leaves. Same shaders, same lists, fewer triangles. The far cards have a picture of
 // their own (textures/impostors_bare*.webp, baked with this very code by tools/assets/vegetation-viewer/bare.mjs).
 import * as THREE from 'three';
+import { DECIDUOUS } from '../season';
 import { foliageMaterial, type Part, type Species } from './foliage';
 
-/** Species that lose their leaves. (Conifers, hedges and the evergreen undergrowth keep them.) */
-export const DECIDUOUS: ReadonlySet<string> = new Set(['lime', 'lime_box', 'beech', 'plane', 'oak', 'chestnut', 'birch', 'fruit']);
+export { DECIDUOUS };
 /** Share of the cards that is left per level, near to far. */
 const CARDS = [0.45, 0.42, 0.5] as const;
 /** Triangles for trunk and boughs of the middle level. */

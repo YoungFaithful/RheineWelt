@@ -14,6 +14,7 @@ import { graffitiItems, graffitiModels, graffitiSheet } from './graffiti-look';
 import { InstanceLayer, type LayerItem, type LayerLevel, type LayerModel } from './layer';
 import { GLOWS, METALLIC, carMaterials, kitMaterials, lampLightMaterial, rectFromInstance, type CarMaterials, type KitMaterials } from './materials';
 import { isPlain } from '../../vehicles/palette';
+import { REACH } from '../../vehicles/shade';
 import { collisionOf, fetchOk, planTown, surfaceFiles, type DressingPlan, type DressingStats, type PlanInput } from './plan';
 import { withSignModels } from './place-signs';
 import { loadSigns, SIGNS, type SignBook } from './sign-facts';
@@ -204,6 +205,8 @@ export class Dressing {
   private shown = new Set<string>();
   /** Parked cars that somebody took: neither drawn nor solid again, whatever its tile does. */
   readonly gone = new Set<string>();
+  /** Parked cars that are away for a while, because their street is closed. */
+  private away: ((c: Placed) => boolean) | null = null;
   private make: Maker[] = [];
   /** The points of the traffic lights. */
   private signals: THREE.BufferGeometry[] = [];
@@ -304,7 +307,7 @@ export class Dressing {
   /** Parked cars of all tiles that are there, without those taken. */
   *carsHere(): Generator<Placed> {
     const plans = this.parts ? [...this.shown].map((id) => this.parts!.get(id)) : [this.plan];
-    for (const p of plans) for (const c of p?.cars ?? []) if (!this.gone.has(c.id)) yield c;
+    for (const p of plans) for (const c of p?.cars ?? []) if (!this.gone.has(c.id) && !this.away?.(c)) yield c;
   }
 
   carModel(model: string): CarModel {
@@ -315,6 +318,24 @@ export class Dressing {
   takeCar(id: string): void {
     this.gone.add(id);
     this.show(id, false);
+  }
+
+  /** Parked cars stay away where `test` is true, until the next call; null = all are back. Returns whose picture changed, by tile. */
+  keepAway(test: ((c: Placed) => boolean) | null): { tile: string; left: string[]; back: string[] }[] {
+    const was = this.away;
+    this.away = test;
+    const out: { tile: string; left: string[]; back: string[] }[] = [];
+    for (const [tile, p] of this.parts ?? [['', this.plan] as const]) {
+      const change = { tile, left: [] as string[], back: [] as string[] };
+      for (const c of p?.cars ?? []) {
+        const [before, now] = [was?.(c) ?? false, test?.(c) ?? false];
+        if (before === now || this.gone.has(c.id)) continue;
+        change[now ? 'left' : 'back'].push(c.id);
+        this.show(c.id, !now);
+      }
+      if (change.left.length || change.back.length) out.push(change);
+    }
+    return out;
   }
 
   /** Lets go of the plans of tiles far away. */
@@ -341,7 +362,8 @@ export class Dressing {
   /** What is solid in a tile. */
   collisionIn(id: string): ObjectCollision[] {
     const p = this.parts?.get(id);
-    return p ? collisionOf(p, this.kit, this.cars).filter((o) => !this.gone.has(o.id)) : [];
+    const away = new Set(this.away ? p?.cars.filter(this.away).map((c) => c.id) : []);
+    return p ? collisionOf(p, this.kit, this.cars).filter((o) => !this.gone.has(o.id) && !away.has(o.id)) : [];
   }
 
   /** Garden hedges invented in a tile: the vegetation draws them. */
@@ -384,6 +406,7 @@ export class Dressing {
       layPaint(id, p.gardens.paint);
     }
     for (const o of this.gone) this.show(o, false);
+    if (this.away) for (const c of p.cars) if (this.away(c)) this.show(c.id, false);
     if (this.night.value > 0) await this.lightTile(id, p.objects);
   }
 
@@ -518,10 +541,19 @@ export class Dressing {
     });
     // the dark patch under each car, one flat rectangle for all
     const flat = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const worked = isOn('carShade');
     const under = new Map<string, LayerModel>([['shade', { levels: [{ parts: [{ geometry: flat, material: look.shadow }], to: 60, shadow: 'none' }], radius: 1 }]]);
-    this.layer(new InstanceLayer('parked car shade', under), function* (p, lift) {
+    this.layer(new InstanceLayer('parked car shade', under, worked ? { name: 'iShade', size: 4 } : null), function* (p, lift) {
       for (const o of p.cars) {
-        const [x0, z0, x1, z1] = book[o.model]!.shadow;
+        const { box, wheels, shadow } = book[o.model]!;
+        if (worked) {
+          const [w, l, mid] = [box.halfExtents[0], box.halfExtents[2], box.centre[2]];
+          const zs = wheels.map((q) => q[1] - mid);
+          const matrix = matrixOf(o, lift(o.x, o.z) + 0.015).multiply(new THREE.Matrix4().makeTranslation(0, 0, mid)).multiply(new THREE.Matrix4().makeScale((w + REACH) * 2, 1, (l + REACH) * 2));
+          yield { id: `shade ${o.id}`, model: 'shade', matrix, data: [w, l, Math.min(...zs), Math.max(...zs)] };
+          continue;
+        }
+        const [x0, z0, x1, z1] = shadow;
         const matrix = matrixOf(o, lift(o.x, o.z) + 0.015).multiply(new THREE.Matrix4().makeTranslation((x0 + x1) / 2, 0, (z0 + z1) / 2)).multiply(new THREE.Matrix4().makeScale(x1 - x0, 1, z1 - z0));
         yield { id: `shade ${o.id}`, model: 'shade', matrix };
       }

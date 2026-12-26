@@ -6,7 +6,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { winter } from '../season'
+import { DECIDUOUS, LEAF_YEAR, leaf, winter } from '../season'
 import type { VariantInfo, VegetationManifest } from './pick-tree'
 
 export interface Part { geometry: THREE.BufferGeometry; material: THREE.MeshLambertMaterial }
@@ -17,6 +17,7 @@ export interface Species { id: string; variants: Variant[] }
 export const vegetationUniforms = {
   uTime: { value: 0 },
   uWinter: winter,
+  uYear: leaf,
   uWind: { value: new THREE.Vector3(0.8, 0, 0.6) }, // direction * strength (0 calm .. 2 strong)
   uSunDir: { value: new THREE.Vector3(0.4, 0.7, 0.3) },
   uSunColor: { value: new THREE.Color(3, 2.9, 2.6) },
@@ -52,12 +53,15 @@ export async function loadParts(url: string): Promise<Map<string, Part[]>> {
 export async function loadSpecies(base: string, id: string, manifest: VegetationManifest): Promise<Species> {
   const m = manifest.species[id]!
   const parts = await loadParts(base + m.file)
+  // read when the program is built, which is later
+  for (const list of parts.values()) for (const p of list) p.material.userData.turns = DECIDUOUS.has(id)
   return { id, variants: m.variants.map((v) => ({ ...v, lods: v.nodes.map((name) => parts.get(name)!) })) }
 }
 
 const VERT_HEAD = /* glsl */ `
 attribute vec3 _wind;        // x sway of the limb, y flutter of the leaf, z phase
 uniform float uTime; uniform vec3 uWind;
+varying vec3 vPlant;         // its colour factor: its own number for the year's colours
 #ifdef USE_INSTANCING
 attribute vec4 aTree;        // xyz colour factor, w fade (0 gone .. 1 solid, negative = the other half of the dither, 2 = solid and withered: greyer than the picture)
 varying vec4 vTree;
@@ -66,7 +70,9 @@ attribute vec3 aStem;        // a street tree pruned up: lowest leaf, where it g
 `
 /** Moves `transformed` in tree space; the phase comes from the place in the world so neighbours differ. */
 const WIND = /* glsl */ `
+  vPlant = vec3(1.0);
 #ifdef USE_INSTANCING
+  vPlant = aTree.rgb;
   vec3 origin = instanceMatrix[3].xyz; mat3 toWorld = mat3(instanceMatrix); vTree = aTree;
   if (aStem.z > 0.0) transformed.y = position.y < aStem.x ? position.y * aStem.y / max(aStem.x, 0.01) : aStem.y + (position.y - aStem.x) * (aStem.z - aStem.y) / (aStem.z - aStem.x);
 #else
@@ -112,9 +118,11 @@ export const thinOut = (uv: string, seed: string, keep: string) => /* glsl */ `
 /** Leaves right in front of the lens thin out the same way. */
 const LEAF_FADE = `
 #ifdef USE_INSTANCING
-${thinOut('vMapUv * 40.0', 'vTree.rgb', 'min(abs(vTree.w), mix(0.06, 1.0, smoothstep(1.0, 4.4, vViewPosition.z)))')}
+${thinOut('vMapUv * 40.0', 'vTree.rgb', 'min(min(abs(vTree.w), 1.0), mix(0.06, 1.0, smoothstep(1.0, 4.4, vViewPosition.z)))')}
 #endif
 `
+/** Few leaves in April and in November. */
+const FEWER = thinOut('vMapUv * 40.0', 'vPlant', 'uTurns > 0.5 ? uYear.z : 1.0')
 const FRAG_HEAD = /* glsl */ `
 #ifdef USE_INSTANCING
 varying vec4 vTree;
@@ -144,11 +152,14 @@ function patch(m: THREE.MeshLambertMaterial, foliage: boolean) {
   const leafyFace = m.name === 'hedge_face' // the closed picture of leaves behind the loose ones
   const uThin = { value: m.userData.translucency ?? (leafyFace ? 0.45 : 1) } // 1 = leaves of a crown, near 0 = litter on the ground
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, vegetationUniforms, { uThin })
+    const uTurns = { value: m.userData.turns ? 1 : 0 } // its leaves follow the year (season.ts)
+    Object.assign(s.uniforms, vegetationUniforms, { uThin, uTurns })
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERT_HEAD}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${WIND}`)
     let f = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAG_HEAD}uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uLeafFill; uniform float uThin;`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n#ifdef USE_INSTANCING\n diffuseColor.rgb *= vTree.rgb;\n\n if (vTree.w > 1.5) diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), diffuseColor.rgb, 0.45);\n#endif`)
     if (foliage) {
+      f = f.replace('#include <common>', `#include <common>\nvarying vec3 vPlant; uniform vec3 uYear; uniform float uTurns; ${LEAF_YEAR}`)
+        .replace('#include <color_fragment>', `#include <color_fragment>\n if (uTurns > 0.5) diffuseColor.rgb = leafYear(diffuseColor.rgb, fract(dot(vPlant, vec3(17.3, 31.7, 11.9))), uYear);`)
       f = f.replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
   {
     // Small mip levels average the gaps away; raise alpha so far crowns stay as dense as near ones.
@@ -179,7 +190,7 @@ function patch(m: THREE.MeshLambertMaterial, foliage: boolean) {
   }`)
     }
     s.fragmentShader = foliage
-      ? f.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>\n${LEAF_FADE}`)
+      ? f.replace('#include <alphatest_fragment>', `#include <alphatest_fragment>\n${FEWER}${LEAF_FADE}`)
       : f.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${FADE}`)
   }
   m.customProgramCacheKey = () => `vegetation-${foliage}-${leafyFace}`

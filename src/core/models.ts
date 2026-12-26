@@ -16,6 +16,7 @@ import { asPersonModel } from '../people/person-model';
 import { makeCarPlaceholder, makePersonPlaceholder } from './placeholders';
 import { letGo } from '../vehicles/let-go';
 import { dressVehicle } from '../vehicles/paint';
+import { refit, withCabin } from '../vehicles/file-cabins';
 import { isOn } from './switches';
 
 /** The meshes that bend with joints. */
@@ -251,7 +252,7 @@ export class Models {
     if (def) {
       void this.file(def.file).then((gltf) => {
         if (!gltf) return;
-        const scene = gltf.scene.clone(true);
+        const scene = withCabin(def.file, gltf.scene).clone(true);
         const s = def.scale ?? 1;
         scene.scale.setScalar(s);
         scene.updateMatrixWorld(true);
@@ -337,7 +338,7 @@ export class Models {
   private file(path: string): Promise<GLTF | null> {
     let p = this.files.get(path);
     if (!p) {
-      p = this.loader.loadAsync(`${this.base}/${path}`).then((g) => (path.startsWith('vehicles/') ? sharePictures(g) : g)).then((g) => dressVehicle(path, withoutFile(g))).catch((err: unknown) => {
+      p = this.loader.loadAsync(`${this.base}/${path}`).then((g) => (path.startsWith('vehicles/') ? sharePictures(g) : g)).then((g) => refit(path, dressVehicle(path, withoutFile(g)))).catch((err: unknown) => {
         console.warn(`models: could not load ${path}, keeping the placeholder`, err);
         return null;
       });

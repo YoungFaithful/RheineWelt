@@ -29,6 +29,8 @@ import { onOwnGround } from './street/stunts/rules';
 import { NO_POLICE, type Session } from './blaulicht/session';
 import { createStreet, type Street, type StreetContext } from './street';
 import { START } from './street/catalogue';
+import type { Action } from './events';
+import { createCalendar, type CalendarControl } from './calendar/calendar';
 
 export interface GameContext {
   scene: THREE.Scene;
@@ -51,9 +53,15 @@ export interface Game extends Updatable {
   readonly bagRows: (() => MenuItem)[];
   /** The free-roam game (garage, dealers, races); null behind its switch. */
   readonly street: Street | null;
+  /** The date and the town's events (docs/contracts/calendar.md); null behind its switch and without the clock. */
+  readonly calendar: CalendarControl | null;
   /** More marks for the maps; `tellMarks` after one has changed. */
   readonly moreMarks: (() => GameEvents['map.marks']['marks'])[];
   tellMarks(): void;
+  /** More that E can do, asked before the game's own (the events of the town). */
+  readonly moreActions: ((key: string) => Action | null)[];
+  /** Takes money and saves; false = not enough, nothing taken. */
+  pay(cents: number, label: string): boolean;
   /** Shows a list in the style of the bag, instead of one that is open. False while something else has the player. */
   openList(spec: MenuSpec): boolean;
   closeList(): void;
@@ -61,12 +69,6 @@ export interface Game extends Updatable {
   readonly cheat: { money(cents: number, label: string): void; calm(): void; people(): Vec3[] };
   /** The police, or null when they are switched off (for src/traffic/street.ts and tests). */
   readonly police: Session | null;
-}
-
-/** What E would do right now, outside dialogue and lists. */
-interface Action {
-  hint: string;
-  run: () => void;
 }
 
 /** Seconds between two saves when nothing happens, so the played time is kept. */
@@ -232,6 +234,7 @@ export function createGame(ctx: GameContext): Game {
 
   // ---------------------------------------------------------------- the bag
   const bagRows: Game['bagRows'] = [];
+  const moreActions: Game['moreActions'] = [];
 
   function openBag(): void {
     menu.show({
@@ -269,15 +272,21 @@ export function createGame(ctx: GameContext): Game {
     if (player.flying) return street?.inCab() ? street.action(e) : (player.hoist?.winch.action(e) ?? null);
     const police = blaulicht?.action(e);
     if (police) return police;
+    for (const more of moreActions) {
+      const action = more(e);
+      if (action) return action;
+    }
     const streets = street?.action(e);
     if (streets) return streets;
     const repair = claims?.action(e);
     if (repair) return repair;
     if (player.mode === 'car') {
+      const fast = player.tooFastToLeave?.();
       return {
-        hint: `${e} – ${player.vehicleWords?.().leave ?? 'aussteigen'}`,
+        hint: fast ? '' : `${e} – ${player.vehicleWords?.().leave ?? 'aussteigen'}`, // no offer while it would be refused
         run: () => {
-          if (!player.exitVehicle()) events.emit('toast', { text: player.vehicleWords?.().stuck ?? 'Hier ist kein Platz zum Aussteigen.' });
+          if (fast) events.emit('toast', { text: fast, seconds: 2.5 });
+          else if (!player.exitVehicle()) events.emit('toast', { text: player.vehicleWords?.().stuck ?? 'Hier ist kein Platz zum Aussteigen.' });
         },
       };
     }
@@ -307,7 +316,7 @@ export function createGame(ctx: GameContext): Game {
   const busy = (): boolean => dialogue.open || menu.open;
 
   function updateHint(): void {
-    const next = busy() ? null : (currentAction()?.hint ?? null);
+    const next = busy() ? null : currentAction()?.hint || null;
     if (next === hint) return;
     hint = next;
     events.emit('hint.show', { text: hint });
@@ -381,7 +390,21 @@ export function createGame(ctx: GameContext): Game {
     if (e) tellEffect();
   }
 
+  function openList(spec: MenuSpec): boolean {
+    menu.close();
+    if (!started || busy()) return false;
+    menu.show(spec);
+    return true;
+  }
+
+  const calendar = street ? createCalendar({ events, street, save: ctx.save, position: () => player.getPosition(), openList, closeList: () => menu.close(), commit, tellMarks }) : null;
+  if (calendar) {
+    moreMarks.push(() => calendar.marks());
+    if (street?.career) street.career.tells = (id) => calendar.events().some((e) => e.id === id && e.next >= calendar.today());
+  }
+
   return {
+    calendar,
     // asked for later: the police are made when the world is there
     get police() {
       return blaulicht?.session ?? null;
@@ -394,6 +417,7 @@ export function createGame(ctx: GameContext): Game {
       const pos = player.getPosition();
       blaulicht?.update(dt);
       street?.update(dt, busy());
+      calendar?.update(dt);
       // the places of the free-roam game come into being in its first step, and hide while a race runs: the maps hear of it
       if (street && street.stamp !== toldStreet) {
         toldStreet = street.stamp;
@@ -410,21 +434,24 @@ export function createGame(ctx: GameContext): Game {
       people.update(dt, pos, talkingTo);
       navigation.setGoal(street?.goal() ?? null);
       // the arrows lead to the way-point of the map while the free-roam game has no goal
-      guide.update(pos, player.mode, navigation.get('goal') ?? navigation.get('way'));
+      const goal = navigation.get('goal');
+      guide.update(pos, player.mode, goal ?? navigation.get('way'), goal ? 'goal' : 'way');
       updateHint();
       sinceSave += dt;
       if (sinceSave > SAVE_EVERY) commit();
     },
     bagRows,
     moreMarks,
-    tellMarks,
-    street,
-    openList(spec) {
-      menu.close();
-      if (!started || busy()) return false;
-      menu.show(spec);
+    moreActions,
+    pay(cents, label) {
+      if (!wallet.pay(cents)) return false;
+      money(-cents, label);
+      commit();
       return true;
     },
+    tellMarks,
+    street,
+    openList,
     closeList: () => menu.close(),
     cheat: {
       money(cents, label) {

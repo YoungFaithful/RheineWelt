@@ -136,7 +136,7 @@ export function ambulanceView(): VehicleView {
       one('side', oval(-1.14, 1.12, 0.075, 0.028, 12), GAP),
     ],
     cabinCuts: [...screens(MAT.black, 0.93, 0).slice(0, 2), ...pane([[-2.08, 1.39], [-1.1, 1.39], [-1.1, 2.12], [-1.52, 2.12]], 0.05, [[MAT.black, 0.02]]), one('side', strip([-1.02, 1.3], [-1.02, 2.25], 0.012), GAP)],
-    steering: [-0.42, 1.44, -1.78], seats: { mat: MAT.seat, rear: null, high: 0.66 },
+    steering: [-0.42, 1.44, -1.78], trim: { board: 'van' }, seats: { mat: MAT.seat, rear: null, high: 0.66 },
     wheel: (side) => cappedWheel({ r: p.wheelRadius, rim: 0.215, width: 0.225, plate: MAT.dullSteel, ring: ALLOY, holes: 10, side }),
     more: (s, { side }) => {
       box(s, lamps);

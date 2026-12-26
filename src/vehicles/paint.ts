@@ -7,8 +7,10 @@
 //
 // Body paint is named `paint` and carries `userData.paint`: the paint shop, the workshop and the dents find it by that.
 import * as THREE from 'three';
+import { isOn } from '../core/switches';
 import { cutLamps } from './file-lamps';
 import { isPlain } from './palette';
+import { shadeFile } from './shade';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 type Shader = THREE.WebGLProgramParametersWithUniforms;
@@ -24,13 +26,30 @@ export function setPaintQuality(level: string): void {
   street.value = full ? 1 : 0;
 }
 
+/** The real scene round the player's car, drawn by surroundings.ts: the last picture and the new one, how far it has faded over, and where it was taken. */
+export const around = { from: { value: null as THREE.Texture | null }, to: { value: null as THREE.Texture | null }, blend: { value: 1 }, share: { value: 0 }, at: { value: new THREE.Vector3() } };
+const REAL = isOn('carReflection');
+
 /** How much brighter than the plain sky a mirror shows it: just above the roofs, and everywhere. */
 const SKY_GLOW = 2.6;
 const SKY_GAIN = 1;
+/** The brightest the sun may stand in paint, chrome or glass, against the paper white of the picture (1). Lacquer this smooth mirrors
+ *  it many thousand times as bright, and the bloom of the picture then lays a white cloud over half the car. */
+const GLINT = 2.5;
 const STREET = /* glsl */ `
+// evenly less the brighter it is: a hard edge would show as a flat white patch
+vec3 carGlint( vec3 light, float most ) { return light / ( 1.0 + max( max( light.r, light.g ), light.b ) / most ); }
 uniform float uShine;
 uniform float uStreet;
 vec3 carP = vec3( 0.0 );
+${REAL ? `uniform samplerCube uAroundA; uniform samplerCube uAroundB; uniform float uAroundFade; uniform float uAroundShare; uniform vec3 uAroundAt;
+// near by, the real street takes the place of the invented one. Turned a little by where on the car, or how far from it, the point lies:
+// else a flat door would mirror one single spot
+vec3 carAround( vec3 r, float rough ) {
+  vec3 q = r * 11.0 + ( carP - uAroundAt );
+  float lod = 6.5 * pow( rough, 0.62 );
+  return min( mix( textureLod( uAroundA, q, lod ).rgb, textureLod( uAroundB, q, lod ).rgb, uAroundFade ), vec3( 5.0 ) );
+}` : ''}
 float carHash( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }
 #ifdef USE_ENVMAP
 vec3 carStreet( vec3 sky, vec3 r, float rough ) {
@@ -57,6 +76,8 @@ vec3 carStreet( vec3 sky, vec3 r, float rough ) {
     float s = 0.22 + rough * 14.0, y = ( e - 0.36 ) * 13.0;
     col += night * vec3( 1.0, 0.6, 0.27 ) * 2.6 * exp( - ( dot( q, q ) * 0.35 + y * y ) / s ) / ( 1.0 + rough * 26.0 );
   }
+  ${REAL ? `float here = uAroundShare * ( 1.0 - smoothstep( 22.0, 40.0, distance( carP, uAroundAt ) ) );
+  if ( here > 0.0 ) col = mix( col, carAround( r, rough ), here );` : ''}
   return col;
 }
 #endif
@@ -66,9 +87,15 @@ vec3 carStreet( vec3 sky, vec3 r, float rough ) {
 export function reflectStreet(s: Shader, shine: number): void {
   s.uniforms.uShine = { value: shine };
   s.uniforms.uStreet = street;
+  if (REAL) Object.assign(s.uniforms, { uAroundA: around.from, uAroundB: around.to, uAroundFade: around.blend, uAroundShare: around.share, uAroundAt: around.at });
   s.fragmentShader = s.fragmentShader
     .replace('#include <envmap_physical_pars_fragment>', STREET + THREE.ShaderChunk.envmap_physical_pars_fragment.replace('return envMapColor.rgb * envMapIntensity;', 'return roughness > 0.7 || uStreet < 0.5 ? envMapColor.rgb * envMapIntensity : uShine * carStreet( envMapColor.rgb, reflectVec, roughness );'))
-    .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  carP = cameraPosition - vViewPosition * mat3( viewMatrix );');
+    .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  carP = cameraPosition - vViewPosition * mat3( viewMatrix );')
+    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  reflectedLight.directSpecular = carGlint( reflectedLight.directSpecular, ${(GLINT * 0.5).toFixed(2)} );
+  #ifdef USE_CLEARCOAT
+  clearcoatSpecularDirect = carGlint( clearcoatSpecularDirect, ${GLINT.toFixed(2)} );
+  #endif`);
 }
 
 // A graphics card compiles a program for every combination of settings, half a second each on its first day. So all paint
@@ -122,6 +149,36 @@ function oneOfMany(s: Shader): void {
 
 const num = (m: THREE.Material, key: string, other: number): number => (typeof m.userData[key] === 'number' ? (m.userData[key] as number) : other);
 
+/** A film of road dust: thick along the sill and behind the wheels, gone at the windows; how much is `userData.dirt` (0..1), among
+ *  many cars drawn at once it follows from the colour, so that no two neighbours are equally clean. */
+const DUSTY = isOn('carDirt');
+const DUST = 0.3;
+function dust(s: Shader, own: number): void {
+  s.uniforms.uDirt = { value: own };
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uDirt;\nvarying float vDirt;').replace('#include <begin_vertex>', `#include <begin_vertex>
+  vDirt = uDirt;
+  #ifdef USE_INSTANCING_COLOR
+  { float d = fract( sin( dot( instanceColor.rgb, vec3( 12.99, 78.23, 37.72 ) ) ) * 437.58 ); vDirt = 0.1 + 0.9 * d * d; }
+  #endif`);
+  s.fragmentShader = s.fragmentShader
+    .replace('#include <common>', `#include <common>
+varying float vDirt;
+float dustCell( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5 ); }
+float dustNoise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f *= f * ( 3.0 - 2.0 * f ); return mix( mix( dustCell( i ), dustCell( i + vec2( 1.0, 0.0 ) ), f.x ), mix( dustCell( i + vec2( 0.0, 1.0 ) ), dustCell( i + 1.0 ), f.x ), f.y ); }`)
+    .replace('#include <roughnessmap_fragment>', `float carDust = 0.0;
+    if ( vDirt > 0.0 ) {
+      vec2 at = vec2( vCar.z + vCar.x, vCar.y );
+      float cloud = 0.6 * dustNoise( at * vec2( 2.6, 5.0 ) ) + 0.4 * dustNoise( at * vec2( 9.0, 19.0 ) );
+      float low = 1.0 - smoothstep( 0.16, 0.5 + 0.35 * vDirt, vCar.y + 0.22 * cloud );
+      carDust = vDirt * ( 0.85 * low + 0.12 * cloud );
+      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.15, 0.132, 0.108 ), carDust );
+    }
+    #include <roughnessmap_fragment>
+    roughnessFactor = mix( roughnessFactor, 0.95, carDust );`)
+    .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - carDust;')
+    .replace('if ( ! gl_FrontFacing ) { material.clearcoat', 'material.clearcoat *= 1.0 - carDust;\n      if ( ! gl_FrontFacing ) { material.clearcoat');
+}
+
 function paintHook(this: THREE.Material, s: Shader): void {
   reflectStreet(s, num(this, 'shine', 1));
   ownPlace(s);
@@ -130,7 +187,7 @@ function paintHook(this: THREE.Material, s: Shader): void {
   s.fragmentShader = s.fragmentShader
     .replace('#include <common>', '#include <common>\nuniform float uFlake;\nvec3 carHash3( vec3 p ) { p = fract( p * vec3( 0.1031, 0.1030, 0.0973 ) ); p += dot( p, p.yxz + 33.33 ); return fract( ( p.xxy + p.yxx ) * p.zyx ); }')
     // from inside one sees the lining of doors and posts, not the paint
-    .replace('#include <roughnessmap_fragment>', 'if ( ! gl_FrontFacing ) diffuseColor.rgb = vec3( 0.05, 0.052, 0.055 );\n#include <roughnessmap_fragment>')
+    .replace('#include <roughnessmap_fragment>', `if ( ! gl_FrontFacing ) diffuseColor.rgb = vec3( ${isOn('carInteriors') ? '0.17, 0.168, 0.16' : '0.05, 0.052, 0.055'} );\n#include <roughnessmap_fragment>`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       #ifdef USE_CLEARCOAT
       if ( uFlake > 0.0 && vPlain < 0.5 ) {
@@ -154,6 +211,7 @@ function paintHook(this: THREE.Material, s: Shader): void {
       material.specularColorBlended *= 1.0 - 0.6 * deepDark;
       material.specularF90 *= 1.0 - 0.85 * deepDark; // along the flank a low sun would lay a brown haze over it; the lacquer above mirrors enough
       if ( ! gl_FrontFacing ) { material.clearcoat = 0.0; material.roughness = 0.9; }\n#endif`);
+  if (DUSTY) dust(s, num(this, 'dirt', DUST));
 }
 
 /** Clear-coated body paint. */
@@ -187,9 +245,10 @@ function layers(m: CarPaint): void {
 const shineHook = function (this: THREE.Material, s: Shader): void {
   reflectStreet(s, num(this, 'shine', 1));
 };
-/** Makes a paint the cheap one, a single shiny layer: for traffic, of which many cars are in the picture. */
-export function forTraffic(m: THREE.Material): boolean {
+/** Makes a paint the cheap one, a single shiny layer: for traffic, of which many cars are in the picture. The few near ones (`near`) keep the player's. */
+export function forTraffic(m: THREE.Material, near = false): boolean {
   if (!(m instanceof CarPaint)) return false;
+  if (near && isOn('trafficCoat')) return true;
   m.userData['coat'] = 0;
   layers(m);
   return true;
@@ -205,11 +264,14 @@ export class CarMetal extends THREE.MeshStandardMaterial {
   }
 }
 
+/** Tinted glass takes light away and throws hardly any back of its own: with a bright film on it a window is grey instead of dark and clear. */
+const CLEAR = isOn('carGlass');
 const glassHook = function (this: THREE.Material, s: Shader): void {
-  reflectStreet(s, num(this, 'shine', 1));
+  reflectStreet(s, num(this, 'shine', CLEAR ? 1.35 : 1));
   // the mirror image does not get thinner with the tint: glass one looks through still reflects in full
   s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
     {
+      ${CLEAR ? 'totalDiffuse *= vec3( 0.2, 0.34, 0.3 );' : ''}
       float slant = pow( 1.0 - saturate( abs( dot( normal, normalize( vViewPosition ) ) ) ), 5.0 );
       float cover = clamp( diffuseColor.a + ( 1.0 - diffuseColor.a ) * ( 0.05 + 0.95 * slant ), 0.06, 1.0 );
       outgoingLight = ( totalDiffuse * diffuseColor.a + totalSpecular ) / cover + totalEmissiveRadiance;
@@ -317,6 +379,7 @@ export function dressVehicle(path: string, file: GLTF): GLTF {
     if (shared(now)) whitePoints(mesh.geometry);
     mesh.material = now;
   });
+  shadeFile(path, file.scene);
   if (path.includes('car_player.near')) cutLamps(file.scene);
   else if (path.includes('car_estate_a.near')) cutLamps(file.scene, -0.02);
   return file;

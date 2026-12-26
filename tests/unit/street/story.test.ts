@@ -120,7 +120,7 @@ describe('a whole career', () => {
     drive(10);
     expect(came.slice(-2)).toEqual(['gekauft', 'mama-auto']);
     for (const m of career.phone.all()) expect(m.text.length, m.text).toBeLessThanOrEqual(m.id === 'stevie' ? 306 : 160);
-    expect(MESSAGES.map((m) => m.id).filter((id) => !came.includes(id))).toEqual(['stevie-drin', 'stevie-sachte', 'stevie-sanft', 'stevie-feierabend', 'stevie-wieder', 'klingel-wette', 'klingel-gewonnen', 'flucht', 'camp-zelt', 'camp-mama']);
+    expect(MESSAGES.map((m) => m.id).filter((id) => !came.includes(id))).toEqual(['stevie-drin', 'stevie-sachte', 'stevie-sanft', 'stevie-feierabend', 'stevie-wieder', 'klingel-wette', 'klingel-gewonnen', 'flucht', 'camp-zelt', 'camp-mama', 'konzert']);
   });
   it('bets on the doorbells only where there are some, and pays respect once the bet is won', () => {
     const list = MESSAGES.filter((m) => m.id.startsWith('klingel'));

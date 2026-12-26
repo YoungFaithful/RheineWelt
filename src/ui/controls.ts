@@ -125,6 +125,12 @@ export function controlsPage(events: Events, prompts: Prompts, keys: KeyRow[], r
     const l = prompts.settings.labels;
     pad.replaceChildren(h('h4', {}, 'Zu Fuß'), padTable(PAD_FOOT, l), h('h4', {}, 'Im Auto'), padTable(PAD_CAR, l), h('h4', {}, 'Immer'), padTable(PAD_ALWAYS, l));
   });
+  const foot = h('div', { class: 'pm-keys' });
+  prompts.follow(() => {
+    const pad = prompts.device === 'pad';
+    const item = (key: string, sign: PadSymbol, text: string): HTMLElement => h('span', {}, pad ? symbol(sign, prompts.settings.labels) : h('kbd', {}, key), text);
+    foot.replaceChildren(item('Mausrad', 'RS', 'blättern'), item('Esc', 'circle', 'zurück'));
+  });
   const el = h(
     'div',
     { id: 'controls', class: 'screen' },
@@ -146,6 +152,7 @@ export function controlsPage(events: Events, prompts: Prompts, keys: KeyRow[], r
         h('div', { class: 'option' }, h('span', {}, 'Hubschrauber'), h('div', {}, ...flight)),
       ), h('div', {}, h('h3', {}, 'Controller'), pad)),
     ),
+    h('div', { class: 'pm-foot' }, foot),
   );
   show(el, false);
   const back = (): boolean => {

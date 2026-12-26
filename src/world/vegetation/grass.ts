@@ -7,7 +7,7 @@
  * Colour comes from the ground texture under the tuft, so blades vanish into the aerial photo.
  */
 import * as THREE from 'three'
-import { WINTER_GREEN } from '../season'
+import { WINTER_GREEN, lawn } from '../season'
 import { sunReachingLeaf, vegetationUniforms } from './foliage'
 import { squaresOf, type Trodden } from './trodden'
 
@@ -72,7 +72,7 @@ function tuft(blades: number, rows: number, seed: number) {
 function grassMaterial(w: GrassWorld) {
   const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide })
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, vegetationUniforms, { uGround: { value: w.color }, uGScale: { value: w.colorScale }, uGOff: { value: w.colorOffset } })
+    Object.assign(s.uniforms, vegetationUniforms, { uWinter: lawn, uGround: { value: w.color }, uGScale: { value: w.colorScale }, uGOff: { value: w.colorOffset } })
     s.vertexShader = s.vertexShader.replace('#include <common>', /* glsl */ `#include <common>
       attribute vec4 aBlade; attribute vec4 aPos;   // xyz root, w height in metres (0 = gone)
       attribute vec2 aRand;                         // turn, dryness

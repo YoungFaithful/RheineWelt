@@ -34,6 +34,7 @@ export const REAR = {
 const JOINT_HEIGHT = 0.75;
 
 export class ArticulatedBus extends Car {
+  protected override unhooks = false;
   readonly rear: RAPIER.RigidBody;
   private axle: RAPIER.DynamicRayCastVehicleController;
   private joint: RAPIER.ImpulseJoint;

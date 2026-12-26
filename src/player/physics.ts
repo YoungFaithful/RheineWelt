@@ -35,11 +35,16 @@ export interface SolidMesh {
   kind: 'building' | 'kerb' | 'kerbFace' | 'rail';
 }
 
+/** Steel guard rails are smooth, in town as on the motorway: a car slides along them and comes off again. */
+const SMOOTH = 0.08;
+const isRail = (b: BoxCollision): boolean => b.sort === 'guard' || b.sort === 'guard2';
+
 const boxShape = (b: BoxCollision): RAPIER.ColliderDesc =>
   RAPIER.ColliderDesc.cuboid(b.hx, (b.y1 - b.y0) / 2, b.hz)
     .setTranslation(b.x, (b.y0 + b.y1) / 2, b.z)
     .setRotation({ x: 0, y: Math.sin(b.rotation / 2), z: 0, w: Math.cos(b.rotation / 2) })
-    .setFriction(0.3)
+    .setFriction(isRail(b) ? SMOOTH : 0.3)
+    .setFrictionCombineRule(isRail(b) ? RAPIER.CoefficientCombineRule.Min : RAPIER.CoefficientCombineRule.Average)
     .setCollisionGroups(groups(G_OBJECT, G_WALKER | G_CAR));
 
 /** Triangles one drives on, and those steeper than about 25°. */
@@ -162,7 +167,7 @@ export class Physics {
   addMesh(id: string, m: SolidMesh): void {
     if (!m.indices.length) return;
     const rail = m.kind === 'rail';
-    const [member, friction] = rail ? [G_BUILDING, 0.08] : m.kind === 'building' ? [G_BUILDING, 0.6] : [m.kind === 'kerb' ? G_KERB : G_KERB_FACE, 1];
+    const [member, friction] = rail ? [G_BUILDING, SMOOTH] : m.kind === 'building' ? [G_BUILDING, 0.6] : [m.kind === 'kerb' ? G_KERB : G_KERB_FACE, 1];
     const made = this.tiles.get(id);
     if (!made) return;
     const c = this.world.createCollider(
@@ -180,20 +185,44 @@ export class Physics {
     const made = this.tiles.get(id);
     if (!made) return;
     for (const p of posts) {
-      made.push(
-        this.world.createCollider(
-          RAPIER.ColliderDesc.cylinder((p.y1 - p.y0) / 2, p.radius)
-            .setTranslation(p.x, (p.y0 + p.y1) / 2, p.z)
-            .setFriction(0.3)
-            .setCollisionGroups(groups(G_OBJECT, G_WALKER | G_CAR)),
-        ),
+      const c = this.world.createCollider(
+        RAPIER.ColliderDesc.cylinder((p.y1 - p.y0) / 2, p.radius)
+          .setTranslation(p.x, (p.y0 + p.y1) / 2, p.z)
+          .setFriction(0.3)
+          .setCollisionGroups(groups(G_OBJECT, G_WALKER | G_CAR)),
       );
+      made.push(c);
+      if (p.young) this.saplings.set(c.handle, { post: p, made });
     }
     for (const b of boxes) this.addBox(b, made);
   }
 
   /** Fences, hedges and the like by the number of their collider: what a vehicle may break. */
   private sorted = new Map<number, { box: BoxCollision; made: RAPIER.Collider[] }>();
+
+  /** Young trees by the number of their collider: what a vehicle may snap. */
+  private saplings = new Map<number, { post: PostCollision; made: RAPIER.Collider[] }>();
+
+  /** Young trees that touch a box. */
+  youngTreesIn(centre: { x: number; y: number; z: number }, rotation: { x: number; y: number; z: number; w: number }, half: { x: number; y: number; z: number }): { collider: number; post: PostCollision }[] {
+    const out: { collider: number; post: PostCollision }[] = [];
+    if (!this.saplings.size) return out;
+    this.world.intersectionsWithShape(centre, rotation, new RAPIER.Cuboid(half.x, half.y, half.z), (c) => {
+      const s = this.saplings.get(c.handle);
+      if (s) out.push({ collider: c.handle, post: s.post });
+      return true;
+    }, undefined, groups(G_CAR, G_OBJECT));
+    return out;
+  }
+
+  /** Snapped: nothing solid is left of it until its tile comes back. */
+  snap(collider: number): void {
+    const s = this.saplings.get(collider);
+    const i = s ? s.made.findIndex((c) => c.handle === collider) : -1;
+    if (!s || i < 0) return;
+    this.saplings.delete(collider);
+    this.world.removeCollider(s.made.splice(i, 1)[0]!, false);
+  }
 
   private addBox(b: BoxCollision, made: RAPIER.Collider[]): void {
     if (b.left) return b.left.forEach((r) => this.addBox(r, made));
@@ -227,6 +256,8 @@ export class Physics {
     this.world.removeCollider(s.made.splice(i, 1)[0]!, false);
     s.box.left = rest;
     for (const r of rest) this.addBox(r, s.made);
+    const { falls } = s.box;
+    if (falls) for (const [c, o] of [...this.sorted]) if (o.box.falls === falls) this.breakBox(c, []);
   }
 
   /**
@@ -252,6 +283,7 @@ export class Physics {
     for (let i = 0; i < n && list.length; i++) {
       const c = list.pop()!;
       this.sorted.delete(c.handle);
+      this.saplings.delete(c.handle);
       this.world.removeCollider(c, false);
     }
   }
@@ -434,6 +466,11 @@ export class Physics {
     const shape = new RAPIER.Cuboid(half.x, half.y, half.z);
     if (this.world.intersectionWithShape({ x, y, z }, rotation, shape, undefined, groups(G_CAR, G_BUILDING | G_BARRIER | G_WALL))) return false;
     return this.castRay(x, y, z, 0, 1, 0, 100, G_BUILDING) === null; // inside a house or under a bridge
+  }
+
+  /** The same for a vehicle: no fence, rail, tree or post either, and there may be a roof above. */
+  standsFree(x: number, y: number, z: number, half: { x: number; y: number; z: number }, rotation: { x: number; y: number; z: number; w: number }): boolean {
+    return !this.world.intersectionWithShape({ x, y, z }, rotation, new RAPIER.Cuboid(half.x, half.y, half.z), undefined, groups(G_CAR, G_BUILDING | G_BARRIER | G_WALL | G_OBJECT));
   }
 
   /** True where a raised pavement or kerb lies on the terrain. `y` = about the ground there. */

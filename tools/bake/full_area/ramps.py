@@ -23,6 +23,7 @@ from shapely.geometry import LineString, Point
 from add_drawn import add_drawn
 import drive_check as dc
 import osm_all
+import own_folder
 
 GRADE, MOST = 0.10, 1.4
 ap = argparse.ArgumentParser()
@@ -300,6 +301,7 @@ print(plates, "joints between tubes closed with a plate")
 
 if a.dry:
     sys.exit()
+own_folder.no_links(a.world, [a.world / f for t in tris if (a.world / "bridges" / t / "bridges.glb").exists() for f in (f"bridges/{t}/bridges.glb", f"tiles/{t}/buildings_col.bin")])
 for t, T in sorted(tris.items()):
     T = np.array(T)
     g = a.world / "bridges" / t / "bridges.glb"

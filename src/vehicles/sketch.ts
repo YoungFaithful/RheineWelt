@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { isOn } from '../core/switches';
+import { shadeUnder } from './shade';
 import { CarGlass, CarLens, CarMetal, carPaint } from './paint';
 
 export type V3 = readonly [number, number, number];
@@ -210,8 +212,9 @@ export function truckWheel(r: number, width: number, twin: boolean, side: number
   return s.build('wheel');
 }
 
-/** Soft dark patch on the ground, so that a vehicle does not float in the picture. */
-export function groundShadow(width: number, length: number): THREE.Mesh {
+/** Soft dark patch on the ground, so that a vehicle does not float in the picture; with its axles (metres behind the middle) the calculated shade. */
+export function groundShadow(width: number, length: number, axles?: readonly number[]): THREE.Mesh {
+  if (axles && isOn('carShade')) return shadeUnder({ half: [(width - 0.8) / 2, (length - 0.75) / 2], middle: 0, clear: width > 2.8 ? 0.35 : 0.19, tyres: [(width - 0.8) / 2 - 0.14, axles[0]!, axles[axles.length - 1]!] });
   const n = 64;
   const data = new Uint8Array(n * n * 4);
   for (let i = 0; i < n * n; i++) {

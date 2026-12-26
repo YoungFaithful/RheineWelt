@@ -52,20 +52,6 @@ export interface Shell {
   say(text: string): void;
 }
 
-const NS = 'http://www.w3.org/2000/svg';
-/** A stroke as drawn with a biro in an exercise book. */
-export function scribble(kind: 'line' | 'tick'): SVGSVGElement {
-  const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', kind === 'line' ? '0 0 300 18' : '0 0 30 26');
-  if (kind === 'line') svg.setAttribute('preserveAspectRatio', 'none');
-  svg.setAttribute('class', `pm-${kind}`);
-  const path = document.createElementNS(NS, 'path');
-  path.setAttribute('d', kind === 'line' ? 'M3 9 C52 4 118 7 171 5 S262 3 297 6 C240 8 150 9 88 14 C130 11 188 12 232 13' : 'M3 14 C6 16 9 20 11 24 C14 15 20 7 28 2');
-  path.setAttribute('pathLength', '1');
-  svg.append(path);
-  return svg;
-}
-
 /** Sub-pages with a row of tabs: left and right change them at once. */
 export function tabbed(tabs: { id: string; label: string; el: HTMLElement; open?(): void }[]): Page {
   const buttons = tabs.map((t) => h('button', { id: t.id, class: 'pm-tab' }, h('span', {}, t.label)));
@@ -83,7 +69,8 @@ export function tabbed(tabs: { id: string; label: string; el: HTMLElement; open?
     slideIn(bodies[i]!);
   };
   buttons.forEach((b, i) => {
-    b.addEventListener('click', () => choose(i));
+    // not every browser gives the focus to a button that is clicked, and the highlight is the focus
+    b.addEventListener('click', () => (choose(i), b.focus()));
     b.addEventListener('focusin', (e) => {
       if (i === at) return;
       // along the row the page follows; from anywhere else one comes back to the tab that is open
@@ -108,11 +95,11 @@ function slideIn(el: HTMLElement): void {
 }
 
 export function createShell(id: 'start' | 'pause', head: HTMLElement[], entries: Entry[], prompts: Prompts, leave: string | null): Shell {
-  const buttons = entries.map((e) => h('button', { id: e.id, class: 'pm-entry' }, h('span', {}, e.label), scribble('tick')));
+  const buttons = entries.map((e) => h('button', { id: e.id, class: 'pm-entry' }, h('span', {}, e.label)));
   const bar = h('div', { class: 'pm-bar' });
   const nav = h('div', { class: 'pm-nav' }, bar, ...buttons);
   const title = h('span');
-  const heading = h('h2', { class: 'pm-title' }, title, scribble('line'));
+  const heading = h('h2', { class: 'pm-title' }, title);
   // all pages are in the document all the time, one of them is seen
   const pages = [...new Set(entries.map((e) => e.page.el))];
   const host = h('div', { class: 'pm-host' }, ...pages);
@@ -183,23 +170,28 @@ export function createShell(id: 'start' | 'pause', head: HTMLElement[], entries:
     keys.replaceChildren(
       ...(inside ? [e?.page.text ? item('↑ ↓', ['up', 'down'], 'blättern') : item('↑ ↓ ← →', ['up', 'down', 'left', 'right'], 'wählen')] : [item('↑ ↓', ['up', 'down'], 'wählen')]),
       ...(pad ? [item('', ['L1', 'R1'], tabsNow().length ? 'Reiter' : 'Seite')] : []),
+      ...(host.scrollHeight > host.clientHeight + 4 && !(inside && e?.page.text) ? [item('Mausrad', ['RS'], 'blättern')] : []),
       ...(inside && e?.page.text ? [] : [item('Enter', ['cross'], verb)]),
       ...(inside ? [item('Esc', ['circle'], 'zurück')] : leave ? [item('Esc', ['circle'], leave)] : []),
     );
   }
   prompts.follow(drawKeys);
+  window.addEventListener('resize', () => el.offsetParent !== null && drawKeys()); // a list may scroll in a smaller window
 
   return {
     el,
     open() {
       entries.forEach((e, i) => show(buttons[i]!, e.there?.() ?? true));
       at = -1;
-      buttons[usable()[0]!]!.focus();
+      const first = usable()[0]!;
+      choose(first); // a window without the focus sends no focus event, as when the mouse is taken away
+      buttons[first]!.focus();
       // the pages other parts look into are complete from the start, not only once they are opened
       for (const e of entries) if (e.page !== current().page) e.page.open?.();
     },
     enter(entry) {
       const i = entries.findIndex((e) => e.id === entry);
+      choose(i);
       buttons[i]!.focus();
       goIn();
     },

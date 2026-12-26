@@ -1,12 +1,14 @@
 // A small single-engine plane with its wing on top, made here: cabin with doors, struts, nose wheel, two-blade propeller.
 import * as THREE from 'three';
 import { isOn } from '../../core/switches';
-import type { Car } from '../../player/car';
-import { PLANE, type Plane } from '../air/plane';
-import { MAT, Sketch, groundShadow, paint } from '../sketch';
-import { drawn, type VehicleView } from '../view';
+import { PLANE } from '../air/plane';
+import { MAT, Sketch, paint } from '../sketch';
+import type { VehicleView } from '../view';
+import { aeroplaneView } from './aeroplane';
+import { pulled } from './aeroplane/moving';
 
 export function planeView(): VehicleView {
+  if (isOn('planeModel')) return aeroplaneView();
   const [white, blue] = [paint(0xf0ede2, 0.2), paint(0x1f4e8c, 0.2)];
   const w = PLANE.wing;
   const s = new Sketch();
@@ -20,15 +22,19 @@ export function planeView(): VehicleView {
       .box(white, [1.0, 0.06, 2.4], [0, 0.63, -0.1])
       .box(white, [1.0, 0.8, 0.05], [0, 1.02, 1.07])
       .slab(blue, [[-2.3, 1.02], [-2.3, 1.14], [-1.27, 1.158], [-1.27, 1.02]], 1.085, 0, 0.01);
+    // single panes: the floor of a closed block of glass would lie between the pilot's eyes and his instruments
+    const side: [number, number][] = [[-1.28, 1.4], [-0.72, w - 0.06], [0.75, w - 0.06], [1.25, 1.45]];
+    for (const x of [-1, 1]) s.slab(MAT.glass, side, 0.012, x * 0.494, 0);
+    s.slab(MAT.glass, [[-1.28, 1.4], [-0.72, w - 0.06], [-0.708, w - 0.06], [-1.268, 1.4]], 0.976, 0, 0);
   } else {
     s.slab(white, [[-2.45, 0.86], [-2.5, 1.3], [-1.35, 1.42], [-1.2, 1.42], [1.1, 1.42], [1.1, 0.62], [-1.5, 0.6]], 1.06, 0, 0.12)
-      .slab(blue, [[-2.3, 1.02], [-2.3, 1.14], [1.05, 1.18], [1.05, 1.04]], 1.085, 0, 0.01);
+      .slab(blue, [[-2.3, 1.02], [-2.3, 1.14], [1.05, 1.18], [1.05, 1.04]], 1.085, 0, 0.01)
+      .slab(MAT.glass, [[-1.28, 1.4], [-0.72, w - 0.06], [0.75, w - 0.06], [1.25, 1.45]], 1.0, 0, 0.03);
   }
   s.tube(white, [0, 1.12, 0.95], [0, 1.4, 4.9], 0.5, 14, 0.14)
     .ball(white, [0.36, 0.33, 0.2], [0, 1.1, -2.48], undefined, 18)
     .box(MAT.black, [0.62, 0.12, 0.05], [0, 0.94, -2.55], undefined, 0.02)
-    // glass all round, roof posts
-    .slab(MAT.glass, [[-1.28, 1.4], [-0.72, w - 0.06], [0.75, w - 0.06], [1.25, 1.45]], 1.0, 0, 0.03)
+    // roof posts
     .slab(white, [[0.62, 1.4], [0.7, w - 0.02], [1.0, w - 0.06], [2.2, 1.5], [1.1, 1.3]], 0.86, 0, 0.1)
     .box(MAT.interior, [0.98, 0.05, 1.9], [0, 0.72, -0.2], undefined, 0.02)
     .box(MAT.black, [0.92, 0.26, 0.14], [0, 1.38, -1.12], [-0.2, 0, 0], 0.04);
@@ -59,26 +65,5 @@ export function planeView(): VehicleView {
   const blades = new Sketch().ball(blue, [0.13, 0.13, 0.22], [0, 0, 0], undefined, 16);
   for (const y of [-1, 1]) blades.box(MAT.black, [0.12, 0.82, 0.03], [0, y * 0.45, 0], [0, 0.35 * y, 0], 0.01).box(MAT.white, [0.121, 0.1, 0.032], [0, y * 0.84, 0], [0, 0.35 * y, 0]);
   const prop = blades.build('propeller');
-  prop.position.set(0, 1.12, -2.74);
-  const blur = new THREE.MeshBasicMaterial({ color: 0x20242a, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.9, 36), blur);
-  disc.position.copy(prop.position);
-  disc.userData.shadow = 'none';
-  body.add(prop, disc);
-  const ground = new THREE.Group();
-  ground.add(groundShadow(9, 7));
-  return drawn(
-    { body, shadow: ground },
-    {
-      leanHeight: 0,
-      animate(car: Car, dt: number) {
-        const p = car as Plane;
-        prop.rotation.z += p.prop * (14 + 12 * p.lever) * dt;
-        blur.opacity = THREE.MathUtils.clamp((p.prop - 0.3) * 0.32, 0, 0.18);
-        ground.quaternion.copy(body.parent!.quaternion).invert();
-        ground.position.set(0, -p.height, 0).applyQuaternion(ground.quaternion);
-        ground.visible = p.height < 40;
-      },
-    },
-  );
+  return pulled(body, prop);
 }

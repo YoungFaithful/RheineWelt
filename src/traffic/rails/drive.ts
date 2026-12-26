@@ -1,5 +1,6 @@
 // Driving tram 701: gets the player into the cab and out again, hands his keys to the lever (cab.ts), moves
 // him and the camera along, and shows what a driver has to know. For the player it is a mover, as in flying.
+import { LABEL, LOSS, PLATE, SHEET } from '../../ui/look';
 import type * as THREE from 'three';
 import type { Events } from '../../core/events';
 import { wrapAngle } from '../../people/gait';
@@ -15,8 +16,8 @@ const EYE = 1.58;
 const BEFORE = 1.8;
 /** What the dial calls full, km/h. */
 const DIAL = 80;
-/** The plate at the right edge, above the dial: type, dark ground and leaning end as in src/ui/hud-style.ts. */
-const PLATE = "position:absolute;right:0;bottom:196px;display:flex;align-items:center;gap:14px;padding:6px 22px 6px 34px;color:#fff;font:600 20px 'Street Hud','Arial Narrow',sans-serif;white-space:nowrap;background:linear-gradient(270deg,rgba(6,9,13,.84) 45%,rgba(6,9,13,.6));clip-path:polygon(16px 0,100% 0,100% 100%,0 100%);pointer-events:none";
+/** The plate at the right edge, above the dial. */
+const PANEL = `position:absolute;right:16px;bottom:196px;display:flex;align-items:center;gap:14px;padding:6px 10px 6px 18px;${LABEL}${PLATE}font-size:20px;white-space:nowrap;pointer-events:none`;
 
 type Action = { hint: string; run: () => void };
 type Host = Pick<Player, 'mover' | 'mode' | 'cam' | 'walker' | 'input' | 'frozen'>;
@@ -157,8 +158,8 @@ export class TramDriver implements Mover {
     if (!this.panel) {
       const [el, sign, text] = ['div', 'b', 'span'].map((t) => document.createElement(t)) as [HTMLElement, HTMLElement, HTMLElement];
       el.id = 'tram-panel';
-      el.style.cssText = PLATE;
-      sign.style.cssText = 'order:2;box-sizing:border-box;width:46px;height:46px;border:6px solid #c1121f;border-radius:50%;background:#fff;color:#111;font-size:21px;line-height:34px;text-align:center';
+      el.style.cssText = PANEL;
+      sign.style.cssText = 'order:2;box-sizing:border-box;width:46px;height:46px;border:6px solid #c1121f;border-radius:50%;background:#fff;color:#111;font-size:21px;line-height:34px;text-align:center;font-variant-numeric:tabular-nums';
       el.append(sign, text);
       this.root.append(el);
       this.panel = { el, sign, text };
@@ -167,7 +168,7 @@ export class TramDriver implements Mover {
     el.style.display = g ? 'flex' : 'none';
     if (!g) return;
     if (sign.textContent !== String(g.limit)) sign.textContent = String(g.limit);
-    el.style.color = g.kmh > g.limit + 5 || g.light?.colour === 'red' ? '#ffb3a8' : '#fff';
+    el.style.color = g.kmh > g.limit + 5 || g.light?.colour === 'red' ? LOSS : SHEET;
     const t = news(g);
     if (text.textContent !== t) text.textContent = t;
   }

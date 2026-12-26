@@ -14,6 +14,7 @@ here **before** the asset or library is used.
 | Bridges, flyover, ramps, underpass and passages (`bridges/` in the baked world), made by `tools/bake/bridges.py`: own geometry from open measurements | © OpenStreetMap contributors (middle lines, levels, names); Geobasis NRW: airborne laser points (3D-Messdaten, 2022), terrain DGM1, aerial photos DOP10, buildings LoD2 | ODbL 1.0; Datenlizenz Deutschland – Zero – Version 2.0 |
 | Fences, walls, hedges, guard rails and gates (`barriers/` in the baked world), made by `tools/bake/barriers.py`: mapped ones and invented ones, marked in the file; the shapes are made in code (`src/world/barriers/`) | © OpenStreetMap contributors; Geobasis NRW (terrain, building outlines) | ODbL 1.0; Datenlizenz Deutschland – Zero – Version 2.0 |
 | Motorway corridors around the city (squares with `bridges/`, ground, plants and map data beside A 1, A 3, A 44, A 46, A 57, A 59 and A 535), made by `tools/bake/motorway/`: own geometry from middle lines, lanes and levels of the map and the 1 m terrain; no aerial photos, no building models | © OpenStreetMap contributors (extracts by Geofabrik and Overpass API); terrain Geobasis NRW | ODbL 1.0; Datenlizenz Deutschland – Zero – Version 2.0 |
+| Motorway structures (`structures/` and parts of `bridges/` in the baked world), made by `tools/bake/motorway/structures/`: bridges, piers, parapets, tunnels, pylons with cables, wind turbines, all own geometry. Places, ways, heights of masts and names from the map; feet of the masts from the 1 m terrain; measures of the Flughafenbrücke and of the Leverkusener Rheinbrücke of 1965 (facts only) from the German Wikipedia | © OpenStreetMap contributors; Geobasis NRW | ODbL 1.0; dl-de/zero-2-0 |
 | Motorway roadside (`roadside/` and parts of `bridges/` in the baked world), made by `tools/bake/motorway/roadside/`: guard rails, posts, kilometre boards (values from the mapped kilometre stones), beacons, blue and brown signs with their pictures, gantries, noise walls. The words on the signs come from the mapped destinations, junctions and tourist boards; brown boards without a mapped place are from general knowledge and marked so in `brown.json`; all faces and drawings are our own | © OpenStreetMap contributors, https://www.openstreetmap.org/copyright; Geobasis NRW (terrain) | ODbL 1.0; Datenlizenz Deutschland – Zero – Version 2.0 |
 | Place names and coordinates in `regions/de-0211-duesseldorf/docs/places.md` | © OpenStreetMap contributors, https://www.openstreetmap.org/copyright | ODbL 1.0 |
 | Bus lines of 2005 for the bus job (`regions/de-0211-duesseldorf/content/jobs/lines.json`), made by `tools/jobs/lines.py` | © OpenStreetMap contributors, https://www.openstreetmap.org/copyright | ODbL 1.0 |
@@ -79,7 +80,6 @@ here **before** the asset or library is used.
 | — lettering on street-name signs: Barlow Semi Condensed SemiBold (`barlow-semi-condensed-600.woff2`) | Copyright 2017 The Barlow Project Authors | SIL Open Font License 1.1, ships as `public/models/street/OFL-Barlow.txt` |
 | Gardens (`src/world/dressing/gardens/`): terrace furniture, sheds, greenhouse, dryers, swing, sandbox and the rest, bed plants, lawn edges and paving, all drawn in code | made by code for this game, no outside material | own work |
 | Lettering on the motorway signs (`roadside/signs-*.webp` in the baked world): D-DIN Bold, D-DIN Condensed Bold (used to make the pictures) | Copyright 2017 Datto Inc. | SIL Open Font License 1.1, text in `tools/signs/fonts/OFL-D-DIN.txt` |
-| Typeface of the on-screen display while playing: Barlow Semi Condensed SemiBold, the same file (`public/models/street/barlow-semi-condensed-600.woff2`); the heavy leaning cut is made by the browser from it | Copyright 2017 The Barlow Project Authors | SIL Open Font License 1.1, ships as `public/models/street/OFL-Barlow.txt` |
 | — which gas lamp stands where (`street.json`) | © OpenStreetMap contributors, https://www.openstreetmap.org/copyright | ODbL 1.0 |
 | Controller symbols in the hints (four plain shapes, d-pad, lettered buttons), drawn in code in `src/ui/symbols.ts`; no maker's logo or icon art | generated for this game | own work |
 | Traffic sign faces (`public/models/signs/signs.webp`), packed by `tools/signs/atlas.py` | Official signs of the StVO, drawings on Wikimedia Commons; page, author and licence line of each in `tools/signs/sources.json`. 201 and 278 are own drawings | public domain; own work |
@@ -91,9 +91,9 @@ here **before** the asset or library is used.
 | — car_small_b: modified: badges, plates and engine removed; new wheels, plates, dirt, lamps split; resized; reduced levels. | "Milano '95 - Low poly model" (https://sketchfab.com/3d-models/122a22d210234596ad23623588d0d166) by Daniel Zhabotinsky | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) |
 | — car_hatch_a: modified: plates removed; new wheels, plates, dirt, lamps split; resized; reduced levels. | "Ace '11 - Low Poly model" (https://sketchfab.com/3d-models/055ff8a21b8d4d279debca089e2fafcd) by Daniel Zhabotinsky | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) |
 | — car_estate_b, car_taxi: modified: inside-out parts turned; floor, new wheels, plates, dirt, taxi sign, lamps split; reduced levels. | "Generic USA/EU Station wagon" (https://sketchfab.com/3d-models/c14f271c9d414b8e8d25e7cec3bb44f5) by Anserkon | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) |
-| — car_saloon_a: modified: maker badges, lettering and grille removed and replaced; new wheels, plates, dirt, lamps split; resized; reduced levels. | "BMW 320i E90 Low Polly" (https://sketchfab.com/3d-models/28f0bc2f0083417a8e521150529034d6) by rifdanzz | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) |
+| — car_saloon_a: modified: maker badges, lettering and grille removed and replaced, also in the lamp picture; new wheels, plates, dirt, lamps split; resized; reduced levels. | "BMW 320i E90 Low Polly" (https://sketchfab.com/3d-models/28f0bc2f0083417a8e521150529034d6) by rifdanzz | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) |
 | The patrol car (`public/models/vehicles/car_estate_a.near.glb`), same source; the green and white paint, lettering and light bar are made in code | "Audi A4 B5.5 Avant" by Tomaso, link above | CC BY 4.0 |
-| The sports car (`public/models/vehicles/car_sport.near.glb`) — modified: maker badges, lettering and grille removed and replaced; new wheels, plates, dirt, lamps split; resized; reduced levels | "BMW 320i E90 Low Polly" (https://sketchfab.com/3d-models/28f0bc2f0083417a8e521150529034d6) by rifdanzz | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) — attribution line as above |
+| The sports car (`public/models/vehicles/car_sport.near.glb`) — modified: maker badges, lettering and grille removed and replaced, also in the lamp picture; new wheels, plates, dirt, lamps split; resized; reduced levels | "BMW 320i E90 Low Polly" (https://sketchfab.com/3d-models/28f0bc2f0083417a8e521150529034d6) by rifdanzz | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) — attribution line as above |
 | The small car (`public/models/vehicles/car_hatch_a.near.glb`) — modified: plates removed; new wheels, plates, dirt, lamps split; resized; reduced levels | "Ace '11 - Low Poly model" (https://sketchfab.com/3d-models/055ff8a21b8d4d279debca089e2fafcd) by Daniel Zhabotinsky | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) — attribution line as above |
 | The off-roader (`public/models/vehicles/car_suv_a.near.glb`) — modified: reshaped in proportion, repainted, windows opened, new wheels, interior, plates, dirt; reduced levels | "Generic passenger car pack" (https://sketchfab.com/3d-models/20f9af9b8a404d5cb022ac6fe87f21f5) by Comrade1280 | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) — attribution line as above |
 | The delivery van (`public/models/vehicles/van_delivery.near.glb`) — modified as above | "Generic passenger car pack" (https://sketchfab.com/3d-models/20f9af9b8a404d5cb022ac6fe87f21f5) by Comrade1280 | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) — attribution line as above |
@@ -105,11 +105,12 @@ here **before** the asset or library is used.
 | Moving traffic, near and far shape (`car_small_b` in `public/models/vehicles`) — modified: badges, plates and engine removed; new wheels, plates, dirt, lamps split; resized; reduced levels | "Milano '95 - Low poly model" (https://sketchfab.com/3d-models/122a22d210234596ad23623588d0d166) by Daniel Zhabotinsky | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) — attribution line as above |
 | Moving traffic, near and far shape (`car_hatch_a` in `public/models/vehicles`) — modified: plates removed; new wheels, plates, dirt, lamps split; resized; reduced levels | "Ace '11 - Low Poly model" (https://sketchfab.com/3d-models/055ff8a21b8d4d279debca089e2fafcd) by Daniel Zhabotinsky | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) — attribution line as above |
 | Moving traffic, near and far shape (`car_estate_a` in `public/models/vehicles`) — modified: maker badges and plates removed; new wheels, plates, interior parts, dirt, lamps split; resized; reduced levels | "Audi A4 B5.5 Avant" (https://sketchfab.com/3d-models/2f6aea1435bd4ad093146c019c8e0fb6) by Tomaso | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) — attribution line as above |
-| Moving traffic, near and far shape (`car_saloon_a` in `public/models/vehicles`) — modified: maker badges, lettering and grille removed and replaced; new wheels, plates, dirt, lamps split; resized; reduced levels | "BMW 320i E90 Low Polly" (https://sketchfab.com/3d-models/28f0bc2f0083417a8e521150529034d6) by rifdanzz | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) — attribution line as above |
+| Moving traffic, near and far shape (`car_saloon_a` in `public/models/vehicles`) — modified: maker badges, lettering and grille removed and replaced, also in the lamp picture; new wheels, plates, dirt, lamps split; resized; reduced levels | "BMW 320i E90 Low Polly" (https://sketchfab.com/3d-models/28f0bc2f0083417a8e521150529034d6) by rifdanzz | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) — attribution line as above |
 | Moving traffic, near and far shape (`car_taxi` in `public/models/vehicles`) — modified: inside-out parts turned; floor, new wheels, plates, dirt, taxi sign, lamps split; reduced levels | "Generic USA/EU Station wagon" (https://sketchfab.com/3d-models/c14f271c9d414b8e8d25e7cec3bb44f5) by Anserkon | CC BY 4.0 (http://creativecommons.org/licenses/by/4.0/) — attribution line as above |
 | The bus (`public/models/vehicles/bus_12m.near.glb`, `.far.glb`) | made by code for this game, no outside material | own work |
 | Bus and tram lines with stops (`regions/de-0211-duesseldorf/content/traffic/lines.json`, cut from the 2005 timetable lines by `tools/traffic/lines.py`) | © OpenStreetMap contributors (https://www.openstreetmap.org/copyright) | ODbL 1.0 |
 | Tracks, stops and speeds of tram 701 and S-Bahn S6 (`regions/de-0211-duesseldorf/content/traffic/rails/lines.json`, by `tools/traffic/rails.py`) | © OpenStreetMap contributors (https://www.openstreetmap.org/copyright); heights from Geobasis NRW | ODbL 1.0; Datenlizenz Deutschland Zero 2.0 |
+| Platforms of the S-Bahn stations (`regions/de-0211-duesseldorf/content/traffic/rails/stations.json`, by `tools/traffic/stations.py`): mapped outlines and heights, furniture placed by rule; shapes and pictures are drawn in code (`src/world/stations/`) | © OpenStreetMap contributors (https://www.openstreetmap.org/copyright); heights from Geobasis NRW | ODbL 1.0; Datenlizenz Deutschland Zero 2.0 |
 | Tracks behind the last stops of the trams: loops and track ends (`regions/de-0211-duesseldorf/content/traffic/rails/ends.json`, by `tools/traffic/rail_ends.mjs`) | © OpenStreetMap contributors (https://www.openstreetmap.org/copyright); heights from Geobasis NRW | ODbL 1.0; Datenlizenz Deutschland Zero 2.0 |
 | Trams, S-Bahn and buses that drive (`src/traffic/stock/`) | made by code for this game after free reference photographs that are not part of it | own work |
 | Doorbells, buzzer and door of the Klingelstreich (`src/game/street/streich/sound.ts`), its lit hallway and windows (`view.ts`) | generated for this game | own work |
@@ -118,12 +119,20 @@ The game is not affiliated with any vehicle maker; a make appears only where a m
 original title, which its licence asks to be named, contains one.
 
 People and vehicles without an entry in `public/models/manifest.json` are placeholder shapes
-built in code (`src/core/placeholders.ts`). The menus use the system
-font, the on-screen display Barlow Semi Condensed (see above).
+built in code (`src/core/placeholders.ts`).
 
 Which picture went into which plant: `public/vegetation/CREDITS.txt`; full licence text:
 `public/vegetation/licences/CC0-1.0.txt`. The simple street furniture shapes
 of worlds without real streets are built in code (`src/world/shapes/index.ts`).
+
+## Typeface of the interface
+
+Barlow Semi Condensed, Medium 500 and SemiBold 600, Latin letters (`public/fonts/barlow-semi-condensed-latin-500-normal.woff2`,
+`public/fonts/barlow-semi-condensed-latin-600-normal.woff2`), unchanged. Everything a player reads is set in it: start screen,
+menus, display while playing, maps.
+
+Copyright 2017 The Barlow Project Authors, https://github.com/jpt/barlow — SIL Open Font License 1.1, ships as
+`public/fonts/OFL-Barlow.txt`.
 
 ## Landmark models (`<world>/landmarks/`)
 
@@ -180,7 +189,22 @@ The **public** pack (`pnpm world:get`) leaves out the five loops `engine_large_p
 the licence of their source is not confirmed: the game plays the small petrol engine in their place. What the public
 pack leaves out or replaces is listed in `tools/world/public-sounds.json`.
 
+## Horns (`src/vehicles/horns.ts`)
+
+The horns of cars, vans, lorries, buses, motorbikes and motorboats are own synthesis in code, no recordings. Only the
+moped's buzzer, the bicycle bell and the train's horn still come from the pack above.
+
 ## Helicopter and plane (`src/vehicles/air`)
 
 Both machines are own designs made in code, without marks of any maker. The propeller engine is own synthesis in code
 (`src/vehicles/air/sound.ts`), and so is the slap of the rotor blades; the rotor itself is `helicopter_loop` of the pack above, its source and licence stand in `licences.json`.
+
+## Word mark and favicon (`public/brand`)
+
+The word mark "RheineWelt" and the favicon are own drawings of the project, made in code, under the project's licence.
+
+## Rock concert in the arena (`src/game/events/concert`, `regions/de-0211-duesseldorf/content/concert`)
+
+Hall, stage, instruments, crowd, flags, lettering and light are own work, made in code; the band and the guests close to the
+camera are figures of the people pack listed above and no likenesses of real persons. The letters on the cloths are set in the
+typeface of the interface. No emblem or word mark of a band, no music, lyrics, cover art or film.

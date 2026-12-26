@@ -146,7 +146,7 @@ export class TrafficView {
         const make = (lit: boolean): Part => {
           const m = material.clone();
           if (paint) m.color.copy(WHITE); // the colour comes with each vehicle
-          const coated = forTraffic(m);
+          const coated = forTraffic(m, full);
           if (lamp) m.emissiveIntensity = lit ? ((material.userData.nightIntensity as number | undefined) ?? 1) : 0;
           const mesh = new THREE.InstancedMesh(geometry, m, full ? this.most : this.mostFar);
           mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

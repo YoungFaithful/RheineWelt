@@ -30,9 +30,26 @@ def free():
 
 
 def free_memory():
-    """Percent, as macOS reports it."""
-    text = subprocess.run(["memory_pressure"], capture_output=True, text=True).stdout.strip().splitlines()[-1]
-    return int(re.sub(r"\D", "", text))
+    """Percent: as macOS reports it, from /proc/meminfo on Linux, 100 where neither is there."""
+    if shutil.which("memory_pressure"):
+        text = subprocess.run(["memory_pressure"], capture_output=True, text=True).stdout.strip().splitlines()[-1]
+        return int(re.sub(r"\D", "", text))
+    try:
+        kb = {l.split(":")[0]: int(l.split()[1]) for l in Path("/proc/meminfo").read_text().splitlines()}
+    except OSError:
+        return 100
+    return 100 * kb["MemAvailable"] // kb["MemTotal"]
+
+
+def clone(src, dst):
+    """Copies a file or a folder to a new place; takes no extra space where the file system can share the blocks, else a plain copy."""
+    if os.path.lexists(dst):
+        raise FileExistsError(dst)
+    fast = "-c" if sys.platform == "darwin" else "--reflink=auto"
+    if subprocess.run(["cp", "-R", fast, src, dst], stderr=subprocess.DEVNULL).returncode:
+        if os.path.lexists(dst):  # what the first try left
+            shutil.rmtree(dst) if os.path.isdir(dst) and not os.path.islink(dst) else os.unlink(dst)
+        subprocess.run(["cp", "-R", src, dst], check=True)
 
 
 def guard(need=0.0, memory=20):

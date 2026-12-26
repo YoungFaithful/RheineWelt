@@ -43,7 +43,7 @@ RAIL_NODES = {"signal", "switch", "level_crossing", "crossing", "tram_level_cros
 
 def read(pbf, cache):
     """One pass per object kind over the regional file; the answer is kept in the cache folder."""
-    f = cache / f"transit-{Path(pbf).stat().st_size}.pickle"
+    f = cache / f"transit-{Path(pbf).stat().st_size}-{'_'.join(map(str, AREA))}-{len(MODES)}.pickle"
     if f.exists():
         return pickle.loads(f.read_bytes())
     to_ll = Transformer.from_crs(25832, 4326, always_xy=True)
@@ -267,7 +267,13 @@ def main():
     ap = argparse.ArgumentParser()
     for k in ("pbf", "layers", "boundaries", "out", "cache"):
         ap.add_argument("--" + k, required=True, type=Path)
+    ap.add_argument("--area", type=lambda v: tuple(int(q) for q in v.split(",")), help="x0,z0,x1,z1 in world metres instead of the four districts")
+    ap.add_argument("--rails-only", action="store_true", help="no buses: much faster over a large area")
     a = ap.parse_args()
+    global AREA, MODES
+    AREA = a.area or AREA
+    if a.rails_only:
+        MODES = {k: v for k, v in MODES.items() if v != "bus"}
     t0 = time.time()
     a.cache.mkdir(parents=True, exist_ok=True)
     a.out.mkdir(parents=True, exist_ok=True)
@@ -395,15 +401,21 @@ def main():
         clusters.append(c)
         return c
 
+    named = [(x, z, t["name"]) for x, z, t in nodes.values() if t and t.get("railway") in ("station", "halt") and t.get("name") and t.get("station") not in ("subway", "light_rail")]
+
+    def station_near(p):
+        d, name = min((math.dist(p, q[:2]), q[2]) for q in named)
+        return name if d < 300 else None
+
     all_checks = []
     for (mode, ref), group in sorted(by_line.items(), key=lambda kv: (["train", "light_rail", "tram", "bus"].index(kv[0][0]), kv[0][1])):
         touches = any(home.intersects(LineString([nodes[i][:2] for i in p[0]])) for q in group for p in q["pieces"])
         stops_home = any(near_home.contains(Point(pt(m))) for q in group for m in q["stops"])
         n_stops = max(len(q["stops"]) for q in group)
-        if not touches and not (n_stops and ref in ("M3", "727", "731", "835", "U76", "U74")):
+        if not touches and not a.area and not (n_stops and ref in ("M3", "727", "731", "835", "U76", "U74")):
             left_out.append({"mode": mode, "ref": ref, "names": sorted({q["r"]["tags"].get("name", "") for q in group})})
             continue
-        long = mode == "train" and ref.split()[0] not in ("RE", "S1", "S6", "S68", "RE47", "RB48", "RE1", "RE5")
+        long = mode == "train" and not ref.startswith(("RE", "RB", "S"))
         t = group[0]["r"]["tags"]
         line = {"id": f"{mode}-{ref.replace(' ', '').replace('(', '').replace(')', '')}", "mode": mode, "ref": ref,
                 "colour": next((q["r"]["tags"].get("colour") for q in group if q["r"]["tags"].get("colour")), None),
@@ -441,7 +453,8 @@ def main():
             stops_out, flags = [], []
             for k, (m, (gi, s, off, seg_i)) in enumerate(zip(merged, placed)):
                 p = pt(m)
-                nm = m["name"] or "(no name)"
+                # a platform without a name of its own: that of the station it belongs to
+                nm = m["name"] or (station_near(p) if mode == "train" else None) or "(no name)"
                 c = cluster(nm, p, mode)
                 c["modes"].add(mode)
                 c["lines"].add(ref) if not long else c.setdefault("long", set()).add(ref)

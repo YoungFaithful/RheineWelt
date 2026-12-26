@@ -2,6 +2,7 @@
 // one can sit in. Silver flanks, red face, all black from the windows up to the roof (owner, 2026-12-22, and photographs
 // of the time, docs/research/public-transport-looks.md); no emblem.
 import * as THREE from 'three';
+import { isOn } from '../../core/switches';
 import { GAP } from '../coachwork';
 import { CarGlass, CarMetal, carPaint } from '../paint';
 import { even, oval, rect, rounded, run, shellSteps, strip, type Bend, type Cut, type P2, type Steps } from '../shell';
@@ -251,7 +252,7 @@ function outside(s: Sketch, o: Section, bend: Bend): void {
     // mirrors on their arms, hanging from the corners of the roof
     for (const x of [-1, 1]) {
       s.pipe(MAT.black, [[x * 1.05, 2.66, z0 + 0.22], [x * 1.2, 2.7, z0 - 0.02], [x * 1.33, 2.62, z0 - 0.14], [x * 1.36, 2.4, z0 - 0.16]], 0.02, 8);
-      s.box(MAT.black, [0.24, 0.46, 0.12], [x * 1.37, 2.14, z0 - 0.17], [0, x * 0.14, 0], 0.05).box(CHROMED, [0.2, 0.28, 0.006], [x * 1.362, 2.2, z0 - 0.108], [0, x * 0.14, 0]).box(CHROMED, [0.2, 0.11, 0.006], [x * 1.362, 1.98, z0 - 0.108], [0, x * 0.14, 0]);
+      s.box(MAT.black, [0.24, 0.46, 0.12], [x * 1.37, 2.14, z0 - 0.17], [0, x * 0.14, 0], 0.05).box(MAT.darkGlass, [0.2, 0.28, 0.006], [x * 1.362, 2.2, z0 - 0.108], [0, x * 0.14, 0]).box(MAT.darkGlass, [0.2, 0.11, 0.006], [x * 1.362, 1.98, z0 - 0.108], [0, x * 0.14, 0]);
     }
     // number and destination behind their own glass
     const step = 0.0205;
@@ -317,6 +318,32 @@ function inside(s: Sketch, o: Section): void {
     }
   }
   if (o.rear === 'tail') s.box(LINING, [2.3, 0.95, 0.05], [0, 0.9, f1 - 0.06]);
+  if (isOn('carInteriors')) fittings(s, o, f0, f1);
+}
+
+/** What makes a bus out of a room with seats: loops to hold on to, stop buttons, ticket stamps, a bin, door leaves with their rods, edges of the floor, hatches. */
+function fittings(s: Sketch, o: Section, f0: number, f1: number): void {
+  const cab = o.front === 'cab';
+  for (const x of [-1, 1]) {
+    for (let z = (cab ? o.z0 + 2.3 : f0 + 0.5); z < f1 - 0.7; z += 0.62) {
+      s.box(MAT.black, [0.012, 0.16, 0.026], [x * 0.55, 2.33, z]).tube(POLE, [x * 0.55 - 0.06, 2.15, z], [x * 0.55 + 0.06, 2.15, z], 0.011, 6)
+        .tube(POLE, [x * 0.55 - 0.06, 2.15, z], [x * 0.55, 2.255, z], 0.008, 5).tube(POLE, [x * 0.55 + 0.06, 2.15, z], [x * 0.55, 2.255, z], 0.008, 5);
+    }
+    // the row of panels over the windows, with the slot the air comes out of
+    s.box(MAT.black, [0.012, 0.022, f1 - f0 - (cab ? 1.6 : 0.3)], [x * 1.02, 2.62, (f0 + f1) / 2 + (cab ? 0.6 : 0)], [0, 0, x * -0.6]);
+    for (let z = f0 + 1.4; z < f1 - 0.4; z += 1.42) s.box(SHELL, [0.3, 0.036, 0.008], [x * 1.075, 2.678, z], [0, 0, x * -0.6]);
+  }
+  for (const d of o.doors) {
+    for (const z of [d - 0.74, d + 0.74]) if (!cab || z > o.z0 + 0.9) s.box(SHELL, [0.05, 0.13, 0.05], [0.86, 1.42, z], undefined, 0.014, 1).add(PIPING, new THREE.CylinderGeometry(0.017, 0.019, 0.014, 14).rotateZ(Math.PI / 2), [0.829, 1.44, z]);
+    s.box(POLE, [0.05, 0.006, 1.0], [1.13, FLOOR_Y + 0.027, d + (cab && d < o.z0 + 1.6 ? 0.15 : 0)]).box(LINING, [0.16, 0.14, 1.36], [1.12, 2.62, d], undefined, 0.03, 1);
+    for (const m of [-0.6, -0.05, 0.05, 0.6]) if (!cab || d + m > o.z0 + 0.95) s.tube(POLE, [1.17, 0.75, d + m], [1.17, 1.9, d + m], 0.013, 6);
+  }
+  // the stamp for the tickets on the first free pole, a bin, the hammer beside a window, hatches in the roof
+  const stamp = (o.doors[0] ?? f0 + 1.5) + 0.74;
+  s.box(PIPING, [0.12, 0.24, 0.1], [0.86, 1.2, stamp + 0.08], undefined, 0.02, 1).box(MAT.black, [0.08, 0.012, 0.012], [0.86, 1.24, stamp + 0.133]);
+  s.box(SHELL, [0.17, 0.3, 0.14], [1.1, 0.66, stamp + 0.12], undefined, 0.02, 1);
+  s.box(PIPING, [0.012, 0.05, 0.16], [-1.19, 1.95, (f0 + f1) / 2]);
+  for (const z of [f0 + 2.6, f1 - 2.2]) if (z > f0 + 1 && z < f1 - 0.6) s.box(LINING, [0.76, 0.02, 0.76], [0, 2.762, z], undefined, 0.008).box(MAT.black, [0.3, 0.02, 0.03], [0, 2.746, z]);
 }
 const TUBE = new THREE.MeshStandardMaterial({ color: 0xf4f4ee, roughness: 0.5, emissive: 0xfff4dc, emissiveIntensity: 0.5 });
 

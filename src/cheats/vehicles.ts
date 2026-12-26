@@ -1,6 +1,7 @@
 // How a vehicle is asked for: its word to type and the three buttons with L1 + R1 held. The vehicles
 // themselves are in ONE list, src/vehicles/kinds.ts; a kind without an entry here is in the menu only.
 import type { PadButton } from '../core/controller';
+import { isOn } from '../core/switches';
 import { frameOf } from '../player/car';
 import { KINDS, type VehicleKind } from '../vehicles/kinds';
 import { REAR } from '../vehicles/truck';
@@ -10,6 +11,7 @@ export type PadCombo = readonly [PadButton, PadButton, PadButton];
 
 export const VEHICLE_CODES: Record<string, { word: string; pad: PadCombo }> = {
   estate: { word: 'schulausflug', pad: ['left', 'left', 'square'] },
+  ...(isOn('camperTent') && { estate_camper: { word: 'dachterrasse', pad: ['down', 'up', 'triangle'] as const } }),
   hatch: { word: 'flohsack', pad: ['left', 'right', 'square'] },
   sport: { word: 'haifisch', pad: ['right', 'right', 'square'] },
   offroad: { word: 'waldfuchs', pad: ['left', 'up', 'square'] },
@@ -28,6 +30,7 @@ export const VEHICLE_CODES: Record<string, { word: string; pad: PadCombo }> = {
   saloon_v8: { word: 'chefetage', pad: ['left', 'up', 'triangle'] },
   wedge_v10: { word: 'flunder', pad: ['right', 'up', 'triangle'] },
   hatch_2000: { word: 'schlipstraeger', pad: ['down', 'left', 'triangle'] },
+  saloon_1997: { word: 'dienstwagen', pad: ['down', 'right', 'triangle'] },
   proto_silver: { word: 'silberpfeil', pad: ['up', 'left', 'triangle'] },
   flat_twelve: { word: 'kurzheck', pad: ['up', 'down', 'triangle'] },
   gt_sixties: { word: 'flachmann', pad: ['down', 'down', 'triangle'] },
