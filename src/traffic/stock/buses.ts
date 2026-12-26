@@ -209,5 +209,7 @@ export const busShapes = each((p) => run(bus(p)));
 /** The same in portions: a whole body takes longer than a picture lasts. */
 export const busWork: Readonly<Record<string, () => Steps<Shape>>> = each(bus);
 export const farBuses: Readonly<Record<string, () => Shape>> = each(farBus);
+/** Where the axles of a body are, from its middle, metres; none for what runs on rails. */
+export const axlesOf = (id: string): readonly number[] => (id in PLANS ? placed(PLANS[id as keyof typeof PLANS]).axles : []);
 /** Metres from the eye at which the simple shape takes over. */
 export const FAR_FROM = 60;

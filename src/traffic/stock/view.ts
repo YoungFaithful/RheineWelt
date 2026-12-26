@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import { isOn } from '../../core/switches';
 import { operatorName } from '../../core/names';
+import { GRIME, grimeRoom, setGrime } from '../../vehicles/grime';
 import { CarMetal, carPaint, forTraffic, whitePoints } from '../../vehicles/paint';
 import { RoadBeams } from '../../world/night/beams';
 import { lampOn, seedOf, warmUp } from '../../world/night/dark';
-import { busShapes, busWork, FAR_FROM, farBuses, litWindows } from './buses';
+import { axlesOf, busShapes, busWork, FAR_FROM, farBuses, litWindows } from './buses';
 import type { Shape, Surface } from './maker';
 import { LENGTH, type PartId, type Stock } from './parts';
 import { sbahnShapes } from './sbahn';
@@ -96,6 +97,8 @@ export class StockView {
   private tails = new THREE.Color();
   private heads = new THREE.Color();
   private windows = new THREE.Color();
+  /** Whose dirt the next body carries. */
+  private dirty: { id: number; back: boolean; axles: readonly number[] } = { id: 0, back: false, axles: [] };
 
   constructor(
     scene: THREE.Scene,
@@ -174,6 +177,10 @@ export class StockView {
     if (mesh.count >= MOST) return;
     const i = mesh.count++;
     mesh.setMatrixAt(i, this.m);
+    if (GRIME && (mesh.material === this.busPaint || mesh.material === this.busGlass)) {
+      grimeRoom(geometry, MOST);
+      setGrime(geometry, i, this.dirty.id, this.dirty.back, this.dirty.axles);
+    }
     if (surface === 'lamp') mesh.setColorAt(i, lamp);
     if (surface === 'tail') mesh.setColorAt(i, tail);
   }
@@ -210,6 +217,7 @@ export class StockView {
         }
         if (night > 0 && i === 0) this.beams.add(part.back ? this.w.makeRotationY(Math.PI).premultiply(this.m) : this.m, -LENGTH[part.id] / 2, night);
         const tail = v.braking ? BRIGHT : this.tails.copy(DIM).lerp(DAY, night);
+        Object.assign(this.dirty, { id: v.id, back: part.back, axles: axlesOf(part.id) });
         const lamp = i > 0 ? RED : road ? this.heads.copy(DAY).lerp(BRIGHT, night) : BRIGHT;
         for (const [surface, g] of Object.entries(shape) as [Surface, THREE.BufferGeometry][]) this.put(id, surface, g, v.display, lamp, tail);
         if (night > 0 && shiny(id) && shape.glass) {

@@ -41,7 +41,7 @@ it('letters the bodies with the name of the operator and their numbers', () => {
   notes.length = 0; // what is drawn once while loading
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 200);
   const parts = (['low_head', 'old_front', 'bus'] as PartId[]).map((id) => ({ ...part(id), z: -20 }));
-  for (let i = 0; i < 400 && !notes.some((n) => n.startsWith('6870')); i++) view.update([{ parts, braking: false, display: '701' }], camera);
+  for (let i = 0; i < 400 && !notes.some((n) => n.startsWith('6870')); i++) view.update([{ id: 1, parts, braking: false, display: '701' }], camera);
   const [name, wide] = [operatorName(), 'bold 60px Arial, Helvetica, sans-serif|center|middle'];
   expect(notes.filter((n) => !n.startsWith('701')).sort()).toEqual([
     `${name}|314x64|none|#ffffff|${wide}|157|34|310`,
