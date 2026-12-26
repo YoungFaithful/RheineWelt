@@ -73,6 +73,8 @@ export class Walker {
     const c = physics.world.createCharacterController(WALKER.skin);
     c.setUp({ x: 0, y: 1, z: 0 });
     c.enableSnapToGround(0.35);
+    // with the library's own 0.1 mm he stuck on level floors now and then, with nothing in his way
+    c.setNormalNudgeFactor(0.001);
     c.enableAutostep(0.4, 0.2, false);
     c.setMaxSlopeClimbAngle((55 * Math.PI) / 180);
     c.setMinSlopeSlideAngle((45 * Math.PI) / 180);

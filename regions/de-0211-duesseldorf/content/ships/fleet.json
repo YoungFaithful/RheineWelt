@@ -1,0 +1,21 @@
+{
+  "about": "Ships on the Rhine (src/water/ships/). Names are invented; `real` is shown only by a private build (src/core/names.ts). Barges: `up` and `down` are how many go each way at once on the whole river. A tour lists stages, and points where a ship turns round. `shore` of a stage: where its gangway meets the quay (x, height, z); null where the map has a pier of its own.",
+  "operator": { "id": "white-fleet", "type": "boat_trips", "invented": "Weiße Rheinflotte", "real": "Köln-Düsseldorfer" },
+  "barges": {
+    "up": ["containers", "coal", "tanker", "empty", "gravel", "convoy", "covers", "containers", "tanker", "coal", "empty", "gravel"],
+    "down": ["empty", "containers", "tanker", "empty", "covers", "gravel", "containers", "empty"],
+    "names": ["Änne", "Drei Brüder", "Niederrhein", "Wilhelmine", "Tünn", "Morgenstern", "Ruhrgold", "Anna Katharina", "Fährmannslust", "Grete P.", "Zwei Schwestern", "Kiesbaron", "Schwarzer Peter", "Lippe-Ida", "Nordwind", "Moselbub", "Käthe", "Frachtgut", "Lange Liesel", "Stromauf"],
+    "ports": ["Duisburg", "Rotterdam", "Köln", "Basel", "Nijmegen", "Mannheim"]
+  },
+  "stages": [
+    { "id": "altstadt", "sign": "Altstadt", "x": -6709.5, "z": -8367, "length": 34, "shore": [-6689.5, 32.65, -8361.9] },
+    { "id": "burgplatz", "sign": "Burgplatz", "x": -6694, "z": -8492, "length": 26, "shore": [-6669.6, 32.75, -8490] },
+    { "id": "kaiserswerth", "sign": "Kaiserswerth", "x": -8591, "z": -11551, "length": 30, "shore": null }
+  ],
+  "tours": [
+    { "name": "Rheinperle", "kind": "white", "sails": "day", "stops": [{ "stage": "altstadt", "minutes": 4 }, { "stage": "kaiserswerth", "minutes": 3 }] },
+    { "name": "Bergische Rose", "kind": "white", "sails": "day", "from": 1, "stops": [{ "stage": "altstadt", "minutes": 4 }, { "stage": "kaiserswerth", "minutes": 3 }] },
+    { "name": "Nachtschwärmer", "kind": "party", "sails": "night", "stops": [{ "stage": "burgplatz", "minutes": 3 }, { "turn": [-7560, -7700] }, { "turn": [-6760, -9250] }] },
+    { "name": "Zappelkahn", "kind": "party", "sails": "night", "from": 1, "stops": [{ "turn": [-6900, -8180] }, { "turn": [-7100, -10350] }] }
+  ]
+}

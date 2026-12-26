@@ -3,6 +3,7 @@
 import type * as THREE from 'three';
 import type { GameDate } from '../street/clock';
 import type { Day, Season } from './dates';
+import type { DatedSky } from '../../world/weather/forecast';
 import type { Dated } from './events';
 
 export type { Dated, Day, Season };
@@ -49,6 +50,8 @@ export interface Calendar {
   isOn(id: string): boolean;
   /** Today is one of its days, whatever the hour. */
   isToday(id: string): boolean;
+  /** The weather that the events of a day ask for, for the weather part: `n` days after the clock's first day. Null = as it comes. */
+  sky(n: number): DatedSky | null;
   /** Goes to a day; the time of day stays unless `hour` is given. Null = done, otherwise why not, in German. */
   goTo(day: Day, hour?: number): string | null;
   /** Goes to the next day ahead that looks like this season (SEASON_DAY), never back. */

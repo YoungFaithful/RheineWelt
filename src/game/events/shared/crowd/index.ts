@@ -47,9 +47,13 @@ export interface CrowdOptions {
   /** Figures to learn; default `KINDS`. */
   kinds?: readonly string[];
   moves?: Readonly<Record<string, Move>>;
+  /** Which of the shared movements are learnt; default all. Few keep the table small: with all of them and many figures it is higher than a graphics chip takes. */
+  only?: readonly MoveName[];
   costumes?: Readonly<Record<string, Costume>>;
   /** Pieces of clothing and things to carry, made when somebody has them. */
   wear?: Readonly<Record<string, () => Sewing>>;
+  /** Finer heads on the simpler bodies: 0.5 = boxes half as large. For crowds one stands in the middle of; default 1. */
+  heads?: number;
 }
 
 /** The bodies by distance: from how many metres on, how coarse the body, its head and its clothes are (metres; 0 = as made). */
@@ -98,7 +102,7 @@ export class Crowds {
   }
 
   static async make(library: FigureLibrary, own: CrowdOptions = {}): Promise<Crowds> {
-    const { kinds, table } = await learn(library, own.kinds ?? KINDS, own.moves);
+    const { kinds, table } = await learn(library, own.kinds ?? KINDS, own.moves, own.only);
     return new Crowds(new Map(kinds.map((k) => [k.id, k])), table, own);
   }
 
@@ -231,7 +235,7 @@ export class Crowds {
       const clothes = id.startsWith('wear');
       const head = this.kinds.get(id)?.head;
       const joints = body.getAttribute('aJoint');
-      const plain = NEAR.map((n) => (n.cell ? coarse(body, clothes ? n.clothes : (i) => (joints.getX(i) === head ? n.head : n.cell)) : body));
+      const plain = NEAR.map((n) => (n.cell ? coarse(body, clothes ? n.clothes : (i) => (joints.getX(i) === head ? n.head * (this.own.heads ?? 1) : n.cell)) : body));
       // the shadow of a near body is that of the next coarser one: nobody sees the difference, and it is a third of the work
       this.bodies.set(id, (steps = plain.map((g, k) => (k < PLAIN && plain[k + 1]!.index!.count ? withShade(g, plain[k + 1]!) : g))));
     }

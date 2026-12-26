@@ -1,10 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { enter, flight, goesBack, JumpWatch, keyFor, onOwnGround, OWN_SPOTS, placeOf, readRecords, SLOW, SlideWatch, SlowMotion, STUNT, Trail, type JumpEvent, type Place, type Records, type Step, uprightAt } from '../../src/game/street/stunts/rules';
+import { enter, flight, floorUnder, goesBack, JumpWatch, keyFor, onOwnGround, OWN_SPOTS, placeOf, readRecords, SLOW, SlideWatch, SlowMotion, STUNT, Trail, type JumpEvent, type Place, type Records, type Step, uprightAt } from '../../src/game/street/stunts/rules';
 import { PLACES } from '../../src/game/street/stunts/places';
 import { Line } from '../../src/game/street/races/line';
 import { Race } from '../../src/game/street/races/rules';
 import { Car } from '../../src/player/car';
-import { initPhysics, Physics } from '../../src/player/physics';
+import type { GroundAt } from '../../src/core/types';
+import { G_BUILDING, G_GROUND, G_KERB, initPhysics, Physics } from '../../src/player/physics';
 import { loadWorld } from './helpers';
 
 const DT = 1 / 60;
@@ -12,7 +13,7 @@ const flat = (): number => 0;
 const still: Step = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: -25, wheels: 4, up: 1, moved: false };
 
 /** Throws the car up with `vy` on this ground, going north, until it has been down for a while. */
-function throwUp(vy: number, speed = 25, ground: (x: number, z: number) => number = flat, change: (s: Step, t: number) => void = () => {}): { events: JumpEvent[]; told: number } {
+function throwUp(vy: number, speed = 25, ground: GroundAt = flat, change: (s: Step, t: number) => void = () => {}): { events: JumpEvent[]; told: number } {
   const w = new JumpWatch();
   const s: Step = { ...still, vz: -speed, vy };
   const events: JumpEvent[] = [];
@@ -25,7 +26,7 @@ function throwUp(vy: number, speed = 25, ground: (x: number, z: number) => numbe
       s.wheels = 0;
     }
     s.z += s.vz * DT;
-    const g = ground(s.x, s.z);
+    const g = ground(s.x, s.z)!;
     if (t > 0 && s.y <= g) Object.assign(s, { y: g, wheels: 4, vy: 0 });
     change(s, t);
     const e = w.step(DT, { ...s }, ground);
@@ -74,6 +75,27 @@ describe('a real jump', () => {
     const done = events.find((e) => e.kind === 'done');
     expect(done?.kind === 'done' && done.jump.height).toBeGreaterThan(3.5);
     expect(flight({ ...still, wheels: 0 }, (_x, z) => (z > -1 ? 0 : -4)).time).toBeCloseTo(0.9, 1);
+  });
+  it('in a tunnel and on a bridge is measured from the floor, not from the ground dug out or lying far below it', async () => {
+    await initPhysics();
+    const physics = new Physics();
+    // the floor of a tunnel at 0 and the street over it at 5; the terrain under both at -6.6
+    const slab = (y: number): { vertices: Float32Array; indices: Uint32Array } => ({ vertices: new Float32Array([-10, y, 10, 10, y, 10, 10, y, -200, -10, y, -200]), indices: new Uint32Array([0, 1, 2, 0, 2, 3]) });
+    physics.openTile('tunnel');
+    physics.addMesh('tunnel', { kind: 'building', ...slab(0) });
+    physics.addMesh('tunnel', { kind: 'building', ...slab(5) });
+    physics.refreshQueries();
+    const terrain: GroundAt = () => -6.6;
+    const floor = floorUnder((x, y, z) => physics.castRay(x, y, z, 0, -1, 0, 500, G_GROUND | G_BUILDING | G_KERB), terrain);
+    // what the car really touches is the floor at 0; asked with a height, the ground is what the watch is told
+    const on = (told: GroundAt): GroundAt => (x, z, from) => (from === undefined ? 0 : told(x, z, from));
+    expect(throwUp(2.45, 41, on(terrain)).events.map((e) => e.kind), 'what was wrong: a hop of 0.3 m was a jump').toContain('up');
+    expect(throwUp(2.45, 41, on(floor)).events).toEqual([]);
+    const done = throwUp(5, 41, on(floor)).events.find((e) => e.kind === 'done');
+    expect(done?.kind === 'done' && done.jump.height).toBeCloseTo(25 / (2 * 9.81), 1);
+    expect(floor(0, -20, 6), 'on the street over the tunnel').toBeCloseTo(5);
+    expect(floor(50, 0, 1), 'beside it nothing is solid: the terrain').toBe(-6.6);
+    physics.free();
   });
   it('on the roof does not count, and one that is put back in the air is forgotten', () => {
     const roof = throwUp(5, 25, flat, (s, t) => t > 1 && (s.up = -1));

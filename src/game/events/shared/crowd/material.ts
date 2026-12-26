@@ -77,7 +77,7 @@ const DYE = `
     vec4 one = legs ? vLegsA : vTopA;
     int kind = int(one.w * 255. + .5);
     vec3 c = diffuseColor.rgb;
-    float dyed = vPart > .5 && kind > 0 ? 1. : 0.;
+    float dyed = vPart > .5 && vPart < 2.5 && kind > 0 ? 1. : 0.;
     if (vPart < .9) {
       // the open collar: skin stays skin
       float s = (c.r - c.b) / max(c.r, 1e-3), g = (c.g - c.b) / max(c.r - c.b, 1e-3);

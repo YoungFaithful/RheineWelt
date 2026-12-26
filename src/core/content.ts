@@ -94,7 +94,7 @@ export function buildContent(raw: RawContent, found: string[] = []): Content {
   b.number('stackLimit', { min: 1, whole: true });
   b.number('emptiesLimit', { min: 0, whole: true });
   const crash = b.part('crash', true);
-  for (const k of ['repairBase', 'repairPerPoint', 'towing', 'fine']) crash?.number(k, { min: 0 });
+  for (const k of ['repairBase', 'repairPerPoint', 'towing', 'tyre', 'fine']) crash?.number(k, { min: 0 });
   crash?.done();
   b.allow('ruf', 'aerger', 'pursuit', 'fines', 'pusteEnabled', 'clock');
   b.done();

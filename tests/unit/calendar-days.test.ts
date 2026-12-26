@@ -11,8 +11,8 @@ import { Clock } from '../../src/game/street/clock';
 import type { MenuSpec } from '../../src/game/menu';
 
 const list = [
-  filled({ id: 'abend', title: 'Abend', text: 'Musik.', days: ['2006-01-14'], hours: [20, 23], place: [1000, 0], radius: 100, minutes: 12, part: 'evening' }),
-  filled({ id: 'ohne', title: 'Ohne', text: 'Nichts.', days: ['2006-01-15'], hours: [12, 13], place: [0, 0], part: 'missing' }),
+  filled({ id: 'abend', title: 'Abend', text: 'Musik.', days: ['2006-01-14'], hours: [20, 23], place: [1000, 0], radius: 100, minutes: 12, part: 'evening', weather: 'fair' }),
+  filled({ id: 'ohne', title: 'Ohne', text: 'Nichts.', days: ['2006-01-15'], hours: [12, 13], place: [0, 0], part: 'missing', weather: 'fair' }),
 ];
 
 let clock: Clock;
@@ -73,6 +73,16 @@ describe('another day', () => {
     for (const [season, day] of [['autumn', '2006-10-20'], ['winter', '2007-01-15'], ['spring', '2007-05-05'], ['winter', '2008-01-15']] as const) {
       expect(calendar.goToSeason(season)).toBeNull();
       expect(calendar.today()).toBe(day);
+    }
+  });
+  it('has the weather its event asks for, counted from the first day of the clock, and only if the event can be shown', () => {
+    for (const from of [0, 5000]) {
+      clock.seconds = from;
+      calendar.force('2006-01-14', 12);
+      const today = Math.floor(clock.hours() / 24);
+      expect(calendar.sky(today)).toEqual({ state: 'fair', until: 24 });
+      expect(calendar.sky(today - 1)).toBeNull();
+      expect(calendar.sky(today + 1)).toBeNull(); // the part of that day's event is not there
     }
   });
   it('is refused outside the range and while something runs', () => {
