@@ -1,7 +1,6 @@
 """Orangerie of Schloss Benrath: L-shaped range, two storeys, ochre render, grey stone frames.
 Footprint, eaves and ridge from the state building model; window axes counted in the city's facade
-pictures; heights of openings, doors and details read off openly licensed photos (see the README in
-docs/research/assets/landmarks-2). All heights are metres above sea level (frames start at y = 0)."""
+pictures; heights of openings, doors and details read off openly licensed photos. All heights are metres above sea level (frames start at y = 0)."""
 import numpy as np
 from geom import Frame, Op, band, box, fill, glazing, lathe, lin, offset_ring, quad, rect, reveal, rings_of, shade, sweep, tube, wall
 from parts import WHITE, fan, leaf_panels, surround

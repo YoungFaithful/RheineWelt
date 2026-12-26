@@ -1,7 +1,9 @@
 // Fences, walls, guard rails and gates as panels and solid boxes (src/world/barriers/).
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { FIXED_DT, Physics, initPhysics } from '../../src/player/physics';
-import { type BarrierRun, SORTS, handOver, planBarriers } from '../../src/world/barriers/plan';
+import { BarrierLayer } from '../../src/world/barriers/layer';
+import { type BarrierPlan, type BarrierRun, SORTS, handOver, planBarriers } from '../../src/world/barriers/plan';
 import { panelShape, pieceShape, wirePicture } from '../../src/world/barriers/shapes';
 
 const run = (t: string, line: number[], more: Partial<BarrierRun> = {}): BarrierRun => ({ t, h: 1, from: 'rule', why: 'test', line, ...more });
@@ -44,8 +46,46 @@ describe('barrier panels', () => {
 
   it('a gate leaves its opening free, only the posts are solid', () => {
     const { posts, boxes } = planBarriers({ runs: [], pieces: [{ t: 'gate', from: 'rule', why: 'test', x: 5, z: 5, u: [1, 0], w: 1.2 }] }, flat);
-    expect(boxes).toHaveLength(0);
-    expect(posts.map((p) => p.x)).toEqual([4.4, 5.6]);
+    expect(posts).toHaveLength(0);
+    expect(boxes.map((b) => b.x)).toEqual([4.4, 5.6]);
+    for (const b of boxes) expect(b.hx).toBeLessThan(0.1);
+  });
+});
+
+describe('what was run over', () => {
+  const plain = new THREE.MeshBasicMaterial();
+  const layerOf = (plan: BarrierPlan): BarrierLayer => {
+    const layer = new (BarrierLayer as unknown as new () => BarrierLayer)();
+    (layer as unknown as { build(p: BarrierPlan[], m: unknown): void }).build([plan], new Proxy({}, { get: () => plain }));
+    return layer;
+  };
+  /** Top of the thing as drawn, and where its upper edge went. */
+  const top = (layer: BarrierLayer, kind: string): THREE.Vector3 => {
+    const m = new THREE.Matrix4();
+    (layer.group.children.find((c) => c.name === `barriers ${kind}`) as THREE.InstancedMesh).getMatrixAt(0, m);
+    return new THREE.Vector3(0, 1, 0).applyMatrix4(m);
+  };
+  const piece = (t: string, w: number): BarrierPlan => planBarriers({ runs: [run('chain', [6.5, 5, 7, 5])], pieces: [{ t, from: 'map', why: 'test', x: 5, z: 5, u: [1, 0], w }] }, flat);
+
+  it('a cycle barrier, a lift gate and a gate lie down in the picture, and still do when the tile comes back', () => {
+    for (const [t, w] of [['hoop', 1.5], ['lift', 1], ['gate', 1.2], ['gate_wide', 3]] as const) {
+      const plan = piece(t, w);
+      const layer = layerOf(plan);
+      expect(top(layer, t).y, t).toBeCloseTo(41, 5);
+      const b = plan.boxes.find((k) => k.sort === (t === 'gate_wide' ? 'gate' : t))!;
+      layer.lay(b.x - b.hx, b.z, b.x + b.hx, b.z, 0, 10);
+      const at = top(layer, t);
+      expect(at.y, `${t} is down`).toBeLessThan(40.2);
+      // the way the car went; a gate always into the garden (−z)
+      expect(Math.sign(at.z - 5), t).toBe(t.startsWith('gate') ? -1 : 1);
+      expect(top(layerOf(plan), t).y, `${t} stays down`).toBeLessThan(40.2);
+    }
+  });
+
+  it('a fence broken beside a gate leaves the gate standing', () => {
+    const layer = layerOf(piece('gate', 2.5));
+    layer.lay(6, 5, 7, 5, 0, 10);
+    expect(top(layer, 'gate').y).toBeCloseTo(41, 5);
   });
 });
 

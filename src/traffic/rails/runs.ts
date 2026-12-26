@@ -24,6 +24,9 @@ const APART = 40;
 /** At the end of its track a tram that is still seen stands this long, seconds, and is not taken away nearer than this, metres. */
 const LAST_LOOK = 40;
 const PLAIN = 60;
+/** Metres before a closed piece of street where a tram stands, and two closed pieces nearer than this are one. */
+const BEFORE = 12;
+const JOINED = 60;
 
 /** The track behind the last stop (tools/traffic/rail_ends.mjs); `onto`: it ends on the way back, so many metres along that. */
 interface TrackEnd {
@@ -73,6 +76,8 @@ export interface Track {
 export class RailRuns {
   readonly tracks: Track[];
   readonly shared: SharedTracks;
+  /** Per track: the pieces of it that are closed for a while, metres. Trams end before them and go on behind them. */
+  private cuts = new Map<Track, { from: number; to: number }[]>();
 
   constructor(
     private sim: TrafficSim,
@@ -112,6 +117,33 @@ export class RailRuns {
     }
   }
 
+  /** Streets closed to trams from now on; null = none. A tram that is in there goes back to its timetable. */
+  close(closed: ((x: number, z: number) => boolean) | null): void {
+    this.cuts.clear();
+    if (closed) for (const k of this.tracks) {
+      if (k.line.kind !== 'tram') continue;
+      const list: { from: number; to: number }[] = [];
+      for (let s = 0; s <= k.path.length; s += 2) {
+        const p = k.path.spot(s);
+        if (!closed(p.x, p.z)) continue;
+        const last = list[list.length - 1];
+        if (last && s - last.to < JOINED) last.to = s;
+        else list.push({ from: s, to: s });
+      }
+      if (list.length) this.cuts.set(k, list);
+    }
+    for (const k of this.tracks) for (const r of k.runs) {
+      if (!r.train) continue;
+      r.train.cut = null;
+      if (!r.train.hand && !r.train.carries && this.inCut(k, r.train.end, r.train.kind.length)) this.drop(r);
+    }
+  }
+
+  /** Is a train with its front there in a closed piece, or so near before it that it would not get on? */
+  private inCut(k: Track, front: number, length: number): boolean {
+    return this.cuts.get(k)?.some((c) => front > c.from - BEFORE - 1 && front - length < c.to) ?? false;
+  }
+
   private pick(k: Track): Plan {
     let pick = this.random() * k.plans.reduce((n, p) => n + p.formation.share, 0);
     return k.plans.find((p) => (pick -= p.formation.share) <= 0) ?? k.plans[0]!;
@@ -134,6 +166,10 @@ export class RailRuns {
       let before = Infinity; // where the back end of the one ahead is
       k.runs = k.runs.filter((r) => {
         const { table, formation } = r.plan;
+        if (r.train) {
+          const { end, hand, carries } = r.train;
+          r.train.cut = hand || carries ? null : ((c) => (c ? c.from - BEFORE : null))(this.cuts.get(k)?.find((c) => c.from - BEFORE > end - 1));
+        }
         if (r.train && this.leaves(r, env)) return false;
         if (!r.train) {
           const was = r.t;
@@ -211,24 +247,26 @@ export class RailRuns {
   /** Takes a train out of the simulation where it is no longer needed; true = the run is over. */
   private leaves(r: Run, env: Surroundings): boolean {
     const train = r.train!;
-    if (train.hand) return false; // the player's
+    if (train.hand || train.carries) return false; // the player's
     const away = train.away(env.x, env.z);
     if (away > LEAVE || !this.touches(train)) {
       this.drop(r);
       return false;
     }
-    const ended = train.path.length - train.end < AT_END;
+    const cut = train.cut !== null && train.cut - train.end < AT_END;
+    const ended = cut || train.path.length - train.end < AT_END;
     if (!ended && train.waited <= STUCK) return false;
     const seen = train.parts.some((p) => p.shown && env.sees(p.x, p.z));
     if (seen ? !ended || train.kind.rail !== 'tram' || train.waited < LAST_LOOK || away < PLAIN : away < 45) return false;
     this.drop(r);
-    return true;
+    return !cut; // on through the closed piece by the timetable, unseen, and out again behind it
   }
 
   /** Becomes a vehicle if it is near; false = it would have to, but there is no room or it would be seen. */
   private enter(r: Run, k: Track, env: Surroundings, fresh: boolean): boolean {
     const { formation, table } = r.plan;
     const s = table.placeAt(r.t);
+    if (this.inCut(k, s, formation.kind.length)) return true;
     const p = k.path.spot(s);
     if (Math.hypot(p.x - env.x, p.z - env.z) > ENTER + formation.kind.length) return true;
     const train = this.make(k, r.plan, s, s + 1);

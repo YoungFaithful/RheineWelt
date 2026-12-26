@@ -1,5 +1,5 @@
 """Palace parts: tall windows, arched doors, oval dormers, pediments, sculpture. Numbers are metres,
-read off the reference photos (see README in docs/research/assets/landmarks)."""
+read off the reference photos."""
 import functools
 
 import numpy as np

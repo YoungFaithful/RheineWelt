@@ -20,6 +20,7 @@ const THROWN = { across: 4.2, down: 7.5 };
 const LOW_SIDE = 1.25;
 
 export class TwoWheeler extends Car {
+  protected override unhooks = false;
   traits: TwoWheelTraits = { pedals: true, hop: 0, wheelie: 0 };
   /** Lies on its side after a fall, until somebody gets on again. */
   lying = false;

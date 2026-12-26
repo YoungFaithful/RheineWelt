@@ -38,6 +38,8 @@ interface Facts {
   size: string;
   class: string;
   length: number;
+  streets?: string[];
+  star?: boolean;
   /** A showpiece with a name of its own. */
   title?: string;
 }
@@ -78,7 +80,10 @@ export function demand(d: RaceDef): number {
 
 /**
  * The level of every race, by id: by its demand, with two rules on top.
- * So that there is something to begin with everywhere, a district without a race on level 1 gives its least demanding one,
+ * The ★ races, on the region's featured streets, are spread: on each such street the least demanding is on level 1, the next
+ * that runs along it on level 2 and so on. The long ones among them, from one part of the town to another, stay where their
+ * demand puts them.
+ * And so that there is something to begin with everywhere, a district without a race on level 1 gives its least demanding one,
  * never a narrow one.
  * A race on the motorway is for fast cars: never below level `motorway.from`, and no district counts it as its first.
  */
@@ -86,9 +91,17 @@ export function levelsOf(races: readonly RaceDef[]): Map<string, CareerLevel> {
   const out = new Map<string, CareerLevel>();
   const all = races.map((d) => ({ id: d.id, asks: demand(d), narrow: d.narrow === true, first: d.first === true, motorway: !!d.motorway, district: districtOf(d) }));
   all.sort((a, b) => a.asks - b.asks || (a.id < b.id ? -1 : 1));
+  /** The streets each ★ race so far runs along. */
+  const stars: Set<string>[] = [];
   for (const o of all) {
     let level = o.first ? 1 : 1 + tuning.score.from.filter((from) => o.asks >= from).length;
     if (o.motorway) level = Math.max(level, tuning.motorway.from);
+    const c = LISTED.get(o.id);
+    const street = c?.star && c.length <= tuning.score.starTo ? c.streets?.[0] : undefined;
+    if (street) {
+      level = Math.min(TOP_LEVEL, 1 + stars.filter((s) => s.has(street)).length);
+      stars.push(new Set(c!.streets));
+    }
     out.set(o.id, level as CareerLevel);
   }
   // sorted: the first one asked is the least demanding of its district

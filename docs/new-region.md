@@ -130,12 +130,10 @@ The state's file listings, the outline of city and districts, the regional map f
 
 ### macOS-only parts
 
-- `memory_pressure`: `full_area/common.py`, `chain.py`. Without it the chain and `fetch.py` stop
-- `cp -c` (copies without using space): `full_area/houses.py`, `publish.py`, `tunnel_addition.sh`, `tools/stable.sh`
+- `cp -c` (copies without using space): `full_area/tunnel_addition.sh`, `tools/stable.sh`
 - the font Arial from `/System/Library`: `layers_check.py`, `full_area/map.py`, `tilelist.py`, `tools/races/picture.py`
-- `df -g`: `motorway/join.sh`
 
-`bake.py` copies the ordinary way where the special call is missing.
+No longer macOS-only, but tried on macOS only, never on Linux: `full_area/chain.py`, `fetch.py`, `houses.py`, `publish.py` and `motorway/join.sh`. They read the free memory from `/proc/meminfo` where `memory_pressure` is missing, and copy the ordinary way where files cannot share their space; `bake.py` does the latter too.
 
 ## Roadmap
 

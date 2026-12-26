@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { VehicleModel } from '../core/models';
 import type { Car } from '../player/car';
+import { turnLamps } from './turn-lamps';
 
 export interface VehicleView extends VehicleModel {
   /** Height above the ground of the line the body leans about; default: a car's springs. */
@@ -27,14 +28,15 @@ export function drawn(d: Drawn, more: Omit<VehicleView, keyof VehicleModel> = {}
   if (d.shadow) root.add(d.shadow);
   const wheels = d.wheels ?? [0, 1, 2, 3].map(() => new THREE.Group());
   root.add(...wheels);
+  const lamps: Drawn['lamps'] = { ...d.lamps, ...turnLamps(d.body) };
   return {
     root,
     body: d.body,
     wheels,
     fromFile: false,
     setLamp(name, level) {
-      const m = d.lamps?.[name];
-      if (m) m.emissiveIntensity = 0.12 + level * 2.2;
+      const m = lamps[name];
+      if (m) m.emissiveIntensity = (name.startsWith('ind_') ? 0 : 0.12) + level * 2.2;
     },
     ...more,
   };

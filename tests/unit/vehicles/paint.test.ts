@@ -30,6 +30,10 @@ describe('car paint', () => {
       m.onBeforeCompile(s as never, null as never);
       expect(s.fragmentShader).toContain('uShine * carStreet(');
       expect(s.fragmentShader).toContain('carP = cameraPosition');
+      // the sun in it is held below a limit: else the bloom turns it into a white cloud by day
+      expect(s.fragmentShader).toContain('reflectedLight.directSpecular = carGlint(');
+      expect(s.fragmentShader).toContain('clearcoatSpecularDirect = carGlint(');
+      expect(Number(/carGlint\( clearcoatSpecularDirect, ([\d.]+) \)/.exec(s.fragmentShader)?.[1])).toBeLessThan(5);
       expect(s.fragmentShader).toContain(m instanceof CarGlass ? 'float cover' : 'uFlake > 0.0');
     }
   });

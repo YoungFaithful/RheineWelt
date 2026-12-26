@@ -2,6 +2,8 @@
 
 Set up the project first: [docs/setup.md](docs/setup.md). The commands below use the [GitHub command line](https://cli.github.com) (`gh auth login` once) and run inside your clone.
 
+Questions before you start, or not sure where something belongs? Ask in `#mitbauen` on the [RheineWelt Discord server](https://discord.gg/YuFnGA62p9), in German or English. Discord is for talking; the work itself is agreed in issues, as described below.
+
 ## 1. Find or propose work
 
 Every piece of work is one GitHub issue. Look at what is running and what is free:

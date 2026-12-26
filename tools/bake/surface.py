@@ -2,7 +2,7 @@
 # requires-python = ">=3.12,<3.13"
 # dependencies = ["numpy", "scipy", "rasterio", "pillow", "shapely>=2", "lxml"]
 # ///
-"""Ground-class picture -> surface.png per game tile (classes: docs/research/layers/README.md).
+"""Ground-class picture -> surface.png per game tile (classes: docs/contracts/world.md, "surface.png").
 
     uv run tools/bake/surface.py --tiles 351_5669      (after osm_layer.py)
 

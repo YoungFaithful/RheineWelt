@@ -2,6 +2,7 @@
 // comes from src/world/routing/navigation.ts, the same one the maps show.
 import * as THREE from 'three';
 import { apart, type XZ } from '../core/coords';
+import { GUIDE } from '../core/guide-colours';
 import { painted } from '../core/shapes';
 import type { GroundAt, PlayerMode, RoutePart, RouteResult, Vec3 } from '../core/types';
 import type { Plan } from '../world/routing/navigation';
@@ -9,8 +10,6 @@ import type { RouteTrack } from '../world/routing/track';
 import { dark } from '../world/night/dark';
 import { unlit } from '../world/night/unlit';
 
-/** The same colour as the way to the way-point on the map (src/ui/map/symbols.ts). */
-const COLOR = 0xff3fa0;
 /** Metres above the ground; the depth offset of the material does the rest far away. */
 const LIFT = 0.06;
 const GRID = 4; // every arrow is a small cloth of 4 × 4 cells that follows the ground
@@ -38,14 +37,14 @@ export class RouteGuide {
   /** The stretch of the way that has its arrows. */
   private from = 0;
   private to = 0;
-  private color = new THREE.Color(COLOR);
+  private color = new THREE.Color(GUIDE.way);
 
   constructor(
     scene: THREE.Scene,
     private standAt: GroundAt,
   ) {
     const material = new THREE.MeshBasicMaterial({
-      map: arrowTexture(), color: COLOR, transparent: true, opacity: 0.9, depthWrite: false, fog: false,
+      map: arrowTexture(), color: GUIDE.way, transparent: true, opacity: 0.9, depthWrite: false, fog: false,
       polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
     });
     // fades in in front of the camera and out in the distance
@@ -65,9 +64,10 @@ export class RouteGuide {
     scene.add(this.mesh);
   }
 
-  /** `plan`: the way to show, or null. */
-  update(pos: Vec3, mode: PlayerMode, plan: Plan | null): void {
+  /** `plan`: the way to show, or null; `to`: whose way it is, in the colour the maps give it. */
+  update(pos: Vec3, mode: PlayerMode, plan: Plan | null, to: keyof typeof GUIDE): void {
     this.mode = mode;
+    this.color.set(GUIDE[to]);
     unlit(this.mesh.material.color, this.color, 1.3);
     // at night the road shines in the headlights: nothing of it may come through and make the arrows pale
     this.mesh.material.opacity = 0.9 + 0.1 * Math.min(1, dark.open);

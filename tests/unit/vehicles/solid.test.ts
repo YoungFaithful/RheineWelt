@@ -48,6 +48,14 @@ describe('the solid car', () => {
     expect(c.body.numColliders()).toBe(SOLIDS[id]!.length);
   });
 
+  it.each(road.filter((k) => k.group === 'car').map((k) => k.id))('%s: is solid nearly up to its roof, so that it does not lie in the ground overturned', (id) => {
+    const drawn = drawnOf(kindOf(id));
+    let roof = 0;
+    // on both sides of the middle: an aerial is no roof
+    for (let z = -1.5; z < 2.5; z += 0.05) roof = Math.max(roof, Math.min(drawn.top(-0.3, z), drawn.top(0.3, z)));
+    expect(Math.max(...SOLIDS[id]!.flat().map((s) => s[3]))).toBeGreaterThan(roof - 0.18);
+  }, 60_000);
+
   it('slides along a straight wall in pieces without stopping dead', () => {
     let dead = 0;
     let runs = 0;

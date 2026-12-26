@@ -8,8 +8,7 @@
     uv run tools/bake/facades.py --tile 351_5669 --raw $GAME_RAW
 
 Walls: colours are read from the steep triangles of the NRW 3D mesh that lie on
-each LoD2 wall. Roofs: from the aerial photo inside the roof outline. Method,
-quality and the file layout are described in docs/research/facades/README.md.
+each LoD2 wall. Roofs: from the aerial photo inside the roof outline.
 """
 import argparse
 import io

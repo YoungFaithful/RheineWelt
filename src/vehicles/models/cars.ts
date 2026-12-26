@@ -87,7 +87,7 @@ export function suvTurboView(o: { colour?: number } = {}): VehicleView {
       ...pane([[0.13, 1.275], [0.95, 1.315], [0.95, 1.66], [0.13, 1.66]], 0.05, [[CHROME, 0.034], [MAT.black, 0.026]]),
       ...pane([[1.06, 1.33], [1.62, 1.375], [1.42, 1.61], [1.06, 1.645]], 0.07, [[CHROME, 0.034], [MAT.black, 0.026]]),
     ],
-    steering: STEERING.suv_turbo, trim: { automatic: true, lower: TAN }, seats: { mat: roomLight(new THREE.MeshStandardMaterial({ color: 0x8b7658, roughness: 0.7 })), rear: 1.15, high: 0.64 },
+    steering: STEERING.suv_turbo, trim: { automatic: true, lower: TAN }, seats: { mat: roomLight(new THREE.MeshStandardMaterial({ color: 0x8b7658, roughness: 0.7 }), 'leather'), rear: 1.15, high: 0.64 },
     wheel: (side) => alloyWheel({ r: p.wheelRadius, rim: 0.262, width: 0.295, spokes: 5, arm: 0.055, side }),
     more: (s, { side }) => {
       for (const x of [-1, 1]) {
@@ -152,7 +152,7 @@ export function gtTrackView(o: { colour?: number } = {}): VehicleView {
       ...pane([[-0.62, 0.875], [0.5, 0.885], [0.5, 1.155], [0.12, 1.165], [-0.1, 1.135]], 0.05, [[MAT.black, 0.018]]),
       ...pane([[0.56, 0.89], [1.13, 0.925], [0.86, 1.08], [0.56, 1.145]], 0.05, [[MAT.black, 0.018]]),
     ],
-    steering: STEERING.gt_track, trim: { board: 'sport', wheel: 'sport', accent: MAT.frame }, seats: { mat: roomLight(new THREE.MeshStandardMaterial({ color: 0x3a3b3f, roughness: 0.85 })), rear: null, high: 0.63 },
+    steering: STEERING.gt_track, trim: { board: 'sport', wheel: 'sport', accent: MAT.frame }, seats: { mat: roomLight(new THREE.MeshStandardMaterial({ color: 0x3a3b3f, roughness: 0.85 }), 'weave'), rear: null, high: 0.63 },
     wheel: (side, i) => alloyWheel({ r: 0.325, rim: 0.24, width: i > 1 ? 0.3 : 0.24, spokes: 10, arm: 0.028, calliper: MAT.red, side }),
     more: (s, { side, body }) => {
       for (const x of [-1, 1]) {
@@ -218,7 +218,7 @@ export function saloon80sView(o: { colour?: number } = {}): VehicleView {
       // the rear one with its kink at the foot
       ...pane([[0.29, 0.925], [0.93, 0.925], [1.07, 0.985], [0.86, 1.285], [0.29, 1.29]], 0.02, [[CHROME, 0.034], [MAT.black, 0.026]]),
     ],
-    steering: STEERING.saloon_80s, trim: { wheel: 'thin', accent: MAT.frame }, seats: { mat: roomLight(new THREE.MeshStandardMaterial({ color: 0x44464b, roughness: 0.95 })), rear: 0.92, high: 0.62 },
+    steering: STEERING.saloon_80s, trim: { wheel: 'thin', accent: MAT.frame }, seats: { mat: roomLight(new THREE.MeshStandardMaterial({ color: 0x44464b, roughness: 0.95 }), 'weave'), rear: 0.92, high: 0.62 },
     wheel: (side) => alloyWheel({ r: 0.305, rim: 0.205, width: 0.2, spokes: 14, arm: 0.024, side }),
     more: (s, { side }) => {
       for (const x of [-1, 1]) {
@@ -286,7 +286,7 @@ export function saloonDieselView(o: { colour?: number } = {}): VehicleView {
       ...pane([[0.31, 0.965], [1.06, 0.965], [1.02, 1.315], [0.31, 1.33]], 0.03, [[CHROME, 0.028], [GAP, 0.016]]),
       ...pane([[1.13, 0.97], [1.3, 0.985], [1.1, 1.24]], 0.02, [[CHROME, 0.026], [GAP, 0.014]]),
     ],
-    steering: STEERING.saloon_diesel, trim: { wheel: 'thin', accent: WOOD }, seats: { mat: roomLight(new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: 0.8 })), rear: 1.15, high: 0.64 },
+    steering: STEERING.saloon_diesel, trim: { wheel: 'thin', accent: WOOD }, seats: { mat: roomLight(new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: 0.8 }), 'leather'), rear: 1.15, high: 0.64 },
     wheel: (side) => cappedWheel({ r: 0.317, rim: 0.2, width: 0.19, plate: paint, ring: CHROME, holes: 12, side }),
     more: (s, { side }) => {
       // upright grille with a chrome frame, standing a little proud

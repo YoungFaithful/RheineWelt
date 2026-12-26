@@ -83,12 +83,18 @@ export class Navigation {
       this.use = p.movement ?? (p.mode === 'car' ? 'car' : 'walk');
       for (const plan of [this.plans.goal, this.plans.way]) if (plan?.track) plan.off = plan.track.follow(p);
     });
+    events.on('streets.closed', () => this.again());
     events.on('waypoint.changed', ({ target }) => this.set('way', target));
   }
 
   /** The goal of the race or job; null = none. May be called every frame with the same goal, also one that moves. */
   setGoal(target: (Vec3 & { way?: readonly TrackPoint[] | null }) | null): void {
     this.set('goal', target, target?.way);
+  }
+
+  /** The streets have changed: every way is planned anew. */
+  private again(): void {
+    for (const plan of [this.plans.goal, this.plans.way]) if (plan) plan.made = null;
   }
 
   get(id: GoalId): Plan | null {

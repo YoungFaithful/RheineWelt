@@ -141,7 +141,7 @@ export function driveOn(path: Path, lanes: Lanes, tracks: readonly Path[] = []):
   const way: Edge[] = [last];
   for (let far = 0; far < DRIVE_ON; far += way[way.length - 1]!.len) {
     const e = way[way.length - 1]!;
-    const on = lanes.all.filter((n) => n.from === e.to && !n.unsure && !way.includes(n) && e.ux * n.ux + e.uz * n.uz > -0.2);
+    const on = lanes.all.filter((n) => n.from === e.to && !n.unsure && !lanes.barred(n) && !way.includes(n) && e.ux * n.ux + e.uz * n.uz > -0.2);
     if (!on.length) break;
     way.push(on.reduce((a, b) => (e.ux * b.ux + e.uz * b.uz > e.ux * a.ux + e.uz * a.uz ? b : a)));
   }

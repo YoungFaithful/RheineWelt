@@ -106,7 +106,7 @@ if (rest.includes('--settle')) {
 
 // ---- proposals, then the best of them checked in full until nothing is gained any more
 const WIDE = Number(option('--wide') ?? 0);
-const SEED = places.seed.streets, keep = rest.includes('--keep') || rest.includes('--rhine'), quick = keep || rest.includes('--seed-only'); // the quick run: only what the `seed` streets still need
+const FEATURED = places.featured.streets, keep = rest.includes('--keep') || rest.includes('--rhine'), quick = keep || rest.includes('--featured-only'); // the quick run: only what the `featured` streets still need
 const AREA = option('--area')?.split(',').map(Number), inArea = (p) => !AREA || (p.x >= AREA[0] && p.z >= AREA[1] && p.x <= AREA[2] && p.z <= AREA[3]);
 const PART = option('--part'), PARTS = rest.includes('--parts');
 const wideOnly = (l) => l.filter((p) => p.traits.wide >= 0.8 && p.traits.main >= 0.8 && p.kind !== 'drift');
@@ -125,11 +125,11 @@ const kept = !PARTS ? [] : readdirSync(work).filter((f) => /^part-.*\.json$/.tes
   return { ...p, start: { s: net.segments[i], d, t, x, z }, way, traits: traits(way, quickLine, !!KINDS[p.kind].closed) };
 });
 const pool = PARTS ? kept : quick ? [] : search([0, 1]);
-if (!keep && !WIDE) for (const n of SEED) pool.push(...through(finder, n, { log }));
+if (!keep && !WIDE) for (const n of FEATURED) pool.push(...through(finder, n, { log }));
 log(`${pool.length} proposals: ${Object.keys(KINDS).map((k) => `${k} ${pool.filter((p) => p.kind === k).length}`).join(', ')}`);
 if (WIDE && !PARTS) pool.splice(0, Infinity, ...wideOnly(pool), ...links());
 if (!quick && !WIDE) pool.push(...rhine());
-for (const p of pool) { const o = metresOn(p.way, SEED); if (Object.values(o).some((m) => m > 100)) p.seeded = o; }
+for (const p of pool) { const o = metresOn(p.way, FEATURED); if (Object.values(o).some((m) => m > 100)) p.featured = o; }
 for (const p of pool) p.district = districtOf(p.start.x, p.start.z);
 const WANTED = places.wanted ?? [], seenStreets = new Set(); // streets a race should run on, one at least
 if (WIDE) for (const p of pool) p.wanted = Object.entries(metresOn(p.way, WANTED)).filter(([, m]) => m > 250).map(([n]) => n);
@@ -145,7 +145,7 @@ if (WIDE) for (const p of pool) p.wanted = Object.entries(metresOn(p.way, WANTED
 const CELL = 100;
 const built = new Map(); // street metres per 100 m cell: what the coverage counts
 for (const s of surveyed) if (s.bad !== 'private' && !/^motorway/.test(s.road.class)) { const n = Math.ceil(s.len / 20); for (let i = 0; i < n; i++) { const x = s.ax + ((s.bx - s.ax) * (i + 0.5)) / n, z = s.az + ((s.bz - s.az) * (i + 0.5)) / n, k = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`, c = built.get(k) ?? { x: 0, z: 0, m: 0 }; c.x += x * (s.len / n); c.z += z * (s.len / n); c.m += s.len / n; built.set(k, c); } }
-if (quick) log('quick run: only the seed streets');
+if (quick) log('quick run: only the featured streets');
 const cells = [...built.values()].map((c) => ({ x: c.x / c.m, z: c.z / c.m, m: c.m, done: 0 }));
 const REACH = 800;
 for (const s of net.segments) if (s.cost.car[0] < Infinity && shut(s)) s.walled = true;
@@ -167,13 +167,13 @@ const wideOn = new Set(); // stretches the new wide ones run on
 const kindOn = {}; // kind -> stretches its courses run on
 const used = new Map(); // stretch -> how many courses run on it
 const RACED = /sprint|duel|speedtrap/;
-/** What `seed` asks for and is still missing: a street of `must` twice (with rivals; as a round or a run), the others once. */
+/** What the featured streets still lack: a street of `must` twice (with rivals; as a round or a run), the others once. */
 /** Kinds that are rare because they need clean corners all round: taken first, spread over the quarters. */
 const NEED = { circuit: 14, drift: 9 };
-const wish = (p) => (p.seeded ? Object.entries(p.seeded).reduce((n, [s, m]) => {
-  const long = (t) => t.seeded?.[s] > 300;
-  if (places.seed.must.includes(s)) return n + (m > 400 && !taken.some((t) => long(t) && RACED.test(t.kind) === RACED.test(p.kind)) ? 4 : 0);
-  return n + (m > 100 && !taken.some((t) => t.seeded?.[s] > 100) ? 0.8 : 0.05);
+const lacking = (p) => (p.featured ? Object.entries(p.featured).reduce((n, [s, m]) => {
+  const long = (t) => t.featured?.[s] > 300;
+  if (places.featured.must.includes(s)) return n + (m > 400 && !taken.some((t) => long(t) && RACED.test(t.kind) === RACED.test(p.kind)) ? 4 : 0);
+  return n + (m > 100 && !taken.some((t) => t.featured?.[s] > 100) ? 0.8 : 0.05);
 }, 0) : 0);
 const worth = (p) => {
   if (WIDE) { // the best ones, kinds mixed, little of the same road twice by the wide ones
@@ -187,11 +187,11 @@ const worth = (p) => {
   const fresh = reachOf(p).reduce((n, c) => n + (c.done ? 0 : c.m), 0) / 1000, again = reachOf(p).reduce((n, c) => n + (c.done === 1 ? c.m : 0), 0) / 1000;
   const here = count((t) => t.district === p.district), kindHere = count((t) => t.district === p.district && t.kind === p.kind);
   const over = p.way.reduce((n, e) => n + (used.has(e.s) ? Math.abs(e.t1 - e.t0) * e.s.len : 0), 0) / p.traits.length;
-  if (quick && wish(p) < 0.8) return -1;
+  if (quick && lacking(p) < 0.8) return -1;
   // the rare ones may share streets with other kinds, not with each other
   const twin = rare ? p.way.reduce((n, e) => n + (kindOn[p.kind]?.has(e.s) ? Math.abs(e.t1 - e.t0) * e.s.len : 0), 0) / p.traits.length : 1;
-  if (rare && twin < 0.5) return 2 + wish(p) + p.score - 0.4 * kindHere - twin - 0.2 * over + (taken.some((t) => t.kind === p.kind && Math.hypot(t.via[0][0] - p.start.x, t.via[0][1] - p.start.z) < 500) ? -0.6 : 0);
-  return wish(p) + p.score + Math.min(2, fresh * 0.5) + Math.min(0.3, again * 0.06) + (here < 2 ? 0.8 : 0) + (kindHere ? -0.25 * kindHere : 0.35) + 0.6 * (1 - count((t) => t.kind === p.kind) / (WANT[p.kind] * GROWN)) - 1.2 * Math.max(0, over - 0.25) + (p.long && !taken.some((t) => t.rhine) ? 5 : 0);
+  if (rare && twin < 0.5) return 2 + lacking(p) + p.score - 0.4 * kindHere - twin - 0.2 * over + (taken.some((t) => t.kind === p.kind && Math.hypot(t.via[0][0] - p.start.x, t.via[0][1] - p.start.z) < 500) ? -0.6 : 0);
+  return lacking(p) + p.score + Math.min(2, fresh * 0.5) + Math.min(0.3, again * 0.06) + (here < 2 ? 0.8 : 0) + (kindHere ? -0.25 * kindHere : 0.35) + 0.6 * (1 - count((t) => t.kind === p.kind) / (WANT[p.kind] * GROWN)) - 1.2 * Math.max(0, over - 0.25) + (p.long && !taken.some((t) => t.rhine) ? 5 : 0);
 };
 const old = existsSync(OUT) ? JSON.parse(readFileSync(OUT, 'utf8')) : [];
 // one that nobody can drive to (an island of streets across the river) stays with `reach` false and does not count for the coverage
@@ -199,9 +199,9 @@ const take = (c, x, there = true) => {
   for (const s of c.on) { used.set(s, (used.get(s) ?? 0) + 1); (kindOn[x.kind] ??= new Set()).add(s); }
   if (there) for (const q of reachOf(x)) q.done++;
   starts.push(x.start);
-  const seeded = {}; // metres on each of the seed streets
-  for (const q of c.drive) { const n = nameOf(net.nearestRoad(q.x, q.z, { for: 'car', maxDistance: 6 }) ? { road: { name: net.nearestRoad(q.x, q.z, { for: 'car', maxDistance: 6 }).name } } : { road: {} }); if (SEED.includes(n)) seeded[n] = (seeded[n] ?? 0) + 0.5; }
-  taken.push({ ...(x.solo && { solo: true }), ...(x.first && { first: true }), ...(c.misses && { misses: c.misses }), ...(c.misses && c.cuts.some((q) => q.step > LIMITS.step) && { kerb: c.cuts.filter((q) => q.step > LIMITS.step).map((q) => [q.x, q.z]) }), mid: c.mid, roads: c.size, seeded, rhine: x.rhine, near: x.near, id: x.id, kind: x.kind, district: x.district, via: x.via, length: c.length, width: c.width, step: c.step, bend: c.bend, free: c.free, bends: c.bends.length, wide: c.bends.filter((b) => b.r >= 15 && b.r <= 40).length, streets: c.names.slice(0, 8), ...(x.long && { long: true }), line: c.line.points.filter((_, i) => i % 4 === 0).map((p) => [Math.round(p.x), Math.round(p.z)]) });
+  const featured = {}; // metres on each of the featured streets
+  for (const q of c.drive) { const n = nameOf(net.nearestRoad(q.x, q.z, { for: 'car', maxDistance: 6 }) ? { road: { name: net.nearestRoad(q.x, q.z, { for: 'car', maxDistance: 6 }).name } } : { road: {} }); if (FEATURED.includes(n)) featured[n] = (featured[n] ?? 0) + 0.5; }
+  taken.push({ ...(x.solo && { solo: true }), ...(x.first && { first: true }), ...(c.misses && { misses: c.misses }), ...(c.misses && c.cuts.some((q) => q.step > LIMITS.step) && { kerb: c.cuts.filter((q) => q.step > LIMITS.step).map((q) => [q.x, q.z]) }), mid: c.mid, roads: c.size, featured, rhine: x.rhine, near: x.near, id: x.id, kind: x.kind, district: x.district, via: x.via, length: c.length, width: c.width, step: c.step, bend: c.bend, free: c.free, bends: c.bends.length, wide: c.bends.filter((b) => b.r >= 15 && b.r <= 40).length, streets: c.names.slice(0, 8), ...(x.long && { long: true }), line: c.line.points.filter((_, i) => i % 4 === 0).map((p) => [Math.round(p.x), Math.round(p.z)]) });
 };
 // courses of the list before stay as they are, with their ids, as long as they pass and can be reached
 const verdict = [], failing = []; // failing: stays all the same (--add-only), the entry says in `misses` why
@@ -256,7 +256,7 @@ function sort(w) { // the rule behind a verdict
   return (/ in the lane/.test(w) ? 'solid in the lane' : /^only .* bends/.test(w) ? 'too few bends for a drift' : /^only .* free/.test(w) ? 'too narrow between parked cars' : / points$/.test(w) ? 'number of points' : w.replace(/[-(]?\d.*$/, '').trim()) + line;
 }
 function drop(w) { dropped[w] = (dropped[w] ?? 0) + 1; }
-for (const t of taken) if (places.seed.must.some((m) => t.seeded[m] > 100)) log(`  along ${places.seed.must}: ${t.kind} from (${t.via[0]}), ${t.length} m, ${JSON.stringify(t.seeded)}`);
+for (const t of taken) if (places.featured.must.some((m) => t.featured[m] > 100)) log(`  along ${places.featured.must}: ${t.kind} from (${t.via[0]}), ${t.length} m, ${JSON.stringify(t.featured)}`);
 log(`${taken.length} courses taken, ${bad} dropped by the check, ${same} too much like another: ${JSON.stringify(dropped)}`);
 
 // ---- runs over places somebody named: from near the first gate over the others to near the last, or round to the start
@@ -473,12 +473,12 @@ for (const c of taken) {
   ids.add(c.id);
 }
 function nameOfStart(c) { return net.nearestRoad(c.via[0][0], c.via[0][1], { for: 'car', maxDistance: 3 })?.name ?? c.streets[0]; }
-const asked = (c) => c.first || places.seed.must.some((n) => c.seeded[n] > 300); // what `seed.must` asks for stands at the top of the file
-taken.sort((a, b) => asked(b) - asked(a) || a.district.localeCompare(b.district) || a.kind.localeCompare(b.kind) || a.id.localeCompare(b.id));
-// the game names a course after its first street: a street of `seed.must` goes first where the course runs along it
-const lead = (l, seeded) => { const m = places.seed.must.filter((n) => seeded[n] > 300); return [...m, ...l.filter((n) => !m.includes(n))]; };
+const leads = (c) => c.first || places.featured.must.some((n) => c.featured[n] > 300); // a run along a street of `featured.must` stands at the top of the file
+taken.sort((a, b) => leads(b) - leads(a) || a.district.localeCompare(b.district) || a.kind.localeCompare(b.kind) || a.id.localeCompare(b.id));
+// the game names a course after its first street: a street of `featured.must` goes first where the course runs along it
+const lead = (l, featured) => { const m = places.featured.must.filter((n) => featured[n] > 300); return [...m, ...l.filter((n) => !m.includes(n))]; };
 const ways = reached(taken.map((c) => ({ x: c.via[0][0], z: c.via[0][1] })));
-const list = taken.map(({ id, kind, district, via, length, width, step, bend, free, bends, wide, streets, long, seeded, rhine, solo, first, misses, kerb, roads }, i) => ({ id, kind, district, via, length, width, step, bend, free, bends, ...roads, ...(kind === 'drift' && { slides: wide }), streets: lead(streets, seeded), reach: !!ways[i], reachLength: ways[i]?.metres ?? null, ...(long && { long }), ...(rhine && { rhine }), ...(solo && { solo }), ...(first && { first }), ...(misses && { misses }), ...(kerb && { kerb }) }));
+const list = taken.map(({ id, kind, district, via, length, width, step, bend, free, bends, wide, streets, long, featured, rhine, solo, first, misses, kerb, roads }, i) => ({ id, kind, district, via, length, width, step, bend, free, bends, ...roads, ...(kind === 'drift' && { slides: wide }), streets: lead(streets, featured), reach: !!ways[i], reachLength: ways[i]?.metres ?? null, ...(long && { long }), ...(rhine && { rhine }), ...(solo && { solo }), ...(first && { first }), ...(misses && { misses }), ...(kerb && { kerb }), ...(Object.values(featured).some((m) => m > 100) && { star: true }) }));
 writeFileSync(RETIRED, `${JSON.stringify([...ids].filter((id) => !taken.some((c) => c.id === id)).sort())}\n`);
 mkdirSync(dirname(OUT), { recursive: true });
 // the free carriageway left and right of the middle of the road along each course, for the race line of the game

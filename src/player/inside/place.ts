@@ -14,6 +14,8 @@ export interface Place {
   readonly screen: readonly THREE.Vector3[] | null;
   /** He can look almost straight down and leans out for it: aircraft. */
   readonly deep: boolean;
+  /** With the nose up he looks over it: radians further down, and metres he sits up, as they are now. */
+  readonly over?: { readonly down: number; readonly up: number };
   /** The model has been swapped under it (its file arrived). */
   stale(): boolean;
   /** Somebody looks from this seat, or no longer does. */

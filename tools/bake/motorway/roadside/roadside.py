@@ -22,13 +22,16 @@ from pathlib import Path
 import numpy as np
 import shapely
 
-sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1])]
+ROOT = Path(__file__).resolve().parents[4]
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1]), str(ROOT / "tools")]
 import faces as fa  # noqa: E402
 import rails as ra  # noqa: E402
 import screens  # noqa: E402
 import traffic as tr  # noqa: E402
+import space  # noqa: E402
 import works  # noqa: E402
 from mesh import Soup  # noqa: E402
+from region import region_dir  # noqa: E402
 from way import T, Ways, even  # noqa: E402
 
 CREDITS = ["© OpenStreetMap contributors, ODbL 1.0", "Geobasis NRW, Datenlizenz Deutschland – Zero – 2.0"]
@@ -39,6 +42,7 @@ EAST = {"A 46", "A 44"}
 OVER = 5.0  # metres of room under a board over the road
 turn = lambda d: float(np.arctan2(d[0], d[1]))  # a face that looks against the traffic
 parts_of = lambda v: [t.strip() for t in re.split(r"[;,]", v or "") if t.strip() and t.strip() != "none"]
+SITES = region_dir(ROOT) / "tools/motorway/roadside"  # what is set by hand for the region: brown.json, works.json
 refs_of = lambda v: [r for r in dict.fromkeys(parts_of(v)) if re.fullmatch(r"[AB] \d+", r)]
 
 
@@ -102,6 +106,12 @@ class Roadside:
         return [ref], [CITIES[ref][0 if first else 1]]
 
     # ------------------------------------------------------------------ putting up a board
+    def stands(self, l, s, q, high=OVER + 3):
+        """Which points beside line `l` at `s` can carry something from the ground to `high` over the road: none that reaches into another road's space."""
+        q, y = np.atleast_2d(q), float(l.v("y", s))
+        g = self.w.ground(q)
+        return ~self.w.taken(q, np.where(np.isnan(g), y, np.fmin(g, y)) - 0.5, y + high)
+
     def free_spot(self, l, s, w, tries=(0, -15, 15, -30, 30, -50, -70), more=0.0):
         """A place beside the road on the right for a board `w` wide: clear of other roads, bridges and boards."""
         for t in tries:
@@ -111,7 +121,7 @@ class Roadside:
             off = float(even(l.v("right", np.arange(q - 30, q + 31.0)), 1.0)[30]) + 1.25 + more + w / 2
             c = l.at(np.array([q, q, q]), np.array([off - w / 2, off, off + w / 2]))
             y = np.full(3, l.v("y", q))
-            if (self.w.room(c, y, (l.id,), 5.0) < 0.8).any():
+            if (self.w.room(c, y, (l.id,), 5.0) < 0.8).any() or not self.stands(l, q, c).all():
                 continue
             if any(np.hypot(*(c[1] - p)) < r + w / 2 + 1 for p, r in self.taken):
                 continue
@@ -187,7 +197,7 @@ class Roadside:
                 c = (q + side) / 2 + a.dir(s) * 5
                 y = self.w.ground(c[None])[0]
                 y = float(a.v("y", s)) if np.isnan(y) else y
-                if self.w.room(c[None], np.array([a.v("y", s)]))[0] < 0.6:
+                if self.w.room(c[None], np.array([a.v("y", s)]))[0] < 0.6 or not self.stands(a, s, c, 3.0)[0]:
                     break
                 word = l.kind == "main" and fa.sort_of(x["name"]) == "exit" and bool(x["name"])
                 p = fa.nose(word)
@@ -208,7 +218,10 @@ class Roadside:
             if not 12 < t < l.L - 5 or any(i == l.id and abs(t - at) < 110 for i, at in self.frames) or any(abs(t - at) < 45 for at, *_ in l.under) or l.span("bridge", t, 12) or l.span("tunnel", t, 60):
                 continue
             leg = l.at(t, float(l.v("right", t)) + 1.0)
-            if self.w.room(leg[None], np.array([l.v("y", t)]))[0] < 0.6:
+            if self.w.room(leg[None], np.array([l.v("y", t)]))[0] < 0.6 or not self.stands(l, t, leg)[0]:
+                continue
+            across = l.at(np.full(12, t), np.linspace(-float(l.v("left", t)), float(l.v("right", t)), 12))
+            if self.w.taken(across, l.v("y", t) + OVER, l.v("y", t) + OVER + 3).any():  # the beam, in a road that crosses above
                 continue
             if any(np.hypot(*(leg - p)) < r + 2 for p, r in self.taken):
                 continue
@@ -253,7 +266,6 @@ class Roadside:
 
     def frame(self, l, s, panels):
         """A gantry over one carriageway: legs outside its paving and in the middle, a lattice beam, a board over each group of lanes."""
-        self.frames.append((l.id, s))
         d, yr, lw = l.dir(s), float(l.v("y", s)), float(l.v("laneWidth", s))
         first = -float(np.ravel(l.lane(s))[0])
         made = []
@@ -271,13 +283,17 @@ class Roadside:
         for i in range(1, len(made)):  # boards do not touch one another
             (m0, p0, *_), (m1, p1, *rest) = made[i - 1], made[i]
             made[i] = (max(m1, m0 + (p0.w + p1.w) / 2 + 0.15), p1, *rest)
+        right = max(float(l.v("right", s)) + 1.0, made[-1][0] + made[-1][1].w / 2 + 0.2)
+        if not self.stands(l, s, l.at(s, right))[0]:
+            self.notes.append(f"no place: the leg of a gantry on line {l.id} at {s:.0f} m would stand in another road")
+            return
+        self.frames.append((l.id, s))
         tall = max(p.h for _, p, *_ in made)
         beam0 = OVER + max(0.25, tall / 2 - 0.6)
         beam1 = beam0 + 1.2
         for m, p, key, rows, junction in made:
             self.signs.append({"at": l.at(s, m) - d * 0.42, "y": yr, "r": turn(d), "light": False, "posts": [], "key": key, "low": max(OVER, (beam0 + beam1) / 2 - p.h / 2),
                                "what": f"overhead {rows} {junction or ''}", "line": l.id, "s": s, "over": True})
-        right = max(float(l.v("right", s)) + 1.0, made[-1][0] + made[-1][1].w / 2 + 0.2)
         self.portal(l, s, made[0][0] - made[0][1].w / 2, right, beam0, beam1)
 
     def portal(self, l, s, left, right, beam0, beam1):
@@ -292,6 +308,8 @@ class Roadside:
             q = l.at(s, v)
             if v < 0 and self.w.room(q[None], np.array([yr]))[0] < half + (0.1 if l.kind != "main" else 0.0):
                 continue  # another road there: the beam only reaches out
+            if v < 0 and not self.stands(l, s, q)[0]:
+                continue
             g = self.w.ground(q[None])[0]
             foot = yr - 0.6 if np.isnan(g) else float(g)
             self.legs.append([q[0], foot, q[1]])
@@ -344,7 +362,7 @@ class Roadside:
         return table, invented
 
     def brown(self):
-        for b in json.loads((Path(__file__).parent / "brown.json").read_text())["boards"]:
+        for b in json.loads((SITES / "brown.json").read_text())["boards"]:
             l = s = None
             mains = [l for l in self.w.paved if l.kind == "main" and b["ref"] in refs_of(l.ref)]
             if "at" in b:
@@ -396,6 +414,7 @@ class Roadside:
                 g = self.w.ground(q)
                 y = np.where(l.span("bridge", s, 3) | np.isnan(g), road, np.maximum(g, road - 0.5))
                 y = np.where(gap < 1.5, road, y)
+                ok &= ~self.w.taken(q, y - 0.3, y + 1.1, 0.1)
                 hid = behind(q) < 0.62
                 for i in np.flatnonzero(ok & (lanes >= 0.35)):
                     if any(np.hypot(*(q[i] - p)) < 1.2 for p, r in self.taken if r < 0.6) or self.w.square(q[i]) is None:
@@ -404,7 +423,7 @@ class Roadside:
         return out
 
     def run(self, out):
-        works.find(self, refs_of)
+        works.find(self, refs_of, SITES / "works.json")
         self.blue()
         self.brown()
         km, invented = self.kilometres()
@@ -433,7 +452,7 @@ class Roadside:
                         m |= (s > sp["from"] - 4) & (s < sp["to"] + 4)
             return m
 
-        runs = ra.build(self.w, need, concrete)
+        runs = ra.build(self.w, need, concrete, np.array([[p[0], p[2]] for p in self.legs + [p for e in self.screens for p in e["points"]]], float).reshape(-1, 2))
         runs += self.extra
         self.runs = runs
         posts, steel, stone, solids = ra.draw(self.soup, runs)
@@ -594,6 +613,27 @@ def report(R, runs, solids, steel, stone, posts, delin, wall, km, invented, file
                     k = int(np.hypot(*(r.p - c).T).argmin())
                     if (q[[0, 2]] - c) @ r.n[k] > 0.02 and np.hypot(*(r.p[[0, -1]] - c).T).min() > 1:
                         print(f"  BEFORE THE RAIL of line {r.line.id}: solid {(q[[0, 2]] - c) @ r.n[k]:.2f} m in front at {q.round(1).tolist()}")
+    # a car pressed to the edge of the paving meets no rail at a steep angle, and no beginning of one
+    steep, blunt, flares = {"own": [], "other": []}, [], 0
+    for r in runs:
+        if r in R.extra or len(r.p) < 6:
+            continue
+        s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(r.p, axis=0).T))])
+        g = np.arange(0, s[-1], 1.0)
+        q, y = np.stack([np.interp(g, s, r.p[:, c]) for c in (0, 1)], 1), np.interp(g, s, r.y)
+        flares += r.free[0] + r.free[1]
+        rest = tuple(l.id for l in W.paved if l is not r.line)
+        for whose, room in (("own", W.room(q, y, rest)), ("other", W.room(q, y, (r.line.id,)))):
+            slope = np.degrees(np.arctan((room[:-4] - room[4:]) / 4))  # closing in, the way the traffic goes
+            for u, v in ra.runs_of((slope > 3.3) & (room[4:] < 1.0)):
+                k = u + int(slope[u:v].argmax())
+                if 6 < r.line.local(q[k + 2:k + 3])[0][0] < r.line.L - 6:
+                    steep[whose].append((round(float(slope[k]), 1), *q[k + 2].round().astype(int).tolist(), r.line.id, int(k + 2)))
+            if room[0] < 1.0 and (r.free[0] or r.open[0]) and W.square(r.p[0]):
+                blunt.append((round(float(room[0]), 2), *r.p[0].round().astype(int).tolist(), r.line.id, whose, "free" if r.free[0] else "at a paving", len(r.p)))
+    print(f"rails: {flares} free ends; closing in on their own paving at more than 3.3 deg in {len(steep['own'])} places (degrees, x, z, line, metres from its start)", sorted(steep["own"], reverse=True)[:14])
+    print(f"  noses where another road comes in or leaves at more than that: {len(steep['other'])}")
+    print(f"  beginning less than 1 m beside a paving: {len(blunt)} (metres, x, z, line, whose paving, why, length)", sorted(blunt)[:14])
     table = R.folder / "structures.json"
     for t in json.loads(table.read_text())["tunnels"] if table.exists() else []:
         l = W.lines[t["line"]]
@@ -657,3 +697,4 @@ if __name__ == "__main__":
     a = ap.parse_args()
     R = Roadside(a)
     R.run(a.out or a.stretch)
+    space.main(a.stretch, a.out or a.stretch)

@@ -15,6 +15,8 @@ export interface MovingBox {
   halfLength: number;
   /** It brakes, rings and swerves for people: they mind it later than a car. */
   bicycle?: boolean;
+  /** The motor vehicle the player sits in. */
+  mine?: boolean;
 }
 
 /** Room a walker needs from his middle to anything. */
@@ -74,6 +76,15 @@ export function outOfBox(b: MovingBox, x: number, z: number, room = BODY): { x: 
   if (w - Math.abs(side) <= (l - Math.abs(ahead)) * (Math.abs(b.speed) > CREEPS ? 4 : 1)) s = side >= 0 ? w : -w;
   else a = ahead >= 0 ? l : -l;
   return { x: b.x + fx * a - fz * s, z: b.z + fz * a + fx * s };
+}
+
+/** Slower than this (m/s) a car only pushes somebody. */
+const NUDGES = 2;
+/** Does this vehicle run into somebody there within the next `dt` seconds? `room` = from his middle to anything. */
+export function runsInto(b: MovingBox, x: number, z: number, dt: number, room = BODY): boolean {
+  if (Math.abs(b.speed) < NUDGES) return false;
+  const { ahead, side } = inBoxFrame(b, x, z);
+  return Math.abs(side) < b.halfWidth + room && ahead > -b.halfLength && ahead < b.halfLength + room + Math.abs(b.speed) * dt;
 }
 
 export interface Passing {

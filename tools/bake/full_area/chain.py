@@ -16,9 +16,11 @@ import sys
 import time
 from pathlib import Path
 
+from common import free_memory
+
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
-F, W = Path(os.environ["AREA_HOME"]), Path(os.environ["AREA_WORLD"])
+F, W = Path(os.environ["AREA_HOME"]), Path(os.environ["AREA_WORLD"]).resolve()  # the real folder: barriers.py takes no link
 RAW, OK, LOG = F / "raw-links", F / "status", F / "logs"
 MIN_GB = float(os.environ.get("AREA_MIN_FREE", 60e9)) / 1e9
 
@@ -96,7 +98,7 @@ def plan(doc, ring, squares, redo=()):
 
 def busy():
     free = os.statvfs(F).f_bavail * os.statvfs(F).f_frsize / 1e9
-    mem = int("".join(ch for ch in subprocess.run(["memory_pressure"], capture_output=True, text=True).stdout.strip().splitlines()[-1] if ch.isdigit()))
+    mem = free_memory()
     if free < MIN_GB:
         return f"disk {free:.0f} GB free, {MIN_GB:.0f} must stay"
     if mem < 30:

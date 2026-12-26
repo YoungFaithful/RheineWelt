@@ -354,6 +354,8 @@ ground, roofs and walls.
 - **Night:** `look.setPreset('night' | 'day')` (moonlight from the sun's side, dark sky and
   haze, higher exposure). Game asks for it with the event `look.preset`; `main.ts` passes it on. Lamps are
   `PointLight`s without shadows added by whoever owns the lamp.
+- **Deeper night:** event `look.night` with `who` and `level` (1 = the usual night, 0.35 = hardly more than the
+  lamps), `level: null` when done. The lowest level asked for counts; moon, sky and haze go back, lamps stay.
 - **Dusk:** `look.setPreset('dusk')` (sun just gone, windows half lit); also as `look.preset` event.
 - **Weather** (`src/world/weather/`, switch `weather`): hooks in through
   `look.extend()`, the only extension point. It adds one block to every lit material's shader, so a
@@ -445,7 +447,7 @@ The controller raises the same actions from its own table (see "Controller").
   invents, else the kind in German. A build made with `VITE_NAMES=real` (for private use, never published) shows the real
   name from the map data first, as plain lettering, never a logo; a practice, a parlour, schools and homes never show a real
   name even there, and `keep: true` does the same for one caller. `vehicleName` works the same way with
-  `src/vehicles/real-names.ts`. `placeName` lets public places through, with real names on also clubs and companies.
+  `src/vehicles/real-names.private.ts`, a file the game also runs without: the public repository does not have it. `placeName` lets public places through, with real names on also clubs and companies.
   `usePrivateNames` is the hook for a private copy and goes first.
 - **Way-point:** Interface owns it and raises `waypoint.changed`. The arrows of Game lead there. It clears itself on arrival and is not saved.
 - **Save:** one service (`src/core/save.ts`, localStorage key
@@ -585,7 +587,7 @@ and its display to `#ui`). It only listens to events: `game.start`, `game.paused
 ## Ports
 
 - Port **5173** is kept for a built copy of a tagged state, for playing while others work: `tools/stable.sh <tag>`
-  builds it into `.stable/`, `tools/stable.sh serve` serves it (the script expects the world folders it names in its head). Nobody develops, tests or measures against it.
+  builds it into `.stable/`, `tools/stable.sh serve` serves it (a build needs the world folders `FULL_WORLD` and `CITY_WORLD`, explained in the script's head). Nobody develops, tests or measures against it.
 - Development and tests use **5174** (`vite.config.ts`, `playwright.config.ts`, `tools/shots`);
   every further worktree takes a port of its own with `PORT=`.
 

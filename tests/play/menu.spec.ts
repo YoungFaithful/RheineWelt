@@ -63,7 +63,7 @@ test('menus: start screen, every entry of the pause menu by keyboard, way-point,
   await expect(page.locator('#pause')).toBeVisible();
   expect(await page.evaluate(() => (window as any).__game.state().paused)).toBe(true);
   expect(await focused(page)).toBe('resume');
-  await expect(page.locator('#pause .pm-entry')).toHaveText(['Weiter', 'Karte', 'Garage', 'Rennen', 'Einstellungen', 'Schummeln', 'Mitwirkende']);
+  await expect(page.locator('#pause .pm-entry:visible')).toHaveText(['Weiter', 'Karte', 'Garage', 'Rennen', 'Einstellungen', 'Schummeln', 'Mitwirkende']);
   await picture(page, '02-pause');
   for (const id of ['pm-map', 'pm-garage', 'pm-races', 'pm-settings', 'pm-cheats', 'pm-credits']) {
     await key(page, 'ArrowDown');

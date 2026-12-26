@@ -1,6 +1,6 @@
 // What the free-roam game needs of the player's vehicles and of the traffic, as one small door.
 // main.ts makes it from the real parts (`doorFor`); tests hand in a plain object.
-import { EASY } from '../../player/car';
+import { EASY, type Car } from '../../player/car';
 import { isKind } from '../../vehicles/kinds';
 import type { VehicleLook } from '../../vehicles/street';
 import { phaseAt, SignalPlan, type Arm } from '../../signals/plan';
@@ -8,7 +8,8 @@ import type { Cheats } from '../../cheats';
 import type { Player } from '../../player/player';
 import type { Obstacle } from './races/rival';
 import type { Touch } from '../../crash';
-import { setRoofTent, type RoofTent } from '../../vehicles/roof-tent';
+import { isCamper, popTent, tentUp } from '../../vehicles/camper';
+import { roofTentOf, setRoofTent, type RoofTent } from '../../vehicles/roof-tent';
 import { darkGlass, repaint } from './view';
 
 export interface Spot {
@@ -81,8 +82,18 @@ export interface Door {
   weather(x: number, z: number): { label: string; grip: number };
   /** The traffic lights before somebody at this place who goes that way: the crossing, metres to the stop line (negative: past it), red or not. null = none near. */
   lamp?(x: number, z: number, heading: number): { id: unknown; before: number; red: boolean } | null;
-  /** The tent on the roof of the big off-roader; opens only when it stands. False = it has none, or it moves. */
+  /** The tent on the roof of the big off-roader or of the camping estate; opens only when it stands. False = it has none, or it moves. */
   roofTent?(id: string, state: RoofTent): boolean;
+  /** Whether that tent is up. */
+  tentUp?(id: string): boolean;
+  /** The camping estate he sits in, or the nearest one within reach of somebody on foot. */
+  camper?(): { id: string; open: boolean } | null;
+  /** Its tent up or down; null = done, else why not. */
+  popUp?(id: string, open: boolean): 'moving' | 'low' | null;
+  /** Paint, plate, tent of a vehicle of his. */
+  dress?(id: string, look: VehicleLook): void;
+  /** It still stands where it was put, and he does not use it. */
+  untouched?(id: string, at: { x: number; z: number }): boolean;
   /** The water of the map. */
   water?(): { at(x: number, z: number): boolean; current(x: number, z: number): { x: number; z: number } };
   /** How hard it rains now, 0 … 1. */
@@ -275,7 +286,28 @@ export function doorFor(player: Player, cheats: Cheats, traffic: () => TrafficDo
     },
     roofTent(id, state) {
       const car = find(id)?.car;
+      if (car && isCamper(car)) return popTent(car, state === 'open') === null;
       return !!car && setRoofTent(car, state);
+    },
+    tentUp(id) {
+      const car = find(id)?.car;
+      return !!car && (isCamper(car) ? tentUp(car) : roofTentOf(car) === 'open');
+    },
+    camper() {
+      const p = player.getPosition();
+      const far = (c: { car: Car }): number => Math.hypot(c.car.position().x - p.x, c.car.position().z - p.z);
+      const cars = player.cars();
+      const it = player.mode === 'car' ? cars.slice(0, 1).find((c) => isCamper(c.car)) : cars.filter((c) => isCamper(c.car) && far(c) < 4.2).sort((a, b) => far(a) - far(b))[0];
+      return it ? { id: it.id, open: tentUp(it.car) } : null;
+    },
+    popUp(id, open) {
+      const car = find(id)?.car;
+      return car && isCamper(car) ? popTent(car, open) : 'moving';
+    },
+    dress: (id, look) => player.lookOf(id, look),
+    untouched(id, at) {
+      const p = find(id)?.car.position();
+      return !!p && player.cars()[0]?.id !== id && Math.hypot(p.x - at.x, p.z - at.z) < 8;
     },
     water: () => player.waters(),
     rain: () => sky.getWeather().rain ?? 0,

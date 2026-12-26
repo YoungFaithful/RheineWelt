@@ -1,0 +1,59 @@
+{
+ "id": "arena-konzert",
+ "place": {
+  "x": -9158.8,
+  "z": -12360.7,
+  "floor": 38.1,
+  "stageBearing": 322.6
+ },
+ "front": {
+  "from": [-9164.6, -12202.1],
+  "to": [-9004.2, -12324.9],
+  "gates": [51, 84, 106, 117],
+  "ways": [
+   [[-12, 25], [8, 16], [40, 14.5], [51, 12], [51, 0.5]],
+   [[-12, 28], [10, 18], [72, 13.6], [84, 13], [84, 0.5]],
+   [[216, 34], [196, 17], [160, 15.5], [127, 15], [106, 14.5], [106, 0.5]],
+   [[214, 28], [196, 15], [150, 14], [129, 14.8], [117, 13], [117, 0.5]]
+  ],
+  "stalls": [
+   { "t": 145, "n": 1.9, "w": 3.2, "kind": "bratwurst" },
+   { "t": 161, "n": 1.9, "w": 3, "kind": "crepes" },
+   { "t": 28, "n": 1.9, "w": 3.2, "kind": "reibekuchen" }
+  ],
+  "tables": [[149, 5], [156, 4.6], [32.5, 5]]
+ },
+ "ticket": 38,
+ "guests": ["man_denim", "man_red", "woman_leather", "man_jacket", "woman_sport", "man_vest", "man_sweater", "woman_cardigan"],
+ "club": {
+  "invented": "FLORA",
+  "name": "FORTUNA"
+ },
+ "seed": 2005,
+ "moment": 40.5,
+ "fans": [
+  "FLINGERN",
+  "RHEINUFER 82",
+  "KURVE BILK",
+  "OBERBILK",
+  "DÜSSELDORF",
+  "GERRESHEIM"
+ ],
+ "flags": [
+  { "motif": "band-1", "x": -14, "z": -7, "long": 4.6, "high": 3.0, "pole": 5.4, "swing": 3.3 },
+  { "motif": "band-2", "x": 15, "z": -10, "long": 4.4, "high": 2.9, "pole": 5.2, "swing": 2.7 },
+  { "motif": "town", "x": -9, "z": -24, "long": 3.6, "high": 2.4, "pole": 4.6, "swing": 3.6 },
+  { "motif": "band-4", "x": 21, "z": -24, "long": 4.2, "high": 2.6, "pole": 4.8, "swing": 3.0 },
+  { "motif": "stripes", "x": 9, "z": -21, "long": 3.2, "high": 2.1, "pole": 4.4, "swing": 2.5 },
+  { "motif": "band-3", "x": -21, "z": -20, "long": 3.4, "high": 2.3, "pole": 4.4, "swing": 3.5 },
+  { "motif": "club", "x": -19, "z": 21, "long": 3.6, "high": 2.4, "pole": 4.8, "swing": 2.9 },
+  { "motif": "fans-1", "x": 31, "z": 27, "long": 3.2, "high": 2.1, "pole": 4.4, "swing": 3.2 },
+  { "motif": "halves", "x": 12, "z": 27, "long": 3.4, "high": 2.2, "pole": 4.6, "swing": 3.1 },
+  { "motif": "band-1", "x": -30, "z": 38, "long": 3.4, "high": 2.3, "pole": 4.4, "swing": 2.8 }
+ ],
+ "banners": [
+  { "motif": "fans-0", "x": -7.5, "z": -29, "long": 3.6, "high": 1.1 },
+  { "motif": "fans-2", "x": 16.5, "z": -32, "long": 3.6, "high": 1.1 },
+  { "motif": "fans-3", "x": -22, "z": 10, "long": 3.8, "high": 1.1 }
+ ]
+}

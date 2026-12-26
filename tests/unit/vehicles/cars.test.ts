@@ -191,11 +191,14 @@ describe('the cars made in code', () => {
   });
 
   it('invented names by default, real ones only when asked for, the private list first', () => {
-    for (const id of ids) expect(kindOf(id).name).not.toMatch(/porsche|cayenne|carrera|gt3|bmw|mercedes|benz|audi|ford/i);
+    // the public repository does not have the file with the real names: then the invented ones stay
+    const real = Object.values(import.meta.glob<Record<string, string>>('../../../src/vehicles/real-names.private.ts', { eager: true, import: 'REAL_NAMES' }))[0] ?? {};
+    const invented = new Map(ids.map((id) => [id, kindOf(id).name]));
+    for (const id of ids) expect(kindOf(id).name).toBe(kindOf(id).profile.name);
+    for (const n of Object.values(real)) expect([...invented.values()]).not.toContain(n);
     expect(kindOf('gt_track').name).toBe('Falkner Ring');
     useRealNames(true);
-    expect(kindOf('gt_track').name).toBe('Porsche 911 GT3');
-    expect(kindOf('suv_turbo').name).toBe('Porsche Cayenne Turbo');
+    for (const id of ids) expect(kindOf(id).name).toBe(real[id] ?? invented.get(id));
     usePrivateNames({ 'vehicle:suv_turbo': 'Echter Name' });
     expect(kindOf('suv_turbo').name).toBe('Echter Name');
     usePrivateNames(null);

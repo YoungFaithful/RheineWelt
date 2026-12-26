@@ -7,6 +7,7 @@
 // Plants can also come and go in groups (`addGroup`, `removeGroup`: loading by distance). The lists then grow
 // with what stands there at the same time, not with the world.
 import * as THREE from 'three';
+import { LEAF_YEAR } from '../season';
 import { depthMaterial, LEAF_CUT, keepCanvasOpaque, thinOut, vegetationUniforms, type Species } from './foliage';
 
 export interface TreePlacement {
@@ -31,6 +32,8 @@ export interface Atlas {
   normal: THREE.Texture;
   views: number;
   rows: number;
+  /** Rows of species that keep their leaves, one bit each. */
+  evergreen: number;
 }
 
 /** Metres. The switch distances hold for a tree of `reference` metres; smaller plants switch earlier. */
@@ -56,6 +59,8 @@ const CELL = 40;
 const ROOM = 128;
 /** Numbers kept of how a plant stands: the columns of its matrix without what is always 0; its place is in the plant. */
 const POSE = 5;
+/** A snapped tree lies on its crown: so far over, radians. */
+const LIES = 1.42;
 
 /** One mesh level of one model: its parts share the list of copies. */
 interface Batch {
@@ -126,6 +131,47 @@ export class Forest extends THREE.Group {
     });
     this.refresh();
   }
+
+  /** Snapped trees by their number: the way they fall, and how far over they are, radians and radians per second. */
+  private fallen = new Map<number, { x: number; z: number; angle: number; speed: number }>();
+  private fellAt = 0;
+
+  /** The tree that stands here falls over, away along dx, dz. It is the same copy, only turned: nothing new for the graphics card. */
+  fell(x: number, z: number, dx: number, dz: number): boolean {
+    const len = Math.hypot(dx, dz) || 1;
+    for (const c of this.cells) {
+      if (Math.abs(c.x - x) > CELL || Math.abs(c.z - z) > CELL) continue;
+      for (const i of c.items) {
+        const p = this.plants[i];
+        if (!p || Math.hypot(p.x - x, p.z - z) > 0.05 || !this.kinds[this.kindOf[i]!]!.impostor) continue;
+        if (!this.falling()) this.fellAt = performance.now();
+        this.fallen.set(i, { x: dx / len, z: dz / len, angle: 0.15, speed: 1.2 });
+        this.refresh();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private falling(): boolean {
+    for (const f of this.fallen.values()) if (f.angle < LIES) return true;
+    return false;
+  }
+
+  /** Once per picture while one falls: faster and faster, like a pole that tips over. */
+  private tip(): void {
+    if (!this.fallen.size || !this.falling()) return;
+    const now = performance.now();
+    const dt = Math.min(0.05, (now - this.fellAt) / 1000);
+    this.fellAt = now;
+    for (const f of this.fallen.values()) {
+      if (f.angle >= LIES) continue;
+      f.speed += 7 * Math.sin(f.angle) * dt;
+      f.angle = Math.min(LIES, f.angle + f.speed * dt);
+    }
+    this.refresh();
+  }
+
   private dir = new THREE.Vector3();
   private far: THREE.InstancedMesh;
   /** So many far cards fit into their lists. */
@@ -179,33 +225,44 @@ export class Forest extends THREE.Group {
     }) - 1;
   }
 
-  /** Other clothes for the same plants (bare or in leaf): the meshes, their lists and all places stay. */
+  /** Changes of clothes still to come, one per picture. */
+  private undressed: (() => void)[] = [];
+
+  /**
+   * Other clothes for the same plants (bare or in leaf): the meshes, their lists and all places stay.
+   * One kind per picture: each brings geometry and leaf pictures to the graphics card, and all at once stopped the picture.
+   */
   dress(species: Map<string, Species>, atlas: Atlas): void {
+    const old = this.species;
     this.species = species;
-    for (const [key, n] of this.index) {
-      const [id, vi] = key.split('/') as [string, string];
-      const v = species.get(id)!.variants[+vi]!;
-      const k = this.kinds[n]!;
-      const put = (m: THREE.InstancedMesh, p: { geometry: THREE.BufferGeometry; material: THREE.Material }): void => {
-        m.geometry.dispose();
-        m.geometry = p.geometry.clone();
-        m.material = p.material;
-      };
-      k.levels.forEach((b, level) => b.meshes.forEach((m, i) => (put(m, v.lods[level]![i]!), lists(m, b.matrix, b.tree, b.stem))));
-      const c = k.caster;
-      const none = ones(c.matrix.count);
-      c.meshes.forEach((m, i) => {
-        const p = v.lods[v.impostor ? 1 : 2]![i]!;
-        put(m, p);
-        lists(m, c.matrix, none, c.stem);
-        if (p.material.userData.foliage) Object.assign(m.customDepthMaterial!, { map: p.material.map, alphaTest: p.material.userData.shadowCut ?? LEAF_CUT });
-      });
-    }
     // the same materials with other pictures: new ones would be compiled anew
     const far = this.far.material as THREE.MeshLambertMaterial;
-    far.map = atlas.color;
-    (far.userData.normals as { value: THREE.Texture }).value = atlas.normal;
-    this.refresh();
+    this.undressed = [
+      () => (far.map = atlas.color),
+      () => ((far.userData.normals as { value: THREE.Texture }).value = atlas.normal),
+      // evergreens stay as they are
+      ...[...this.index].flatMap(([key, n]) => (old.get(key.split('/')[0]!) === species.get(key.split('/')[0]!) ? [] : [() => this.dressKind(key, this.kinds[n]!)])),
+      () => this.refresh(),
+    ];
+  }
+
+  private dressKind(key: string, k: Kind): void {
+    const [id, vi] = key.split('/') as [string, string];
+    const v = this.species.get(id)!.variants[+vi]!;
+    const put = (m: THREE.InstancedMesh, p: { geometry: THREE.BufferGeometry; material: THREE.Material }): void => {
+      m.geometry.dispose();
+      m.geometry = p.geometry.clone();
+      m.material = p.material;
+    };
+    k.levels.forEach((b, level) => b.meshes.forEach((m, i) => (put(m, v.lods[level]![i]!), lists(m, b.matrix, b.tree, b.stem))));
+    const c = k.caster;
+    const none = ones(c.matrix.count);
+    c.meshes.forEach((m, i) => {
+      const p = v.lods[v.impostor ? 1 : 2]![i]!;
+      put(m, p);
+      lists(m, c.matrix, none, c.stem);
+      if (p.material.userData.foliage) Object.assign(m.customDepthMaterial!, { map: p.material.map, alphaTest: p.material.userData.shadowCut ?? LEAF_CUT });
+    });
   }
 
   /** Longer lists for one level. The meshes stay; what they had on the graphics card is given back. */
@@ -330,6 +387,7 @@ export class Forest extends THREE.Group {
     if (!g) return;
     this.guests.delete(tile);
     for (const i of g.numbers) {
+      this.fallen.delete(i);
       this.plants[i] = undefined;
       this.places.push(i);
     }
@@ -383,6 +441,8 @@ export class Forest extends THREE.Group {
 
   /** Call once per picture; true if it did work. The lists are only filled anew after the camera moved or turned noticeably. */
   update(camera: THREE.PerspectiveCamera): boolean {
+    this.undressed.shift()?.();
+    this.tip();
     const dir = camera.getWorldDirection(this.dir);
     const cam = this.last;
     const e = camera.matrixWorld.elements;
@@ -431,13 +491,14 @@ export class Forest extends THREE.Group {
         const dz = t.z - cam.z;
         const flat = Math.hypot(dx, dz);
         const wide = kind.crown.radius * t.scale * (t.spread ?? 1);
+        const lies = this.fallen.size > 0 && this.fallen.has(i);
         if (flat < c.shadow * shadowShare) {
           if (kind.caster.n === kind.caster.matrix.count) this.growCaster(kind.caster);
           this.pose(i, t, kind.caster.matrix, kind.caster.n);
           setStem(kind.caster.stem, kind.caster.n++, t, kind);
           d.casters++;
         }
-        if (outside(dx, t.y + top / 2 - cam.y, dz, Math.max(top / 2, wide * 1.3) + 1)) continue;
+        if (outside(dx, t.y + top / 2 - cam.y, dz, Math.max(lies ? top : top / 2, wide * 1.3) + 1)) continue;
         const k = Math.min((LEVELS.reference / top) * zoom, 2.2);
         const metres = Math.hypot(dx, t.y + top * 0.4 - cam.y, dz);
         const dist = metres * k;
@@ -467,6 +528,8 @@ export class Forest extends THREE.Group {
         // the finer level stays whole until the coarser one is, so no sky shows through the pattern
         const going = Math.min(1, 2 * fade, solid);
         const coming = Math.min(1, 2 - 2 * fade, solid);
+        // the far card always stands upright: a tree that lies keeps its last mesh
+        if (lies && level + (fade < 1 ? 1 : 0) > 2) [level, fade] = [2, 1];
         for (let l = level; l <= (fade < 1 ? level + 1 : level); l++) {
           const f = l === level ? going : -coming;
           if (l < 3) {
@@ -542,8 +605,14 @@ export class Forest extends THREE.Group {
     a[o + 13] = t.y;
     a[o + 14] = t.z;
     a[o + 15] = 1;
+    // the lists are filled anew all the time: what a fallen tree wrote there must go again
+    a[o + 1] = a[o + 4] = a[o + 6] = a[o + 9] = 0;
+    const f = this.fallen.size ? this.fallen.get(i) : undefined;
+    if (!f) return;
+    turn.makeRotationAxis(axis.set(f.z, 0, -f.x), f.angle).multiply(stood.fromArray(a, o).setPosition(0, 0, 0)).setPosition(t.x, t.y, t.z).toArray(a, o);
   }
 }
+const [turn, stood, axis] = [new THREE.Matrix4(), new THREE.Matrix4(), new THREE.Vector3()];
 
 /** What the shader needs to prune a crown up: lowest leaf in the model, where it goes, top of the model (all in model space). */
 function setStem(a: THREE.InstancedBufferAttribute, n: number, t: TreePlacement, k: Kind): void {
@@ -598,9 +667,9 @@ function farMaterial(atlas: Atlas): THREE.MeshLambertMaterial {
   keepCanvasOpaque(m)
   const normals = (m.userData.normals = { value: atlas.normal })
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, vegetationUniforms, { uNormals: normals, uGrid: { value: new THREE.Vector2(atlas.views, atlas.rows) } })
+    Object.assign(s.uniforms, vegetationUniforms, { uNormals: normals, uEvergreen: { value: atlas.evergreen }, uGrid: { value: new THREE.Vector2(atlas.views, atlas.rows) } })
     s.vertexShader = s.vertexShader.replace('#include <common>', /* glsl */ `#include <common>
-      attribute vec4 aFar; attribute vec4 aTint; attribute vec2 aStem; uniform vec2 uGrid;
+      attribute vec4 aFar; attribute vec4 aTint; attribute vec2 aStem; uniform vec2 uGrid; uniform int uEvergreen; varying float vTurns;
       varying vec4 vUv2; varying float vBlend; varying float vFade; varying vec3 vTint; varying float vRot;`)
       .replace('#include <begin_vertex>', /* glsl */ `
       vec3 origin = instanceMatrix[3].xyz, to = cameraPosition - origin; to.y = 0.0; to = normalize(to);
@@ -613,10 +682,11 @@ function farMaterial(atlas: Atlas): THREE.MeshLambertMaterial {
       vec2 cell = vec2(clamp(uv.x, 0.004, 0.996), (1.0 - seen) * 0.992 + 0.004);
       float v = 1.0 - (aFar.x + cell.y) / uGrid.y;
       vUv2 = vec4((mod(i0, uGrid.x) + cell.x) / uGrid.x, v, (mod(i0 + 1.0, uGrid.x) + cell.x) / uGrid.x, v);
+      vTurns = ((uEvergreen >> int(aFar.x + 0.5)) & 1) == 1 ? 0.0 : 1.0;
       vFade = aFar.w; vTint = aTint.rgb; vRot = aFar.z;`)
     s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */ `#include <common>
-      uniform sampler2D uNormals; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uLeafFill; uniform float uWinter; varying vec4 vUv2; varying float vBlend; varying float vFade; varying vec3 vTint; varying float vRot;`)
-      .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>\n${thinOut('vUv2.xy * vec2(textureSize(map, 0)) / 4.0', 'vTint', 'abs(vFade)')}`)
+      uniform sampler2D uNormals; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uLeafFill; uniform float uWinter; uniform vec3 uYear; varying float vTurns; ${LEAF_YEAR} varying vec4 vUv2; varying float vBlend; varying float vFade; varying vec3 vTint; varying float vRot;`)
+      .replace('#include <alphatest_fragment>', `#include <alphatest_fragment>\n${thinOut('vUv2.xy * vec2(textureSize(map, 0)) / 4.0', 'vTint', 'min(abs(vFade), 1.0) * (vTurns > 0.5 && uWinter < 0.5 ? uYear.z : 1.0)')}`)
       .replace('#include <map_fragment>', /* glsl */ `
       float bl = smoothstep(0.3, 0.7, vBlend);
       vec4 texA = texture2D(map, vUv2.xy), texB = texture2D(map, vUv2.zw);
@@ -625,7 +695,9 @@ function farMaterial(atlas: Atlas): THREE.MeshLambertMaterial {
       tx.a *= 1.0 + 0.08 * lod;
       // a bare tree is not green: neither the tint of the leaves nor the light through them is for it
       float leafy = uWinter < 0.5 ? 1.0 : smoothstep(0.0, 0.02, tx.g - tx.r);
-      diffuseColor *= vec4(tx.rgb * mix(vec3(0.85), vTint, leafy), tx.a);`)
+      diffuseColor *= vec4(tx.rgb * mix(vec3(0.85), vTint, leafy), tx.a);
+      // the picture holds trunk and boughs too: only what is green turns
+      if (vTurns > 0.5 && uWinter < 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, leafYear(diffuseColor.rgb, fract(dot(vTint, vec3(17.3, 31.7, 11.9))), uYear), smoothstep(0.0, 0.02, tx.g - tx.r));`)
       .replace('#include <normal_fragment_begin>', /* glsl */ `
       vec3 nt = mix(texture2D(uNormals, vUv2.xy).xyz, texture2D(uNormals, vUv2.zw).xyz, bl) * 2.0 - 1.0;
       float cr = cos(vRot), sr = sin(vRot);

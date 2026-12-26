@@ -15,6 +15,8 @@ export interface VehicleLook {
   colour?: string;
   /** Number of the plate in the picture (`PLATES` in src/player/parked.ts); without it the first. */
   plate?: number;
+  /** The shell of the camping estate's roof tent (camper/); without it black. */
+  tent?: 'black' | 'brown';
   /** What a bus shows. */
   line?: string;
   to?: string;

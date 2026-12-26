@@ -62,7 +62,7 @@ it('a car drives through the mouth without being set back', () => {
 });
 
 it('a track over a road tunnel gets no barrier there, the rest of it does', () => {
-  const rail = { id: 'r', kind: 'tram', line: [-100, 0, 100, 0] } as unknown as RailLine;
+  const rail = { id: 'r', class: 'rail', line: [-100, 0, 100, 0] } as unknown as RailLine;
   const road = { id: 'w', class: 'primary', width: 8, line: [0, -80, 0, 80] };
   const reach = (roads: unknown[]): number[] => railBarriers([rail], roads as RoadLine[]).flat().map(([x]) => Math.abs(x));
   expect(Math.min(...reach([{ ...road, tunnel: true, layer: -1 }]))).toBeGreaterThan(6);

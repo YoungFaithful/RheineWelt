@@ -25,6 +25,7 @@ import { AirCamera } from '../vehicles/air/camera';
 import { Flying } from '../vehicles/air';
 import type { VehicleLook } from '../vehicles/street';
 import { doorDistance, kindOf, waysOut, type VehicleGroup, type VehicleKind } from '../vehicles/kinds';
+import { live as instruments } from '../vehicles/instruments/live';
 import { soundOf } from '../vehicles/sounds';
 import { TwoWheeler } from '../vehicles/two-wheeler';
 import type { VehicleView } from '../vehicles/view';
@@ -34,6 +35,7 @@ import { Fleet, MOST_CARS, type ParkedCar } from './fleet';
 import { floorNear } from './floor';
 import { beep } from './horn';
 import { Input, type VirtualControls } from './input';
+import { tooFastToLeave } from './leaving';
 import { crashShake, engineShake, kerbShake, landingShake } from './pad';
 import { KerbFeel } from './kerbs';
 import { FIXED_DT, G_BUILDING, Physics, initPhysics, type SolidMesh } from './physics';
@@ -575,8 +577,7 @@ export class Player implements PlayerApi {
   private takeCar(id: string): void {
     const next = this.fleet.release(id);
     if (!next || !this.car) return;
-    this.carView.setLamp('brake', 0);
-    this.carView.setLamp('reverse', 0);
+    for (const lamp of ['brake', 'reverse', 'ind_l', 'ind_r']) this.carView.setLamp(lamp, 0);
     this.carView.body.position.set(0, 0, 0);
     this.carView.body.rotation.set(0, 0, 0);
     this.fleet.list.push({ id: this.carId, car: this.car, view: this.carView });
@@ -826,6 +827,9 @@ export class Player implements PlayerApi {
     this.carView.root.visible = true;
     this.carView.setLamp('brake', this.mode === 'car' && car.braking ? 1 : 0);
     this.carView.setLamp('reverse', this.mode === 'car' && car.reversing ? 1 : 0);
+    // outside and on the instruments it is one and the same blinking
+    this.carView.setLamp('ind_l', this.mode === 'car' && instruments.lit.has('left') ? 1 : 0);
+    this.carView.setLamp('ind_r', this.mode === 'car' && instruments.lit.has('right') ? 1 : 0);
 
     // camera
     const look = this.input.consumeLook();
@@ -962,7 +966,7 @@ export class Player implements PlayerApi {
     if (this.mode !== 'car' || !this.car) return null;
     const v = this.car.body.linvel();
     const heard = this.gearing();
-    return { ...(heard && { heard }), kmh: Math.hypot(v.x, v.z) * 3.6, reversing: this.car.reversing, handbrake: this.car.handbrake, scaleKmh: this.car.profile.scaleKmh, ...(this.car instanceof Aircraft && { sign: `${Math.round(this.car.height)} m` }), ...(this.inside?.active && { dash: true }) };
+    return { id: this.profile.id, steer: this.car.steer / Math.max(0.2, this.car.profile.steerLock), ...(heard && { heard }), kmh: Math.hypot(v.x, v.z) * 3.6, reversing: this.car.reversing, handbrake: this.car.handbrake, scaleKmh: this.car.profile.scaleKmh, ...(this.car instanceof Aircraft && { sign: `${Math.round(this.car.height)} m`, height: this.car.height }), ...(this.inside?.active && { dash: true }) };
   }
 
   get inAircraft(): boolean {
@@ -980,6 +984,11 @@ export class Player implements PlayerApi {
     if (group === 'cycle' || group === 'motorbike') return { enter: 'aufsteigen', leave: 'absteigen', stuck: 'Hier ist kein Platz zum Absteigen.' };
     const stuck = group === 'boat' ? (this.wet.swimmer ? 'Hier ist kein Platz zum Aussteigen.' : 'Erst ans Ufer. Schwimmen ist heute nicht.') : group === 'air' ? 'Erst landen, und zwar auf etwas Ebenem.' : 'Hier ist kein Platz zum Aussteigen.';
     return { enter: 'einsteigen', leave: 'aussteigen', stuck };
+  }
+
+  /** Why the key does not let him out right now: too fast. A car going under is left at any speed. */
+  tooFastToLeave(): string | null {
+    return this.mode === 'car' && this.car && !this.wet.drowned(this.car) ? tooFastToLeave(this.kind.group, this.car.speed()) : null;
   }
 
   vehicleInReach(): boolean {
@@ -1340,13 +1349,16 @@ export class Player implements PlayerApi {
     this.writeSave();
   }
 
+  /** Where the save puts him while he is in a place that a save cannot lead back to (a hall of its own); null = where he is. */
+  savedAt: { x: number; z: number; heading: number } | null = null;
+
   private writeSave(): void {
     this.saveTimer = 0;
     if (!this.walker || !this.car) return;
     const cp = restOf(this.car);
-    const me = this.mode === 'car' ? { x: cp.x, z: cp.z, heading: this.car.heading() } : { ...(this.mover?.saveSpot() ?? { x: this.walker.curr.x, z: this.walker.curr.z }), heading: this.walker.heading };
+    const me = this.savedAt && this.mode === 'foot' ? this.savedAt : this.mode === 'car' ? { x: cp.x, z: cp.z, heading: this.car.heading() } : { ...(this.mover?.saveSpot() ?? { x: this.walker.curr.x, z: this.walker.curr.z }), heading: this.walker.heading };
     const feet = this.mode === 'car' ? cp.y - this.car.rideHeight : this.walker.curr.y;
-    const storey = !this.mover && this.otherStorey(me.x, me.z, feet) && { y: feet };
+    const storey = me !== this.savedAt && !this.mover && this.otherStorey(me.x, me.z, feet) && { y: feet };
     const vehicles = Object.fromEntries(
       this.cars().filter(({ id }) => !this.fleet.get(id)?.guest).map(({ id, kind, car }) => {
         const p = restOf(car);

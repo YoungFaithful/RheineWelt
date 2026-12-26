@@ -2,6 +2,7 @@
 // fetches and decodes on demand, and plays shots and loops into the mixer's effects bus.
 import { whenHushed, type Mixer } from '../mixer';
 import { PROPELLER, ROTOR_SLAP, propeller, rotorSlap } from '../../vehicles/air/sound';
+import { HORN_SOUNDS, horn, isMadeHorn } from '../../vehicles/horns';
 import { Variants } from './rules';
 
 export interface SoundDef {
@@ -102,7 +103,7 @@ export class SoundBank {
     sounds: SoundDef[],
   ) {
     this.ext = new Audio().canPlayType('audio/ogg; codecs="opus"') ? 'ogg' : 'm4a';
-    for (const s of [...sounds, PROPELLER, ROTOR_SLAP]) {
+    for (const s of [...sounds, PROPELLER, ROTOR_SLAP, ...HORN_SOUNDS]) {
       this.defs.set(s.id, s);
       const f = s.variantOf ?? s.id;
       (this.families.get(f) ?? this.families.set(f, []).get(f)!).push(s.id);
@@ -151,8 +152,8 @@ export class SoundBank {
     if (p) return p;
     const def = this.defs.get(id);
     if (!def) return Promise.resolve(null);
-    if (def === PROPELLER || def === ROTOR_SLAP) {
-      const { rate, data } = def === PROPELLER ? propeller() : rotorSlap();
+    if (def === PROPELLER || def === ROTOR_SLAP || isMadeHorn(id)) {
+      const { rate, data } = isMadeHorn(id) ? horn(id) : def === PROPELLER ? propeller() : rotorSlap();
       const buf = this.mixer.ctx.createBuffer(1, data.length, rate);
       buf.copyToChannel(data, 0);
       this.buffers.set(id, buf);
@@ -219,11 +220,12 @@ export class SoundBank {
   /** Plays a sound once; `gain` and `rate` beside its own level and pitch. False when it is not decoded yet (it is fetched for the next time). `to` = a node of your own in front of the effects bus. */
   shot(id: string, gain = 1, rate = 1, to?: AudioNode): boolean {
     const def = this.defs.get(id);
-    const buf = this.buffers.get(id);
+    let buf = this.buffers.get(id);
     if (!def) return false;
     if (!buf) {
       void this.load(id);
-      return false;
+      buf = this.buffers.get(id); // one made in code is there at once
+      if (!buf) return false;
     }
     if (this.shots.size >= MAX_SHOTS) return false;
     this.touch(def);
