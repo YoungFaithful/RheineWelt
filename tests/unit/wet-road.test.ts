@@ -1,17 +1,13 @@
 // Rain and snow at the player's tyres, on a flat plate: what the sky takes from the grip reaches both axles, the
 // steering help and the brakes; the tail does not come round; a dry road drives as before.
 import { beforeAll, describe, expect, it } from 'vitest';
-import { CAR, EASY, type Car, type CarControls } from '../../src/player/car';
+import { CAR, EASY, type CarControls } from '../../src/player/car';
 import { FIXED_DT, G_ALL, Physics, RAPIER, groups, initPhysics } from '../../src/player/physics';
 import { KINDS } from '../../src/vehicles/kinds';
 import { WeatherSim } from '../../src/world/weather/sim';
 import { gripFactor, type WeatherState } from '../../src/world/weather/states';
 
 beforeAll(initPhysics);
-
-/** Written before the code: the share of the dry grip the sky leaves at a spot, and how much of the loss arrives (0 … 1). */
-type Wet = Car & { weatherAt?: (x: number, z: number) => number };
-const strength = (CAR as { weatherGrip?: number }).weatherGrip;
 
 const share = (state: WeatherState): number => {
   const sky = new WeatherSim(() => 0.5);
@@ -25,7 +21,7 @@ function drive(kind: string, sky: number, keys: CarControls, seconds: number) {
   const physics = new Physics();
   physics.world.createCollider(RAPIER.ColliderDesc.cuboid(5000, 1, 5000).setTranslation(0, -1, 0).setCollisionGroups(groups(0x0001, G_ALL)));
   physics.step();
-  const car: Wet = KINDS.get(kind)!.make({ physics, groundAt: () => 0, water: () => null as never, bounds: () => ({ x0: -5000, x1: 5000, z0: -5000, z1: 5000 }) }, 0, 0, 0);
+  const car = KINDS.get(kind)!.make({ physics, groundAt: () => 0, water: () => null as never, bounds: () => ({ x0: -5000, x1: 5000, z0: -5000, z1: 5000 }) }, 0, 0, 0);
   car.weatherAt = () => sky;
   const step = (c: CarControls | null): void => {
     car.fixedUpdate(c, FIXED_DT);
@@ -55,15 +51,15 @@ const brake: CarControls = { throttle: -1, steer: 0, handbrake: false };
 
 describe('rain and snow at the tyres', () => {
   it('one number says how much of it arrives', () => {
-    expect(strength).toBeGreaterThanOrEqual(0.5);
-    expect(strength).toBeLessThanOrEqual(1);
+    expect(CAR.weatherGrip).toBeGreaterThanOrEqual(0.5);
+    expect(CAR.weatherGrip).toBeLessThanOrEqual(1);
   });
 
   for (const kind of ['estate', 'sport', 'muscle_v8', 'flat_twelve', 'van', 'bus']) {
     it(`${kind}: less grip, a wider bend, a longer way to stop, and no spin`, () => {
       const [dry, rain, snow] = [1, share('rain'), share('snow')].map((sky) => ({ sky, ...drive(kind, sky, bend, 2.5), stop: drive(kind, sky, brake, 25).metres }));
       for (const wet of [rain!, snow!]) {
-        expect(wet.front / dry!.front).toBeCloseTo(1 - (strength ?? 1) * (1 - wet.sky), 2);
+        expect(wet.front / dry!.front).toBeCloseTo(1 - CAR.weatherGrip * (1 - wet.sky), 2);
         expect(wet.rear).toBeLessThan(dry!.rear * 0.97);
         expect(wet.rear / dry!.rear).toBeLessThanOrEqual(wet.front / dry!.front + 0.01);
       }
