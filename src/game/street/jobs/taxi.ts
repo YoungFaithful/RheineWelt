@@ -2,6 +2,7 @@
 // that melts with time and comfort, and fares in a row raise a factor. Goes on until one gets out of the car. Pure:
 // the people one sees are `Riders` (passengers/cabin.ts); without them somebody is in as soon as the taxi stops.
 import { formatEuro, toCents } from '../../../core/money';
+import { spoken } from '../../../core/names';
 import type { Address } from './addresses';
 import { Care, type CareRule, type Rough } from './care';
 import { payFactor } from './pay';
@@ -62,7 +63,7 @@ const SAYS: Record<Rough | 'detour' | 'late' | 'half', readonly string[]> = {
   late: ['„Zu Fuß wär ich jetzt da.“', '„Meine Oma fährt schneller. Mit Rollator.“'],
   half: ['„Läuft doch. Weiter so.“', '„Schöner Wagen. Riecht nur komisch.“', '„Mach ma lauter, dat Lied is gut.“'],
 };
-const FINE = ['„Dat ging ja fix. Stimmt so.“', '„Besser als die Bahn. Danke!“', '„Sauber gefahren. Rest is für Sie.“', '„Die Formel 1 kann einpacken. Hier, für dich.“'];
+const FINE = ['„Dat ging ja fix. Stimmt so.“', '„Besser als die Bahn. Danke!“', '„Sauber gefahren. Rest is für Sie.“', spoken('„Schumi kann einpacken. Hier, für dich.“', '„Die Formel 1 kann einpacken. Hier, für dich.“')];
 const POOR = ['„Mir is schlecht.“', '„Führerschein im Lotto gewonnen?“', '„Ich hab meinen Kaffee jetzt an.“'];
 const LATE = ['„Zu spät. Danke für nix.“', '„Trinkgeld? Der war gut.“'];
 

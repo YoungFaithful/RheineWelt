@@ -6,9 +6,12 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { MAT, Sketch } from '../../vehicles/sketch';
 import type { VehicleView } from '../../vehicles/view';
 import type { CarProfile } from '../profiles';
+import { lampOn } from '../../world/night/dark';
 import { gearAt } from '../../ui/dial';
 import type { VehicleGauge } from '../../core/types';
 import type { Car } from '../car';
+import { isOn } from '../../core/switches';
+import { LAMPS, Lamps, fineArm, fineHand, fineHood, fineWheel, type Sign } from './cabin-shapes';
 import { Cabin } from './cabin';
 import type { Place } from './place';
 import { Field, Panel, angleAt, needle, speedStep, type Dial } from './dials';
@@ -55,6 +58,12 @@ export class Cockpit implements Place {
   private scale: number;
   private now = { speed: 0, rev: 0 };
   private open = false;
+  private readonly fine = isOn('cabinLook');
+  private lamps: Lamps | null = null;
+  /** Seconds since he sat down. */
+  private since = 0;
+  /** The dials' place, and the colour of their light. */
+  readonly hood: THREE.Group;
 
   constructor(private view: VehicleView, profile: CarProfile, readonly kind: Class) {
     const style = (this.style = STYLES[kind]);
@@ -127,7 +136,6 @@ export class Cockpit implements Place {
     const hood = new THREE.Group();
     hood.position.set(w.x, high, face);
     hood.rotation.x = -Math.atan2(eye.y - high, eye.z - face) * 0.8; // it looks up at the driver
-    hood.add(hoodShape(kind));
     this.scale = profile.scaleKmh;
     const [most, red] = style.revs;
     const speed = (x: number, r: number, y = 0): Dial => ({ x, y, r, most: Math.ceil(profile.scaleKmh / speedStep(profile.scaleKmh)) * speedStep(profile.scaleKmh), step: speedStep(profile.scaleKmh), fine: 2, unit: 'km/h' });
@@ -136,6 +144,8 @@ export class Cockpit implements Place {
       : style.dials === 'speed' ? [speed(-0.02, 0.058), revs(0.1, 0.04, -0.008), [-0.108, -0.01, 0.044, 0.032]] as const
         : [speed(-0.108, 0.034, -0.008), revs(0, 0.058), [0.1, 0, 0.062, 0.05]] as const;
     this.scale = s.most;
+    hood.add(this.fine ? fineHood(PANEL.wide, PANEL.high, [s, r], f, kind === 'lorry' || kind === 'bus') : hoodShape(kind));
+    this.hood = hood;
     this.panel = new Panel(PANEL.wide, PANEL.high, [s, r], style.look);
     this.speed = needle(s.r, style.look.needle);
     this.speed.position.set(s.x, s.y, 0);
@@ -143,13 +153,18 @@ export class Cockpit implements Place {
     this.revs.position.set(r.x, r.y, 0);
     this.field = new Field(f[2], f[3], style.look.night);
     this.field.mesh.position.set(f[0], f[1], 0.002);
+    if (this.fine) {
+      this.lamps = new Lamps();
+      this.lamps.mesh.position.set(f[0], f[1] + f[3] / 2 + LAMPS.high / 2 + 0.003, 0.002);
+      hood.add(this.lamps.mesh);
+    }
     hood.add(this.panel.mesh, this.speed, this.revs, this.field.mesh);
 
     // wheel, column and the two stalks behind it
     const lean = new THREE.Group();
     lean.position.copy(w);
     lean.rotation.x = -style.wheel.lean;
-    this.wheel.add(wheelShape(style));
+    this.wheel.add(this.fine ? fineWheel(style) : wheelShape(style));
     lean.add(this.wheel);
     const column = new Sketch()
       .add(MAT.black, new THREE.CylinderGeometry(0.036, 0.05, 0.3, 14).rotateX(Math.PI / 2), [0, 0, -0.18])
@@ -207,8 +222,8 @@ export class Cockpit implements Place {
     lean.updateMatrix();
     const into = lean.matrix.clone().invert();
     for (const side of [-1, 1]) {
-      const group = handShape(style, side);
-      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.05, 1, 14).translate(0, 0.5, 0).rotateX(Math.PI / 2), clothOf(style.sleeve));
+      const group = this.fine ? fineHand(style, side) : handShape(style, side);
+      const arm = this.fine ? fineArm(style) : new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.05, 1, 14).translate(0, 0.5, 0).rotateX(Math.PI / 2), clothOf(style.sleeve));
       elbow.set(this.eye.x + side * 0.27, this.at.y - 0.2, this.eye.z - 0.1).applyMatrix4(into);
       lean.add(group, arm);
       this.hands.push({ group, arm, rest: side > 0 ? 0.2 : Math.PI - 0.2, elbow: elbow.clone() });
@@ -226,6 +241,7 @@ export class Cockpit implements Place {
     this.open = on;
     this.root.visible = on;
     this.cut(on);
+    this.since = 0;
   }
 
   update(car: Pick<Car, 'steer'>, gauge: VehicleGauge, dt: number, atOnce = false): void {
@@ -237,6 +253,13 @@ export class Cockpit implements Place {
     this.revs.rotation.z = angleAt(0.1 + this.now.rev * 0.82);
     this.field.show(gauge.handbrake ? 'P' : gauge.reversing ? 'R' : gauge.kmh < 1 ? 'N' : String(gear), gauge.handbrake);
     this.panel.light();
+    if (this.lamps) {
+      this.since += dt;
+      const lit: Sign[] = this.since < 1.6 ? ['brake', 'battery', 'oil', 'engine', 'beam', 'belt'] : [];
+      if (!lit.length && gauge.handbrake) lit.push('brake');
+      if (!lit.includes('beam') && lampOn(0.2) > 0.5) lit.push('beam');
+      this.lamps.show(lit);
+    }
     this.field.light();
     const at = car.steer * this.style.ratio;
     this.wheel.rotation.z = at;

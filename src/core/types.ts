@@ -575,6 +575,8 @@ export interface WorldApi extends RoadApi {
   roadLiftAt(x: number, z: number): number;
   /** Are the walls and floors of this square in the physics? Missing = the whole world is there at once. */
   isSolid?(x: number, z: number): boolean;
+  /** The road for cars whose carriageway one is on at this height, also on a bridge or in a tunnel; null beside the roads. */
+  roadAt(x: number, y: number, z: number): RoadLine | null;
   /** How well tyres hold at a point: 1 = dry asphalt, less on gravel and grass. */
   gripAt(x: number, z: number): number;
   /** Kerb lines and parking rows of all loaded tiles; empty in a world without real streets. */
@@ -679,6 +681,8 @@ export interface PlayerApi {
   vehicleInReach(): boolean;
   /** The words for getting in, getting out and not being able to: one gets "on" a bicycle. */
   vehicleWords?(): { enter: string; leave: string; stuck: string };
+  /** What to tell him when he wants out at speed, or null. */
+  tooFastToLeave?(): string | null;
   /** Get into the vehicle in reach. Returns false when none is in reach. */
   enterVehicle(): boolean;
   /** Get out. Returns false when not in a vehicle or no free spot next to it. */

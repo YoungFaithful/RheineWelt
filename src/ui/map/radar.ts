@@ -4,11 +4,13 @@
 import type { Events, PursuitView } from '../../core/events';
 import type { Bounds } from '../../core/types';
 import { h, show } from '../dom';
+import { FONT, INK, LAND } from '../look';
 import { stickToRim, toPicture, type MapView } from './geometry';
 import { Painter } from './paint';
 import { drawPursuit } from './pursuit';
+import { drawRivals } from './rivals';
 import { strokeRoute, type MapState } from './state';
-import { COURSE, drawPlayer, drawSymbol, KINDS, MANY_KINDS, spread, type SymbolKind } from './symbols';
+import { COLORS, COURSE, drawPlayer, drawSymbol, KINDS, MANY_KINDS, spread, type SymbolKind } from './symbols';
 
 const SIZE = 208; // CSS pixels of the canvas
 const R = 98; // of the visible ground
@@ -16,6 +18,8 @@ const RIM = R - 13; // where symbols outside the radar stick
 /** Metres from the middle to the edge: on foot, in a standing and in a fast car. */
 const RANGE = { foot: 95, car: 130, fast: 210 };
 const FAST = 20; // m/s
+/** How strongly the legs of a race beyond the next point are drawn. */
+const LEGS = [0.75, 0.5, 0.3];
 /** Painted ground: pixels per metre, and the longest side in metres before only a part is painted at a time. */
 const GROUND_SCALE = 1.6;
 const GROUND_MAX = 1500;
@@ -37,6 +41,7 @@ export function createRadar(events: Events, state: MapState): Radar {
   let last = '';
   let drawn: { kind: SymbolKind; x: number; y: number; stuck: boolean }[] = [];
   let routes: string[] = [];
+  let rivals: ReturnType<typeof drawRivals> = [];
   const cost = { pictures: 0, skipped: 0, total: 0, worst: 0, groundMs: 0, groundPainted: 0 };
 
   // Always on screen. Out of the way only while something has the whole screen (the pause; the
@@ -129,7 +134,7 @@ export function createRadar(events: Events, state: MapState): Radar {
     range += (wanted - range) * 0.04; // per picture: a soft zoom
     if (Math.abs(wanted - range) < 0.3) range = wanted;
     const dpr = resize();
-    const now = `${me.x.toFixed(1)} ${me.z.toFixed(1)} ${me.view.toFixed(3)} ${me.heading.toFixed(2)} ${me.car.x.toFixed(0)} ${me.car.z.toFixed(0)} ${range.toFixed(1)} ${state.version} ${policeVersion} ${dpr}`;
+    const now = `${me.x.toFixed(1)} ${me.z.toFixed(1)} ${me.view.toFixed(3)} ${me.heading.toFixed(2)} ${me.car.x.toFixed(0)} ${me.car.z.toFixed(0)} ${range.toFixed(1)} ${state.version} ${policeVersion} ${dpr}${state.field.map((r) => ` ${r.x.toFixed(0)},${r.z.toFixed(0)}`).join('')}`;
     if (now === last) {
       cost.skipped++;
       return;
@@ -157,6 +162,12 @@ export function createRadar(events: Events, state: MapState): Radar {
     }
     routes = [];
     if (state.course) strokeRoute(g, [{ dashed: false, points: state.course.map((p) => toPicture(view, p.x, p.z)) }], COURSE, 8);
+    // what comes after the next point, ever paler
+    for (let i = state.legs.length - 1; i >= 0; i--) {
+      g.globalAlpha = LEGS[i] ?? LEGS[LEGS.length - 1]!;
+      strokeRoute(g, [{ dashed: false, points: state.legs[i]!.map((p) => toPicture(view, p.x, p.z)) }], COLORS.goal, 4.5);
+    }
+    g.globalAlpha = 1;
     for (const r of state.routes()) {
       strokeRoute(g, r.track.pieces().map((c) => ({ dashed: c.dashed, points: c.points.map((p) => toPicture(view, p.x, p.z)) })), r.color, 4.5);
       routes.push(r.id);
@@ -166,12 +177,12 @@ export function createRadar(events: Events, state: MapState): Radar {
     // the rim, dark with a light line
     g.beginPath();
     g.arc(m, m, R + 1, 0, 7);
-    g.strokeStyle = '#0c1016';
+    g.strokeStyle = INK;
     g.lineWidth = 6;
     g.stroke();
     g.beginPath();
     g.arc(m, m, R + 1, 0, 7);
-    g.strokeStyle = '#aeb8c4';
+    g.strokeStyle = LAND;
     g.lineWidth = 1.6;
     g.stroke();
 
@@ -189,14 +200,15 @@ export function createRadar(events: Events, state: MapState): Radar {
       drawn.push({ kind: k.kind, ...p });
     }
     if (police) drawPursuit(g, view, police, RIM);
+    rivals = drawRivals(g, view, state.field, RIM);
     // north: always on the rim, above the symbols
     const n = toPicture({ ...view, cx: 0, cz: 0, scale: R }, 0, -1);
     g.beginPath();
     g.arc(n.x, n.y, 8.5, 0, 7);
-    g.fillStyle = '#0c1016';
+    g.fillStyle = INK;
     g.fill();
-    g.fillStyle = '#fff';
-    g.font = '700 11px system-ui, sans-serif';
+    g.fillStyle = LAND;
+    g.font = `600 13px ${FONT}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText('N', n.x, n.y + 0.5);
@@ -223,6 +235,8 @@ export function createRadar(events: Events, state: MapState): Radar {
       up: state.me?.view ?? 0,
       marks: drawn,
       routes,
+      rivals,
+      legs: state.legs.length,
       cost: { ...cost, meanMs: cost.pictures ? cost.total / cost.pictures : 0 },
     }),
   };

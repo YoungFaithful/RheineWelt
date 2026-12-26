@@ -17,6 +17,7 @@ import hashlib
 import json
 import math
 import struct
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -26,6 +27,9 @@ import shapely.ops
 from PIL import Image
 from scipy import ndimage
 from shapely.geometry import LineString, Point, Polygon, box
+
+sys.path.append(str(Path(__file__).resolve().parents[1]))
+import own_folder
 
 TILE, STEP, NS = 500, 2, 251
 MARGIN = 40  # metres looked at beyond the border of a tile
@@ -883,6 +887,10 @@ def main():
     ap.add_argument("--parts", action="store_true", help="tiles only, the manifest is left alone: several runs side by side")
     ap.add_argument("--list", action="store_true", help="only name the finished tiles in the manifest")
     a = ap.parse_args()
+    if not a.dry:
+        out = a.out or a.world
+        tiles = [] if a.list else a.tiles.split(",") if a.tiles else [t["id"] for t in json.loads((a.world / "manifest.json").read_text())["tiles"]]
+        own_folder.no_links(out, [out / "barriers" / f"{t}.json" for t in tiles] + ([] if a.parts else [out / "manifest.json"]))
     bake(a.world, a.out, a.places, [] if a.list else a.tiles.split(",") if a.tiles else None, a.dry, manifest=not a.parts)
 
 

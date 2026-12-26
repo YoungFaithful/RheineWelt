@@ -32,6 +32,7 @@ import shapely
 import shapely.ops
 from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
+from scipy.spatial import cKDTree
 
 import alignment
 import chains as ch
@@ -245,6 +246,7 @@ class Corridor:
 
     def relations(self):
         C = self.chains
+        self.rims = {}
         self.tied = defaultdict(list)
         for b, run, a, s in self.ties:
             self.tied[b].append((a, C[b].s[run[0]] - 90, C[b].s[run[-1]] + 90))
@@ -290,7 +292,27 @@ class Corridor:
         self.log(" ", len(out), "stations of roads that brush a square that is there already")
         return out
 
-    def y(self, c, q):
+    def rim(self, c):
+        """Places on the border of old squares under the paving of a chain and of those it shares ground with, and how much the
+        old ground is higher there than the surface. The same for all roads that lie side by side there: no step between them."""
+        if c.i not in self.rims:
+            line = self.seam.intersection(c.line().buffer(45)) if not self.seam.is_empty else self.seam
+            parts = [g for g in shapely.get_parts(line) if g.geom_type == "LineString" and g.length > 0]
+            q = np.concatenate([np.array([g.interpolate(v).coords[0] for v in np.arange(0, g.length + 0.5, 0.5).clip(0, g.length)]) for g in parts]) if parts else np.zeros((0, 2))
+            d = np.full(len(q), np.nan)
+            family = sorted({c.i} | {a for a, *_ in self.tied.get(c.i, ())} | {b for b, v in self.tied.items() if any(a == c.i for a, *_ in v)})
+            for k in family if len(q) else ():  # the first road that lies there gives the surface
+                o = self.chains[k]
+                s, _, off = o.local(q)
+                m = np.isnan(d) & (o.inside(q) > 0) & (off < 0.01) & ~o.flag("bridge", s) & ~o.flag("tunnel", s)
+                if o.kind != "path" and m.any():
+                    e = self.ground.border(q[m]) + 0.02 - self.y(o, q[m], rim=False)
+                    d[m] = np.where(np.abs(e) < 1.5, e, np.nan)  # more than that: it passes over or under
+            m = ~np.isnan(d)
+            self.rims[c.i] = q[m], d[m], cKDTree(q[m]) if m.any() else None
+        return self.rims[c.i]
+
+    def y(self, c, q, rim=True):
         """Height of a chain's surface at points: level across, running into earlier chains and into the old squares."""
         q = np.asarray(q, float)
         s, lat, off = c.local(q)
@@ -299,21 +321,19 @@ class Corridor:
             m = (s >= s0) & (s <= s1)
             if m.any():
                 o = self.chains[a]
-                w, yo = smooth(1 + o.inside(q[m]) / 4), self.y(o, q[m])
-                w = w * smooth(2 - np.abs(yo - y[m]) / 1.5)  # one level only: it may pass under the same road a little further on
+                w, yo = smooth(1 + o.inside(q[m]) / 4), self.y(o, q[m], rim=False)
+                # only where they do share ground and a few metres on: further along the other one climbs away beside it, or passes over
+                past = np.maximum(np.maximum(s0 + 90 - s[m], s[m] - s1 + 90), 0)
+                w = w * smooth(1 - past / 25) * smooth(2 - np.abs(yo - y[m]) / 0.5)
                 y[m] = y[m] * (1 - w) + yo * w
-        for sx, axis, at in c.seams:  # beside the seam: the old square's own cross section, followed along the road
-            m = np.abs(s - sx) < 80
-            if not m.any():
-                continue
-            k = min(len(c.s) - 1, int(round(sx / c.ds)))
-            d = c.d[k]
-            t = np.clip((at - q[m][:, axis]) / (d[axis] if abs(d[axis]) > 0.15 else np.copysign(0.15, d[axis])), -80, 80)
-            b = q[m] + t[:, None] * d
-            b[:, axis] = at
-            e = self.ground.border(b)
-            sb, _, _ = c.local(b)
-            y[m] += np.nan_to_num(smooth(1 - np.abs(t) / 30) * (e + 0.02 - c.val("h", sb)))
+        if not rim:
+            return y
+        P, d, tree = self.rim(c)
+        if len(P):  # beside an old square: up or down to its ground, all along its border and round its corners alike
+            far, k = tree.query(q, k=min(24, len(P)), distance_upper_bound=60)
+            far, k = far.reshape(len(q), -1), k.reshape(len(q), -1)
+            w = np.where(np.isfinite(far), 1 / (far ** 2 + 0.25 * far[:, :1] ** 2 + 1e-3) ** 2, 0)  # the further away, the wider the mean
+            y = y + smooth(1 - far[:, 0] / 30) * (w * np.append(d, 0)[k]).sum(1) / np.maximum(w.sum(1), 1e-12)
         return y
 
     def others(self, c, q, y, margin=0.0, same=2.0, before=None):
@@ -429,8 +449,9 @@ class Corridor:
         self.shape = {}
         for c in self.live:
             fine = np.zeros(len(c.s), bool)  # where the surface is not flat across: beside old squares and where roads run together
-            for sx, *_ in c.seams:
-                fine |= np.abs(c.s - sx) < 40
+            rim = self.rim(c)
+            if len(rim[0]) and c.kind != "path":
+                fine |= rim[2].query(c.p)[0] < 45
             if c.kind != "path":
                 for _, s0, s1 in self.tied.get(c.i, ()):
                     fine |= (c.s > s0 + 80) & (c.s < s1 - 80)
@@ -482,7 +503,11 @@ class Corridor:
                 f = np.linspace(0, 1, m + 1)[:, None]
                 A0, B0 = L[k] + (R[k] - L[k]) * f, L[k + 1] + (R[k + 1] - L[k + 1]) * f
                 tr = []
-                for g in shapely.polygons(np.stack([A0[:-1], A0[1:], B0[1:], B0[:-1]], 1)):
+                # close to an old square also in short pieces along the road: its ground bends every 2 m
+                short = len(rim[0]) and rim[2].query(c.p[K[k:k + 2]].mean(0))[0] < 12 + w[k]
+                v = np.linspace(0, 1, (int(np.ceil((s[k + 1] - s[k]) / 1.6)) if short else 1) + 1)[:, None, None]
+                G = A0 + (B0 - A0) * v
+                for g in shapely.polygons(np.stack([G[:-1, :-1], G[:-1, 1:], G[1:, 1:], G[1:, :-1]], 2).reshape(-1, 4, 2)):
                     g = g if g.is_valid else shapely.make_valid(g)
                     if cut is not None:
                         g = g.difference(cut)
@@ -640,6 +665,13 @@ class Corridor:
                 e, f = e + n * sg * 0.1, f - n * sg * 0.1
                 E, F = (np.stack([v[:, 0], y + 0.004, v[:, 1]], 1) for v, y in ((e, self.y(c, e)), (f, self.y(o, f))))
                 k = np.arange(0, len(st), 3)
+                # not where a third road runs through between the two
+                q = (e[:, None] + (f - e)[:, None] * np.linspace(0, 1, 5)[None, :, None]).reshape(-1, 2)
+                y = np.repeat(E[:, 1], 5)
+                for i in np.unique(self.tree.query(shapely.points(q), "intersects")[1]):
+                    x = self.chains[i]
+                    if x is not c and x is not o and x.kind not in ("path", "rail"):
+                        wedge &= ~((x.inside(q) > -0.1) & (np.abs(x.val("h", x.local(q)[0]) - y) < 3)).reshape(-1, 5).any(1)
                 good = np.array([wedge[i:i + 4].all() for i in k])
                 for q in range(len(k) - 1):
                     if good[q]:

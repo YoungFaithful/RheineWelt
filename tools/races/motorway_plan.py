@@ -1,9 +1,10 @@
 """The long motorway races, planned from the alignments alone: way, length, time, start, finish, gates, level and prize.
 
-    uv run --no-project --python 3.12 tools/races/motorway_plan.py <folder with */alignment.json> <joined world of the city> [--json f]
+    uv run --no-project --python 3.12 tools/races/motorway_plan.py <folder with */alignment.json> <joined world of the city> [--json f] [--runs f]
 
 A race is a chain of junction names (tools/races/motorway.json of the region, `long`), never of line numbers: they change with every solution of the lines.
 Through the squares the city already has the way runs on the city's own motorways. Nothing here was driven; ground is not looked at.
+--runs writes the sprints and speed traps the way motorway.mjs reads them (its option --runs), to be checked there on the solids.
 """
 import heapq
 import json
@@ -185,7 +186,7 @@ def spot(p, r, ks, need=14):
 
 print("\n".join(gaps))
 score, prize, levels = career["score"], career["prize"], career["levels"]
-out = []
+out, runs = [], []
 for race in spec["long"]:
     es = way(race["through"], race["kind"] == "circuit")
     if not es:
@@ -210,6 +211,15 @@ for race in spec["long"]:
     row = {"id": race["id"], "kind": race["kind"], "title": race["title"], "roads": refs, "length": round(length), "s250": round(t[0]), "s300": round(t[1]), "start": [round(v) for v in q[0][:2]], "finish": [round(v) for v in q[-1][:2]],
            "gates": max(1, round(length / every)), "every": every, "tunnel": share(lambda s: s[2] == "tunnel"), "bridge": share(lambda s: s[2] == "bridge"), "city": share(lambda s: s[5] == "city"), "bend": round(rr[tight]), "bendAt": [round(v) for v in q[tight][:2]], "asks": round(asks, 1), "level": level, "prize": euros}
     out.append(row)
+    if race["kind"] != "circuit":
+        def wish(i):  # a point on a carriageway, found again by place, number and direction
+            (x0, z0), (x1, z1) = q[max(0, i - 1)][:2], q[min(len(q) - 1, i + 1)][:2]
+            return {"x": round(q[i][0], 1), "z": round(q[i][1], 1), "ref": q[i][3], "deg": round(math.degrees(math.atan2(x1 - x0, z0 - z1)) % 360)}
+        over = [next((j for j in range(k, min(k + 60, len(q) - 60)) if q[j][4] == "main" and q[j][3] and not q[j][2]), None) for k in range(200, len(q) - 100, 200)]  # one in 3 km
+        runs.append({"id": race["id"], "kind": race["kind"], "title": race["title"], "rivals": 3, "traffic": "off", "gateEvery": every, "gateLeast": round(every * 2 / 3),
+                     "start": wish(0) | {"lane": "right"}, "over": [wish(j) for j in over if j is not None], "finish": wish(len(q) - 1), "runout": 450})
     print(json.dumps(row, ensure_ascii=False))
 if "--json" in sys.argv:
     Path(sys.argv[sys.argv.index("--json") + 1]).write_text(json.dumps(out, ensure_ascii=False, indent=1))
+if "--runs" in sys.argv:
+    Path(sys.argv[sys.argv.index("--runs") + 1]).write_text(json.dumps(runs, ensure_ascii=False, indent=1))

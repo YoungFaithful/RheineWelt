@@ -55,7 +55,7 @@ prints `[51.160862, 6.873977]`.
 | `traffic/lines.json`, `traffic/city-lines.json`, `traffic/tram-lines.json`, `traffic/rails/` | buses and trams of the traffic | `tools/traffic/` | no |
 | `phone.json` | contacts and messages | hand | no |
 | `air/stands.json`, `air/winch.json`, `water/moorings.json`, `market/places.json` | helicopters and planes, containers for the winch, boats, Christmas markets | hand | no |
-| `camp/sites.json`, `waterside/fish.json`, `waterside/waters.json` | camp sites, the fish of river and lake, the names of the waters | hand | no |
+| `camp/sites.json`, `camp/campers.json`, `waterside/fish.json`, `waterside/waters.json` | camp sites, the fish of river and lake, the names of the waters | hand | no |
 
 "Checked: yes" means the game does not start and lists every fault with file and field; unknown fields are refused, except `note`. "No" means a fault shows as a crash or as nothing at all, so the unit tests matter more there. Items (`content/items/`), money (`content/balance.json`) and career numbers (`content/career.json`) hold for every region and lie in the repository's own `content/`.
 
@@ -169,7 +169,7 @@ What the search reads, all in `regions/de-0211-duesseldorf/tools/races/`:
 | `places.json`, `tours` | runs over named places: the way to ask for a certain race |
 | `places.json`, `granted` | courses allowed although they miss one rule, with the reason |
 | `places.json`, `wanted` | streets that should get a race |
-| `places.json`, `seed` | `streets` the search prefers while no course runs along them; those in `must` until they have two. `make.mjs … --seed-only` searches only for these |
+| `places.json`, `featured` | The featured streets. The search prefers `streets` while no course runs along them; those in `must` until they have two. A course with at least 100 m on one gets `star` in `candidates.json`: a ★ before its name, first in the lists. `make.mjs … --featured-only` searches only for these |
 | `places.json`, `avoid` | spots no course may touch: `x`, `z`, `r`, `why` |
 | `places.json`, `titles` | course id → name, where the street does not say it |
 | `retired.json` | ids that are gone and never come back |
@@ -394,6 +394,7 @@ If you change prizes or levels in `content/career.json`, run the economy tool as
 |---|---|---|
 | `water/moorings.json` | `{id, name, x, z, bow?}`. `bow` = compass degrees of the nose at a jetty; without it the boat lies along the bank | `tests/unit/water.test.ts`: every mooring in the world floats and can be reached |
 | `camp/sites.json` | `{id, name, x, z, water}`. `x`, `z` = the fire; `water` = compass degrees from there to the water. Flat, dry ground that a car can reach | `tests/play/camping.spec.ts` drives to every site |
+| `camp/campers.json` | `lettering`: plain capitals on the side of the camping estate's roof tent, the same in every build. `stands`: `{id, name, x, z, nose, tent?}`, where one stands ready; `nose` = compass degrees, `tent: "brown"` = the brown shell | `tests/unit/vehicles/camper.test.ts` reads it; look at each place in the game |
 | `waterside/fish.json` | `{id, name, kg: [small, largest], in: ["river", "lake"], when?: "night" or "day", often, pull, shape: {slim, back, belly, fins}, word}`. `often` = against the others, `pull` = 1 for a perch, `word` = what is said when it is caught | `tests/unit/street/waterside.test.ts` |
 | `air/stands.json` | `{id, kind: "helicopter" or "plane", name, x, z, nose}` | no test for the places; look. A plane needs a free runway ahead |
 | `air/winch.json` | `containers`: `{id, x, z, nose}`, light containers the helicopter can carry; `zones`: `{id, x, z, r}`, places that `winch.set_down` names when a load comes to rest there | no test for the places; look |

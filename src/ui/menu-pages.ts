@@ -151,7 +151,7 @@ export function racesPage(c: PageContext): Page {
     if (KINDS[k] === 'Autobahn' && !kind.length) hints[k]!.textContent = 'Rennen auf der Autobahn kommen später in der Karriere.'; // from the level in content/career.json on
     show(hints[k]!, !!hints[k]!.textContent);
     const races = known.map((r) => ({ r, far: me ? away(me, r) : 0 }));
-    races.sort((a, b) => Number(!!a.r.narrow) - Number(!!b.r.narrow) || a.far - b.far); // the wide roads first, the narrow specials last; each by distance
+    races.sort((a, b) => Number(!!b.r.star) - Number(!!a.r.star) || Number(!!a.r.narrow) - Number(!!b.r.narrow) || a.far - b.far); // the ★ races first, then the wide roads, the narrow specials last; each by distance
     redraw(
       lists[k]!,
       races.map(({ r, far }) => {
@@ -159,7 +159,7 @@ export function racesPage(c: PageContext): Page {
         const row = h(
           'button', { id: `pm-race-${k}-${r.id}`, class: `pm-row pm-race${chosen ? ' on' : ''}` },
           cell('pm-kind', r.kind),
-          cell('pm-main', h('b', {}, `${r.name}  ${'●'.repeat(r.level)}${'○'.repeat(3 - r.level)}`), h('small', {}, placeOf(r))),
+          cell('pm-main', h('b', {}, `${r.star ? '★ ' : ''}${r.name}  ${'●'.repeat(r.level)}${'○'.repeat(3 - r.level)}`), h('small', {}, placeOf(r))),
           cell('pm-far', chosen ? 'Wegpunkt' : metres(far)),
           cell('pm-best', h('small', {}, 'Bestwert'), r.best ?? '–'),
           cell('pm-prize', h('small', {}, 'Preisgeld'), euros(r.prize * 100)),

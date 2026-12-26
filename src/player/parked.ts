@@ -3,6 +3,7 @@
 // back, and is saved. Who takes it, and what that costs, is not decided here.
 import * as THREE from 'three';
 import type { SaveService } from '../core/save';
+import { isKind, kindOf } from '../vehicles/kinds';
 import type { VehicleLook } from '../vehicles/street';
 import type { Dressing } from '../world/dressing';
 import type { CarModel, Placed } from '../world/dressing/catalogue';
@@ -41,6 +42,12 @@ export interface TakenCar {
 const KINDS: Record<string, string> = { car_hatch_a: 'hatch', car_suv_a: 'offroad', car_taxi: 'taxi', van_delivery: 'van', bus_18m: 'bus', bicycle_city: 'bicycle', polizeikrad: 'motorbike' };
 /** What the player drives after taking one: always the same model as before. */
 export const kindOfModel = (model: string): string => KINDS[model] ?? model;
+
+/** The horn of a car in the street, by the name of its model (src/vehicles/horns.ts). */
+export const hornOfModel = (model: string): string => {
+  const kind = kindOfModel(model);
+  return (isKind(kind) && kindOf(kind).sounds.horn) || 'horn_twin';
+};
 
 /** Shapes of the 1990s. */
 const OLD: ReadonlySet<string> = new Set(['car_small_b', 'car_hatch_b']);

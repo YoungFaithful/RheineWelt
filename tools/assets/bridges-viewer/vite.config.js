@@ -12,7 +12,7 @@ const roots = {
   '/landmarks/': `${D}/landmarks`,
   '/cand/': `${D}/assets-candidates`,
   '/street/': `${D}/assets/street`,
-  // HOUSES: a copy of the houses without the state's solid bridge bodies, see README
+  // HOUSES: a copy of the houses without the state's solid bridge bodies
   '/buildings/': process.env.HOUSES ?? `${D}/buildings-detail`,
   '/materials/': `${D}/assets/materials`,
   '/layers/': `${D}/layers`,

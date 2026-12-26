@@ -18,6 +18,14 @@ const CREEPS = 2;
 /** How far ahead of the car's body things come loose, in steps of its movement, and metres beside it. */
 const AHEAD = 2;
 const BESIDE = 0.06;
+/** A loose car's centre of mass is never nearer to the floor than this, metres; and so far down the floor is looked for. */
+const CLEAR = 0.35;
+const DEEP = 100;
+/** A corner of it may be this far under the ground, metres; from there on it is raised, so much in a step. */
+const DIPS = 0.12;
+const RAISE = 0.05;
+/** What a loose car lies on or against and must not get through. */
+const FIRM = G_GROUND | G_KERB | G_BUILDING;
 const STILL = { x: 0, y: 0, z: 0 };
 
 /**
@@ -32,6 +40,11 @@ export interface Pose {
 }
 
 const halves = new WeakMap<RAPIER.Collider, { x: number; y: number; z: number }>();
+const turned = (v: RAPIER.Vector, q: RAPIER.Rotation): RAPIER.Vector => {
+  const [a, b, c] = [2 * (q.y * v.z - q.z * v.y), 2 * (q.z * v.x - q.x * v.z), 2 * (q.x * v.y - q.y * v.x)];
+  return { x: v.x + q.w * a + q.y * c - q.z * b, y: v.y + q.w * b + q.z * a - q.x * c, z: v.z + q.w * c + q.x * b - q.y * a };
+};
+
 /** Half the size of the box round everything solid of a car: a plain box, or hulls cut to the metal (src/vehicles/solids.ts). */
 function solidHalf(car: RAPIER.RigidBody): { x: number; y: number; z: number } {
   const first = car.collider(0);
@@ -51,7 +64,7 @@ function solidHalf(car: RAPIER.RigidBody): { x: number; y: number; z: number } {
 }
 
 export class Knocks {
-  private loose = new Map<string, { body: RAPIER.RigidBody; since: number; tile: string | null; half: RAPIER.Vector | null }>();
+  private loose = new Map<string, { body: RAPIER.RigidBody; since: number; tile: string | null; half: RAPIER.Vector | null; /** Cars: their centre of mass after the last step. */ at: RAPIER.Vector | null }>();
   private time = 0;
 
   /** Asked for things that otherwise stand fast (lamps, fences): does this one give way? (src/crash/) */
@@ -146,6 +159,8 @@ export class Knocks {
         l.since = this.time; // hit again later, it counts from then
         continue;
       }
+      if (l.at) this.keepOut(l.body, l.at);
+      if (l.at && l.half) this.raise(l.body, l.at, l.half);
       const v = l.body.linvel();
       const speed = Math.hypot(v.x, v.y, v.z);
       if (this.time - l.since > LONGEST && speed < CREEPS) l.body.sleep();
@@ -154,6 +169,46 @@ export class Knocks {
     }
     awake.sort((a, b) => a.speed - b.speed);
     for (const l of awake.slice(0, Math.max(0, awake.length - MOST_AWAKE))) l.body.sleep();
+  }
+
+  /**
+   * The ground is a skin without thickness: a car thrown or pressed at it hard enough came out underneath and fell for
+   * ever. Whoever's centre went through ground, deck or wall in this step goes back to where it was, clear of the floor.
+   * With no floor at all below (its tile was taken away) it stays where it is. `was` is brought up to date.
+   */
+  private keepOut(body: RAPIER.RigidBody, was: RAPIER.Vector): void {
+    const c = body.worldCom();
+    const [dx, dy, dz] = [c.x - was.x, c.y - was.y, c.z - was.z];
+    const way = Math.hypot(dx, dy, dz);
+    const through = way > 1e-4 && this.physics.castRay(was.x, was.y, was.z, dx / way, dy / way, dz / way, way, FIRM) !== null;
+    const from = through ? was : c;
+    const floor = this.physics.castRay(from.x, from.y, from.z, 0, -1, 0, DEEP, FIRM);
+    if (!through && floor !== null) return void Object.assign(was, { x: c.x, y: c.y, z: c.z });
+    const lift = floor === null ? 0 : Math.max(0, CLEAR - floor);
+    const [t, v, w] = [body.translation(), body.linvel(), body.angvel()];
+    body.setTranslation({ x: t.x - dx, y: t.y - dy + lift, z: t.z - dz }, true);
+    body.setLinvel({ x: v.x * 0.3, y: Math.max(0, v.y * 0.3), z: v.z * 0.3 }, true);
+    body.setAngvel({ x: w.x * 0.5, y: w.y * 0.5, z: w.z * 0.5 }, true);
+    was.y += lift;
+    if (floor === null) body.sleep();
+  }
+
+  /** Wedged with a corner through the ground, its middle still above: out again, a little in every step. */
+  private raise(body: RAPIER.RigidBody, at: RAPIER.Vector, half: RAPIER.Vector): void {
+    const turn = body.rotation();
+    let most = 0;
+    for (let i = 0; i < 8; i++) {
+      // a little inside the box: the outline of a car is rounder than that
+      const c = turned({ x: (i & 1 ? 0.8 : -0.8) * half.x, y: (i & 2 ? 0.95 : -0.95) * half.y, z: (i & 4 ? 0.8 : -0.8) * half.z }, turn);
+      const far = Math.hypot(c.x, c.y, c.z);
+      if (this.physics.castRay(at.x, at.y, at.z, c.x / far, c.y / far, c.z / far, far, G_GROUND) === null) continue;
+      most = Math.max(most, this.physics.castRay(at.x + c.x, at.y + c.y, at.z + c.z, 0, 1, 0, 2 * far, G_GROUND) ?? 0);
+    }
+    if (most < DIPS) return;
+    const [t, v] = [body.translation(), body.linvel()];
+    body.setTranslation({ x: t.x, y: t.y + RAISE, z: t.z }, true);
+    body.setLinvel({ x: v.x, y: Math.max(0, v.y), z: v.z }, true);
+    at.y += RAISE;
   }
 
   /** A tile is dropped: what fell in it goes too. When it comes back, everything stands again. */
@@ -172,7 +227,7 @@ export class Knocks {
     this.physics.removeObject(o.id);
     const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(o.x, o.y + 0.02, o.z).setRotation(objectRotation(o)).setLinearDamping(0.3).setAngularDamping(0.9).setCcdEnabled(true));
     world.createCollider(objectCollider(o, null).setMass(o.mass).setFriction(0.6).setRestitution(0.1).setCollisionGroups(car ? groups(G_CAR, G_ALL) : LOOSE), body);
-    this.loose.set(o.id, { body, since: this.time, tile, half: o.shape.kind === 'box' ? { x: o.shape.half[0], y: o.shape.half[1], z: o.shape.half[2] } : null });
+    this.loose.set(o.id, { body, since: this.time, tile, half: o.shape.kind === 'box' ? { x: o.shape.half[0], y: o.shape.half[1], z: o.shape.half[2] } : null, at: car ? { x: o.x, y: o.y + 0.02 + (o.shape.kind === 'box' ? o.shape.centre[1] : 0.6), z: o.z } : null });
     return body;
   }
 }

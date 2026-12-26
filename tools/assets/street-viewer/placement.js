@@ -1,4 +1,4 @@
-// Reference implementation of the placement rule sheet (docs/research/assets/street/placement-rules.md).
+// Reference implementation of the rules for placing street furniture.
 // Pure functions: map data in, list of { model, x, z, r } out. r = heading (0: front looks north, positive turns left).
 export const face = (dx, dz) => Math.atan2(-dx, -dz);                     // front (-z) towards the direction (dx, dz)
 export const hash = (a, b = 0) => { const h = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return h - Math.floor(h); };
@@ -69,7 +69,7 @@ export function dressJunctions(roads) {
   }
   return out;
 }
-/** how many kinds of objects stand within a stretch: compare with docs/research/quality-bar.md */
+/** how many kinds of objects stand within a stretch */
 export const kinds = (items, x, z, d = 25) => { const k = new Set(items.filter((i) => Math.hypot(i.x - x, i.z - z) < d).map((i) => i.model.replace(/-(post|city|sport|basket|rest|paper|bio|yellow)$/, ''))); const decals = items.filter((i) => /^(decal|weeds|grass)/.test(i.model) && Math.hypot(i.x - x, i.z - z) < d).length; return { kinds: [...k].filter((i) => !/^(decal|kerb|weeds|grass)/.test(i)), wear: decals }; };
 const RUN = { panel: ['fence-panel', 2.5, 'fence-panel-post'], railing: ['fence-railing', 2, 'fence-railing-post'], picket: ['fence-picket', 2, 'fence-picket-post'], chain: ['fence-chainlink', 2.5, 'fence-chainlink-post'], park: ['railing-park', 2, 'railing-park-post'], brick: ['wall-brick', 2.8, null], render: ['wall-render', 2.8, null], hedge: ['hedge', 2, null] };
 /** mapped fences, walls, hedges and rows of bollards; hedge = the vegetation kit's 2 m piece */

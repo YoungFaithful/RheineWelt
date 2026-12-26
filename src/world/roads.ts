@@ -561,6 +561,22 @@ export class RoadNetwork implements RoadApi {
     return best;
   }
 
+  /** The road for cars whose carriageway is under the wheels at this height: on a bridge the bridge, in a tunnel the tunnel. */
+  roadAt(x: number, y: number, z: number): RoadLine | null {
+    let best: RoadLine | null = null;
+    let bestD = 15;
+    this.around(x, z, () => bestD, (s) => {
+      const d = distanceTo(s, x, z);
+      if (d > bestD || d > s.road.width / 2 + 4 || !isCarRoad(s.road)) return; // 4: the hard shoulder is not in the width
+      const t = along(s, x, z);
+      const floor = deckAt(s, t) ?? this.groundAt(s.ax + (s.bx - s.ax) * t, s.az + (s.bz - s.az) * t);
+      if (floor !== null && Math.abs(floor - y) > LEVEL) return;
+      bestD = d;
+      best = s.road;
+    });
+    return best;
+  }
+
   route(from: { x: number; z: number; y?: number }, to: { x: number; z: number }, o: { for: RoadUse }): RouteResult {
     try {
       return this.findRoute(from, to, o);

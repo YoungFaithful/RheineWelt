@@ -1,6 +1,7 @@
 // The faces of the instruments: drawn once per kind of vehicle on a small canvas, lit from behind at night; the needles
 // are shapes of their own and move. No maker's name, no emblem: numbers, ticks and units only.
 import * as THREE from 'three';
+import { isOn } from '../../core/switches';
 import { dark, lampOn } from '../../world/night/dark';
 
 export interface DialLook {
@@ -40,7 +41,7 @@ export const speedStep = (scale: number): number => (scale > 260 ? 40 : scale > 
 /** Points per metre. */
 const FINE = 3000;
 
-function canvas(w: number, h: number): CanvasRenderingContext2D | null {
+export function canvas(w: number, h: number): CanvasRenderingContext2D | null {
   if (typeof document === 'undefined') return null; // a test without a page
   const c = document.createElement('canvas');
   c.width = Math.round(w * FINE);
@@ -240,7 +241,10 @@ export function needle(r: number, colour: number): THREE.Group {
   const blade = new THREE.BoxGeometry(r * 0.86, r * 0.05, 0.0015).translate(r * 0.41, 0, 0.004);
   const cap = new THREE.CircleGeometry(r * 0.09, 16).translate(0, 0, 0.0056);
   g.add(new THREE.Mesh(blade, mat), new THREE.Mesh(cap, CAP));
+  // its shade on the face
+  if (isOn('cabinLook')) g.add(new THREE.Mesh(new THREE.PlaneGeometry(r * 0.88, r * 0.085).translate(r * 0.41, 0, 0.0012), SHADE));
   for (const o of g.children) o.userData['shadow'] = 'none';
   return g;
 }
+const SHADE = new THREE.MeshBasicMaterial({ color: 0x030304, name: 'dials' });
 const CAP = new THREE.MeshBasicMaterial({ color: 0x24272a, name: 'dials' });

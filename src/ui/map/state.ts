@@ -24,6 +24,10 @@ export class MapState {
   goalWay: RouteTrack | null = null;
   /** The course of the race that runs (`map.course`): drawn under the routes on both maps. */
   course: { x: number; z: number }[] | null = null;
+  /** The legs of the course beyond the next point, nearest first, for the small map. */
+  legs: { x: number; z: number }[][] = [];
+  /** The rivals of the race that runs, for the small map. */
+  field: NonNullable<GameEvents['race.field']['rivals']> = [];
   /** People and shops of the game. */
   private people: MapMark[] = [];
   /** Counts up with every change that must be drawn even when the player stands still. */
@@ -50,6 +54,11 @@ export class MapState {
       this.course = points;
       this.version++;
     });
+    events.on('map.legs', ({ legs }) => {
+      this.legs = legs ?? [];
+      this.version++;
+    });
+    events.on('race.field', ({ rivals }) => (this.field = rivals ?? []));
     events.on('player.moved', (p) => this.moved(p));
   }
 

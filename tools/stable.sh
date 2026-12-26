@@ -1,25 +1,49 @@
 #!/bin/sh
-# The owner's copy of the game: builds one tagged state with the world as it is baked right now
-# into .stable/dist, which a preview server on port 5173 serves. Work in progress never reaches
-# that port. Usage: tools/stable.sh <tag>      (the server: tools/stable.sh serve)
-# This copy is the owner's own: VITE_NAMES=real shows real shop and car names as plain lettering. A build meant for
+# The maintainers' build: one tagged state with the world as it is baked right now, into .stable/dist, which a
+# preview server on port 5173 serves. Work in progress never reaches that port.
+#   FULL_WORLD=<folder> CITY_WORLD=<folder> tools/stable.sh <tag>      (the server: tools/stable.sh serve)
+# It is not for publishing: VITE_NAMES=real shows real shop and car names as plain lettering. A build meant for
 # PUBLISHING leaves it out (the default is invented names) and has no live radio.
+#
+# World folders, each from the environment or else from a line in ~/.config/rheinewelt/paths.env. Without them nothing is built:
+#   FULL_WORLD   the larger world around the centre public/world leads to; none = the centre alone
+#   CITY_WORLD   the rest of the city around that; none = leave it out. FULL_WORLD=none leaves it out too
+# Optional, from the environment only:
+#   STABLE_DIR     where to build (default .stable): a copy to try beside the usual one, served on a port of its own
+#   SIGNS_PBF      map cut for the road signs (default $GAME_DATA/city/osm/area.osm.pbf; GAME_DATA: node tools/paths.mjs)
+#   MOTORWAY_PART  the motorway part that was joined into CITY_WORLD (default $GAME_DATA/motorways/pilot-package)
+#   FAR=make       makes the survey for loading by distance anew
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-# STABLE_DIR=<folder> builds a copy to try beside the owner's (serve it on a port of its own)
 S=${STABLE_DIR:-$ROOT/.stable}
 if [ "$1" = serve ]; then
   # from the repository root: .stable/src is replaced with every build
   cd "$ROOT" && exec node_modules/.bin/vite preview --outDir "$S/dist" --host 127.0.0.1 --port 5173 --strictPort
 fi
 TAG=${1:?tag}
+PATHS_ENV=$HOME/.config/rheinewelt/paths.env
+world_setting() { # what $1 is set to: in the environment, else in paths.env
+  eval "v=\${$1:-}"
+  [ -n "$v" ] || [ ! -f "$PATHS_ENV" ] || v=$(. "$PATHS_ENV" >/dev/null 2>&1; eval "echo \"\${$1:-}\"") || v=
+  echo "$v"
+}
+FULL=$(world_setting FULL_WORLD)
+CITY=$(world_setting CITY_WORLD)
+check_world() { # name, value: stops before anything is removed or built
+  [ -n "$2" ] || { echo "$1 is not set: nothing built. Give the folder of that world in the environment or in $PATHS_ENV, or $1=none to leave it out" >&2; exit 1; }
+  [ "$2" = none ] || [ -f "$2/manifest.json" ] || { echo "$1=$2 has no manifest.json: nothing built" >&2; exit 1; }
+}
+check_world FULL_WORLD "$FULL"
+check_world CITY_WORLD "$CITY"
+eval "$(cd "$ROOT" && node tools/paths.mjs --sh 2>/dev/null | grep '^GAME_DATA=')"
+GAME_DATA=${GAME_DATA:-$ROOT/data}
 rm -rf "$S/src.new" "$S/dist.new"
 mkdir -p "$S/src.new"
 git -C "$ROOT" archive "$TAG" | tar -x -C "$S/src.new"
 ln -s "$ROOT/node_modules" "$S/src.new/node_modules"
 # the world as files, not as a link: the copy must not change when the world is baked anew
 rsync -aL "$ROOT/public/world/" "$S/src.new/public/world/"
-# the far view as files: a link inside that folder which points back at the folder (seen on 24 Dec) sends the
+# the far view as files: a link inside that folder which points back at the folder sends the
 # build round in circles; rsync leaves such a link out
 if [ -L "$S/src.new/public/overview" ]; then
   O=$(readlink "$S/src.new/public/overview"); rm "$S/src.new/public/overview"
@@ -33,48 +57,7 @@ mkdir -p "$S/src.new/public/audio"
 [ -e "$S/src.new/public/audio/world" ] || [ ! -d "$ROOT/public/audio/world" ] || rsync -aL "$ROOT/public/audio/world/" "$S/src.new/public/audio/world/"
 [ -e "$S/src.new/public/audio/world" ] || echo "WARNING: no public/audio/world in this checkout - this build has no sounds of the world"
 (cd "$S/src.new" && VITE_NAMES=real VITE_PRIVATE_RADIO=1 node_modules/.bin/vite build --outDir "$S/dist.new" --emptyOutDir >"$S/build.log" 2>&1) || { tail -20 "$S/build.log"; exit 1; }
-# the larger world behind the switch fullWorld: a frozen folder that never changes, so a link is enough
-# the larger world around the centre: the newest frozen copy; FULL_WORLD=<folder> picks another (the copy before it is the way back)
-# south copy 5 = copy 4 with the palace fences and the house files of Altenbrückstraße (since playable-63); 4 is the way back
-# south copy 6 = copy 5 with the house fronts of addition 2 and the cured underpasses, steps and tunnel floors of addition 3 (since playable-70); 5 is the way back
-FULL=${FULL_WORLD:-$HOME/game-world-full-stable-6}
-[ -f "$FULL/manifest.json" ] || FULL=$HOME/game-world-full-stable-5
-[ -f "$FULL/manifest.json" ] || FULL=$HOME/game-world-full-stable-4
-[ -f "$FULL/manifest.json" ] || FULL=$HOME/game-world-full-stable-3
-[ -f "$FULL/manifest.json" ] || FULL=$HOME/game-world-full-stable-2
-# around that the rest of the city as far as it is baked: rings 1 and 2 and the left bank; CITY_WORLD=none leaves it out
-# (the way back: the south alone), CITY_WORLD=$HOME/game-world-city-1 is the first ring as it was until playable-52;
-# city-2d is 2c with barriers at embankments, south copy 4 has 180 squares (3 had 64): both since playable-54
-# city-2g: 396 squares (2d's 347 plus the rim and Hilden), tunnel mouths repaired, stray house walls gone (since playable-66); 2d is the way back
-# city-2h is 2g with the Rheinturm as a landmark of its own (since playable-67); 2g is the way back
-# city-3a is ring 3: 696 squares up to the Altstadt, Kö and Oberkassel, the Rheinturm inside (since playable-70); 2h is the way back
-# city-3d is ring 3 with the follow-up (3c: Stadttor tunnel lanes, tower lamps, underpasses) and six landmarks laid in (since playable-72); 3a is the way back
-# city-3e is 3d with the pylons and cables of Rheinkniebrücke and Oberkasseler Brücke (since playable-73); 3d is the way back
-# city-3f is 3e with the ramp at the Stadttor freed (tile -15_-15; a full bake of that tile needs tools/bake/full_area/free_ramp.py after it) (since playable-75); 3e is the way back
-# city-3g is 3f with the Dreischeibenhaus and the Schauspielhaus (tile -12_-18: the tunnel boxes are out of the theatre's ground floor; a later bake of that tile's bridges brings them back) (since playable-76); 3f is the way back
-# city-3o is 3n with the headroom addition in tunnels and underpasses (game-world-city-3n-tunnels, 138 files) and, laid after it, the landmark roofs made solid for landing (tools/bake/landmarks/roofs.py --lay, 14 collision files) (since playable-98); 3n is the way back
-# city-3p is 3o with the A46 left lane freed in squares -14_-6 and -14_-7 (game-world-city-3o-a46, 4 files) (since playable-101); 3o is the way back
-# city-3r is 3p joined with the first motorway squares (tools/mix_world.py --centre <3p> --around <motorway part>; 891 squares
-# with the south) (since playable-109); 3p is the way back. Its traffic lanes are added further down (finish.sh)
-CITY=${CITY_WORLD:-$HOME/game-world-city-3s}
-[ -f "$CITY/manifest.json" ] || [ "$CITY" = none ] || CITY=$HOME/game-world-city-3p
-[ -f "$CITY/manifest.json" ] || [ "$CITY" = none ] || CITY=$HOME/game-world-city-3o
-[ -f "$CITY/manifest.json" ] || [ "$CITY" = none ] || CITY=$HOME/game-world-city-3n
-[ -f "$CITY/manifest.json" ] || [ "$CITY" = none ] || CITY=$HOME/game-world-city-3m
-[ -f "$CITY/manifest.json" ] || [ "$CITY" = none ] || CITY=$HOME/game-world-city-3l
-[ -f "$CITY/manifest.json" ] || [ "$CITY" = none ] || CITY=$HOME/game-world-city-3k
-[ -f "$CITY/manifest.json" ] || [ "$CITY" = none ] || CITY=$HOME/game-world-city-3j
-[ -f "$CITY/manifest.json" ] || [ "$CITY" = none ] || CITY=$HOME/game-world-city-3i
-[ -f "$CITY/manifest.json" ] || [ "$CITY" = none ] || CITY=$HOME/game-world-city-3h
-[ -f "$CITY/manifest.json" ] || [ "$CITY" = none ] || CITY=$HOME/game-world-city-3g
-[ -f "$CITY/manifest.json" ] || [ "$CITY" = none ] || CITY=$HOME/game-world-city-3f
-[ -f "$CITY/manifest.json" ] || [ "$CITY" = none ] || CITY=$HOME/game-world-city-3e
-[ -f "$CITY/manifest.json" ] || [ "$CITY" = none ] || CITY=$HOME/game-world-city-3d
-[ -f "$CITY/manifest.json" ] || [ "$CITY" = none ] || CITY=$HOME/game-world-city-3a
-[ -f "$CITY/manifest.json" ] || [ "$CITY" = none ] || CITY=$HOME/game-world-city-2h
-[ -f "$CITY/manifest.json" ] || [ "$CITY" = none ] || CITY=$HOME/game-world-city-2g
-[ -f "$CITY/manifest.json" ] || [ "$CITY" = none ] || CITY=$HOME/game-world-city-2d
-[ -f "$CITY/manifest.json" ] || [ "$CITY" = none ] || CITY=$HOME/game-world-city-2c
+# the larger world behind the switch fullWorld: frozen folders that never change, so links are enough
 # each build joins into a folder of its own: the copy being served keeps its world until the swap below
 J="$S/joined/$(date '+%Y%m%d-%H%M%S')"
 if [ -f "$FULL/manifest.json" ] && [ -f "$CITY/manifest.json" ]; then
@@ -117,7 +100,8 @@ if [ -f "$FULL/manifest.json" ]; then
   fi
   # what the open map knows about road signs, for every joined tile (tools/signs/facts.py); without it the game
   # knows the signs of the southern 48 tiles only. A failure here does not stop the build.
-  PBF=${SIGNS_PBF:-$HOME/game-data/city/osm/area.osm.pbf}
+  PBF=${SIGNS_PBF:-$GAME_DATA/city/osm/area.osm.pbf}
+  [ -f "$PBF" ] || echo "WARNING: no map cut at $PBF (SIGNS_PBF=<file>) - signs of the southern 48 tiles only"
   if [ -f "$PBF" ] && [ -f "$S/src.new/tools/signs/facts.py" ] && command -v uv >/dev/null; then
     if (cd "$S/src.new" && uv run tools/signs/facts.py --pbf "$PBF" --tiles "$J/full/manifest.json" --out "$J/full/signs" >"$S/signs.log" 2>&1); then
       echo "sign facts: $(du -sh "$J/full/signs" | cut -f1)"
@@ -128,8 +112,7 @@ if [ -f "$FULL/manifest.json" ]; then
   # a city world with motorway squares: the lanes for their traffic and the bake's commit (tools/bake/motorway/finish.sh).
   # MOTORWAY_PART=<folder> is the motorway part that was joined into it; the default lies in the tools' data folder
   if grep -q '"motorwayBuild"' "$CITY/manifest.json" 2>/dev/null; then
-    eval "$(cd "$ROOT" && node tools/paths.mjs --sh 2>/dev/null | grep '^GAME_DATA=')"
-    PART=${MOTORWAY_PART:-${GAME_DATA:-$ROOT/data}/motorways/pilot-package}
+    PART=${MOTORWAY_PART:-$GAME_DATA/motorways/pilot-package}
     if [ -f "$PART/alignment.json" ] && [ -f "$S/src.new/tools/bake/motorway/finish.sh" ] && sh "$S/src.new/tools/bake/motorway/finish.sh" "$J/full" "$PART" >"$S/motorway.log" 2>&1; then
       echo "motorway lanes: $(tail -1 "$S/motorway.log")"
     else

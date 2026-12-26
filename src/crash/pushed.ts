@@ -8,6 +8,7 @@ import type { ObjectCollision } from '../core/types';
 import { paintVehicle } from '../game/blaulicht/paintshop';
 import type { Car } from '../player/car';
 import type { Knocks, Pose } from '../player/knock';
+import { hornOfModel } from '../player/parked';
 import { FIXED_DT, type RAPIER, willMeet } from '../player/physics';
 import type { Traffic } from '../traffic';
 import { outlineOf } from '../traffic/outline';
@@ -119,7 +120,7 @@ export class PushedCars {
     const q = { x: 0, y: Math.sin(o.rotation / 2), z: 0, w: Math.cos(o.rotation / 2) };
     const item: Pushed = {
       id: o.id, mass: o.mass, half, mid: s.kind === 'box' ? s.centre[2] : 0, damage: null, vehicle, model: o.model ?? '', paint, view: null,
-      pose: { position: { x: o.x, y: o.y, z: o.z }, rotation: q }, noise: vehicle ? 0.1 : CRASH.pushed.alarm, next: vehicle ? CRASH.pushed.hoot : 0.25, horn: vehicle ? 'horn_mid' : 'horn_small',
+      pose: { position: { x: o.x, y: o.y, z: o.z }, rotation: q }, noise: vehicle ? 0.1 : CRASH.pushed.alarm, next: vehicle ? CRASH.pushed.hoot : 0.25, horn: hornOfModel(vehicle?.kind.id ?? o.model ?? ''),
     };
     this.list.set(o.id, item);
     this.dent(item, car.body.translation(), strengthOf(0, speed, o.mass, car.body.mass()));

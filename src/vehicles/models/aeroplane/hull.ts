@@ -19,8 +19,8 @@ export const { deg, skin, at, room, level, cutHull, onSkin, lining } = loft({
   lower: [[TIP, 1], [-2.4, 0.8], [-1.4, 0.45], [-0.9, 0.36], [0.6, 0.38], [1.6, 0.8], [2.6, 1]],
 });
 
-/** The post between windscreen and door: front and rear edge, each from the foot to the roof. */
-export const POST = { front: [at(-1.19, 1.45), at(-0.78, 1.92)], rear: [at(-1.06, 1.37), at(-0.68, 1.9)] } as const;
+/** The post between windscreen and door: front and rear edge, each from the foot to the roof. Slim: it stands right beside the pilot's view ahead. */
+export const POST = { front: [at(-1.145, 1.43), at(-0.745, 1.925)], rear: [at(-1.06, 1.37), at(-0.68, 1.9)] } as const;
 const DOOR: readonly P2[] = [[-1.11, 0.62], [-1.11, 1.42], [-0.72, 1.94], [0.1, 1.94], [0.1, 0.8], [-0.1, 0.62]];
 /** The middle of the stripe over z. */
 const line = curve([[-2.4, 1.0], [-1.3, 0.98], [0.4, 1.0], [2.2, 1.19], [4.5, 1.41]]);

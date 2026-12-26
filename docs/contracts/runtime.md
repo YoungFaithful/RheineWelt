@@ -587,7 +587,7 @@ and its display to `#ui`). It only listens to events: `game.start`, `game.paused
 ## Ports
 
 - Port **5173** is kept for a built copy of a tagged state, for playing while others work: `tools/stable.sh <tag>`
-  builds it into `.stable/`, `tools/stable.sh serve` serves it (the script expects the world folders it names in its head). Nobody develops, tests or measures against it.
+  builds it into `.stable/`, `tools/stable.sh serve` serves it (a build needs the world folders `FULL_WORLD` and `CITY_WORLD`, explained in the script's head). Nobody develops, tests or measures against it.
 - Development and tests use **5174** (`vite.config.ts`, `playwright.config.ts`, `tools/shots`);
   every further worktree takes a port of its own with `PORT=`.
 

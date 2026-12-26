@@ -26,7 +26,7 @@ import long  # noqa: E402
 import tunnels  # noqa: E402
 from lines import Stretch, paving  # noqa: E402
 
-ROOM = 4.72  # wanted under every deck
+ROOM, TIGHT, THIN = 4.72, 4.55, 0.5  # wanted under every deck; where that fails the deck gets thinner, down to THIN, to leave TIGHT
 UP = np.array([0, 1.0, 0])
 #: metres from the paving to the parapet and to the edge of the deck
 RAIL = {"main": 0.9, "link": 0.8, "road": 1.2, "path": 0.25, "rail": 0.8}
@@ -135,8 +135,8 @@ class Builder:
             for f in np.linspace(-1, 1, 7):
                 w = np.where(f < 0, o.val("wl", m), o.val("wr", m)) * f
                 q = p + n * w[:, None]
-                s, _, off = c.local(q)
-                on = (c.inside(q) > -0.5) & (s >= s0 - 1) & (s <= s1 + 1)
+                s, lat, off = c.local(q)  # not `inside`: past the end of a line it says nothing about how far to the side a point is
+                on = (off < 0.5) & (lat > -c.val("wl", s) - 0.5) & (lat < c.val("wr", s) + 0.5) & (s >= s0 - 1) & (s <= s1 + 1)
                 if on.any():
                     dy = (self.st.y(c, q[on]) - self.st.y(o, q[on]))
                     if dy.min() < best[0]:
@@ -167,7 +167,8 @@ class Builder:
         great = long.known(c, s0, s1)
         if great:
             thick = great["thick"]
-        t = float(np.clip(room - ROOM, LEAST[c.kind], max(thick, ch.THICK[c.kind])))
+        least = min(LEAST[c.kind], max(THIN, room - TIGHT))
+        t = float(np.clip(room - ROOM, least, max(thick, ch.THICK[c.kind])))
         # stations
         k = c.s[(c.s > s0 + 0.5) & (c.s < s1 - 0.5)]
         k = np.concatenate([[s0], k[self.keep(c, k)], [s1]])
@@ -520,6 +521,7 @@ class Builder:
             for a, b in tunnels.spans(c) if c.kind in ("main", "link", "road") else ():
                 if b - a > 5 and self.st.region.intersects(paving(c, a, b, 1, 1)):
                     tunnels.build(self, c, a, b)
+        long.masts(self)
         self.clear()
         out = self.out
         out.mkdir(parents=True, exist_ok=True)

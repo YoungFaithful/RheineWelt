@@ -77,6 +77,8 @@ interface DeedDef {
   text: string;
   /** Heard by neighbours, not only seen. */
   loud?: boolean;
+  /** Nobody phones first: the one it was done to calls out, and they are after him at once (`Pursuit.grave`). */
+  atOnce?: boolean;
 }
 
 /** Everything that can bring the police. Other parts report these with the event `deed.done`. */
@@ -90,6 +92,8 @@ export const DEEDS = {
   /** Counts only in front of a patrol. */
   auffaellig: { stage: 2, aerger: 3, text: 'fährt wie eine gesengte Sau' },
   fahrzeugklau: { stage: 3, aerger: 15, text: 'fährt mit einem fremden Wagen weg' },
+  /** Somebody was run into with a motor vehicle. He gets up again, but this is no dented bumper. */
+  mensch: { stage: 3, aerger: 20, text: 'hat jemanden umgefahren', atOnce: true },
   bruch: { stage: 3, aerger: 15, text: 'bricht irgendwo ein', loud: true },
 } as const satisfies Record<string, DeedDef>;
 export type DeedId = keyof typeof DEEDS;
@@ -281,6 +285,7 @@ export class Pursuit {
     if (!witness) return false;
     const def: DeedDef = DEEDS[id];
     const byPolice = witness.kind === 'police';
+    if (def.atOnce) return this.grave(at, byPolice);
     if (this.phase === 'nachlauf') {
       if (byPolice) this.chase(this.stage);
       else this.startSearch(at);
@@ -305,6 +310,18 @@ export class Pursuit {
       this.call = { witness, deed: id, at: { ...at }, left: seconds, total: seconds, known: true };
       this.out.push({ type: 'call', witness, seconds });
     }
+    return true;
+  }
+
+  /** Three stars at once, four before the eyes of the police; two more than there are when they are after him already. */
+  private grave(at: XZ, byPolice: boolean): boolean {
+    if (!this.hot) {
+      this.chase(Math.max(this.phase === 'nachlauf' ? this.stage : 0, byPolice ? 4 : 3) as Stage);
+      return true;
+    }
+    this.raise();
+    this.raise();
+    if (this.phase === 'suche' && !byPolice) this.startSearch(at);
     return true;
   }
 

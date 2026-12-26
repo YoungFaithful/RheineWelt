@@ -2,7 +2,7 @@
 # requires-python = ">=3.12,<3.13"
 # dependencies = ["osmium>=4", "pyproj", "numpy", "shapely>=2", "rasterio", "lxml"]
 # ///
-"""OpenStreetMap -> one osm.json per game tile (format: docs/research/layers/README.md).
+"""OpenStreetMap -> one osm.json per game tile (bake.py turns it into data.json: docs/contracts/world.md).
 
     uv run tools/bake/osm_layer.py --tiles 351_5669
 

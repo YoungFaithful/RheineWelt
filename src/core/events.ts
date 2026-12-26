@@ -161,7 +161,8 @@ export interface GameEvents {
   'route.changed': { id: 'goal' | 'way'; route: RouteResult | null; track: RouteTrack | null; use: Movement };
   /** Short message at the top of the screen. */
   /** `context` = whose buttons the {action} marks mean; default: on foot. */
-  toast: { text: string; seconds?: number; context?: PadContext };
+  /** `onFoot`: only for somebody on foot; it goes when he gets into a vehicle. */
+  toast: { text: string; seconds?: number; context?: PadContext; onFoot?: boolean };
 
   // ---- maps
   /** Game: people and shops the maps show; raised again when that changes. `type` = kind of business (src/core/names.ts). */
@@ -244,6 +245,10 @@ export interface GameEvents {
   'streich.view': { view: { streak: number; points: number; best: number; left: number; note: string; tone: 'wait' | 'good' | 'bad'; said: string | null } | null };
   /** The course of the race that runs, for both maps: corner points along the roads from start to finish (a circuit: one lap). null = no race. */
   'map.course': { points: { x: number; z: number }[] | null };
+  /** At every point passed in a race: the course from the next one on, the next few legs. null = no race. */
+  'map.legs': { legs: { x: number; z: number }[][] | null };
+  /** Every frame of a race: where the rivals are, each with the colour of its dot on the small map. null = no race. */
+  'race.field': { rivals: { x: number; z: number; color: string }[] | null };
 }
 
 type Handler<T> = (payload: T) => void;

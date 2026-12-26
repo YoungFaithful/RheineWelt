@@ -11,7 +11,7 @@ import type { VehicleLook } from '../vehicles/street';
 import type { GroundAt } from '../core/types';
 import { floorNear } from './floor';
 import { PROFILES, type CarProfile, type Frame, type Point } from './profiles';
-import { FIXED_DT, G_ALL, G_BARRIER, G_CAR, G_KERB_FACE, G_WALKER, Physics, RAPIER, groups } from './physics';
+import { FIXED_DT, G_ALL, G_BARRIER, G_BUILDING, G_CAR, G_KERB_FACE, G_WALKER, Physics, RAPIER, groups } from './physics';
 import { AxleLock } from './tyres';
 import { solidOf } from '../vehicles/solids';
 import { isOn } from '../core/switches';
@@ -687,6 +687,13 @@ export class Car {
     this.load = boxes.map(({ half, at }) =>
       this.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z).setTranslation(at.x, at.y, at.z).setDensity(0).setFriction(0.4).setCollisionGroups(this.collider.collisionGroups()), this.body),
     );
+  }
+
+  /** Metres from a point of the body's frame straight up to a roof or a bridge, at most `most`; null = nothing there. */
+  headroom(at: Point, most: number): number | null {
+    const p = this.position();
+    const [s, c] = [Math.sin(this.heading()), Math.cos(this.heading())];
+    return this.physics.castRay(p.x + c * at.x + s * at.z, p.y + at.y, p.z - s * at.x + c * at.z, 0, 1, 0, most, G_BUILDING | G_BARRIER);
   }
 
   setParkedCollisions(walkerCollides: boolean): void {

@@ -25,6 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import drive_check as dc
 from add_drawn import add_drawn
+import own_folder
 
 OPEN = {"-10_-17": ("w115095739", "w145688995"), "-17_-23": ("w203540442",), "-17_-24": ("w203540442",)}
 MARK = {"-10_-17": ("w526821310", "w526821314")}
@@ -71,6 +72,8 @@ def write(f, P, I):
     f.write_bytes(struct.pack("<II", len(P), len(I)) + P.astype("<f4").tobytes() + I.astype("<u4").tobytes())
 
 
+own_folder.no_links(a.world, [a.world / f for t in OPEN for f in (f"tiles/{t}/data.json", f"barriers/{t}.json")] + [a.world / "houses" / g[0] / n for g in GONE for n in ("near.glb", "far.glb")]
+                    + [a.world / "tiles" / k[0] / "buildings_col.bin" for k in GONE + PLATE + DECK + CURB] + [a.world / "bridges" / k[0] / "bridges.glb" for k in PLATE + DECK + CURB])
 for t, faults in OPEN.items():
     f = a.world / "tiles" / t / "data.json"
     doc = json.loads(f.read_text())

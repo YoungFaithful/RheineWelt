@@ -1069,7 +1069,7 @@ def main():
             manifest["houses"] = {"path": "houses", "tiles": have, "bytes": size}
             log(f"detailed houses: {len(have)} tiles, {size / 1e6:.1f} MB")
         shutil.rmtree(a.out / "roads", ignore_errors=True)
-        if a.roads is not None:  # real streets: copied as they are, formats in docs/research/roads/README.md
+        if a.roads is not None:  # real streets: copied as they are, what they are for: docs/contracts/world.md, "Real streets"
             have = [t["id"] for t in tiles if (a.roads / t["id"] / "roads.glb").exists()]
             for tid in have:
                 (a.out / "roads" / tid).mkdir(parents=True)
@@ -1085,7 +1085,7 @@ def main():
             manifest["roads"] = {"path": "roads", "tiles": have, "bytes": size}
             log(f"real streets: {len(have)} tiles, {size / 1e6:.1f} MB")
         shutil.rmtree(a.out / "bridges", ignore_errors=True)
-        if a.bridges is not None:  # formats in docs/research/bridges/README.md
+        if a.bridges is not None:  # docs/contracts/world.md, "Bridges, flyover, underpasses and passages"
             have = []
             for t in tiles:
                 src = a.bridges / t["id"]

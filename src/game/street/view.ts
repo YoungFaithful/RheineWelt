@@ -128,6 +128,19 @@ export class RivalCars {
     this.lamps.end();
   }
 
+  /** "#rrggbb" of its paint; null = not drawn yet, or the paint is a picture. */
+  paintOf(id: string): string | null {
+    let most: { hex: string; points: number } | null = null;
+    this.shown.get(id)?.view.body.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      const m = mesh.material as THREE.MeshStandardMaterial | undefined;
+      if (!mesh.isMesh || !m || Array.isArray(m) || m.map || !(m.name === 'paint' || m.userData['paint'])) return;
+      const points = mesh.geometry.getAttribute('position').count;
+      if (!most || points > most.points) most = { hex: `#${m.color.getHexString()}`, points };
+    });
+    return (most as { hex: string } | null)?.hex ?? null;
+  }
+
   /** What can be dented of a rival's picture. */
   bodyOf(id: string): THREE.Object3D | null {
     return this.shown.get(id)?.view.body ?? null;

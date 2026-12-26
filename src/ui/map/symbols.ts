@@ -1,14 +1,14 @@
 // The symbols of both maps, drawn here: a plain shape in a strong colour with a dark rim.
 // Every symbol is drawn once per size into a small picture and copied from there.
+import { GUIDE } from '../../core/guide-colours';
+import { INK } from '../look';
 
 export type SymbolKind = 'way' | 'goal' | 'car' | 'race' | 'circuit' | 'checkpoint' | 'speedtrap' | 'duel' | 'drift' | 'garage' | 'dealer' | 'tuner' | 'delivery' | 'taxi' | 'ambulance' | 'line' | 'flucht' | 'air' | 'camp' | 'jump' | 'shop' | 'stop' | 'food' | 'store' | 'health' | 'public' | 'sight';
 
 export const COLORS = {
-  /** As the arrows on the road (src/game/route.ts). */
-  way: '#ff3fa0',
-  goal: '#ff8a2a',
+  ...GUIDE, // as the arrows on the road (src/game/route.ts)
   player: '#ffffff',
-  rim: '#0c1016',
+  rim: INK,
 };
 
 type Shape = 'disc' | 'square' | 'diamond';
@@ -22,7 +22,6 @@ interface Look {
   ink: string;
 }
 
-const INK = '#10151c';
 /** In the order of the legend; the first ones lie on top. */
 export const SYMBOLS: Record<SymbolKind, Look> = {
   // ---- the free-roam game: what one drives to, first in the legend
