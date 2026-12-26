@@ -63,6 +63,14 @@ export function paintedAt(x: number, z: number): 0 | 1 | 2 | 3 {
   return 0;
 }
 
+/** Which of the three greens the lawn of the garden at a point has (`tone` in GARDEN_COLOUR). */
+export function lawnToneAt(x: number, z: number): number {
+  const [gx, gz] = [Math.floor(x / PAINT_CELL), Math.floor(z / PAINT_CELL)];
+  const [i, j] = [Math.floor(gx / BLOCK), Math.floor(gz / BLOCK)];
+  const b = blocks.get(keyOf(i, j))?.[0];
+  return b ? Math.min(2, b.data[b.from + ((gz - j * BLOCK) * BLOCK + gx - i * BLOCK) * PAINT_BYTES + 1]! >> 6) : 1;
+}
+
 let [front, spare]: (THREE.DataTexture | null)[] = [null, null];
 let middle: { i: number; j: number } | null = null;
 let work: { i: number; j: number; next: number; any: boolean } | null = null;

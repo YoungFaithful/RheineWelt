@@ -22,12 +22,14 @@ interface Kind {
   mirror: boolean;
 }
 
-const KINDS: Record<'ground' | 'street' | 'paint' | 'roof' | 'plant' | 'thing' | 'glass', Kind> = {
+const KINDS: Record<'ground' | 'street' | 'paint' | 'roof' | 'plant' | 'grass' | 'thing' | 'glass', Kind> = {
   ground: { porous: 1, film: 1, puddles: true, snow: 1, mirror: true },
   street: { porous: 1, film: 1, puddles: true, snow: 0.62, mirror: true },
   paint: { porous: 0.35, film: 1, puddles: false, snow: 0.62, mirror: false },
   roof: { porous: 0.8, film: 0.8, puddles: false, snow: 1, mirror: false },
   plant: { porous: 0.45, film: 0, puddles: false, snow: 0.9, mirror: false },
+  // as wet and as white as the ground it stands on
+  grass: { porous: 1, film: 0, puddles: false, snow: 1, mirror: false },
   thing: { porous: 0.3, film: 0.8, puddles: false, snow: 1, mirror: false },
   glass: { porous: 0, film: 0, puddles: false, snow: 1, mirror: false },
 };
@@ -40,6 +42,7 @@ export function kindOf(m: THREE.Material, skinned: boolean): keyof typeof KINDS 
   if (n === 'street-solid' || n === 'street-edge') return 'street';
   if (n === 'street-mark') return 'paint';
   if (n === 'landmark-glass') return 'glass';
+  if (n === 'grass') return 'grass';
   if ((m as THREE.MeshLambertMaterial).isMeshLambertMaterial) return 'plant';
   if ((m as THREE.MeshStandardMaterial).metalness > 0.3 || (m as THREE.MeshStandardMaterial).roughness < 0.6) return 'thing';
   return 'roof';

@@ -269,6 +269,25 @@ export const DELIGHT_FN = `
     return mix( c, sunlit, dark * blue ) * gain;
   }`;
 
+/** Metres of a pixel of the class picture. */
+const CLASS_PIXEL = 500 / 1024;
+
+/** How far the ground's shader looks aside for the class of a spot (`wob` below), in metres: for code that asks what is drawn there. */
+export function borderShift(x: number, z: number): [number, number] {
+  const { data, width: n } = detailTexture().image as { data: Uint8Array; width: number };
+  const out: [number, number] = [0, 0];
+  for (const [scale, much] of [[0.29, 1.6], [1.1, 0.5]] as const) {
+    const [u, v] = [x * scale * n - 0.5, z * scale * n - 0.5];
+    const [i, j] = [Math.floor(u), Math.floor(v)];
+    for (const c of [0, 1] as const) {
+      const at = (a: number, b: number): number => data[(((j + b) & (n - 1)) * n + ((i + a) & (n - 1))) * 4 + 1 + c]!;
+      const [a, b] = [u - i, v - j];
+      out[c] += (((at(0, 0) * (1 - a) + at(1, 0) * a) * (1 - b) + (at(0, 1) * (1 - a) + at(1, 1) * a) * b) / 255 - 0.5) * much;
+    }
+  }
+  return [out[0] * CLASS_PIXEL, -out[1] * CLASS_PIXEL]; // the picture's second axis runs north
+}
+
 function glslList(values: number[]): string {
   return values.map((v) => v.toFixed(4)).join(', ');
 }

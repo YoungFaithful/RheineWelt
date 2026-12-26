@@ -18,6 +18,7 @@ import { LAYER_DETAIL } from './look';
 import { pushTo } from './lines';
 import { geometryOf, still } from './meshes';
 import { cutGeometry, type Outline } from './openings';
+import { StreetCover, coverOf } from './street-cover';
 import { breathe } from './tiles/pace';
 import { DELIGHT_FN, SURFACE_LOOK, detailTexture, loadStack, type GroundKit, type SurfaceClass } from './surfaces';
 
@@ -476,6 +477,8 @@ export class Streets {
   /** Where a tile's meshes go while it is being loaded piece by piece; null = straight into `group`. */
   into: THREE.Group | null = null;
   triangles = 0;
+  /** Where they lie, for the grass. */
+  readonly cover = new StreetCover();
   private range = { value: 200 };
   private tiles: Tile[] = [];
   private covered: Pick<StreetTileInput, 'id' | 'x0' | 'z0' | 'size' | 'hide'>[] = [];
@@ -563,6 +566,7 @@ export class Streets {
         const pieces = parts[part][i]!;
         if (!pieces.length) continue;
         await breathe();
+        if (part === 'solid') for (const p of pieces) this.cover.paint(t.id, p.geometry, p.tris, coverOf(KINDS[p.kind]!));
         const mesh = partMesh(part, order, pieces, mats[part], `street ${part} ${t.id}/${i}`);
         mesh.layers.set(LAYER_DETAIL);
         box.union(mesh.geometry.boundingBox!);
@@ -601,6 +605,7 @@ export class Streets {
   forget(id: string): void {
     this.tiles = this.tiles.filter((t) => t.id !== id);
     this.covered = this.covered.filter((t) => t.id !== id);
+    this.cover.forget(id);
   }
 
   /** Takes the marked triangles out of the ground's index and returns them per chunk. */

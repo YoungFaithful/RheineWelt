@@ -2,9 +2,11 @@
 // date with the camera.
 import * as THREE from 'three';
 import { dataUrl } from '../../core/base';
-import type { GroundAt } from '../../core/types';
-import { paintedAt } from '../dressing/gardens/ground';
+import type { Bounds, GroundAt } from '../../core/types';
+import { lawnToneAt, paintedAt } from '../dressing/gardens/ground';
 import { DECIDUOUS, winter } from '../season';
+import { Cover, type StreetCover } from '../street-cover';
+import { borderShift } from '../surfaces';
 import { bareSpecies } from './bare';
 import { loadManifest, loadSpecies, vegetationUniforms, type Species } from './foliage';
 import { Forest, LEVELS, type Atlas, type TreePlacement } from './forest';
@@ -73,7 +75,7 @@ export class Vegetation extends THREE.Group {
   private turn = 0;
   private bare = winter.value > 0;
 
-  constructor(private models: VegetationModels, placements: TreePlacement[], ground: GroundLook, groundAt: GroundAt, private sun: { direction: THREE.Vector3; color: THREE.Color }, tileAt?: (x: number, z: number) => number) {
+  constructor(private models: VegetationModels, placements: TreePlacement[], ground: GroundLook, groundAt: GroundAt, private sun: { direction: THREE.Vector3; color: THREE.Color }, tileAt?: (x: number, z: number) => number, streets?: StreetCover) {
     super();
     this.name = 'vegetation';
     vegetationUniforms.uSunDir.value.copy(sun.direction);
@@ -84,8 +86,16 @@ export class Vegetation extends THREE.Group {
       groundAt: (x, z) => {
         if (isTrodden(x, z)) return 'none';
         const garden = paintedAt(x, z); // 0 = no garden here
-        return garden === 1 ? 'lawn' : garden ? 'none' : (kinds[ground.surfaceAt(x, z)] ?? 'none');
+        const street = streets?.at(x, z) ?? Cover.none;
+        if (street === Cover.hard) return 'none';
+        if (garden || street === Cover.green) return garden > 1 ? 'none' : 'lawn';
+        // grass by the picture and by the border the ground's shader draws, which winds round the picture's steps
+        const own = kinds[ground.surfaceAt(x, z)];
+        if (!own) return 'none';
+        const [dx, dz] = borderShift(x, z);
+        return kinds[ground.surfaceAt(x + dx, z + dz)] ? own : 'none';
       },
+      greenAt: (x, z) => (paintedAt(x, z) === 1 ? 2 + lawnToneAt(x, z) : streets?.at(x, z) === Cover.green ? 1 : 0),
       ...(ground.known && { known: ground.known }),
       color: ground.color,
       colorScale: ground.colorScale,
@@ -99,6 +109,12 @@ export class Vegetation extends THREE.Group {
       (s) => this.add((this.scatter = s)),
       (err: unknown) => console.warn('vegetation: no ground plants', err),
     );
+  }
+
+  /** The streets of a tile have come: what was laid out there before may stand on them. */
+  layAgain(b: Bounds): void {
+    this.grass.forgetIn(b);
+    this.scatter?.forgetIn(b);
   }
 
   update(camera: THREE.PerspectiveCamera): void {

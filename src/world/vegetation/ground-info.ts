@@ -19,9 +19,6 @@ const step = (a: number, b: number, x: number): number => {
 };
 const lum = (r: number, g: number, b: number): number => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
-/** Blades take less of the photo's tint than the ground: next to a path the photo is pale, a blade is not. */
-const BLADE_HUE = 0.45;
-
 /**
  * The colour surfaces.ts gives the ground near the camera (its `photoDelight` and `kitTap`, without
  * the fine structure), so that blades and ground match. Keep the two in step.
@@ -36,7 +33,7 @@ export function groundTone(cls: number, r: number, g: number, b: number): [numbe
   const lp = Math.max(lum(...photo), 0.002);
   const k = Math.min(look.hi, Math.max(look.lo, lp / lum(...look.colour)));
   const lb = lum(...look.colour) * k;
-  return [0, 1, 2].map((c) => look.colour[c]! * k + ((photo[c]! * lb) / lp - look.colour[c]! * k) * look.hue * BLADE_HUE) as [number, number, number];
+  return [0, 1, 2].map((c) => look.colour[c]! * k + ((photo[c]! * lb) / lp - look.colour[c]! * k) * look.hue) as [number, number, number];
 }
 
 export interface GroundTile {

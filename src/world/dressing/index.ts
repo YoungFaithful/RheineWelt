@@ -13,6 +13,7 @@ import type { CarCatalogue, CarModel, Placed, StreetCatalogue } from './catalogu
 import { graveItems, graveModels } from './grave-look';
 import { posterItems, posterModels, posterSheet } from './posters/look';
 import { graffitiItems, graffitiModels, graffitiSheet } from './graffiti-look';
+import { nearCars } from '../near-cars';
 import { InstanceLayer, type LayerItem, type LayerLevel, type LayerModel } from './layer';
 import { GLOWS, METALLIC, carMaterials, kitMaterials, lampLightMaterial, rectFromInstance, type CarMaterials, type KitMaterials } from './materials';
 import { isPlain } from '../../vehicles/palette';
@@ -516,6 +517,9 @@ export class Dressing {
     });
   }
 
+  /** The parked cars, once there are any. */
+  private parked: InstanceLayer | null = null;
+
   private addCars(meshes: Map<string, THREE.BufferGeometry>, look: CarMaterials): void {
     const models = new Map<string, LayerModel>();
     for (const [id, m] of Object.entries(this.cars.models)) {
@@ -527,14 +531,15 @@ export class Dressing {
       });
       const hull = parts('hull');
       models.set(id, {
-        levels: [{ parts: parts('near'), to: 17, shadow: 'both' }, { parts: parts('far'), to: 70, shadow: 'both' }, { parts: hull, to: 260, shadow: 'receive' }],
+        levels: [{ parts: parts('near'), to: 17, shadow: 'both' }, { parts: parts('far'), to: 110, shadow: 'both' }, { parts: hull, to: 260, shadow: 'receive' }],
         caster: hull[0]!.geometry,
         radius: Math.hypot(m.size[0] / 2, m.size[1], m.size[2] / 2),
       });
     }
     const colour = new THREE.Color();
     const book = this.cars.models;
-    this.layer(new InstanceLayer('parked cars', models, { name: 'iPaint', size: 4 }), function* (p, lift) {
+    this.parked = new InstanceLayer('parked cars', models, { name: 'iPaint', size: 4 });
+    this.layer(this.parked, function* (p, lift) {
       for (const o of p.cars) {
         const fixed = book[o.model]!.paint;
         if (fixed) colour.setRGB(...fixed, THREE.LinearSRGBColorSpace);
@@ -728,6 +733,7 @@ export class Dressing {
       this.beds.update(camera, growth);
       updateGround({ x: camera.matrixWorld.elements[12]!, z: camera.matrixWorld.elements[14]! });
     }
+    if (this.parked) this.parked.first = nearCars.metres;
     for (const l of this.layers) {
       l.reach = 0.6 + 0.4 * detail;
       l.update(camera);

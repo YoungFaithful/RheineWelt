@@ -402,7 +402,7 @@ export class TileStream {
       this.shared = new Set([...this.houses.kit.values()].flatMap((g) => [g.index, ...Object.values(g.attributes)]));
     }
     if (models) {
-      this.vegetation = new Vegetation(models, [], this.colours, host.standAt, host.sun, (x, z) => this.at(x, z)?.n ?? -1);
+      this.vegetation = new Vegetation(models, [], this.colours, host.standAt, host.sun, (x, z) => this.at(x, z)?.n ?? -1, this.streets?.cover);
       this.vegetation.forest.prepare();
       this.vegetation.forest.shown = this.shownNumbers;
       host.view.add(this.vegetation);
@@ -990,6 +990,7 @@ export class TileStream {
       streets.into = root;
       await streets.loadTile({ id: t.id, x0: t.x0, z0: t.z0, size: m.tileSize, photo, ground, hide: files.road.hide, openings, rails: t.data?.rails ?? [] }, shore ? [{ geometry: shore, kind: 'path_gravel_edge' }] : [], leaveOut(bridges?.edit(t.id) ?? null, streetEdit(t.id)));
       streets.into = null;
+      this.vegetation?.layAgain({ x0: t.x0, z0: t.z0, x1: t.x0 + m.tileSize, z1: t.z0 + m.tileSize });
       await breathe();
     }
     const pieces = chunkGround(ground, t.x0, t.z0, m.tileSize);
