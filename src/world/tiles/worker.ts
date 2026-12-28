@@ -3,18 +3,14 @@ import type { Field } from '../fields/data';
 import { mapFields } from '../fields/map';
 import { paintFields } from '../fields/paint';
 import { read, serve } from '../files';
-import type { Manifest, StreetEdges, TileData } from '../../core/types';
 import type { Drive } from '../drives/plan';
-import { drivesOfTile, slabsIn, type DrivesWorld } from '../drives/tile';
-import { groundPlan, painted } from '../ground-picture';
-import type { Reasons } from '../ground-reason';
-import { mended, type StreetFiles } from '../mend';
+import { painted } from '../ground-picture';
+import type { StreetFiles } from '../mend';
 import { CLASS_N, readClasses, readColours, type ReadPicture } from '../vegetation/ground-info';
+import { planTile, type Plan, type PlanQuestion } from './plan';
 
-export interface PictureRequest {
+export interface PictureRequest extends PlanQuestion {
   ticket: number;
-  /** Folder of the tile. */
-  url: string;
   surface: boolean;
   /** Only the ground classes (for the whole world at the start). */
   classesOnly: boolean;
@@ -22,12 +18,6 @@ export interface PictureRequest {
   half?: boolean;
   /** Farm fields that reach into it, and where it lies (switch `fields`). */
   farm?: { fields: Field[]; x0: number; z0: number; size: number; paint: boolean };
-  /** Outlines of laid ground put straight (src/world/ground-plan.ts); `surface` then carries their distance and the direction of the stones too. */
-  tidy?: boolean;
-  /** With `tidy`: corner and streets of the tile, by which laid ground has to give its reason (src/world/ground-reason.ts). */
-  reasons?: { x0: number; z0: number; streets: string | null };
-  /** Drives of garages are laid into the ground (switch `garageDrives`). */
-  drives?: { base: string; world: DrivesWorld; tile: Pick<Manifest['tiles'][number], 'id' | 'x0' | 'z0'> };
 }
 
 export interface PictureAnswer {
@@ -63,49 +53,21 @@ const pixels: ReadPicture = (source, n) => {
 /** The ground picture while fields are painted into it. */
 let field: OffscreenCanvasRenderingContext2D | null = null;
 
-const TILE = 500;
 const blob = async (url: string): Promise<Blob> => (await read(url)).blob();
 
-interface Plan {
-  ground: ReturnType<typeof groundPlan>;
-  drives: Drive[];
-  streets: StreetFiles | null;
-}
 /** A tile is asked for twice, first its classes and then its pictures: the plan of the last few is kept. */
 const plans = new Map<string, Promise<Plan>>();
 const KEPT = 6;
 
-async function streetsOf({ x0, z0, streets }: NonNullable<PictureRequest['reasons']>, data: Promise<TileData>): Promise<StreetFiles | null> {
-  if (!streets) return null;
-  const beside = (name: string): Promise<Response> => read(streets.replace(/[^/]*$/, name));
-  const [d, file, edges, hide] = await Promise.all([data, read(streets).then((r) => r.arrayBuffer()), beside('edges.json').then((r) => r.json() as Promise<StreetEdges>), beside('terrain_hide.bin').then((r) => r.arrayBuffer())]);
-  return mended({ file, hide: new Uint8Array(hide) }, edges.kerbs, d.buildings ?? [], { x0, z0, size: TILE }, { roads: d.roads ?? [], areas: d.areas ?? [], buildings: d.buildings ?? [], pois: d.pois });
-}
-
-async function reasonsOf({ x0, z0 }: NonNullable<PictureRequest['reasons']>, data: Promise<TileData>, streets: Promise<StreetFiles | null>): Promise<Reasons> {
-  const [d, made] = await Promise.all([data, streets]);
-  return { x0, z0, streets: made?.file ?? null, areas: d.areas ?? [], buildings: d.buildings ?? [], roads: d.roads ?? [], pois: d.pois };
-}
-
 function planOf(q: PictureRequest): Promise<Plan> {
   const there = plans.get(q.url);
   if (there) return there;
-  const made = (async (): Promise<Plan> => {
-    const data = q.reasons ? read(`${q.url}/data.json`).then((r) => r.json() as Promise<TileData>) : null;
-    const mend = q.reasons ? streetsOf(q.reasons, data!) : Promise.resolve(null);
-    mend.catch(() => undefined); // told with the reasons
-    const [file, reasons, drives, streets] = await Promise.all([
-      blob(`${q.url}/surface.png`),
-      q.reasons ? reasonsOf(q.reasons, data!, mend).catch((e: unknown) => (console.warn(`world: laid ground of ${q.url} not judged`, e), null)) : null,
-      q.drives ? drivesOfTile(q.drives.base, q.drives.world, q.drives.tile).catch((e: unknown) => (console.warn(`world: no garage drives in ${q.url}`, e), [])) : [],
-      mend.catch(() => null),
-    ]);
-    const upright = await createImageBitmap(file, plain);
+  const made = planTile(q, async (url) => {
+    const upright = await createImageBitmap(await blob(url), plain);
     const classes = readClasses(pixels, upright);
     upright.close();
-    const slabs = q.drives ? slabsIn(drives, q.drives.tile.x0, q.drives.tile.z0) : [];
-    return { ground: groundPlan(classes, CLASS_N, TILE / CLASS_N, slabs, !!q.tidy, reasons), drives, streets };
-  })();
+    return classes;
+  });
   plans.set(q.url, made);
   made.catch(() => plans.delete(q.url)); // may be tried again
   if (plans.size > KEPT) plans.delete(plans.keys().next().value!);
@@ -116,11 +78,12 @@ async function work(q: PictureRequest): Promise<PictureAnswer> {
   const planned = q.surface && (q.tidy || q.drives) ? planOf(q) : null;
   const [surfaceFile, photoFile] = await Promise.all([q.surface && !planned ? blob(`${q.url}/surface.png`) : null, q.classesOnly ? null : blob(`${q.url}/ground.webp`)]);
   const upright = surfaceFile && (await createImageBitmap(surfaceFile, plain));
-  const { ground: plan, drives, streets } = (await planned) ?? { ground: null, drives: [], streets: null };
+  const { ground: plan, drives, streets: mended } = (await planned) ?? { ground: null, drives: [], streets: null };
   const classes = plan?.classes ?? readClasses(pixels, upright);
   upright?.close();
   // what is handed over is gone here: the plan keeps its own
   if (!photoFile) return { ticket: q.ticket, classes: plan ? classes.slice() : classes, ...(q.drives && { drives }) };
+  const streets = await mended?.();
   const flat = await createImageBitmap(photoFile, plain);
   const colours = readColours(pixels, flat, classes);
   const { width, height } = flat;

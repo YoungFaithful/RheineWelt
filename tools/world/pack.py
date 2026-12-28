@@ -39,6 +39,7 @@ SOURCES = {  # option: what the part of that name says; --full becomes many part
     "centre": {"root": "world", "contains": "the first four tiles"},
     "overview": {"root": "overview", "contains": "the far view"},
     "sounds": {"root": "audio", "contains": "sound pack", "licence": "per file: CC0, CC BY 3.0/4.0, own work; see licences.json"},
+    "ready": {"id": "full-ready", "root": "world-ready", "contains": "pavements, drives and ground of the city worked out before"},
     "full": {},
 }
 WORLD_LICENCE = "ODbL-1.0"
@@ -207,6 +208,11 @@ def write_archive(files, target, blocked=(), credited=(), excepted=(), waived=No
     return hashlib.sha256(packed).hexdigest(), len(packed)
 
 
+def made_from_others(inputs, files):
+    """Files of the city that the finished tiles (tools/bake/finished_ground.mjs) were not made from: `{path: sha256}` against `{path: real file}`."""
+    return [r for r, sha in inputs.items() if r not in files or hashlib.sha256(Path(files[r]).read_bytes()).hexdigest() != sha]
+
+
 def city_parts(files):
     """The whole city as blocks of 8 x 8 tiles and one base part, which is unpacked last."""
     blocks = {}
@@ -278,9 +284,15 @@ def main():
     # compared as numbers: one tool writes 351000, another 351000.0
     stop_if(any((w["version"], w["origin"]) != (worlds[0]["version"], worlds[0]["origin"]) for w in worlds), "--centre and --full differ in format or origin")
 
-    parts, credited = [], set()
+    stop_if("ready" in src and "full" not in src, "--ready belongs to a city: give --full too")
+    parts, credited, inputs = [], set(), {}
     for n, folder in src.items():
         files = files_of(folder, [*src.values(), *a.linked])
+        if n == "ready":
+            inputs = json.loads(Path(files["inputs.json"]).read_text(encoding="utf8"))
+        if n == "full" and inputs:
+            changed = made_from_others(inputs, files)
+            stop_if(changed, f"--ready was made from other files than --full has, {len(changed)} in all: {', '.join(changed[:5])}. Make it anew (docs/dev/baked-ground.md)")
         if n == "sounds":
             # the licence asks for the author's name, and one of them goes by an e-mail address
             credited = {s.get("author") for x in json.loads(Path(files["licences.json"]).read_text(encoding="utf8"))["licences"] for s in x["sources"]}

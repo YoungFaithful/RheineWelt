@@ -22,7 +22,7 @@ It needs Node and `tar`, which macOS, Linux and Windows 10 or later come with. O
 - The game finds the world through links: `public/world`, `public/world-full`, `public/overview` and `public/audio/world`. A folder, or a link that leads out of `worlds/`, is never replaced; the program says so and the game uses yours.
 - While the city is being changed its `manifest.json` is called `manifest.json.off`. If the update breaks off, the game plays the four tiles until you finish it.
 - The start set is four tiles of 500 m. Many jobs and races lie outside them; how those behave without the city has not been tested.
-- `pnpm build` does not copy the city into `dist/`, it links it, so that `pnpm preview` has it. **To put a build online, upload `worlds/<region>/world-full` beside it as `world-full`.**
+- `pnpm build` does not copy the city into `dist/`, it links it, so that `pnpm preview` has it. **To put a build online, upload `worlds/<region>/world-full` beside it as `world-full`,** and `world-ready` beside that: without it the game runs, but every tile costs the player seconds of work ([baked-ground.md](../../docs/dev/baked-ground.md)).
 
 To remove a world, delete `worlds/<region>/` and the links in `public/` that lead there.
 
@@ -54,7 +54,7 @@ Each part:
 | `url` | where it is; may be an older release. Without it: beside `pack.json` |
 | `bytes`, `sha256` | of the archive |
 | `files`, `unpackedBytes` | of its contents |
-| `root` | folder in `worlds/<region>/` it is unpacked into: `world`, `world-full`, `overview` or `audio` |
+| `root` | folder in `worlds/<region>/` it is unpacked into: `world`, `world-full`, `world-ready`, `overview` or `audio` |
 | `block`, `tiles` | city blocks only: the block and the tiles in it |
 | `contains`, `licence` | for people; `licence` only where it differs from the pack's |
 
@@ -72,6 +72,7 @@ pnpm world:pack --id de-0211-duesseldorf --version 2026.12.31 --region-name Düs
 
 It needs Python 3 only. Add `--dry-run` to see the parts and their raw sizes without writing anything, or `--only 'full-b0_*'` to try out a few.
 
+- `--ready` is the folder of `tools/bake/finished_ground.mjs`, made from exactly the city in `--full`; the packer compares the checksums of its sources and stops if one differs. It becomes the part `full-ready`.
 - `--full` is the **joined** city as `tools/stable.sh` leaves it (`.stable/dist/world-full`), with `far/` and `signs/`. It consists of links, and the packer follows a link only into a folder you named: give `--linked <folder>` for each world it was joined from that is not itself a source. Any other link that leads out stops it. Leave out any source to leave out its parts.
 - Sources are only read. The same files give the same checksums (with the same Python and zlib; another zlib may compress differently), and a part equal to the one in `--previous` keeps its old address and need not be uploaded.
 - It searches names and files for private content with `tools/publish/scan.py`, and needs the private list `tools/publish/blocklist.local.txt` for that. That folder is not part of the public repository. **To pack for yourself without it, add `--without-private-list`**: then little more than paths of this computer (`/Users/`) is looked for, and `--upload` is refused.

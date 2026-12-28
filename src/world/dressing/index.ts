@@ -2,6 +2,7 @@
 // (place-kit.ts, place-cars.ts), hands out one solid body per object, loads the models and draws
 // them (layer.ts). Everything is switched in switches.ts.
 import * as THREE from 'three';
+import type { Finished } from '../finished';
 import { borrow, finerParked } from '../../vehicles/bodies/parked';
 import { withNewCars } from '../../vehicles/new-cars';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -108,8 +109,8 @@ export class DressingPlanner {
   private working = 0;
   private broken: Error | null = null;
 
-  /** `fences`: the switch `barriers` is on, their module takes its share of the map. `still`: where streets are not laid even (levels.ts). */
-  constructor(base: string, manifest: Manifest, first: string[], keepFree: KeepFree[], fences = false, still: Still = { tiles: [], round: [] }) {
+  /** `fences`: the switch `barriers` is on, their module takes its share of the map. `still`: where streets are not laid even (levels.ts). `finished`: tiles worked out before. */
+  constructor(base: string, manifest: Manifest, first: string[], keepFree: KeepFree[], fences = false, still: Still = { tiles: [], round: [] }, finished: Finished | null = null) {
     this.worker.onmessage = (e: MessageEvent<PlanAnswer>) => {
       const a = e.data;
       this.working--;
@@ -126,7 +127,7 @@ export class DressingPlanner {
     };
     this.send({
       base: new URL(base, location.href).href, manifest, first, fences, whole: isOn('realFences'), railings: isOn('oneRailing'), gardens: (dressingParts().gardens || dressingParts().pits) ?? false,
-      level: isOn('levelStreets'), still, even: isOn('realPavements'), drives: isOn('garageDrives'), tidy: isOn('realPavements') && isOn('cleanGround'), rings: ownRailings(),
+      level: isOn('levelStreets'), still, even: isOn('realPavements'), drives: isOn('garageDrives'), tidy: isOn('realPavements') && isOn('cleanGround'), rings: ownRailings(), finished,
     });
     this.signs = signBook(base);
     Promise.all([this.books, this.signs]).then(([[kit, cars], signs]) => this.send({ books: { keepFree, kit, cars, signs, on: dressingParts() } }), () => undefined);

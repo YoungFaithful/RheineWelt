@@ -32,7 +32,7 @@ import { bridgesGone, clearSlope, editTile, housesGone, plantsAt, streetEdit } f
 import { Dressing, DressingPlanner, cutOutlines } from '../dressing';
 import { neighbourhood } from '../dressing/tile-plan';
 import { isDriven, keepDriven } from '../drives/driven';
-import { placesRound } from '../drives/tile';
+import { filesOf, findFinished, type Finished } from '../finished';
 import { laidIn } from '../ground-picture';
 import { EvenKerbs, fixedBy } from '../kerb-line';
 import { Levels } from '../levels';
@@ -78,6 +78,7 @@ import { channelEnds, wallOf } from '../../water/channel-ends';
 import type { WaterLevels } from '../../water/flat-water';
 import { channelEndMesh } from '../channel-ends';
 import { readSettings } from '../../core/settings';
+import { questionOf, type PlanQuestion } from './plan';
 import { makeThings, type Things } from './things';
 import { Towers, towersOf } from './towers';
 import type { PictureAnswer, PictureRequest } from './worker';
@@ -254,6 +255,8 @@ export class TileStream {
   private worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
   private tickets = new Map<number, (a: PictureAnswer) => void>();
   private ticket = 0;
+  /** Pavements, drives and laid ground worked out before (switch `finishedGround`). */
+  private finished: Finished | null = null;
   private shown = new Set<string>();
   private standby = new Set<string>();
   private shownNumbers = new Set<number>();
@@ -309,6 +312,8 @@ export class TileStream {
     const survey = Far.read(base, m, get);
     const bridging = m.bridges ? Bridges.create(`${base}/${m.bridges.path}`, m.bridges, dataUrl('/textures/buildings'), this.anisotropy, host.openings?.doors) : null;
     for (const p of [survey, bridging]) p?.catch(() => undefined); // told where they are awaited
+    // they were made with all three on
+    const ready = isOn('finishedGround') && this.tidy && isOn('garageDrives') && m.houses && m.roads ? findFinished(new URL(base, location.href).href, m) : null;
     const [kit, models] = await Promise.all([
       m.tiles.some((t) => 'surface.png' in t.files)
         ? loadGroundKit(dataUrl('/textures/ground')).catch((e) => {
@@ -318,12 +323,13 @@ export class TileStream {
         : null,
       m.tiles.some((t) => 'trees.bin' in t.files) ? loadVegetation(undefined, this.host.renderer) : null,
     ]);
+    this.finished = await ready;
     this.kit = kit;
     this.flora = models?.manifest ?? null;
     const near = atStart(m.tiles, sink.anchors(), this.size).map((t) => t.id);
     this.fields = isOn('fields') && kit ? await Fields.load(host.field.exactAt) : null;
     if (this.fields) host.view.add(this.fields.crops);
-    const planner = isOn('streetKit') && m.roads ? new DressingPlanner(base, m, near, host.keepFree, isOn('barriers'), { tiles: m.tiles.filter((t) => streetEdit(t.id)).map((t) => t.id), round: host.openings?.all ?? [] }) : null;
+    const planner = isOn('streetKit') && m.roads ? new DressingPlanner(base, m, near, host.keepFree, isOn('barriers'), { tiles: m.tiles.filter((t) => streetEdit(t.id)).map((t) => t.id), round: host.openings?.all ?? [] }, this.finished) : null;
     planner?.want(near);
     const kitting = planner && Dressing.byTile(planner, this.streetAt, this.anisotropy).catch((e) => {
       console.warn('world: street kit not loaded, simple shapes are used', e);
@@ -375,7 +381,7 @@ export class TileStream {
       ways: this.far.ways.size ? this.far.ways : null,
       classes: async (t) => {
         if (!('surface.png' in t.files)) return null;
-        const a = await this.ask({ url: `${base}/tiles/${t.id}`, surface: true, classesOnly: true, tidy: this.tidy, ...this.reasonsOf(t), drives: this.drivesOf(t) });
+        const a = await this.ask({ url: `${base}/tiles/${t.id}`, surface: true, classesOnly: true, ...this.planned(t) });
         keepDriven(t.id, a.drives ?? []);
         return a.classes ?? null;
       },
@@ -948,24 +954,14 @@ export class TileStream {
   /** Laid ground gets straight outlines and one pattern (src/world/ground-plan.ts). */
   private readonly tidy = isOn('realPavements') && isOn('cleanGround');
 
-  private reasonsOf({ id, x0, z0 }: Entry): Pick<PictureRequest, 'reasons'> {
-    const { roads } = this.manifest;
-    const streets = roads?.tiles.includes(id) ? new URL(`${this.base}/${roads.path}/${id}/roads.glb`, location.href).href : null;
-    return this.tidy ? { reasons: { x0, z0, streets } } : {};
-  }
-
-  private drivesOf({ id, x0, z0 }: Entry): PictureRequest['drives'] {
-    const { houses, roads, tileSize, tiles } = this.manifest;
-    if (!isOn('garageDrives') || !houses || !roads) return undefined;
-    // only what is asked of the lists of tiles: they are long, and every message copies them
-    const round = placesRound(tiles, { x0, z0 }, tileSize).map((t) => ({ id: t.id, x0: t.x0, z0: t.z0 }));
-    const only = <T extends { tiles: string[] }>(l: T): T => ({ ...l, tiles: l.tiles.filter((t) => round.some((o) => o.id === t)) });
-    return { base: new URL(this.base, location.href).href, world: { houses: only(houses), roads: only(roads), tileSize, tiles: round, even: isOn('realPavements') }, tile: { id, x0, z0 } };
+  /** What the worker has to know of a tile for its ground, drives and pavements. */
+  private planned(t: Entry): Omit<PlanQuestion, 'url'> {
+    return { tidy: this.tidy, ...questionOf(new URL(this.base, location.href).href, this.manifest, t, { tidy: this.tidy, drives: isOn('garageDrives'), even: isOn('realPavements') }), finished: filesOf(this.finished, t.id) };
   }
 
   private pictures(t: Tile): Promise<PictureAnswer> {
     const fields = this.fields?.inTile(t.x0, t.z0, this.size) ?? [];
-    const p = this.ask({ url: `${this.base}/tiles/${t.id}`, surface: 'surface.png' in t.t.files, classesOnly: false, half: this.half, tidy: this.tidy, ...this.reasonsOf(t.t), drives: this.drivesOf(t.t), ...(fields.length && { farm: { fields, x0: t.x0, z0: t.z0, size: this.size, paint: fieldsShown() } }) });
+    const p = this.ask({ url: `${this.base}/tiles/${t.id}`, surface: 'surface.png' in t.t.files, classesOnly: false, half: this.half, ...this.planned(t.t), ...(fields.length && { farm: { fields, x0: t.x0, z0: t.z0, size: this.size, paint: fieldsShown() } }) });
     p.catch(() => undefined); // reported by whoever waits for it
     return p;
   }

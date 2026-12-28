@@ -299,6 +299,8 @@ const DEFAULTS = {
   levelStreets: PLAYER,
   /** A paved drive from every garage and carport to the road (src/world/drives/); needs streetKit for what is kept off it. */
   garageDrives: PLAYER,
+  /** Mended pavements, garage drives and tidied ground are read from files made before, where they fit the world (src/world/finished/), instead of being worked out. The look is the same. */
+  finishedGround: PLAYER,
   /** Railings, fences, guard rails and gates near the eye throw shadows (src/world/barriers/layer.ts); needs `barriers`. */
   furnitureShadows: PLAYER,
   /** Fences, railings and garden gates with posts, caps and real rods, drawn only where a run closes something off

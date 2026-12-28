@@ -22,7 +22,7 @@ import { REGION } from '../region.mjs';
 
 const PACK_FORMAT = 1;
 const WORLD_FORMAT = 3; // `version` of the world's manifest.json that this code reads (docs/contracts/world.md)
-const ROOTS = ['world', 'world-full', 'overview', 'audio'];
+const ROOTS = ['world', 'world-full', 'world-ready', 'overview', 'audio'];
 const PER_TILE = ['tiles', 'houses', 'roads', 'bridges', 'barriers'];
 const TRIES = 5;
 

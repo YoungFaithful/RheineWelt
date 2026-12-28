@@ -18,6 +18,7 @@ data/cache/
 /worlds/
 /public/world
 /public/world-full
+/public/world-ready
 /public/overview
 /public/audio/world
 

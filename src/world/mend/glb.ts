@@ -11,7 +11,7 @@ export interface Sheet {
   index: Uint32Array;
 }
 
-interface Json {
+export interface Json {
   scenes: { nodes: number[] }[];
   nodes: { mesh?: number; name?: string; extras?: { kind?: string } }[];
   meshes: { name?: string; primitives: { attributes: Record<string, number>; indices: number; material?: number }[] }[];
@@ -23,7 +23,7 @@ interface Json {
 const SIZE: Record<string, number> = { SCALAR: 1, VEC2: 2, VEC3: 3 };
 const HEAD = 20;
 
-function open(file: ArrayBuffer): { json: Json; bin: number; view: DataView } {
+export function open(file: ArrayBuffer): { json: Json; bin: number; view: DataView } {
   const view = new DataView(file);
   const long = view.getUint32(12, true);
   return { json: JSON.parse(new TextDecoder().decode(new Uint8Array(file, HEAD, long))) as Json, bin: HEAD + long + 8, view };

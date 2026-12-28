@@ -20,7 +20,7 @@ function copyDir(from: string, to: string) {
   mkdirSync(to, { recursive: true });
   for (const name of readdirSync(from)) {
     const a = join(from, name);
-    if (a === join(publicDir, 'world-full') || (a === join(publicDir, 'radio/private') && process.env.VITE_PRIVATE_RADIO !== '1')) continue;
+    if (a === join(publicDir, 'world-full') || a === join(publicDir, 'world-ready') || (a === join(publicDir, 'radio/private') && process.env.VITE_PRIVATE_RADIO !== '1')) continue;
     if (statSync(a).isDirectory()) copyDir(a, join(to, name));
     else copyFileSync(a, join(to, name));
   }
@@ -39,11 +39,13 @@ const withoutPrivateRadio = {
   },
   closeBundle(error?: Error) {
     if (copies && !error) copyDir(publicDir, outDir);
-    rmSync(join(outDir, 'world-full'), { recursive: true, force: true }); // a local link for trying out, hundreds of MB
+    for (const name of ['world-full', 'world-ready']) rmSync(join(outDir, name), { recursive: true, force: true }); // a local link for trying out, hundreds of MB
     if (process.env.VITE_PRIVATE_RADIO !== '1') rmSync(join(outDir, 'radio/private'), { recursive: true, force: true });
-    // for `pnpm preview`: a link, if the city is one that world:get unpacked here. A build to publish needs that folder uploaded beside it.
-    const city = copies && !error ? realpathSync(join(publicDir, 'world-full')) : '';
-    if (city.startsWith(join(realpathSync(root), 'worlds') + sep) && !lstatSync(join(outDir, 'world-full'), { throwIfNoEntry: false })) symlinkSync(city, join(outDir, 'world-full'), process.platform === 'win32' ? 'junction' : 'dir');
+    // for `pnpm preview`: a link, if the city is one that world:get unpacked here. A build to publish needs those folders uploaded beside it.
+    for (const name of ['world-full', 'world-ready']) {
+      const city = copies && !error && existsSync(join(publicDir, name)) ? realpathSync(join(publicDir, name)) : '';
+      if (city.startsWith(join(realpathSync(root), 'worlds') + sep) && !lstatSync(join(outDir, name), { throwIfNoEntry: false })) symlinkSync(city, join(outDir, name), process.platform === 'win32' ? 'junction' : 'dir');
+    }
   },
 };
 
@@ -55,7 +57,7 @@ export default defineConfig({
     strictPort: true,
     host: '127.0.0.1',
     // other agents' worktrees, pictures and tools must not reload the game in the browser
-    watch: { ignored: ['**/.claude/**', '**/docs/**', '**/tests/**', '**/tools/**', '**/data/**', '**/test-results/**', '**/dist/**', '**/worlds/**', '**/public/{world,world-full,overview}/**'] },
+    watch: { ignored: ['**/.claude/**', '**/docs/**', '**/tests/**', '**/tools/**', '**/data/**', '**/test-results/**', '**/dist/**', '**/worlds/**', '**/public/{world,world-full,world-ready,overview}/**'] },
   },
   preview: { port, strictPort: true, host: '127.0.0.1' },
   build: { target: 'es2022', chunkSizeWarningLimit: 4000 },

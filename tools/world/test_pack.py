@@ -52,6 +52,12 @@ class Sources(unittest.TestCase):
         with tarfile.open(self.dir / "1.tar.gz") as t:
             self.assertEqual(t.getnames(), ["sub/a.json"])
 
+    def test_finished_tiles_belong_to_the_files_they_were_made_from(self):
+        files = pack.files_of(self.dir / "w")
+        sha = hashlib.sha256(b"{}").hexdigest()
+        self.assertEqual(pack.made_from_others({"sub/a.json": sha}, files), [])
+        self.assertEqual(pack.made_from_others({"sub/a.json": "0", "sub/gone": sha}, files), ["sub/a.json", "sub/gone"])
+
     def test_public_sounds_stand_in_for_private_ones(self):
         sounds = [{"id": i, "files": {"ogg": f"{i}.ogg"}, "bytes": {"ogg": n}, "small": n < 3} for n, i in enumerate(("own", "free", "old", "other"), 1)]
         sounds[0]["variantOf"] = "other"

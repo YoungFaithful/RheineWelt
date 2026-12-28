@@ -106,6 +106,15 @@ test('a good set is installed and linked; a second run does nothing', async () =
   assert.deepEqual(tree(home), before);
 });
 
+test('the finished tiles of the city come with it and are linked beside it', async () => {
+  publish([centre(), block('one'), part('full-ready', 'world-ready', archive(member('manifest.json', '{}'), member('0_0/ground.bin', 'g'))), city()]);
+  const one = await get('--full');
+  assert.equal(one.code, 0, one.err);
+  assert.deepEqual(tree(join(home, 'world-ready')), { 'manifest.json': '{}', '0_0/ground.bin': 'g' });
+  assert.equal(realpathSync(join(root, 'public/world-ready')), join(home, 'world-ready'));
+  assert.match((await get('--full')).out, /0 to fetch/);
+});
+
 test('a changed block replaces its own tiles only, and links in the way are removed, not followed', async () => {
   publish([centre(), block('one'), city()]);
   assert.equal((await get('--full')).code, 0);

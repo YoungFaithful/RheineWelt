@@ -137,7 +137,7 @@ pnpm preview                            # serves dist/ on port 5174: stop pnpm d
 
 Businesses and cars have invented names. `VITE_NAMES=real` shows the real ones; such a build is for private use, not for publishing.
 
-The whole city is not copied into `dist/`, only linked. To put a build online, upload `worlds/<id>/world-full` beside it as `world-full`.
+The whole city is not copied into `dist/`, only linked. To put a build online, upload `worlds/<id>/world-full` beside it as `world-full`, and `world-ready` beside that.
 
 ## Folders for baking
 

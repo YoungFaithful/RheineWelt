@@ -35,6 +35,7 @@ Not in Git. A published world is a pack that `pnpm world:get` unpacks into `worl
 |---|---|---|
 | `/world/…` | `public/world` | the four centre tiles |
 | `/world-full/…` | `public/world-full` | the whole city; used when its `manifest.json` is there and the switch `fullWorld` is on |
+| `/world-ready/…` | `public/world-ready` | optional: pavements, drives and ground of the whole city worked out before ([format](#finished-tiles-optional)) |
 | `/overview/…` | `public/overview` | the far view |
 | `/audio/world/…` | `public/audio/world` | sounds |
 
@@ -693,6 +694,15 @@ uv run tools/bake/facade_gen.py --raw $GAME_RAW --out <houses> --landmarks $L/sc
 uv run tools/bake/bake.py --raw $GAME_RAW --out <new world folder> --layers $GAME_DATA/layers --facades $GAME_DATA/facades --houses <houses> --landmarks $L/schloss-next $L/orangerie $L/annette <bahnhof> --roads $GAME_DATA/roads --bridges $GAME_DATA/bridges --places regions/de-0211-duesseldorf/content/places
 uv run tools/bake/check_world.py --world <new world folder> --layers $GAME_DATA/layers --roads $GAME_DATA/roads
 ```
+
+## Finished tiles (optional)
+
+`world-ready/`, a folder beside the world and not named in its manifest. Written by `tools/bake/finished_ground.mjs` from the finished world, read by `src/world/finished/`; without it the game works the same things out itself ([baked-ground.md](../dev/baked-ground.md)).
+
+- `manifest.json`: `{ format, rules, world, ground: [tile ids], streets: [tile ids] }`; `world` is a checksum of the world's `manifest.json`. If `format`, `rules` or `world` differ from what the game expects, nothing of the folder is used.
+- `{tile}/ground.bin`, `{tile}/streets.bin`: gzip. Inside: four letters (`RWG1`, `RWS1`), the number of blocks and the length of each (little-endian 32-bit), then the blocks. `ground.ts` and `streets.ts` in `src/world/finished/` list them.
+- `inputs.json`: path in the world → SHA-256 of every file that went in, for the packer and `--check`.
+- `making.json`: format, rules and world of a run that may be continued.
 
 ## Motorway layers (optional)
 

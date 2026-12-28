@@ -4,6 +4,7 @@
 import { EvenKerbs, fixedBy } from '../kerb-line';
 import { mended } from '../mend';
 import { townOf } from '../town';
+import { filesOf, readGround, readStreets, type Finished, type FinishedFiles } from '../finished';
 import type { InventedFurniture, Manifest, StreetEdges, TileData } from '../../core/types';
 import { handOver, inUse, type BarrierFile } from '../barriers/plan';
 import type { Ring } from '../barriers/own-railing';
@@ -24,8 +25,9 @@ export type PlanRequest =
    * Which world; reading begins with the ground round the tiles in `first`. `whole`: only fences that
    * close something off (switch `realFences`). `railings`: in whole runs (switch `oneRailing`). `gardens`: with doors and ground classes, for gardens and
    * tree pits. `level`: streets are laid even, but for `still`. `drives`: of garages. `tidy`: ground classes put in order (ground-plan.ts). `even`: kerbs lose the jags of the map (kerb-line.ts). `rings`: railings of landmark models (barriers/own-railing.ts).
+   * `finished`: drives, ground classes and pavements worked out before.
    */
-  | { base: string; manifest: Manifest; first: string[]; fences: boolean; whole?: boolean; railings?: boolean; gardens?: boolean; level?: boolean; still?: Still; drives?: boolean; tidy?: boolean; even?: boolean; rings?: Ring[] }
+  | { base: string; manifest: Manifest; first: string[]; fences: boolean; whole?: boolean; railings?: boolean; gardens?: boolean; level?: boolean; still?: Still; drives?: boolean; tidy?: boolean; even?: boolean; rings?: Ring[]; finished?: Finished | null }
   /** What everything is chosen from. */
   | { books: Books }
   | { plan: string };
@@ -67,6 +69,12 @@ async function layer(base: string, m: Manifest, t: Manifest['tiles'][number], fe
   return barriers ? { ...handOver(made, barriers), runs: barriers.runs } : made;
 }
 
+/** A number per metre. */
+function perMetre(made: Uint8Array): Uint8Array {
+  const [N, M] = [500, Math.sqrt(made.length)];
+  const at = (i: number): number => Math.floor(((i + 0.5) * M) / N);
+  return Uint8Array.from({ length: N * N }, (_, i) => made[at(Math.floor(i / N)) * M + at(i % N)]!);
+}
 /** The ground classes of a tile, a number per metre. */
 async function classes(url: string, tidy: boolean, drives: Promise<readonly Slab[]>, why: Promise<Reasons> | null): Promise<Uint8Array | undefined> {
   if (typeof OffscreenCanvas === 'undefined') return undefined;
@@ -83,12 +91,11 @@ async function classes(url: string, tidy: boolean, drives: Promise<readonly Slab
   const all = Uint8Array.from({ length: M * M }, (_, i) => data[i * 4]!);
   if (!whole) return all;
   const { classes: made } = groundPlan(all, M, N / M, slabs, tidy, reasons);
-  const at = (i: number): number => Math.floor(((i + 0.5) * M) / N);
-  return Uint8Array.from({ length: N * N }, (_, i) => made[at(Math.floor(i / N)) * M + at(i % N)]!);
+  return perMetre(made);
 }
 let parts: Promise<{ parts: { id: number; name: string }[] }> | null = null;
 
-async function read(base: string, m: Manifest, t: Manifest['tiles'][number], fences: boolean, whole: boolean, railings: boolean, rings: Ring[], gardens: boolean, level: Still | null, drives: boolean, tidy: boolean, straight: boolean): Promise<TileFiles> {
+async function read(base: string, m: Manifest, t: Manifest['tiles'][number], fences: boolean, whole: boolean, railings: boolean, rings: Ring[], gardens: boolean, level: Still | null, drives: boolean, tidy: boolean, straight: boolean, finished?: FinishedFiles): Promise<TileFiles> {
   if (reading >= AT_ONCE) await new Promise<void>((r) => queue.push(r));
   else reading++;
   try {
@@ -96,17 +103,19 @@ async function read(base: string, m: Manifest, t: Manifest['tiles'][number], fen
     const dir = m.roads?.tiles.includes(t.id) ? `${base}/${m.roads.path}/${t.id}` : null;
     const [mapped, edged] = [layer(base, m, t, fences, whole, railings, rings), dir ? fetchOk(`${dir}/edges.json`).then((r) => r.json() as Promise<StreetEdges>) : null];
     const line = straight && edged ? Promise.all([edged, mapped]).then(([e, map]) => new EvenKerbs(e.kerbs, e.parking, map.buildings, { x0: t.x0, z0: t.z0, size: m.tileSize, fixed: fixedBy(map) })) : null;
-    const garages = drives ? drivesOfTile(base, { ...m, even: straight }, t).catch(() => []) : Promise.resolve([]);
+    // worked out before, if it is there and whole (src/world/finished/)
+    const made = finished ? readGround(finished.ground) : Promise.resolve(null);
+    const garages = drives ? made.then((g) => g?.drives ?? drivesOfTile(base, { ...m, even: straight }, t)).catch(() => []) : Promise.resolve([]);
     const file = dir ? bytes(`${dir}/roads.glb`) : null;
     // the same pavements as in the picture (tiles/worker.ts)
-    const streets = tidy && file && edged ? Promise.all([file, edged, mapped]).then(([f, e, map]) => mended({ file: f, hide: new Uint8Array((m.tileSize / 2) ** 2 / 4) }, e.kerbs, map.buildings, { x0: t.x0, z0: t.z0, size: m.tileSize }, { roads: map.roads, areas: map.areas ?? [], buildings: map.buildings, pois: map.pois }).file) : file;
+    const streets = tidy && file && edged ? Promise.all([file, edged, mapped]).then(async ([f, e, map]) => (finished?.streets && (await readStreets(finished.streets, f))?.file) || mended({ file: f, hide: new Uint8Array((m.tileSize / 2) ** 2 / 4) }, e.kerbs, map.buildings, { x0: t.x0, z0: t.z0, size: m.tileSize }, { roads: map.roads, areas: map.areas ?? [], buildings: map.buildings, pois: map.pois }).file) : file;
     // the same reasons for laid ground as in the picture (tiles/worker.ts)
-    const why = tidy && gardens ? Promise.all([mapped, streets]).then(([map, made]): Reasons => ({ x0: t.x0, z0: t.z0, streets: made, areas: map.areas ?? [], buildings: map.buildings, roads: map.roads, pois: map.pois })) : null;
+    const why = (): Promise<Reasons> | null => (tidy && gardens ? Promise.all([mapped, streets]).then(([map, made]): Reasons => ({ x0: t.x0, z0: t.z0, streets: made, areas: map.areas ?? [], buildings: map.buildings, roads: map.roads, pois: map.pois })) : null);
     // a tile whose houses or classes are missing has gardens without them
     const yards = gardens
       ? Promise.all([
           m.houses?.tiles.includes(t.id) ? Promise.all([bytes(`${base}/${m.houses.path}/${t.id}/instances.bin`), (parts ??= fetchOk(`${base}/${m.houses.path}/kit/kit.json`).then((r) => r.json()))]).then(([b, k]) => doorsOf(b, k.parts)).catch(() => []) : [],
-          'surface.png' in t.files ? classes(`${base}/tiles/${t.id}/surface.png`, tidy, garages.then((d) => slabsIn(d, t.x0, t.z0)), why).catch(() => undefined) : undefined,
+          'surface.png' in t.files ? made.then((g) => (g ? perMetre(g.ground.classes) : classes(`${base}/tiles/${t.id}/surface.png`, tidy, garages.then((d) => slabsIn(d, t.x0, t.z0)), why()))).catch(() => undefined) : undefined,
         ])
       : null;
     const [map, heights, solid, edges, even, ...surfaces] = await Promise.all([
@@ -147,10 +156,10 @@ const answer = (a: PlanAnswer): void => (self as unknown as { postMessage(m: Pla
 self.onmessage = (e: MessageEvent<PlanRequest>) => {
   const q = e.data;
   if ('base' in q) {
-    const { base, manifest: m, fences, whole = false, railings = false, rings = [], gardens = false, level = false, still = { tiles: [], round: [] }, drives = false, tidy = false, even = false } = q;
+    const { base, manifest: m, fences, whole = false, railings = false, rings = [], gardens = false, level = false, still = { tiles: [], round: [] }, drives = false, tidy = false, even = false, finished } = q;
     const crossings = m.bridges ? fetchOk(`${base}/${m.bridges.path}/crossings.json`).then((r) => r.json() as Promise<Crossings>) : Promise.resolve(null);
     crossings.catch(() => undefined); // told with the first plan
-    planner = new TilePlanner(m, (t) => read(base, m, t, fences, whole, railings, rings, gardens, level ? still : null, drives, tidy, even), crossings, new Promise((r) => (books = r)));
+    planner = new TilePlanner(m, (t) => read(base, m, t, fences, whole, railings, rings, gardens, level ? still : null, drives, tidy, even, tidy && drives && even ? filesOf(finished, t.id) : undefined), crossings, new Promise((r) => (books = r)));
     for (const t of m.tiles) if (q.first.includes(t.id)) for (const o of neighbourhood(m.tiles, t, m.tileSize)) planner.ground(o).catch(() => undefined);
   } else if ('books' in q) books(q.books);
   else {
