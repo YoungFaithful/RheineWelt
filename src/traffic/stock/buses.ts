@@ -6,7 +6,7 @@ import { busNose, busSteps, type Section } from '../../vehicles/models/bus';
 import { run, type Steps } from '../../vehicles/shell';
 import { Sketch } from '../../vehicles/sketch';
 import { whitePoints } from '../../vehicles/paint';
-import { GLASS, LAMP, Maker, panes, sorted, upright, within, type Look, type Section as Outline, type Shape, type Station, type Surface } from './maker';
+import { LAMP, Maker, panes, sorted, upright, within, type Look, type Section as Outline, type Shape, type Station, type Surface } from './maker';
 import { LENGTH } from './parts';
 import { driverIn, roomOf, seatsIn, type BusSeat } from './room';
 
@@ -132,15 +132,15 @@ function farBus(plan: Plan): Shape {
   const windows = panes(start + 0.6, to - 0.3, 1.6, 0.1);
   const at: Station[] = [...nose, ...sorted([...windows, ...arches, ...leaves].flat()).filter((z) => z > start + 0.01 && z < to - 0.01).map(upright), { z: to, wide: tail ? 0.96 : 1, lean: 0 }];
   m.skin(FAR, at, 1.1, (y, z, side) => {
-    if (side > 0 && y < 2.4 && within(leaves, z)) return y > 0.4 ? GLASS : BLACK;
+    if (side > 0 && y < 2.4 && within(leaves, z)) return y > 0.4 ? CLOSED : BLACK;
     if (front && z < start) return y < 0.6 ? BLACK : RED;
     if (y < 0.4 || (y < 1.02 && within(arches, z))) return BLACK;
     if (y < 1.25) return SILVER;
-    if (y < 2.4 && within(windows, z)) return GLASS;
+    if (y < 2.4 && within(windows, z)) return CLOSED;
     return y < 2.85 ? BLACK : SILVER;
   });
   if (front) {
-    m.cap(FAR, nose[0]!, 1.1, 1, (y) => (y < 0.6 ? BLACK : y < 1.02 ? RED : y < 2.85 ? '#0d1215' : RED));
+    m.cap(FAR, nose[0]!, 1.1, 1, (y) => (y < 0.6 ? BLACK : y < 1.02 ? RED : y < 2.4 ? '#343332' : y < 2.85 ? BLACK : RED));
     m.sign(nose[0]!, 1.1, 0.9, 2.44, 2.72, 'display');
     for (const x of [-0.85, 0.85]) {
       m.box(x - 0.14, 0.7, from - 0.02, x + 0.14, 0.82, from + 0.05, LAMP);
@@ -150,7 +150,7 @@ function farBus(plan: Plan): Shape {
     m.cap(FAR, at[0]!, 1.1, 1, () => BLACK);
     m.box(-1.17, 0.42, -half - 0.05, 1.17, 2.86, from, FOLDS);
   }
-  m.cap(FAR, at[at.length - 1]!, 1.1, -1, (y) => (!tail || y < 0.4 ? BLACK : y > 1.25 && y < 2.4 ? GLASS : SILVER));
+  m.cap(FAR, at[at.length - 1]!, 1.1, -1, (y) => (!tail || y < 0.4 ? BLACK : y > 1.25 && y < 2.4 ? CLOSED : SILVER));
   if (tail) for (const x of [-1.05, 1.05]) m.box(x - 0.07, 0.95, to - 0.02, x + 0.07, 1.45, to + 0.03, { colour: '#ff2010', surface: 'tail' });
   else m.box(-1.17, 0.42, to, 1.17, 2.86, half + 0.05, FOLDS);
   for (const z of axles) for (const x of [-1.12, 1.12]) {
@@ -165,6 +165,8 @@ const FAR: Outline = [[1.2, 0.3], [1.26, 0.4], [1.275, 1.02], [1.27, 1.25], [1.2
 const RED = '#d01a22';
 const SILVER = '#b4b7b9';
 const FOLDS = '#6d7174';
+/** Closed panes, as light as the clear ones look with the room behind them. */
+const CLOSED: Look = { colour: '#343332', surface: 'glass' };
 
 /** The windows as one sees them at night: warm light, brighter under the ceiling, seats and people dark before it, no two metres alike.
  *  `cab` = so many metres behind the foremost pane sits the driver of a tram, in the dark behind his wall. */
@@ -212,5 +214,7 @@ export const busSeats: Readonly<Record<string, { seats: readonly BusSeat[]; driv
 export const farBuses: Readonly<Record<string, () => Shape>> = each(farBus);
 /** Where the axles of a body are, from its middle, metres; none for what runs on rails. */
 export const axlesOf = (id: string): readonly number[] => (id in PLANS ? placed(PLANS[id as keyof typeof PLANS]).axles : []);
-/** Metres from the eye at which the simple shape takes over. */
-export const FAR_FROM = 60;
+/** The simple shape takes over at so many times the distance of a car: the bus is then about 26 drawn pixels high. */
+export const FAR_FROM = 3.3;
+/** Drawn in full it stays so until it is so much farther away. */
+export const FAR_BAND = 1.08;

@@ -7,7 +7,7 @@ import { CarLamps } from '../world/night/car-lamps';
 import { lampOn, seedOf } from '../world/night/dark';
 import { lampSpots, type LampSpots } from '../world/night/lamp-spots';
 import { shapeOf } from './shapes';
-import { nearCars } from '../world/near-cars';
+import { inFull } from '../world/near-cars';
 import { inMirrors, mirrorView, notInMirrors } from '../world/mirror-view';
 import type { Kind, Vehicle } from './sim';
 
@@ -213,7 +213,7 @@ export class TrafficView {
       this.sphere.radius = d.radius + (away < 40 ? 6 : 0);
       const ahead = this.frustum.intersectsSphere(this.sphere);
       if (!ahead && !inMirrors(v.x, v.z, d.radius, 130)) continue;
-      const full = ahead && away < ((this.fullWithin ?? nearCars.metres) + d.radius - 3) * (this.close.has(v) ? 1.05 : 1) && ++d.full <= this.most;
+      const full = ahead && away < (Math.max(this.fullWithin ?? 0, inFull(v.kind.height)) + d.radius - 3) * (this.close.has(v) ? 1.05 : 1) && ++d.full <= this.most;
       if (full) this.close.add(v);
       else this.close.delete(v);
       if (!full && ++d.plain > this.mostFar) continue;

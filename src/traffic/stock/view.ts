@@ -6,8 +6,9 @@ import { GRIME, grimeRoom, setGrime } from '../../vehicles/grime';
 import { CarGlass, CarMetal, carPaint, forTraffic, whitePoints } from '../../vehicles/paint';
 import { RoadBeams } from '../../world/night/beams';
 import { inMirrors } from '../../world/mirror-view';
+import { nearCars } from '../../world/near-cars';
 import { dark, lampOn, seedOf, warmUp } from '../../world/night/dark';
-import { axlesOf, busShapes, busWork, FAR_FROM, farBuses, litWindows } from './buses';
+import { axlesOf, busShapes, busWork, FAR_BAND, FAR_FROM, farBuses, litWindows } from './buses';
 import { fineBus } from './fine-bus';
 import type { Shape, Surface } from './maker';
 import { LENGTH, type Part, type PartId, type Stock } from './parts';
@@ -105,7 +106,7 @@ function letters(text: string, aspect: number, ground?: string): THREE.Texture |
 }
 const lettering = (text: string, aspect: number): THREE.Material => new THREE.MeshStandardMaterial({ map: letters(text, aspect), vertexColors: true, transparent: true, depthWrite: false, roughness: 0.6 });
 /** Length of a driver's place, metres: its windows stay dark at night. */
-const CAB: Partial<Record<PartId, number>> = { low_head: 1.7, new_head: 1.7, old_front: 1.7, u_front: 1.6, u_rear: 1.6, control: 3.2, loco: 99 };
+const CAB: Partial<Record<PartId, number>> = { low_head: 1.7, new_head: 1.7, old_front: 1.7, u_front: 1.6, u_rear: 1.6, control: 3.2, loco: 99, bus: 0.6 };
 /** On a bus: matt black foil under the name, or the sky in the shiny side washes it out. */
 const nameOnFoil = (): THREE.Material => new THREE.MeshStandardMaterial({ map: letters(operatorName(), 4.9, '#0c0d0e'), vertexColors: true, roughness: 0.95 });
 
@@ -155,6 +156,8 @@ export class StockView {
   /** What the first body throws on the road. */
   private beams = new RoadBeams(MOST);
   private one = new THREE.Vector3(1, 1, 1);
+  /** Buses drawn in full in the last picture. */
+  private close = new WeakSet<Stock>();
   private tails = new THREE.Color();
   private heads = new THREE.Color();
   private windows = new THREE.Color();
@@ -227,6 +230,16 @@ export class StockView {
 
   /** Bodies of buses being built: until one is done the simple shape stands for it. */
   private work = new Map<string, ReturnType<(typeof busWork)[string]>>();
+
+  /** Is this bus drawn in full? All its bodies change at once, and it stays so until it is a little farther away. */
+  private full(v: Stock, camera: THREE.PerspectiveCamera): boolean {
+    this.eye.setFromMatrixPosition(camera.matrixWorld);
+    const away = Math.min(...v.parts.map((p) => this.p.set(p.x, p.y, p.z).distanceTo(this.eye)));
+    const full = away < nearCars.metres * FAR_FROM * (this.close.has(v) ? FAR_BAND : 1);
+    if (full) this.close.add(v);
+    else this.close.delete(v);
+    return full;
+  }
 
   private build(): void {
     const t0 = performance.now();
@@ -336,6 +349,7 @@ export class StockView {
     this.beams.begin();
     for (const [n, v] of stock.entries()) {
       const night = lampOn(0.2 + 0.5 * seedOf(n));
+      const full = v.parts.some((p) => p.id.startsWith('bus')) && this.full(v, camera);
       v.parts.forEach((part, i) => {
         if (!part.shown) return;
         const road = part.id.startsWith('bus');
@@ -357,7 +371,7 @@ export class StockView {
         this.m.compose(this.p.set(part.x, y, part.z), this.q.setFromEuler(this.e), this.one);
         const away = this.eye.setFromMatrixPosition(camera.matrixWorld).distanceTo(this.p);
         const seen = away * Math.min(1, Math.tan((camera.fov * Math.PI) / 360) / Math.tan(Math.PI / 6)); // a long lens brings it near
-        const far = away > FAR_FROM || !ahead; // only in a mirror: the simple one
+        const far = !full || !ahead; // only in a mirror: the simple one
         const level: TramLevel | null = MODELS ? (ahead ? tramLevel(part, this.eye) : tramLevel(part, this.eye) && 'far') : null;
         if (level) {
           if (night > 0 && i === 0) this.beams.add(part.back ? this.w.makeRotationY(Math.PI).premultiply(this.m) : this.m, -LENGTH[part.id] / 2, night);
