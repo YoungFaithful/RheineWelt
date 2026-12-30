@@ -1753,6 +1753,7 @@ export class TileStream {
     t.nearly = false;
     t.state = 'in';
     t.things = null;
+    root.updateMatrixWorld(true); // once: its parts are shown one by one later, some in the middle of drawing (shown-only.ts)
     root.visible = true;
     t.light = light ? { part, pictures: p, material } : null;
     this.unlay(t);

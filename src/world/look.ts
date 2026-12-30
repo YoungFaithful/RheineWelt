@@ -25,6 +25,7 @@ import { isOn } from '../core/switches';
 import { hourColours, lateShare, lum as light } from '../vendor/ruhrside/sky/light';
 import { CloudMap } from '../vendor/ruhrside/sky/map';
 import { GLOW_MIX, GLOW_PARS, GLOW_SHARE, Glow as ClearGlow } from './glow';
+import { placeShown, shownWalk } from './shown-only';
 import { surfaceClock } from './surfaces';
 import { FOG_FRAGMENT } from './weather/shading';
 import { wx } from './weather/uniforms';
@@ -245,6 +246,8 @@ export interface Look {
   warmUp(scene: THREE.Scene, camera: THREE.PerspectiveCamera, more: readonly THREE.Object3D[], progress: (share: number) => void): Promise<WarmUp>;
   /** Draws one picture. */
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera): void;
+  /** Leaves out what is hidden when it walks through the scene (switch `shownOnly`), or not: to compare both in one page. */
+  shownOnly(on: boolean): void;
   /** The one small picture all mirrors of the player's car share, and where in it each has its part (corner and size, 0 … 1). `size` = share of its usual pixels. */
   mirrorSheet(size: number): { target: THREE.WebGLRenderTarget; place(slot: MirrorSlot): readonly number[] };
   /** Draws what this camera sees into that part; call it after `render`. Light, shadows and shaders are those of the picture before. */
@@ -763,8 +766,8 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene): L
   }
 
   /** Finds meshes that were added since the last picture and makes them part of the light. `examples`: they only stand in for others and have no place of their own. */
-  function adoptNew(sc: THREE.Object3D, examples = false): void {
-    sc.traverse((o) => {
+  function adoptNew(sc: THREE.Object3D, examples = false, walk = (root: THREE.Object3D, visit: (o: THREE.Object3D) => void): void => root.traverse(visit)): void {
+    walk(sc, (o) => {
       const mesh = o as THREE.Mesh;
       const material = mesh.material ?? null;
       if (seen.get(o) === material) return;
@@ -793,6 +796,15 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene): L
       mesh.receiveShadow = wish ? wish === 'receive' || wish === 'both' : true;
     });
   }
+
+  const walkShown = shownWalk();
+  let skips = false;
+  function shownOnly(on: boolean): void {
+    skips = on;
+    if (on) scene.updateMatrixWorld = () => placeShown(scene);
+    else delete (scene as Partial<THREE.Scene>).updateMatrixWorld; // back to that of three.js
+  }
+  shownOnly(isOn('shownOnly'));
 
   let fogOn = true;
   const dayHaze = fog.color.clone();
@@ -1041,7 +1053,7 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene): L
       csm!.updateFrustums();
     }
     follow();
-    adoptNew(sc);
+    adoptNew(sc, false, skips ? walkShown : undefined);
     camera.updateMatrixWorld();
     camera.layers.enable(LAYER_DETAIL);
     if (still) stillShadows();
@@ -1297,7 +1309,7 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene): L
     const ms = { ask: 0, wait: 0, shadows: 0 };
     // sun, shadows and passes as they are while playing; the picture itself would build its shaders one by one
     if (!csm || csmCamera !== camera || !sceneTarget) drawLight(sc, camera);
-    else adoptNew(sc);
+    adoptNew(sc); // hidden ones too, which the picture leaves out
     const group = new THREE.Group();
     group.name = 'once while loading';
     group.add(...standIns([...sc.children, ...more]));
@@ -1374,6 +1386,7 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene): L
 
   return {
     warmUp,
+    shownOnly,
     extend(make) {
       extension = make({
         renderer, scene, sky, fog, bounce, output: outputPass, clouds,

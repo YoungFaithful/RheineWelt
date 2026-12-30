@@ -23,6 +23,7 @@ import { calmFar, calmHouses, type Around } from './house-families';
 import { LAYER_DETAIL } from './look';
 import { farCaster, meshesOf, wallMaterial, type WallLook } from './meshes';
 import type { Passages } from './passages';
+import { placeShown } from './shown-only';
 import { lightBook } from './streets';
 import { surfaceClock } from './surfaces';
 import { LEFT_BEHIND, follow, readModel, resting } from './give-up';
@@ -526,6 +527,7 @@ export class Houses {
       if (!c.swapped) continue;
       c.near.visible = !on;
       c.far.visible = on;
+      if (on) placeShown(c.far); // near the player it may never have been in a picture of its own
       if (!on) c.swapped = false;
     }
   }

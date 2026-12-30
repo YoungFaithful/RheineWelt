@@ -7,6 +7,7 @@
 // lights nor depth nor the materials' own programs are involved.
 import * as THREE from 'three';
 import { LAYER_SHADOW_FAR } from '../look';
+import { placeShown } from '../shown-only';
 import { NOTHING, SHELTER_PIXELS, SHELTER_SIZE, wx } from './uniforms';
 import { nowhere } from './warm';
 
@@ -109,6 +110,7 @@ export class Shelter {
     r.setClearColor(new THREE.Color().setRGB(NOTHING, NOTHING, 0, THREE.LinearSRGBColorSpace), 1);
     r.clear(true, false, false);
 
+    placeShown(world); // this is drawn before the picture: what was shown just now has no place yet
     // 1. everything solid: the world without its plants
     if (plants) plants.visible = false;
     world.traverse((o) => {

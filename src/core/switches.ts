@@ -444,6 +444,8 @@ const DEFAULTS = {
   closedExits: PLAYER,
   /** Walls and roofs of a row in calm colours: one roof family, at most two of plaster besides brick (src/world/house-families/). */
   houseFamilies: PLAYER,
+  /** Hidden parts of the scene are left out when each picture looks for new meshes and works out where everything stands (src/world/shown-only.ts). */
+  shownOnly: PLAYER,
   /** Shows and measures what each picture costs, by system (docs/dev/perf.md). */
   perf: false,
   /** Galvanised ladders on the quay walls that the player climbs out of the river and back down (src/ladders/, docs/dev/ladders.md); needs `riverside`. */
