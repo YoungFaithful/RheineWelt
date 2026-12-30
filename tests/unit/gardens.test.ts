@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RoadLine } from '../../src/core/types';
-import { designGardens } from '../../src/world/dressing/gardens/design';
+import { Lines } from '../../src/world/dressing/gardens/borders';
+import { designGardens, loneHedge } from '../../src/world/dressing/gardens/design';
 import { doorsOf } from '../../src/world/dressing/gardens/doors';
 import { GARDEN, gardenBodies, type GardenModel, type GardenThing } from '../../src/world/dressing/gardens/kit';
 import { BLOCK, PAINT_BYTES, PAINT_CELL } from '../../src/world/dressing/gardens/paint';
@@ -53,6 +54,13 @@ describe('gardens', () => {
         }
       }
     }
+  });
+  it('grow no single cube of hedge in the lawn', () => {
+    const fence = new Lines();
+    fence.add([10, 0, 10, 5]);
+    expect(loneHedge([0, 0, 1, 0.5], fence)).toBe(true);
+    expect(loneHedge([0, 0, 2, 0], fence)).toBe(false);
+    expect(loneHedge([8.9, 2, 9.8, 2], fence)).toBe(false);
   });
   it('are mostly lawn behind the house, and a path leads to the door', () => {
     const cell = (x: number, z: number): [number, number, number] => {

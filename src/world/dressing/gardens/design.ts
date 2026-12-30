@@ -61,6 +61,15 @@ export interface GardenStats {
 /** At most so many in a square of 500 m. */
 export const MOST = { things: 2000, fence: 7000, hedge: 4000, shrubs: 900, trees: 220, beds: 14000 };
 
+/** A hedge shorter than this grows only where something it can join stands so near its end, metres. */
+const HEDGE = { least: 1.5, joins: 0.6 };
+/** A single clipped cube in the lawn: what is left of a border that a path, a drive or a pavement cuts off. */
+export function loneHedge(line: readonly number[], stands: { distance(x: number, z: number, reach: number): number }): boolean {
+  let l = 0;
+  for (let i = 0; i + 3 < line.length; i += 2) l += Math.hypot(line[i + 2]! - line[i]!, line[i + 3]! - line[i + 1]!);
+  return l < HEDGE.least && [line.slice(0, 2), line.slice(-2)].every(([x, z]) => stands.distance(x!, z!, HEDGE.joins) === Infinity);
+}
+
 export interface GardenInput {
   /** Beds planted in groups (switch `gardenGroups`) instead of rows. */
   groups?: boolean;
@@ -237,6 +246,7 @@ export function designGardens(input: GardenInput): GardenPart {
       for (let i = 0; i + 3 < line.length; i += 2) l += Math.hypot(line[i + 2]! - line[i]!, line[i + 3]! - line[i + 1]!);
       for (const part of b.m <= 0 && A.kind === 'parcel' ? withGate(line, l, A) : [line]) {
         if (kind.sort === 'hedge') {
+          if (loneHedge(part, fences)) continue;
           if (hedgeMetres + l > MOST.hedge) continue;
           hedges.push({ line: part.map(cm), height: Math.round(kind.h * 100) / 100, tile: tileId, own: pick(A.seed ^ (B?.seed ?? 0), 8) });
           hedgeMetres += l;
