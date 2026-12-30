@@ -101,6 +101,12 @@ export interface Decal {
   rotation: number;
   scale: number;
   alpha: number;
+  /** Stretched along its own x by this much (a trench). */
+  long?: number;
+  /** Only this part of the picture across, 0 … 1; from > to = mirrored. Pieces laid end to end go without their inner rims. */
+  cut?: [number, number];
+  /** Lies in the gutter: follows the road there, not the step up to the pavement beside it. */
+  gutter?: true;
 }
 
 /** The body of a kit model for physics: its pivot is the foot of the object. */

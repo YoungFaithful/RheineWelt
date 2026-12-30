@@ -5,10 +5,13 @@
 import { BIN } from './shelter-fit';
 import type { PointObject, RoadLine } from '../../core/types';
 import type { Decal, KitModel, Placed, StreetCatalogue } from './catalogue';
-import { along, face, hash, rectPoint, rectSamples, type KerbPoint, type Rect } from './geometry';
-import { RoadIndex } from '../lines';
+import { along, face, hash, pointToSegment, rectPoint, rectSamples, type KerbPoint, type Rect } from './geometry';
+import { RoadIndex, Squares, addTo, type Segment } from '../lines';
 import { placeSigns, type SignStats } from './place-signs';
 import { postSigns } from './cycle-signs';
+import { binAtKerb, binPlace, binRows } from './reasons/bins';
+import { poseOf } from './reasons/pose';
+import type { Door } from './gardens/plots';
 import type { SignBook } from './sign-facts';
 import { FROM_LANE, MAIN, POST, STREET, type Site, type SiteTile } from './site';
 import { Surface, SurfaceMap } from './surface-map';
@@ -121,7 +124,7 @@ const DIRECT: Record<string, string> = {
   street_cabinet: 'cabinet-power', fountain: 'fountain', cycle_barrier: 'cycle-barrier', small_pitch: 'play-table-tennis',
 };
 
-export function placeKit(site: Site, kit: StreetCatalogue, shelters: Map<string, number[]>, options: { plots: boolean; wear: boolean; borders?: boolean; stops?: boolean; signs?: SignBook | null; sharePosts?: boolean; shelters?: boolean } = { plots: true, wear: true }): KitPlan {
+export function placeKit(site: Site, kit: StreetCatalogue, shelters: Map<string, number[]>, options: { plots: boolean; wear: boolean; borders?: boolean; reasons?: boolean; stops?: boolean; signs?: SignBook | null; sharePosts?: boolean; shelters?: boolean } = { plots: true, wear: true }): KitPlan {
   const placed: Placed[] = [];
   const decals: Decal[] = [];
   const hedges: KitPlan['hedges'] = [];
@@ -151,6 +154,8 @@ export function placeKit(site: Site, kit: StreetCatalogue, shelters: Map<string,
     blades?: Placed['blades'];
     /** Do not book the ground (a bicycle at its stand, the posts of a fence). */
     ghost?: boolean;
+    pitch?: number;
+    roll?: number;
   }
   const put = (id: string, name: string, x: number, z: number, rotation: number, invented: boolean, more: More = {}): boolean => {
     if (POST.test(name)) {
@@ -166,6 +171,11 @@ export function placeKit(site: Site, kit: StreetCatalogue, shelters: Map<string,
     const y = site.standAt(x, z);
     if (y === null || (name !== 'shelter' && rectSamples(footprint(name, x, z, rotation, more.scaleX), 0.2).some(([a, b]) => site.houses.has(a, b))) || site.atDeck(x, z, 0, model(name).size[1])) return false;
     const { ghost, ...rest } = more;
+    const pose = options.reasons && !/^wheelie/.test(name) ? poseOf(name, x, z) : null;
+    if (pose) {
+      rotation += pose.turn;
+      [rest.pitch, rest.roll] = [pose.pitch, pose.roll];
+    }
     // areas cut at a tile border come twice under one map id
     if (ids.has(id)) id = `${id}@${key(x, z)}`;
     if (ids.has(id)) return false;
@@ -177,6 +187,8 @@ export function placeKit(site: Site, kit: StreetCatalogue, shelters: Map<string,
     return true;
   };
   const ids = new Set<string>();
+  let screens: Squares<Segment> | null = null;
+  const doors = options.reasons ? site.tiles.flatMap((t) => t.doors ?? []) : [];
   /** The post that was just put there gets the boards of its place in the cycle network. */
   const cyclePost = (id: string): void => {
     const post = options.signs?.cycle?.posts[id];
@@ -290,11 +302,31 @@ export function placeKit(site: Site, kit: StreetCatalogue, shelters: Map<string,
     return per[0]?.[0] ?? 'lamp-gas-ansatz';
   };
 
+  // ---- a stop (reasons): one bin, beside the shelter if it has one, else at its post; nothing invented where people get on
+  const isStop = (p: PointObject): boolean => p.kind === 'bus_stop' || p.kind === 'tram_stop';
+  const near = (p: { x: number; z: number }, reach: number, fits: (q: PointObject) => boolean): boolean => all.some((q) => q !== p && !q.underground && fits(q) && Math.hypot(q.x - p.x, q.z - p.z) < reach);
+  /** Beside a mapped stop, or one that is known only by its platform. */
+  const atStop = (p: PointObject, reach: number): boolean => near(p, reach, isStop) || (options.signs?.facts.stops ?? []).some((q) => Math.hypot(q.x - p.x, q.z - p.z) < reach);
+  const roofed = (p: { x: number; z: number }): boolean => near(p, 12, (q) => q.kind === 'shelter' && (shelters.has(q.id) || q.type === 'public_transport'));
+  const hasBin = (p: { x: number; z: number }): boolean => near(p, 8, (q) => q.kind === 'bin');
+  const binBeside = (id: string): void => {
+    const s = placed.find((o) => o.id === id);
+    if (!s) return;
+    const half = 2 * (s.scaleX ?? 1);
+    const bin = options.shelters ? BIN : 'bin-green-single'; // the one modelled with the shelter (shelter-fit.ts)
+    // the open end first, then behind the poster case
+    for (const [u, v] of [[-half - 0.4, 0.4], [-half - 0.4, 0], [half + 0.45, 0.4], [half + 0.45, 0]] as const) {
+      const [x, z] = rectPoint({ x: s.x, z: s.z, hx: 0, hz: 0, r: s.rotation }, u, v);
+      if (site.free(footprint(bin, x, z, s.rotation), 0.1) && !site.onRoad(x, z, FROM_LANE) && put(`${id}#bin`, bin, x, z, s.rotation, false)) return;
+    }
+  };
   const add = (p: PointObject, invented: boolean): void => {
     if (p.underground) return;
+    if (options.reasons && invented && (p.kind === 'bin' || p.kind === 'bench') && atStop(p, 10)) return count(stats.notDrawn, 'invented-at-stop');
     if (options.signs && /^(stop_sign|give_way_sign|crossing|bus_stop|tram_stop)$/.test(p.kind)) {
       // the pole comes with the traffic signs; here only the bin beside it
-      const s = p.bin === 'yes' && !all.some((o) => o.kind === 'bin' && Math.hypot(o.x - p.x, o.z - p.z) < 10) ? settle('bin-green-pole', p.x, p.z, toRoad) : null;
+      const wants = options.reasons ? isStop(p) && p.bin !== 'no' && !roofed(p) && !hasBin(p) : p.bin === 'yes' && !all.some((o) => o.kind === 'bin' && Math.hypot(o.x - p.x, o.z - p.z) < 10);
+      const s = wants ? settle('bin-green-pole', p.x, p.z, toRoad) : null;
       if (s) put(`${p.id}#bin`, 'bin-green-pole', s.x, s.z, s.r, false);
       return;
     }
@@ -341,7 +373,9 @@ export function placeKit(site: Site, kit: StreetCatalogue, shelters: Map<string,
         if (!ring) {
           if (p.type !== 'public_transport') return count(stats.notDrawn, 'shelter (not at a stop)');
           const s = single('shelter', toRoad);
-          if (s) litter(p, s.x, s.z, s.rotation);
+          if (options.reasons) {
+            if (atStop(p, 12) && !hasBin(p)) binBeside(p.id);
+          } else if (s) litter(p, s.x, s.z, s.rotation);
           return;
         }
         const o = outline(ring);
@@ -366,7 +400,10 @@ export function placeKit(site: Site, kit: StreetCatalogue, shelters: Map<string,
             }
           }
         }
-        if (put(p.id, 'shelter', x, z, face(nx, nz), false, { scaleX })) litter(p, x, z, face(nx, nz), scaleX);
+        const stands = put(p.id, 'shelter', x, z, face(nx, nz), false, { scaleX });
+        if (options.reasons) {
+          if (atStop(p, 12) && !hasBin(p)) binBeside(p.id);
+        } else if (stands) litter(p, x, z, face(nx, nz), scaleX);
         return;
       }
       case 'traffic_signal':
@@ -379,7 +416,7 @@ export function placeKit(site: Site, kit: StreetCatalogue, shelters: Map<string,
         return;
       }
       case 'crossing': {
-        if (p.type !== 'zebra' && p.markings !== 'zebra' && p.crossing !== 'zebra' && p.crossing !== 'uncontrolled') return;
+        if (p.type !== 'zebra' && p.markings !== 'zebra' && p.crossing !== 'zebra' && (options.reasons || p.crossing !== 'uncontrolled')) return;
         const n = site.streets.nearest(p.x, p.z, 6);
         if (!n) return;
         const [ux, uz] = roadDirection(n.road, n.x, n.z);
@@ -649,9 +686,20 @@ export function placeKit(site: Site, kit: StreetCatalogue, shelters: Map<string,
   }
 
   if (options.signs) {
-    const signs = placeSigns(site, options.signs, site.surface.bounds, travel, !!options.stops);
+    const signs = placeSigns(site, options.signs, site.surface.bounds, travel, options.reasons, !!options.stops);
+    // most stand as placeSigns set them, a degree off; one here and there was run into
+    if (options.reasons) for (const o of signs.placed) {
+      const pose = poseOf(o.model, o.x, o.z);
+      if (pose) Object.assign(o, { rotation: o.rotation + pose.turn, pitch: (o.pitch ?? 0) + pose.pitch, roll: (o.roll ?? 0) + pose.roll });
+    }
     if (options.sharePosts) sharePosts(signs.placed);
     placed.push(...signs.placed);
+    // the stops without a mapped pole get their bin now that the post is known
+    if (options.reasons) for (const o of signs.placed) {
+      if (!o.id.startsWith('stop:') || roofed(o) || hasBin(o)) continue;
+      const s = settle('bin-green-pole', o.x, o.z, toRoad);
+      if (s && Math.hypot(s.x - o.x, s.z - o.z) < 2.5) put(`${o.id}#bin`, 'bin-green-pole', s.x, s.z, s.r, false);
+    }
     stats.signs = signs.stats;
     for (const o of signs.placed) stats[o.invented ? 'invented' : 'mapped']++;
     if (signs.placed.length) stats.placed['traffic signs'] = signs.placed.length;
@@ -674,7 +722,7 @@ export function placeKit(site: Site, kit: StreetCatalogue, shelters: Map<string,
   }
 
   if (options.plots) plots();
-  if (options.wear) wear();
+  if (options.wear && !options.reasons) wear(); // else reasons/marks.ts
 
   /** Garden borders and wheelie bins along house plots, from the kerb outwards. */
   function plots(): void {
@@ -762,11 +810,12 @@ export function placeKit(site: Site, kit: StreetCatalogue, shelters: Map<string,
           i = j;
         }
       }
+      if (options.reasons) bins(plot, ring, gate, house);
       // bins by the house wall, handles to the wall
       const at = plot[Math.min(plot.length - 1, gate + 3)]!;
       const wall = at.front;
       ['wheelie-rest', 'wheelie-paper', 'wheelie-bio', 'wheelie-yellow'].forEach((name, q) => {
-        if (hash(house, q + 20) >= 0.7) return;
+        if (options.reasons || hash(house, q + 20) >= 0.7) return;
         const e = at;
         const off = q * 0.62;
         const [x, z] = [e.x + e.k.nx * (wall - 0.55) + e.k.nz * off, e.z + e.k.nz * (wall - 0.55) - e.k.nx * off];
@@ -786,6 +835,62 @@ export function placeKit(site: Site, kit: StreetCatalogue, shelters: Map<string,
         if (!passage(e)) bikes.push({ id: `bike:${key(x, z)}`, x, z, r: face(-e.k.nz, e.k.nx) + (house % 2 ? Math.PI : 0), share: 1 });
       }
     }
+  }
+
+  /** The bins of a house where they are out of the way, as people leave them (reasons/bins.ts). */
+  function bins(plot: { x: number; z: number; k: KerbPoint; house: number; front: number }[], ring: readonly number[], gate: number, house: number): void {
+    let kinds = ['wheelie-rest', 'wheelie-paper', 'wheelie-bio', 'wheelie-yellow'].filter((_, q) => hash(house, q + 20) < 0.5);
+    const at = plot[gate]!;
+    const near = doors.filter((d) => Math.hypot(d.x - at.x, d.z - at.z) < 30);
+    const stand = (name: string, p: { x: number; z: number; r: number }, onPavement = false): boolean => {
+      const body = footprint(name, p.x, p.z, p.r);
+      const ways = [Surface.path, Surface.pavement, Surface.drive] as const;
+      return site.free(body, 0.02) && !site.bush(body) && (onPavement || !rectSamples(body, 0.3).some(([x, z]) => ways.includes(site.surface.at(x, z) as (typeof ways)[number]))) && put(`bin:${key(p.x, p.z)}`, name, p.x, p.z, p.r, true, { pitch: 0.02 * (hash(p.x, 3) - 0.5), roll: 0.02 * (hash(p.z, 3) - 0.5) });
+    };
+    const left = binAtKerb(plot, gate, house);
+    if (left && kinds[0] && stand(kinds[0], left, true)) kinds = kinds.slice(1);
+    if (!kinds.length) return;
+    // the row with room for all of them, else the one with room for most
+    const fits = (row: ReturnType<typeof binRows>[number]): number => {
+      let n = 0;
+      while (n < Math.min(row.most, kinds.length)) {
+        const p = binPlace(row, n, house, 1);
+        // room to pull one out as well
+        const front = { x: p.x + row.fx * 0.75, z: p.z + row.fz * 0.75 };
+        const body = footprint(kinds[n]!, p.x, p.z, p.r);
+        if (!site.free(body, 0.02) || site.bush(body) || site.houses.has(front.x, front.z) || blocksDoor(near, p.x, p.z, row.why)) break;
+        n++;
+      }
+      return n;
+    };
+    let best: { row: ReturnType<typeof binRows>[number]; n: number } | null = null;
+    for (const row of binRows(ring, plot, gate, near, fenced)) {
+      const n = fits(row);
+      if (n > (best?.n ?? 0)) best = { row, n };
+      if (n === kinds.length) break;
+    }
+    if (!best) return;
+    for (let i = 0; i < best.n; i++) for (const calm of [0, 0.5, 1]) if (stand(kinds[i]!, binPlace(best.row, i, house, calm))) break;
+  }
+  /** A hedge, fence or wall at least waist-high stands within a step. */
+  function fenced(x: number, z: number): boolean {
+    if (!screens) {
+      screens = new Squares(8);
+      for (const t of site.tiles) {
+        const high = [...(t.runs ?? []).filter((b) => b.h >= 0.7), ...t.barriers.filter((b) => b.kind === 'hedge')];
+        for (const { line } of high) for (let i = 0; i + 3 < line.length; i += 2) addTo(screens, { ax: line[i]!, az: line[i + 1]!, bx: line[i + 2]!, bz: line[i + 3]! });
+      }
+      for (const { line } of hedges) addTo(screens, { ax: line[0]!, az: line[1]!, bx: line[2]!, bz: line[3]! });
+    }
+    for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) for (const s of screens.in(screens.of(x) + i, screens.of(z) + j)) if (pointToSegment(x, z, s.ax, s.az, s.bx, s.bz) < 1.2) return true;
+    return false;
+  }
+  /** In the way of a door: before a garage, or closer to a front door than a bin beside it stands. */
+  function blocksDoor(near: readonly Door[], x: number, z: number, why: string): boolean {
+    return near.some((d) => {
+      const [ahead, aside] = [(x - d.x) * d.nx + (z - d.z) * d.nz, Math.abs((x - d.x) * d.nz - (z - d.z) * d.nx)];
+      return ahead > -0.3 && ahead < (d.garage ? 5 : 2) && aside < (d.garage ? 1.6 : why === 'door' ? 0.95 : 0.9);
+    });
   }
 
   /** Covers, drains, cracks, patches and leaves on every carriageway. */

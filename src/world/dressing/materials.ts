@@ -4,6 +4,7 @@
 import { LAMP_NOW } from '../night/dark';
 import * as THREE from 'three';
 import { GRIMY, grimeFragment, grimeVertex } from './grime';
+import { fallenLie } from '../season';
 import { brightens } from '../night/beams';
 import { isOn } from '../../core/switches';
 import { reflectStreet } from '../../vehicles/paint';
@@ -98,12 +99,15 @@ export async function kitMaterials(base: string, night: { value: number }, aniso
   return { opaque, glass, cutout, decal, repaint };
 }
 
+/** Added to the opacity of fallen leaves, hundredths. */
+export const LEAVES = 128;
 /** Each copy shows its own rectangle `iRect` (u0, v0, u1, v1) of the texture. With `fades`, twice the
- * opacity in hundredths is added to v1. */
+ * opacity in hundredths is added to v1; fallen leaves have LEAVES more hundredths and lie there only in their season. */
 export function rectFromInstance(m: THREE.MeshStandardMaterial, key: string, fades: boolean): void {
   m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 iRect; varying float vFade;').replace('#include <uv_vertex>', `#include <uv_vertex>
-${fades ? 'float hundredths = floor(iRect.w / 2.); vFade = hundredths * .01; vMapUv = mix(iRect.xy, vec2(iRect.z, iRect.w - 2. * hundredths), uv);' : 'vFade = 1.; vMapUv = mix(iRect.xy, iRect.zw, uv);'}`);
+    if (fades) s.uniforms.uFallen = fallenLie;
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 iRect; varying float vFade;${fades ? ' uniform float uFallen;' : ''}`).replace('#include <uv_vertex>', `#include <uv_vertex>
+${fades ? `float hundredths = floor(iRect.w / 2.); float gone = step(${LEAVES - 0.5}, hundredths), part = hundredths - gone * ${LEAVES}.; vFade = part * .01 * mix(1., clamp((uFallen * 1.2 - fract(part * .377)) * 6., 0., 1.), gone); vMapUv = mix(iRect.xy, vec2(iRect.z, iRect.w - 2. * hundredths), uv);` : 'vFade = 1.; vMapUv = mix(iRect.xy, iRect.zw, uv);'}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFade;').replace('#include <map_fragment>', `#include <map_fragment>\n${fades ? 'diffuseColor.a *= vFade;' : ''}`);
   };
   m.customProgramCacheKey = () => key;

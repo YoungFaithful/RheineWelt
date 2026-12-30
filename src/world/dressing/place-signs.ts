@@ -110,7 +110,7 @@ const right = (go: Two): Two => [-go[1], go[0]];
 const rev = (go: Two): Two => [-go[0], -go[1]];
 const dot = (a: Two, b: Two): number => a[0] * b[0] + a[1] * b[1];
 
-export function placeSigns(site: Site, book: SignBook, bounds: { x0: number; x1: number; z0: number; z1: number }, travel: (p: PointObject) => { ux: number; uz: number } | null, stops = false): { placed: Placed[]; stats: SignStats } {
+export function placeSigns(site: Site, book: SignBook, bounds: { x0: number; x1: number; z0: number; z1: number }, travel: (p: PointObject) => { ux: number; uz: number } | null, reasons = false, stops = false): { placed: Placed[]; stats: SignStats } {
   const { facts } = book;
   const stats: SignStats = { posts: 0, faces: {}, noPlace: {}, full: 0 };
   const posts: Post[] = [];
@@ -368,7 +368,7 @@ export function placeSigns(site: Site, book: SignBook, bounds: { x0: number; x1:
     if (p.kind === 'crossing') {
       const r = roadAt(p.x, p.z, 6);
       if (!r) continue;
-      const zebra = p.type === 'zebra' || p.markings === 'zebra' || p.crossing === 'zebra' || p.crossing === 'uncontrolled';
+      const zebra = p.type === 'zebra' || p.markings === 'zebra' || p.crossing === 'zebra' || (!reasons && p.crossing === 'uncontrolled'); // the bake paints bars for these alone (tools/bake/roads_geom.py)
       for (const go of ways(r)) {
         if (zebra) put(['350'], p.x - go[0] * 2.6, p.z - go[1] * 2.6, go, { id: `${p.id}#${go[0] > 0 ? 'a' : 'b'}`, invented: false, apart: 6 });
         // the nose of a refuge island

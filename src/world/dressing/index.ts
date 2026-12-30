@@ -24,7 +24,7 @@ import { binModels, binPaint, isBin } from './bin-look';
 import { mouldedModels } from './moulded';
 import { SIGNAL_LEVELS, buttonPaint, isSignal } from './signal-look';
 import { STOP_LEVELS, printItems, printModels, stopFlags, stopName, type Flags } from './stop-look';
-import { GLOWS, METALLIC, carMaterials, kitMaterials, lampLightMaterial, rectFromInstance, type CarMaterials, type KitMaterials } from './materials';
+import { GLOWS, LEAVES, METALLIC, carMaterials, kitMaterials, lampLightMaterial, rectFromInstance, type CarMaterials, type KitMaterials } from './materials';
 import { isPlain } from '../../vehicles/palette';
 import { REACH } from '../../vehicles/shade';
 import { collisionOf, fetchOk, planTown, surfaceFiles, type DressingPlan, type DressingStats, type PlanInput } from './plan';
@@ -36,6 +36,7 @@ import { BIN, SHELTER_LIGHT, isShelter, shelterFit } from './shelter-fit';
 import { shelterModels } from './shelter-look';
 import { bladeFittings, kitModels, loadSignKit, signKit } from './sign-kit';
 import { footOfSign, nameIds, plateItems, plateMaterial, postItems, signIds, signLook } from './sign-layer';
+import { buildCase } from './reasons/shelter-case';
 import { ownRailings } from '../barriers/own-railing';
 import type { KeepFree, SiteTile, readDecks } from './site';
 import { sheetAt } from '../../water/flat-water';
@@ -628,6 +629,7 @@ export class Dressing {
       warmTramWires();
     }
     if (isOn('finerProps')) for (const [name, g] of kitMeshes) if (isPost(name)) markPost(g);
+    if (on.reasons) buildCase(kitMeshes, kitLook.glass);
     const bins = carLook && isOn('mouldedBins') ? await binModels(carLook.opaque) : null;
     // without `signals` nobody lights the lamps of the modelled ones: the kit's have theirs painted on
     const lights = carLook && isOn('mouldedSignals') ? await mouldedModels('signals.glb', carLook.opaque, SIGNAL_LEVELS, 3.8) : null;
@@ -671,7 +673,7 @@ export class Dressing {
         return null;
       });
     if (on.graffiti) this.layer(new InstanceLayer('graffiti', graffitiModels(graffitiSheet(anisotropy)), { name: 'iPaint', size: 4 }), (p) => graffitiItems(p.graffiti));
-    if (on.posters) this.layer(new InstanceLayer('posters', posterModels(posterSheet(anisotropy)), { name: 'iRect', size: 4 }), (p) => posterItems(p.posters));
+    if (on.posters) this.layer(new InstanceLayer('posters', posterModels(posterSheet(anisotropy, on.reasons), on.reasons ? this.night : null), { name: 'iRect', size: 4 }), (p) => posterItems(p.posters, on.reasons));
     if (on.stops && this.signs) {
       const signs = new StopSigns(this.night, anisotropy);
       const layer = new InstanceLayer('stop signs', signs.models, { name: 'iSheet', size: 4 });
@@ -795,13 +797,27 @@ export class Dressing {
         if (y === null) continue;
         // lies in the slope of the ground
         const h = (dx: number, dz: number): number => standAt(d.x + dx, d.z + dz) ?? y;
-        ey.set((h(-0.5, 0) - h(0.5, 0)) / 1, 1, (h(0, -0.5) - h(0, 0.5)) / 1).normalize();
+        const slope = (a: number, b: number): number => (!d.gutter ? a - b : Math.abs(a - y) < Math.abs(b - y) ? 2 * (a - y) : 2 * (y - b));
+        let up = 0;
+        if (d.long && !d.gutter) {
+          // a long piece rests on the heights at its own ends, so that the next one meets it, and nowhere under the road,
+          // which waves by some centimetres within a few metres
+          const [cx, sx] = [Math.cos(d.rotation), Math.sin(d.rotation)];
+          const [L, W] = [(size[0] * d.scale * d.long) / 2, (size[1] * d.scale) / 2];
+          const on = (a: number, b: number): number => h(cx * L * a + sx * W * b, -sx * L * a + cx * W * b);
+          const [a0, a1, b0, b1] = [on(-1, 0), on(1, 0), on(0, -1), on(0, 1)];
+          const [ka, kb] = [(a1 - a0) / 2, (b1 - b0) / 2];
+          for (const a of [-1, -0.5, 0, 0.5, 1]) for (const b of [-1, 0, 1]) up = Math.max(up, on(a, b) - y - ka * a - kb * b);
+          up = Math.min(up, 0.03);
+          ey.set(-(cx * ka) / L - (sx * kb) / W, 1, (sx * ka) / L - (cx * kb) / W).normalize();
+        } else ey.set(slope(h(-0.5, 0), h(0.5, 0)), 1, slope(h(0, -0.5), h(0, 0.5))).normalize();
         if (ey.y < 0.985) continue; // over a kerb
         ex.set(Math.cos(d.rotation), 0, -Math.sin(d.rotation)).projectOnPlane(ey).normalize();
         ez.crossVectors(ex, ey);
-        const matrix = new THREE.Matrix4().makeBasis(ex.clone().multiplyScalar(size[0] * d.scale), ey.clone(), ez.clone().multiplyScalar(size[1] * d.scale)).setPosition(d.x, y + lift(d.x, d.z) + 0.012, d.z);
+        const matrix = new THREE.Matrix4().makeBasis(ex.clone().multiplyScalar(size[0] * d.scale * (d.long ?? 1)), ey.clone(), ez.clone().multiplyScalar(size[1] * d.scale)).setPosition(d.x, y + up + lift(d.x, d.z) + 0.012, d.z);
         // opacity in whole hundredths on top of the last texture coordinate (materials.ts)
-        yield { id: `decal ${name} ${i}`, model: 'decal', matrix, data: [uv[0], uv[3], uv[2], uv[1] + 2 * Math.round(d.alpha * 100)] };
+        const [u0, u1] = d.cut ? d.cut.map((c) => uv[0] + (uv[2] - uv[0]) * c) as [number, number] : [uv[0], uv[2]];
+        yield { id: `decal ${name} ${i}`, model: 'decal', matrix, data: [u0, uv[3], u1, uv[1] + 2 * (Math.round(d.alpha * 100) + (d.kind === 'decal-leaves' ? LEAVES : 0))] };
       }
     });
   }

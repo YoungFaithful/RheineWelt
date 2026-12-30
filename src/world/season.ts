@@ -12,6 +12,8 @@ export const leaf = { value: [0, 0, 1] as [number, number, number] };
 
 /** Fallen leaves: how many lie there, 0 … 1, how fresh they are, and how many are in the air. */
 export const fallen = { lie: 0, fresh: 0, air: 0 };
+/** `fallen.lie` for the shaders: the leaves on pavements and in gutters (dressing/materials.ts). */
+export const fallenLie = { value: 0 };
 
 /** Species that lose their leaves. (Conifers, hedges and the evergreen undergrowth keep them.) */
 export const DECIDUOUS: ReadonlySet<string> = new Set(['lime', 'lime_box', 'beech', 'plane', 'oak', 'chestnut', 'birch', 'maple', 'fruit']);
@@ -55,6 +57,7 @@ export function setYear(d: MonthDay): void {
   lawn.value = lawnOn(d);
   leaf.value.splice(0, 3, ...leafOn(d));
   Object.assign(fallen, fallenOn(d));
+  fallenLie.value = fallen.lie;
 }
 
 /**

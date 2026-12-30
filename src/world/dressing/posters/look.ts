@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import list from '@region/content/posters.json';
 import type { LayerItem, LayerModel } from '../layer';
 import { rectFromInstance } from '../materials';
-import { BARE, COLUMNS, PAPER, ROWS, type Poster } from './place';
+import { BARE, COLUMNS, PAPER, ROWS, TIMES, type Poster } from './place';
 
 type Pen = CanvasRenderingContext2D;
 const [CW, CH] = [256, 362];
@@ -116,10 +116,35 @@ function fitted(g: Pen, text: string, y: number, most: number, wide: number): vo
   g.fillText(text, CW / 2, y);
 }
 
+/** A sheet in a dark case: head, two columns of hours with their minutes, a note at the foot. */
+function timetable(g: Pen, x: number, y: number): void {
+  g.save();
+  g.translate(x, y);
+  g.fillStyle = '#2b2f31';
+  g.fillRect(0, 0, CW, CH);
+  g.fillStyle = '#f1f0ea';
+  g.fillRect(12, 12, CW - 24, CH - 24);
+  g.fillStyle = '#1d4f91';
+  g.fillRect(12, 12, CW - 24, 40);
+  g.fillStyle = '#ffffff';
+  fitted(g, 'Fahrplan', 33, 28, CW - 60);
+  g.fillStyle = '#26292b';
+  g.font = `600 13px ${FONT}`;
+  for (let i = 0; i < 18; i++) {
+    const [u, v] = [30 + (i > 8 ? 114 : 0), 74 + (i % 9) * 26];
+    if (i % 2) { g.fillStyle = '#dfe3e4'; g.fillRect(u - 12, v - 12, 108, 24); g.fillStyle = '#26292b'; }
+    g.fillText(String(5 + i), u, v);
+    for (let k = 0; k < 3; k++) g.fillText(String((4 + i * 3) % 20 + k * 20).padStart(2, '0'), u + 26 + k * 22, v);
+  }
+  g.fillStyle = '#8b9092';
+  for (const v of [318, 328]) g.fillRect(26, v, v > 320 ? 120 : 196, 4);
+  g.restore();
+}
+
 /** Wait for the font first (index.ts does). */
-export function posterSheet(anisotropy: number): THREE.CanvasTexture {
+export function posterSheet(anisotropy: number, reasons = false): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
-  [canvas.width, canvas.height] = [CW * COLUMNS, CH * ROWS];
+  [canvas.width, canvas.height] = [CW * COLUMNS, CH * (ROWS + (reasons ? 1 : 0))];
   const g = canvas.getContext('2d')!;
   g.fillStyle = '#c9c4b6';
   g.fillRect(0, 0, canvas.width, canvas.height);
@@ -160,6 +185,7 @@ export function posterSheet(anisotropy: number): THREE.CanvasTexture {
     g.fill();
   }
   g.restore();
+  if (reasons) timetable(g, 0, CH * ROWS);
   const t = new THREE.CanvasTexture(canvas);
   t.flipY = false;
   t.colorSpace = THREE.SRGBColorSpace;
@@ -180,10 +206,21 @@ function sixth(): THREE.BufferGeometry {
   return g;
 }
 
-export function posterModels(sheet: THREE.Texture): Map<string, LayerModel> {
+/** With `night` (0 … 1) the paper in a case is lit from behind; without it all paper is plain. */
+export function posterModels(sheet: THREE.Texture, night: { value: number } | null = null): Map<string, LayerModel> {
   const material = new THREE.MeshStandardMaterial({ map: sheet, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   material.name = 'posters';
-  rectFromInstance(material, 'posters', false);
+  rectFromInstance(material, night ? 'posters-lit' : 'posters', Boolean(night));
+  if (night) {
+    // the mark LIT on the rectangle comes in as a hundredth of opacity, which paper has no use for
+    const rects = material.onBeforeCompile;
+    material.onBeforeCompile = (s, r) => {
+      rects.call(material, s, r);
+      s.uniforms.uNight = night;
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * uNight * step(.005, vFade) * GLOW;'.replace('GLOW', GLOW.toFixed(2)));
+    };
+  }
   const model = (geometry: THREE.BufferGeometry, to: number, radius: number): LayerModel => {
     // pictures are drawn with their top first
     const uv = geometry.getAttribute('uv');
@@ -194,15 +231,20 @@ export function posterModels(sheet: THREE.Texture): Map<string, LayerModel> {
   return new Map([['round', model(sixth(), 200, 0.9)], ['flat', model(new THREE.PlaneGeometry(1, 1), 110, 0.71)]]);
 }
 
-export function* posterItems(posters: readonly Poster[]): Generator<LayerItem> {
+/** Added to the lower edge of a rectangle: this paper has a light behind it. And how bright that is at night. */
+const LIT = 2;
+const GLOW = 1.1;
+
+export function* posterItems(posters: readonly Poster[], reasons = false): Generator<LayerItem> {
+  const rows = ROWS + (reasons ? 1 : 0);
   const [at, turn, size, up] = [new THREE.Vector3(), new THREE.Quaternion(), new THREE.Vector3(), new THREE.Vector3(0, 1, 0)];
   for (const o of posters) {
-    const cell = o.pick === BARE ? PAPER : o.pick % N;
+    const cell = o.pick === BARE ? PAPER : o.pick === TIMES ? COLUMNS * ROWS : o.pick % N;
     const [x, y] = [cell % COLUMNS, Math.floor(cell / COLUMNS)];
     yield {
       id: o.id, model: o.round ? 'round' : 'flat',
       matrix: new THREE.Matrix4().compose(at.set(o.x, o.y, o.z), turn.setFromAxisAngle(up, o.r), o.round ? size.set(1, o.h, 1) : size.set(o.w, o.h, 1)),
-      data: [(x + 0.004) / COLUMNS, (y + 0.004) / ROWS, (x + 0.996) / COLUMNS, (y + 0.996) / ROWS],
+      data: [(x + 0.004) / COLUMNS, (y + 0.004) / rows, (x + 0.996) / COLUMNS, (y + 0.996) / rows + (o.lit ? LIT : 0)],
     };
   }
 }

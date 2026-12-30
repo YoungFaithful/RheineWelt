@@ -22,8 +22,9 @@ it('marks lie where they have a reason: leaves under trees, moss at the back in 
   const shady = of('moss').filter((d) => d.x > 300).length / 300;
   expect(shady).toBeGreaterThan((4 * of('moss').filter((d) => d.x < 300).length) / 300);
   const oil = of('stain').filter((d) => d.z < 0);
-  expect(oil.length).toBeGreaterThan(20);
-  for (const d of oil) expect(d.x).toBeGreaterThan(399);
+  expect(oil.length).toBeGreaterThan(8);
+  for (const d of of('stain')) expect(d.x).toBeGreaterThan(398);
+  for (const d of oil) for (const o of oil) if (o !== d) expect(Math.hypot(o.x - d.x, o.z - d.z)).toBeGreaterThan(10);
   for (const kind of ['valve', 'hydrant', 'manhole', 'gum', 'litter']) expect(of(kind).length, kind).toBeGreaterThan(0);
 });
 

@@ -10,6 +10,8 @@ import { Surface } from './surface-map';
 
 /** The sun stands in the south: what has a house so close on its south side is damp. */
 const SHADE = 5;
+/** From one stain to the next, metres (their middles; each may lie a little off). */
+const APART = 11.5;
 
 export function placeWear(site: Site, parking: readonly ParkingRow[]): Decal[] {
   const out: Decal[] = [];
@@ -26,18 +28,13 @@ export function placeWear(site: Site, parking: readonly ParkingRow[]): Decal[] {
       const step = Math.round(k.at / 0.5);
       const [a, b, c] = [hash(k.x, k.z), hash(k.z, k.x + 3), hash(k.x + 7, k.z)];
       const ahead = along(k.nz, -k.nx);
-      if (k.drop && k.drop !== 'corner') {
-        // cars turn in here
-        if (step % 5 === 1 && a < 0.4) put('decal-stain', Surface.pavement, ...spot(k, 0.6 + b * Math.max(0, k.depth - 1)), c * 6, 0.5 + 0.8 * b, 0.4 + 0.35 * c);
-        continue;
-      }
+      if (k.drop && k.drop !== 'corner') continue;
       if (k.depth < 1) continue;
       const back = k.depth - 0.25;
       if (step % 24 === 5 && a < 0.7) put('decal-valve', Surface.pavement, ...spot(k, 0.5 + 0.3 * b), ahead, 0.9 + 0.2 * c, 1);
       if (step % 38 === 17 && a < 0.6 && back > 1.2) put('decal-hydrant', Surface.pavement, ...spot(k, 0.7 + (back - 1.1) * b), ahead + (c < 0.5 ? Math.PI / 2 : 0), 0.8 + 0.3 * c, 0.95);
       if (step % 92 === 40 && a < 0.7 && back > 1.6) put('decal-manhole', Surface.pavement, ...spot(k, 1 + (back - 1.6) * b), ahead, 0.95, 1);
       if (step % 7 === 3 && a < 0.12 + 0.3 * side) put('decal-gum', Surface.pavement, ...spot(k, 0.7 + (back - 0.7) * b), c * 6, 0.8 + 0.5 * c, 0.75);
-      if (step % 9 === 4 && a < 0.09) put('decal-stain', Surface.pavement, ...spot(k, 0.5 + (back - 0.5) * b), c * 6, 0.25 + 0.6 * c, 0.3 + 0.4 * b);
       if (step % 13 === 6 && a < 0.05 + 0.25 * side) put('decal-litter', Surface.pavement, ...spot(k, 0.5 + b * 0.5), c * 6, 0.6 + 0.4 * c, 0.95);
       if (step % 6 === 2 && site.trunk({ x: k.x + k.nx, z: k.z + k.nz, hx: 3.5, hz: 3.5, r: 0 }) && a < 0.75) {
         put('decal-leaves', Surface.pavement, ...spot(k, 0.4 + (back - 0.4) * b * b), c * 6, 0.6 + 0.7 * c, 0.6 + 0.35 * b);
@@ -49,7 +46,8 @@ export function placeWear(site: Site, parking: readonly ParkingRow[]): Decal[] {
       }
     }
   }
-  // where cars stand they drip, mostly under the engine
+  // the only stains without a drain or a bin at hand: where cars stand they drip, mostly under the engine, and never two close together
+  const stains: [number, number][] = [];
   for (const row of parking) {
     if (!site.wants(row.line)) continue;
     for (let i = 0, next = 1.5, s0 = 0; i + 3 < row.line.length; i += 2) {
@@ -59,8 +57,9 @@ export function placeWear(site: Site, parking: readonly ParkingRow[]): Decal[] {
         const t = (next - s0) / l;
         const [x, z] = [ax + (bx - ax) * t, az + (bz - az) * t];
         const [a, b] = [hash(x, z), hash(z, x)];
-        if (a > 0.6) continue;
-        for (const on of [Surface.lane, Surface.pavement]) put('decal-stain', on, x + (b - 0.5) * 0.9, z + (a - 0.3) * 1.2, b * 6, 0.4 + 0.9 * b, 0.45 + 0.7 * a);
+        if (a > 0.6 || stains.some(([p, q]) => Math.hypot(p - x, q - z) < APART)) continue;
+        stains.push([x, z]);
+        for (const on of [Surface.lane, Surface.pavement]) put('decal-stain', on, x + (b - 0.5) * 0.9, z + (a - 0.3) * 1.2, b * 6, 0.3 + 0.55 * b, 0.3 + 0.5 * a);
       }
       s0 += l;
     }

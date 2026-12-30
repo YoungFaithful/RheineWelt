@@ -2,6 +2,7 @@
 // boards at house walls and pasted on walls and garages. Pure; the same on every visit. The pictures: look.ts.
 import { CASE_OUT, shelterFit } from '../shelter-fit';
 import { hash } from '../geometry';
+import { CASE, PAPER_GAP } from '../reasons/shelter-case';
 import type { Placed, StreetCatalogue } from '../catalogue';
 import type { Quarter } from '../quarter';
 import type { Area, Site, SiteTile } from '../site';
@@ -10,6 +11,8 @@ import type { Area, Site, SiteTile } from '../site';
 export const [COLUMNS, ROWS] = [4, 4] as const;
 export const PAPER = COLUMNS * ROWS - 1;
 export const BARE = -1;
+/** The timetable at the post of a stop: the first cell of a fifth row, drawn only with `streetReasons`. */
+export const TIMES = -2;
 /** Height of a sheet to its width (DIN). */
 export const TALL = Math.SQRT2;
 
@@ -26,6 +29,8 @@ export interface Poster {
   pick: number;
   /** Bent round the pillar: `w` is not used, a sixth of its girth. */
   round?: true;
+  /** In a case with a light behind it. */
+  lit?: true;
 }
 
 /** Pillar of the kit: its girth hidden under six columns of paper. */
@@ -33,7 +38,7 @@ const PILLAR = { r: 0.655, foot: 0.4, top: 2.92, rows: [1.02, 2.12] };
 const SIXTH = Math.PI / 3;
 const SHEDS = /^31001_(246|25)/;
 
-export function placePosters(site: Site, tiles: readonly SiteTile[], objects: readonly Placed[], kit: StreetCatalogue, quarter: Quarter, own: Area | null, moulded = false): Poster[] {
+export function placePosters(site: Site, tiles: readonly SiteTile[], objects: readonly Placed[], kit: StreetCatalogue, quarter: Quarter, own: Area | null, reasons = false, moulded = false): Poster[] {
   const out: Poster[] = [];
   const here = (x: number, z: number): boolean => !own || (x >= own.x0 && x < own.x1 && z >= own.z0 && z < own.z1);
   /** On an object: `u` to its right, `off` out from its axis, when it is turned by `turn`. */
@@ -56,9 +61,20 @@ export function placePosters(site: Site, tiles: readonly SiteTile[], objects: re
       const { end } = shelterFit(o.scaleX);
       on(o, 0, Math.PI / 2, 0, end + CASE_OUT, 1.3, 1.24, 1.24 * TALL, lot);
       on(o, 1, -Math.PI / 2, 0, CASE_OUT - end, 1.3, 1.24, 1.24 * TALL, lot + 4);
+      if (reasons) for (const p of out.slice(-2)) p.lit = true; // the case shines at night
     } else if (o.model === 'shelter') {
       const side = 1.92 * (o.scaleX ?? 1);
-      for (const [k, turn] of [Math.PI / 2, -Math.PI / 2].entries()) on(o, k, turn, 0, (k ? -side : side) + 0.09, 1.3, 1.24, 1.24 * TALL, lot + k * 4);
+      if (reasons) {
+        // before the two faces of the case, wide or narrow, behind its pane (reasons/shelter-case.ts)
+        for (const [k, turn, at] of [[0, Math.PI / 2, CASE.out], [1, -Math.PI / 2, -CASE.in]] as const) {
+          on(o, k, turn, 0, at * (o.scaleX ?? 1) + PAPER_GAP, 1.3, 1.24, 1.24 * TALL, lot + k * 4);
+          out[out.length - 1]!.lit = true;
+        }
+      } else for (const [k, turn] of [Math.PI / 2, -Math.PI / 2].entries()) on(o, k, turn, 0, (k ? -side : side) + 0.09, 1.3, 1.24, 1.24 * TALL, lot + k * 4);
+    } else if (reasons && o.signs?.faces.some((f) => f.cell === '224') && !objects.some((s) => s.model === 'shelter' && Math.hypot(s.x - o.x, s.z - o.z) < 12)) {
+      // no shelter, so the timetable hangs at the post, to be read from both sides
+      const go = o.signs.faces.find((f) => f.cell === '224')!.go;
+      for (const [k, s] of [1, -1].entries()) on(o, k, Math.atan2(go[0] * s, go[1] * s) - o.rotation, 0, 0.04, 1.45, 0.42, 0.42 * TALL, TIMES);
     } else if (o.model.startsWith('lamp-') && !o.signs && !o.blades) {
       // campaigns: whoever hangs some hangs the same in the whole quarter
       const [a, b] = [Math.floor(o.x / 260), Math.floor(o.z / 260)];

@@ -44,7 +44,7 @@ const AISLE = 2.4;
 /** Distance between the tyres and the kerb stones. */
 const TO_KERB = 0.2;
 
-export function placeCars(site: Site, rows: readonly ParkingRow[], catalogue: CarCatalogue): { placed: Placed[]; stats: CarStats } {
+export function placeCars(site: Site, rows: readonly ParkingRow[], catalogue: CarCatalogue, asParked = false): { placed: Placed[]; stats: CarStats } {
   const placed: Placed[] = [];
   const stats: CarStats = { rows: rows.length, kerb: 0, lots: 0, drives: 0, taxis: 0, gaps: 0, blocked: {}, pushed: 0, models: {} };
   const points: PointObject[] = site.tiles.flatMap((t) => t.points);
@@ -288,8 +288,10 @@ export function placeCars(site: Site, rows: readonly ParkingRow[], catalogue: Ca
           if (tight(q)) push = [k.nx * (m.size[0] / 2 + TO_KERB), k.nz * (m.size[0] / 2 + TO_KERB)];
         }
       }
-      const wobble = (hash(mid.z, 23) - 0.5) * 0.035;
-      const side = (hash(mid.x, 29) - 0.5) * 0.1;
+      // nobody parks along a ruler: up to 1° askew, one in seven up to 3.5° and further from the kerb (`asParked`)
+      const poor = asParked && hash(mid.x + 3, mid.z) < 0.15;
+      const wobble = (hash(mid.z, 23) - 0.5) * (poor ? 0.12 : asParked ? 0.045 : 0.035);
+      const side = (hash(mid.x, 29) - 0.5) * (poor ? 0.26 : asParked ? 0.16 : 0.1);
       const l = Math.hypot(dx, dz) || 1;
       const taxi = id.startsWith('taxi');
       const park = (by: [number, number], half: boolean): boolean => put(taxi ? `${id}#${done}` : `${id}@${place(mid.x, mid.z)}`, name, px + by[0] - (dz / l) * side, pz + by[1] + (dx / l) * side, r + wobble, 'kerb', row, half);

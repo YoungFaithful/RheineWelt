@@ -43,7 +43,7 @@ describe.skipIf(!world.edges.kerbs.length)('the street kit tile by tile', () => 
     ...p.objects.map((o) => JSON.stringify(o)), ...p.cars.map((o) => JSON.stringify(o)), ...p.decals.map((o) => JSON.stringify(o)), ...p.hedges.map((o) => JSON.stringify(o)), ...p.graves.map((o) => JSON.stringify(o)),
   ].sort();
 
-  it.each([['without', books], ['with', signed]])('gives what the whole world at once gives, %s traffic signs', async (name, use) => {
+  it.each([['without', books], ['with', signed], ['with reasons and', { ...signed, on: { ...signed.on, reasons: true } }]])('gives what the whole world at once gives, %s traffic signs', async (name, use) => {
     const surface = new SurfaceMap(m.bounds);
     for (const t of m.tiles) for (const s of streets(t)) surface.add(s);
     const whole = planTown({ tiles: layers, edges: world.edges, surface, standAt: world.standAt, ...use }, crossings, use.on);
