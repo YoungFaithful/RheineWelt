@@ -28,6 +28,8 @@ export interface SiteTile {
   shrubs: { x: number; z: number }[];
   /** Doors and garages the houses are drawn with; for the gardens. */
   doors?: Door[];
+  /** Where the houses' own wheelie bins stand (gardens/doors.ts). */
+  bins?: { x: number; z: number }[];
   /** Ground classes of `surface.png`, a square picture; for the gardens. */
   classes?: Uint8Array;
 }

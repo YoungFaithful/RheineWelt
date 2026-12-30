@@ -68,6 +68,8 @@ export interface GardenInput {
   tiles: readonly SiteTile[];
   own: Area;
   doors?: readonly Door[];
+  /** Wheelie bins, by the middle of the ground they stand on: it is paved, and no bed grows round them. */
+  bins?: readonly { x: number; z: number }[];
   classAt?: (x: number, z: number) => number;
   /** A home with a garage has the paving of its drive everywhere. */
   onePaving?: boolean;
@@ -103,6 +105,9 @@ function toWall(ring: readonly number[], x: number, z: number): number {
   }
   return within ? 0 : least;
 }
+
+/** Half the side of the paving under a bin, and how far off along the wall the door's path still takes it in, metres. */
+const BIN = { half: 0.5, near: 5 };
 
 /** Class of driven ground (src/world/surfaces.ts). */
 const [ASPHALT, PAVED] = [1, 2];
@@ -163,6 +168,13 @@ export function designGardens(input: GardenInput): GardenPart {
     }
     return most;
   };
+
+  const bins = new Map<number, { x: number; z: number }[]>();
+  for (const b of input.bins ?? []) {
+    // the grid of the plots is a metre wide: right at the wall the ground may count as the house
+    const n = [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]].map(([dx, dz]) => ownerAt(p, b.x + dx!, b.z + dz!)).find((o) => o);
+    if (n) bins.set(n, [...(bins.get(n) ?? []), b]);
+  }
 
   // ---- trees and bushes that were measured from the air
   const grown = new Map<number, number>();
@@ -348,6 +360,13 @@ export function designGardens(input: GardenInput): GardenPart {
         else paving.push({ zone: [-h.a - 1.25, terrace[0] + 0.1, terrace[2] + 1, terrace[2] + 2], kind: sort });
         break;
       }
+    }
+    // under the bins, and along the wall to the door
+    for (const b of bins.get(h.n) ?? []) {
+      const [u, w] = inAxes(h, b.x, b.z);
+      const zone: Zone = [u - BIN.half, u + BIN.half, w - BIN.half, w + BIN.half];
+      if (h.door !== null && w > h.b - 1 && Math.abs(h.door - u) < BIN.near) [zone[0], zone[1]] = [Math.min(zone[0], h.door), Math.max(zone[1], h.door)];
+      paving.push({ zone, kind: sort });
     }
     for (const q of paving) booked.push(zoneRect(q.zone));
 

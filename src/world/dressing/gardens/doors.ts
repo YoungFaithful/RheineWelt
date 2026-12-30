@@ -18,3 +18,16 @@ export function doorsOf(file: ArrayBuffer, parts: readonly { id: number; name: s
   }
   return out;
 }
+
+/** Middle of the ground each wheelie bin of the houses stands on: they are part of the walls, with their backs to them. */
+export function binsOf(file: ArrayBuffer, parts: readonly { id: number; name: string }[]): { x: number; z: number }[] {
+  const bin = parts.find((p) => p.name === 'bin')?.id;
+  const v = new DataView(file);
+  const out: { x: number; z: number }[] = [];
+  for (let o = 0; o + RECORD <= file.byteLength; o += RECORD) {
+    if (v.getUint8(o + 14) !== bin) continue;
+    const yaw = v.getInt16(o + 12, true) / 1e4;
+    out.push({ x: v.getFloat32(o, true) + 0.4 * Math.sin(yaw), z: v.getFloat32(o + 8, true) + 0.4 * Math.cos(yaw) });
+  }
+  return out;
+}

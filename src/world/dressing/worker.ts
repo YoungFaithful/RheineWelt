@@ -14,7 +14,7 @@ import { parseShrubs, parseTrees } from '../layers';
 import { fetchOk, surfaceFiles } from './plan';
 import { groundPlan } from '../ground-picture';
 import type { Reasons } from '../ground-reason';
-import { doorsOf } from './gardens/doors';
+import { binsOf, doorsOf } from './gardens/doors';
 import { pointToSegment } from './geometry';
 import type { Still } from '../levels';
 import { stripsOf, type Slab } from '../drives/plan';
@@ -125,7 +125,7 @@ async function read(base: string, m: Manifest, t: Manifest['tiles'][number], fen
     // a tile whose houses or classes are missing has gardens without them
     const yards = gardens
       ? Promise.all([
-          m.houses?.tiles.includes(t.id) ? Promise.all([bytes(`${base}/${m.houses.path}/${t.id}/instances.bin`), (parts ??= fetchOk(`${base}/${m.houses.path}/kit/kit.json`).then((r) => r.json()))]).then(([b, k]) => doorsOf(b, k.parts)).catch(() => []) : [],
+          m.houses?.tiles.includes(t.id) ? Promise.all([bytes(`${base}/${m.houses.path}/${t.id}/instances.bin`), (parts ??= fetchOk(`${base}/${m.houses.path}/kit/kit.json`).then((r) => r.json()))]).then(([b, k]) => ({ doors: doorsOf(b, k.parts), bins: binsOf(b, k.parts) })).catch(() => null) : null,
           'surface.png' in t.files ? classes(`${base}/tiles/${t.id}/surface.png`, tidy, garages.then((d) => slabsIn(d, t.x0, t.z0)), why).catch(() => undefined) : undefined,
         ])
       : null;
@@ -137,8 +137,8 @@ async function read(base: string, m: Manifest, t: Manifest['tiles'][number], fen
       line,
       ...surfaceFiles(base, m, t.id).map((url) => (streets && url === `${dir}/roads.glb` ? streets : bytes(url))),
     ]);
-    const [doors, ground] = (await yards) ?? [];
-    if (doors) map.doors = doors;
+    const [parted, ground] = (await yards) ?? [];
+    if (yards) [map.doors, map.bins] = [parted?.doors ?? [], parted?.bins ?? []];
     if (ground) map.classes = ground;
     const ways = await garages;
     if (ways.length) {
