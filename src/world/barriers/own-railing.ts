@@ -7,9 +7,13 @@ import type { BarrierFile } from './plan';
 /** The corners [x, z] of a closed railing. */
 export type Ring = readonly (readonly [number, number])[];
 
+type Entry = { switch?: SwitchName; railing?: Ring };
+
 /** The railings of the landmark models whose switch is on. */
 export const ownRailings = (): Ring[] =>
-  Object.values(data as unknown as Record<string, { switch?: SwitchName; railing?: Ring }>).flatMap((f) => (f.railing && f.switch && isOn(f.switch) ? [f.railing] : []));
+  Object.values(data as unknown as Record<string, Entry | Entry[]>)
+    .flat()
+    .flatMap((f) => (f.railing && f.switch && isOn(f.switch) ? [f.railing] : []));
 
 /** So far outside the ring a point of the survey may lie, in metres. */
 const NEAR = 0.4;
