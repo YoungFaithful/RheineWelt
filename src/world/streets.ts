@@ -53,6 +53,8 @@ import { warmUp } from './night/dark';
 import { nowhere } from './weather/warm';
 import { dressing, dressTracks, Fittings, growOn, sinkGround, TRACK_KINDS, trackGlsl, type Near } from './tracks';
 import { DELIGHT_FN, SURFACE_LOOK, detailTexture, loadStack, type GroundKit, type SurfaceClass } from './surfaces';
+import { clearCyclePaths, hasCyclePaths, layCyclePaths } from './cycle-paths/lay';
+import { CYCLE_LOOK } from './cycle-paths/look';
 
 export interface Look {
   /** Layer of the ground kit that gives the structure; null = plain colour. */
@@ -103,6 +105,12 @@ const LOOKS: Record<string, Look> = {
   kerb: hard('asphalt_new', 2.1, [0.31, 0.305, 0.29], { order: 3, joint: 1 }),
   pave_blocks: hard('paved', 1.35, [0.225, 0.215, 0.2]),
   pave_slabs: hard('paved', 1.8, [0.265, 0.255, 0.235]),
+  // cycle paths in pavements and the line of lanes on the carriageway (cycle-paths/): laid in at load time, only with the switch `cyclePaths`
+  cycle_asphalt: hard('asphalt_new', 2.1, [0.135, 0.067, 0.055], { hue: 0.03, lo: 0.92, hi: 1.08 }),
+  cycle_paving: hard('asphalt_new', 2.1, [0.126, 0.079, 0.064], { hue: 0.03, lo: 0.92, hi: 1.08, bump: 0.4 }),
+  cycle_grey: hard('asphalt_new', 2.1, [0.13, 0.127, 0.122], { hue: 0.03, lo: 0.92, hi: 1.08 }),
+  cycle_tar: hard('asphalt_new', 2.1, [0.022, 0.022, 0.022], { hue: 0, lo: 1, hi: 1 }),
+  cycle_line: hard('asphalt_new', 2.1, [0.5, 0.49, 0.46], { hue: 0, lo: 0.95, hi: 1.05 }),
   // the photo is grey beside a road: less of its tint than on an open lawn
   verge_grass: like('lawn', { hue: 0.3, hi: 1.4 }),
   bank_grass: like('lawn', { hue: 0.3, hi: 1.4 }),
@@ -152,6 +160,7 @@ const KINDS = Object.keys(LOOKS);
 const GRASSY = ['verge_grass', 'bank_grass'];
 const TRACKS = TRACK_BED ? trackGlsl((kind) => KINDS.indexOf(kind)) : { pars: '', surface: '', steel: '' };
 const BALLAST = KINDS.indexOf('ballast');
+const CYCLE = [KINDS.indexOf('cycle_asphalt'), KINDS.indexOf('cycle_paving'), KINDS.indexOf('cycle_grey'), KINDS.indexOf('cycle_tar')] as const;
 
 /** Layers of public/textures/streets/marks.webp (tools/assets/street_marks.py); the last one is no layer, but the line in yellow. */
 const MARKS = ['line', 'area', 'bicycle', 'thirty', 'arrow_left', 'arrow_right', 'arrow_straight', 'arrow_straightright', 'line_yellow'];
@@ -231,6 +240,7 @@ function makeMaterial(part: StreetPart, photo: THREE.Texture, rect: THREE.Vector
   });
   const n = L.length;
   const varies = isOn('groundVariety');
+  const cycle = part === 'solid' && isOn('cyclePaths');
   /** What tone a kind takes: 1 = green, 2 = loose, 0 = laid. */
   const sort = KINDS.map((k) => (/_grass/.test(k) ? 1 : /_(gravel|earth)|ballast/.test(k) ? 2 : 0));
   m.onBeforeCompile = (s) => {
@@ -291,13 +301,14 @@ function makeMaterial(part: StreetPart, photo: THREE.Texture, rect: THREE.Vector
         sBump = vec3( ( nn.xy * 2.0 - 1.0 ) * vec2( 1.0, -1.0 ) * tint.w, nn.z );`}
       }
       ${real ? PAVING(KINDS.indexOf('kerb'), KINDS.indexOf('guide_slabs'), KINDS.indexOf('pave_check'), ['pave_slabs', 'pave_stand'].map((k) => KINDS.indexOf(k)), ['pave_slabs', 'pave_blocks', 'bank_paved'].map((k) => KINDS.indexOf(k)), KINDS.flatMap((k, i) => (/^road_/.test(k) && k !== 'road_motorway' && !STONES[k] ? [i] : []))) : ''}
+      ${cycle ? CYCLE_LOOK(...CYCLE) : ''}
       ${real ? `if ( vKind == ${KINDS.indexOf('bank_grass')} ) { // the path of a garden goes on up to the pavement
         vec4 path = gardenPath( vXZ, max( fwidth( vXZ.x ), fwidth( vXZ.y ) ) );
         c = mix( c, path.rgb, path.a ); sBump *= 1.0 - path.a;
       }${part === 'edge' ? ` if ( vKind == ${KINDS.indexOf('verge_grass')} ) diffuseColor.a *= 1.0 - gardenPath( vXZ, 0.02 ).a;` : ''}` : ''}
       // slow changes of tone against tiling, dirt towards the gutter
       c *= 0.86 + 0.28 * ( sn( vXZ * 0.33 ) * 0.6 + sn( vXZ * 1.7 ) * 0.4 );
-      float dirt = vMask.x * ( 0.55 + 0.9 * sn( vXZ * 5.0 ) * sn( vXZ * 1.3 + 7.0 ) );
+      float dirt = ${cycle ? `( vKind >= ${CYCLE[0]} && vKind <= ${CYCLE[3]} ? 0.0 : vMask.x )` : 'vMask.x'} * ( 0.55 + 0.9 * sn( vXZ * 5.0 ) * sn( vXZ * 1.3 + 7.0 ) );
       c = mix( c, vec3( 0.055, 0.048, 0.036 ), clamp( dirt, 0.0, 1.0 ) * 0.62 );
       if ( vKind == ${BALLAST} ) { // dust of brakes and rails near the track, washed grey stone beside it
         float rust = vMask.z * ( 0.55 + 0.6 * sn( vXZ * 1.1 + 3.0 ) );
@@ -677,6 +688,13 @@ async function patternTiles(): Promise<string[]> {
   return r?.ok ? ((await r.json()) as { tiles: string[] }).tiles : [];
 }
 
+/** A geometry of its own with the same lists: they are replaced, not written to. */
+function sharing(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const own = new THREE.BufferGeometry().setIndex(g.index);
+  for (const [name, a] of Object.entries(g.attributes)) own.setAttribute(name, a);
+  return own;
+}
+
 export class Streets {
   readonly group = new THREE.Group();
   /** Where a tile's meshes go while it is being loaded piece by piece; null = straight into `group`. */
@@ -789,7 +807,7 @@ export class Streets {
         pushTo(lists, ch, k);
       }
       await breathe();
-      const rust = kind === BALLAST && t.rails?.length ? rustOf(P, t.rails) : quiet && SLABS.test(name) ? quiet.at(geometry) : null;
+      const rust = kind === BALLAST && t.rails?.length ? rustOf(P, t.rails) : geometry.userData.tree ? (geometry.userData.tree as Uint8Array) : quiet && SLABS.test(name) ? quiet.at(geometry) : null;
       const owners = wear && part === 'mark' ? ownersOf(wear, shapeOf(geometry), MARKS[kind]!) : null;
       const middle = (k: number, by: (v: number) => number): number => (by(I.getX(k)) + by(I.getX(k + 1)) + by(I.getX(k + 2))) / 3;
       for (const [ch, tris] of lists) {
@@ -884,7 +902,14 @@ export class Streets {
       // the stones take the place of the baked kerb and gutter
       // … but the baked gutter was wider where the kerb has moved: it stays below them as carriageway
       if (laid.length) for (const b of baked) if (b.kind.startsWith('gutter_')) laid.push({ geometry: b.geometry.translate(0, -GUTTER_BED, 0), kind: 'road_asphalt' });
-      for (const s of [...baked.filter((b) => !laid.length || !/^(kerb|gutter_)/.test(b.kind)), ...laid]) {
+      const all = [...baked.filter((b) => !laid.length || !/^(kerb|gutter_)/.test(b.kind)), ...laid].map((s) => ({ ...s }));
+      if (isOn('cyclePaths') && hasCyclePaths(t)) {
+        // a path takes the place of the paving under it, with its heights; what comes later still sees the paving whole
+        for (const s of all) if (/^(pave|verge|bank|path|drive|road)_/.test(s.kind)) s.geometry = sharing(s.geometry);
+        await breathe();
+        all.push(...layCyclePaths(all, t));
+      }
+      for (const s of all) {
         await breathe();
         await place(s);
       }
@@ -913,6 +938,7 @@ export class Streets {
       const strips = await seams(pieces, heightAt, t, t.laid, pavedDrives(t.drives ?? []));
       await breathe();
       if (t.openings?.length) for (const e of strips) cutGeometry(e.geometry, t.openings); // no strip across a stair
+      if (real && isOn('cyclePaths') && hasCyclePaths(t)) clearCyclePaths(strips, t);
       extra = [...extra, ...strips];
     }
     // on ground that is paved already: only there its edges are clean

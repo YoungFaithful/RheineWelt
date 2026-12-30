@@ -329,6 +329,8 @@ const DEFAULTS = {
   /** Kerbs of single granite stones along a smooth line, a gutter of setts, paving worked out slab by slab, and small plants in the
    *  joints that hold up close by (src/world/kerbstones.ts, src/world/streets.ts, src/world/dressing/weed-plants.ts). */
   realPavements: PLAYER,
+  /** Cycle paths in pavements as a band of dull red stones or asphalt, and the line of cycle lanes on the carriageway, where the map has them (src/world/cycle-paths/). Needs `realPavements`. */
+  cyclePaths: false,
   /** The ground of streets laid even: small bumps of the survey go, pavements fall evenly to the kerb (src/world/levels.ts). Moves the solid ground too. */
   levelStreets: PLAYER,
   /** A paved drive from every garage and carport to the road (src/world/drives/); needs streetKit for what is kept off it. */
