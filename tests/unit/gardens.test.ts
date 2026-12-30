@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { RoadLine } from '../../src/core/types';
 import { designGardens } from '../../src/world/dressing/gardens/design';
+import { fewCorners } from '../../src/world/dressing/gardens/borders';
+import { closeEnds, goOn, type Place } from '../../src/world/dressing/gardens/ends';
+import { Lines } from '../../src/world/dressing/gardens/borders';
 import { doorsOf } from '../../src/world/dressing/gardens/doors';
 import { GARDEN, gardenBodies, type GardenModel, type GardenThing } from '../../src/world/dressing/gardens/kit';
 import { BLOCK, PAINT_BYTES, PAINT_CELL } from '../../src/world/dressing/gardens/paint';
@@ -13,13 +16,48 @@ const own = { x0: 0, z0: 0, x1: 500, z1: 500 };
 const rings = [104, 150].flatMap((z) => Array.from({ length: 12 }, (_, i) => [100 + i * 6, z, 106 + i * 6, z, 106 + i * 6, z + 10, 100 + i * 6, z + 10]));
 const doors = rings.map((r) => (r[1] === 104 ? { x: r[0]! + 2, z: 104, nx: 0, nz: -1, garage: false } : { x: r[0]! + 2, z: 160, nx: 0, nz: 1, garage: false }));
 
-function plan() {
+function plan(straight = false) {
   const roads = [94, 170].map((z, i) => ({ class: 'residential', name: `Weg ${i}`, width: 6, line: [50, z, 250, z] })) as RoadLine[];
   const buildings = rings.map((ring) => ({ ring, fn: '31001_1000', h: 9 }));
   const tiles = [{ id: '0_0', points: [], invented: [], barriers: [], roads, buildings, areas: [], water: [], trees: [], shrubs: [] } as unknown as SiteTile];
   const site = new Site(tiles, [], new SurfaceMap({ x0: -50, z0: -50, x1: 550, z1: 550 } as never), () => 5);
-  return designGardens({ site, tiles, own, doors });
+  return designGardens({ site, tiles, own, doors, straight });
 }
+
+describe('fences in straight runs', () => {
+  const place = (paved: (x: number, z: number) => boolean = () => false): Place => ({
+    site: { houses: { has: (x: number, z: number) => x > 0 && x < 10 && z > 0 && z < 8 }, surface: { at: (x: number, z: number) => (paved(x, z) ? 4 : 0) } } as unknown as Site,
+    fences: new Lines(), taken: () => false, shut: () => false, owner: (x) => (x < 14 ? 1 : 2),
+  });
+  it('turn only at corners', () => {
+    const steps: [number, number][] = Array.from({ length: 24 }, (_, i) => [Math.ceil(i / 2), Math.floor(i / 2) * 0.4]);
+    expect(fewCorners(steps)).toHaveLength(2);
+    const corner = fewCorners([[0, 0], [6, 0.2], [11, 0], [11.4, 1], [12, 1.2], [12, 6], [12.1, 12]]);
+    expect(corner).toHaveLength(3);
+    expect(corner[0]).toEqual([0, 0]);
+    expect(corner[2]).toEqual([12.1, 12]);
+  });
+  it('go on to the wall ahead, turn to the one beside them, or are left out', () => {
+    const [ahead, beside, nowhere] = closeEnds([[5, 20, 5, 12], [5, 20, 13, 6], [60, 60, 66, 60]], place());
+    expect(ahead!.at(-1)).toBeCloseTo(8, 0);
+    expect(beside!.at(-2)).toBeLessThan(13);
+    expect(nowhere).toBeNull();
+  });
+  it('go on along the pavement to the end of the plot and in to the house, but not across a gateway', () => {
+    const run = (line: number[]) => ({ t: 'rail', from: 'rule' as const, why: 'front garden', id: 'a', h: 0.9, c: 'dark', line });
+    const street = place((_, z) => z < -5);
+    const [on] = goOn([run([-3, -4.7, 4, -4.7])], [[-4.2, -4.7, -3, -4.7]], [], street);
+    expect(on).toMatchObject({ t: 'rail', c: 'dark' });
+    expect(on!.line[0]).toBeCloseTo(4);
+    expect(Math.max(...on!.line.filter((_, i) => i % 2 === 0))).toBeGreaterThan(12);
+    expect(goOn([run([-3, -4.7, 4, -4.7]), run([5.2, -4.7, 9, -4.7])], [[-4.2, -4.7, -3, -4.7]], [], street).every((r) => r.line[0]! > 8)).toBe(true);
+  });
+  it('are the same on every visit and stand in no house', () => {
+    const g = plan(true);
+    expect(plan(true).runs).toEqual(g.runs);
+    expect(g.runs.length + g.hedges.length).toBeGreaterThan(8);
+  });
+});
 
 describe('gardens', () => {
   const g = plan();

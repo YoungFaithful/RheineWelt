@@ -4,6 +4,7 @@ import type { AreaShape, BarrierLine, GroundAt, KerbLine, PointObject, RailLine,
 import { RingIndex, RoadIndex, Squares } from '../lines';
 import { KerbIndex, Taken, pointToSegment, rectSamples, type Rect } from './geometry';
 import { Surface, SurfaceMap } from './surface-map';
+import type { BarrierRun } from '../barriers/plan';
 import type { Door } from './gardens/plots';
 
 export interface SiteTile {
@@ -20,7 +21,9 @@ export interface SiteTile {
   /** All the map has, also what another module draws (then `points` and `barriers` have only the rest). */
   mapped?: { points: PointObject[]; barriers: BarrierLine[] };
   /** Fences, walls and guard rails as they are drawn, when their module is on (src/world/barriers/). */
-  runs?: { t: string; h: number; retain?: 1; line: number[] }[];
+  runs?: BarrierRun[];
+  /** Garden gates among them, from post to post. */
+  gates?: number[][];
   rails?: RailLine[];
   /** Trunks: nothing is placed into them. */
   trees: { x: number; z: number }[];

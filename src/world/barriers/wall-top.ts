@@ -10,8 +10,9 @@ const OVER = 0.12;
 /** Where the higher ground is looked for, on both sides. */
 const SIDES = [-1.2, 1.2] as const;
 
-/** Height of the top at a distance along a line [x, z, x, z, …]; null where the ground is not known at all. */
-export function evenTop(line: readonly number[], groundAt: GroundAt): (along: number) => number | null {
+/** Height of the top at a distance along a line [x, z, x, z, …]; null where the ground is not known at all.
+ *  `free`: a wall that holds nothing back: only the ground below it counts, and the line is that ground, not the top. */
+export function evenTop(line: readonly number[], groundAt: GroundAt, free = false): (along: number) => number | null {
   const raw: number[] = [];
   const total: number[] = [0];
   for (let i = 0; i + 3 < line.length; i += 2) total.push(total.at(-1)! + Math.hypot(line[i + 2]! - line[i]!, line[i + 3]! - line[i + 1]!));
@@ -24,7 +25,7 @@ export function evenTop(line: readonly number[], groundAt: GroundAt): (along: nu
     const l = total[i + 1]! - total[i]! || 1;
     const [ux, uz] = [(line[i * 2 + 2]! - line[i * 2]!) / l, (line[i * 2 + 3]! - line[i * 2 + 1]!) / l];
     const [x, z] = [line[i * 2]! + ux * (s - total[i]!), line[i * 2 + 1]! + uz * (s - total[i]!)];
-    const all = [0, ...SIDES].map((d) => groundAt(x - uz * d, z + ux * d)).filter((g) => g !== null);
+    const all = (free ? [0] : [0, ...SIDES]).map((d) => groundAt(x - uz * d, z + ux * d)).filter((g) => g !== null);
     raw.push(all.length ? Math.max(...all) : NaN);
   }
   const known = raw.filter((v) => !Number.isNaN(v));
@@ -39,6 +40,15 @@ export function evenTop(line: readonly number[], groundAt: GroundAt): (along: nu
     const at = Math.min(n, Math.max(0, along / step));
     const k = Math.min(n - 1, Math.floor(at));
     const y = calm[k]! + (calm[k + 1]! - calm[k]!) * (at - k);
-    return Number.isNaN(y) ? null : y + OVER;
+    return Number.isNaN(y) ? null : free ? y : y + OVER;
   };
+}
+
+/** Two courses of bricks: a wall on falling ground goes down by whole ones. */
+const COURSES = 0.16;
+
+/** The top of a free wall from panel to panel: level as long as the ground allows, then a step of whole courses. Call it along the wall. */
+export function levels(): (want: number) => number {
+  let at: number | null = null;
+  return (want) => (at = at === null ? want : Math.abs(want - at) > COURSES * 0.75 ? at + Math.round((want - at) / COURSES) * COURSES : at);
 }

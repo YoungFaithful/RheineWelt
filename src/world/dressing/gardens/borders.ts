@@ -17,13 +17,17 @@ const WAY = -1;
 
 /** Lines that are there already, to keep clear of and to end at. */
 export class Lines {
-  private cells = new Map<number, [number, number, number, number][]>();
+  private cells = new Map<number, [number, number, number, number, number][]>();
+  private count = 0;
+  private gone = new Set<number>();
   private static CELL = 4;
 
-  add(line: readonly number[]): void {
+  /** Gives the number of the line, to take it out again or to look past it. */
+  add(line: readonly number[]): number {
+    const n = this.count++;
     const C = Lines.CELL;
     for (let i = 0; i + 3 < line.length; i += 2) {
-      const s: [number, number, number, number] = [line[i]!, line[i + 1]!, line[i + 2]!, line[i + 3]!];
+      const s: [number, number, number, number, number] = [line[i]!, line[i + 1]!, line[i + 2]!, line[i + 3]!, n];
       for (let a = Math.floor(Math.min(s[0], s[2]) / C); a <= Math.floor(Math.max(s[0], s[2]) / C); a++) {
         for (let b = Math.floor(Math.min(s[1], s[3]) / C); b <= Math.floor(Math.max(s[1], s[3]) / C); b++) {
           const k = a * 100003 + b;
@@ -33,14 +37,24 @@ export class Lines {
         }
       }
     }
+    return n;
+  }
+  /** Every piece from point to point. */
+  *all(): Iterable<number[]> {
+    const seen = new Set<unknown>();
+    for (const c of this.cells.values()) for (const s of c) if (!seen.has(s) && !this.gone.has(s[4])) yield (seen.add(s), s.slice(0, 4));
+  }
+  remove(n: number): void {
+    this.gone.add(n);
   }
   /** Metres to the nearest; more than `reach` counts as Infinity. */
-  distance(x: number, z: number, reach: number): number {
+  distance(x: number, z: number, reach: number, but = -1): number {
     const C = Lines.CELL;
     let least = reach;
     for (let a = Math.floor((x - reach) / C); a <= Math.floor((x + reach) / C); a++) {
       for (let b = Math.floor((z - reach) / C); b <= Math.floor((z + reach) / C); b++) {
-        for (const [ax, az, bx, bz] of this.cells.get(a * 100003 + b) ?? []) {
+        for (const [ax, az, bx, bz, n] of this.cells.get(a * 100003 + b) ?? []) {
+          if (n === but || this.gone.has(n)) continue;
           const [dx, dz] = [bx - ax, bz - az];
           const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
           least = Math.min(least, Math.hypot(x - ax - dx * t, z - az - dz * t));
@@ -51,8 +65,8 @@ export class Lines {
   }
 }
 
-/** Borders of the homes in `of`. */
-export function findBorders(p: Plots, site: Site, of: readonly Home[], fences: Lines): Border[] {
+/** Borders of the homes in `of`; `tidy` = in straight runs with a few corners (switch `straightFences`). */
+export function findBorders(p: Plots, site: Site, of: readonly Home[], fences: Lines, tidy = false): Border[] {
   const { n: N, owner, cell } = p;
   const W = N + 1;
   const spots = new Map<number, [number, number]>();
@@ -96,7 +110,19 @@ export function findBorders(p: Plots, site: Site, of: readonly Home[], fences: L
       if (l < 0.2) break;
       [x, z] = [x - (f * px) / l, z - (f * pz) / l];
     }
-    return Math.hypot(x - x0, z - z0) < 1.7 ? [x, z] : [x0, z0];
+    if (Math.hypot(x - x0, z - z0) < 1.7) return [x, z];
+    return (tidy && rim(sides, x0, z0)) || [x0, z0];
+  }
+  /** Where the claims are not equal, one of the homes is at the end of its reach there: the nearest such edge, a straight line. */
+  function rim(sides: readonly Home[], x: number, z: number): [number, number] | null {
+    let [best, to] = [1.2, null as [number, number] | null];
+    for (const h of sides) {
+      const [u, w] = inAxes(h, x, z);
+      const [du, dw] = [Math.sign(u) * (h.a + h.side) - u, Math.sign(w) * (h.b + (w > 0 ? h.front : h.back)) - w];
+      if (Math.abs(du) < best) [best, to] = [Math.abs(du), [x + h.sx * du, z + h.sz * du]];
+      if (Math.abs(dw) < best) [best, to] = [Math.abs(dw), [x + h.fx * dw, z + h.fz * dw]];
+    }
+    return to;
   }
 
   const out: Border[] = [];
@@ -130,6 +156,7 @@ export function findBorders(p: Plots, site: Site, of: readonly Home[], fences: L
       for (const chain of chains(edges)) {
         // a border with a neighbour is exact; the rim of a way follows the steps of the grid and is smoothed first
         let line = m > 0 ? straight(blunt(chain.map(spot)), 0.5) : straight(smooth(blunt(chain.map(spot))), 0.3);
+        if (tidy) line = fewCorners(line);
         if (m === WAY) line = inward(line, h, 0.45);
         line = reachOut(line);
         out.push(...cut(line).map((l) => ({ n: h.n, m, line: l })));
@@ -283,6 +310,47 @@ export function straight(line: [number, number][], off: number): [number, number
     }
   }
   return line.filter((_, i) => keep[i]);
+}
+
+/** Legs shorter than this are steps between two claims, not sides of a plot. */
+const SIDE = 3.5;
+/**
+ * A border as one builds a fence along it: long straight legs. What lies within a step of the straight line becomes it, a
+ * short leg between two others goes and they meet in one corner. The ends stay: other borders begin there.
+ */
+export function fewCorners(line: [number, number][]): [number, number][] {
+  let l = straight(line, 1.3);
+  const long = (i: number): number => Math.hypot(l[i + 1]![0] - l[i]![0], l[i + 1]![1] - l[i]![1]);
+  while (l.length > 2) {
+    let k = 0;
+    for (let i = 1; i + 1 < l.length; i++) if (long(i) < long(k)) k = i;
+    if (long(k) >= SIDE) break;
+    if (k === 0) l = [l[0]!, ...l.slice(2)];
+    else if (k === l.length - 2) l = [...l.slice(0, -2), l[l.length - 1]!];
+    else {
+      const [a, b, c, d] = l.slice(k - 1, k + 3) as [[number, number], [number, number], [number, number], [number, number]];
+      const [ux, uz, vx, vz] = [b[0] - a[0], b[1] - a[1], c[0] - d[0], c[1] - d[1]];
+      const det = ux * vz - uz * vx;
+      const mid: [number, number] = [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2];
+      let corner = mid;
+      if (Math.abs(det) > 0.35 * Math.hypot(ux, uz) * Math.hypot(vx, vz)) {
+        const t = ((d[0] - a[0]) * vz - (d[1] - a[1]) * vx) / det;
+        const q: [number, number] = [a[0] + ux * t, a[1] + uz * t];
+        if (Math.hypot(q[0] - mid[0], q[1] - mid[1]) < SIDE) corner = q;
+      }
+      l = [...l.slice(0, k), corner, ...l.slice(k + 2)];
+    }
+  }
+  // a wedge into the neighbour's garden is where two reaches cross, not a corner of a plot
+  for (let i = 1; i + 1 < l.length; ) {
+    const [a, b, c] = [l[i - 1]!, l[i]!, l[i + 1]!];
+    const [ux, uz, vx, vz] = [a[0] - b[0], a[1] - b[1], c[0] - b[0], c[1] - b[1]];
+    if (ux * vx + uz * vz > 0.09 * Math.hypot(ux, uz) * Math.hypot(vx, vz)) {
+      l = [...l.slice(0, i), ...l.slice(i + 1)];
+      i = Math.max(1, i - 1);
+    } else i++;
+  }
+  return straight(l, 0.8);
 }
 
 /** Moves a line towards the house. */

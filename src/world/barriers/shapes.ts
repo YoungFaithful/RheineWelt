@@ -27,6 +27,8 @@ export const OWN: Record<string, RGB> = {
   render: PAINT.white!,
   concrete: [0.36, 0.355, 0.335],
   stone: [0.38, 0.345, 0.28],
+  pier: [0.25, 0.095, 0.062],
+  stone_pier: [0.38, 0.345, 0.28],
   noise: [1, 1, 1],
   guard: [1, 1, 1],
   guard2: [1, 1, 1],
@@ -179,6 +181,21 @@ export function panelShape(sort: string): PanelShape {
     case 'stone':
     case 'concrete':
       return { height: 1, solid: wall(L, half, 0.07), texture: sort === 'stone' ? 'concrete' : sort, far: [[0, 1]] };
+    case 'pier':
+    case 'stone_pier': {
+      // shaft on a foot, and a cap in two steps with a flat top; blocks of stone show a joint every 34 cm
+      const stone = sort === 'stone_pier';
+      const n = stone ? 7 : 1;
+      b.box(-0.03, L + 0.03, 0, 0.2, -half - 0.03, half + 0.03, stone ? WHITE : COPING);
+      for (let i = 0; i < n; i++) {
+        const [y0, y1] = [0.2 + (0.72 * i) / n, 0.2 + (0.72 * (i + 1)) / n];
+        const tone = stone ? 0.9 + 0.22 * ((i * 0.618) % 1) : 1;
+        b.box(0, L, y0, stone ? y1 - 0.005 : y1, -half, half, [tone, tone, tone]);
+        if (stone) b.box(0.01, L - 0.01, y1 - 0.005, y1, -half + 0.01, half - 0.01, [0.4, 0.4, 0.4]);
+      }
+      b.box(-0.04, L + 0.04, 0.92, 0.95, -half - 0.04, half + 0.04, COPING).box(-0.08, L + 0.08, 0.95, 0.985, -half - 0.08, half + 0.08, COPING).box(-0.03, L + 0.03, 0.985, 1, -half - 0.03, half + 0.03, COPING);
+      return { height: 1, solid: b.done(), texture: stone ? 'concrete' : 'brick', far: [[0, 1]] };
+    }
     case 'noise': {
       b.box(0, 0.18, 0, 3.3, -0.14, 0.14, ZINC).box(L - 0.02, L, 0, 3.3, -0.14, 0.14, ZINC).box(0.18, L, 0, 0.8, -0.08, 0.08, CONCRETE);
       for (let i = 0; i < 8; i++) b.box(0.18, L, 0.8 + i * 0.31, 0.8 + i * 0.31 + 0.285, -0.06, i % 2 ? 0.05 : 0.07, i % 2 ? TIMBER : [TIMBER[0] * 1.15, TIMBER[1] * 1.15, TIMBER[2] * 1.15]);

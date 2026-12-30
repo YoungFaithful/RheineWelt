@@ -11,6 +11,7 @@ import { packWeeds, type Weeds } from '../place-weeds';
 import type { Area, Site, SiteTile } from '../site';
 import { Surface } from '../surface-map';
 import { Lines, findBorders, type Border } from './borders';
+import { closeEnds, goOn, type Place } from './ends';
 import { GARDEN, type GardenModel, type GardenThing } from './kit';
 import { PAINT_CELL, Painter, Paving, type Paint } from './paint';
 import { bedGroups } from './groups';
@@ -77,6 +78,8 @@ export interface GardenInput {
   houseModels?: boolean;
   /** Drives: part of the ground already, nothing is painted over them. */
   slabs?: readonly Slab[];
+  /** Fences in straight runs that end at something (switch `straightFences`). */
+  straight?: boolean;
 }
 
 /** Side of a border, seen from its home: which neighbour, and how wide the bed along it is. */
@@ -220,11 +223,26 @@ export function designGardens(input: GardenInput): GardenPart {
     }
     return near > all * 0.5;
   };
-  const borders = findBorders(p, site, mine, fences);
+  const place: Place = {
+    site, fences,
+    taken: (x, z) => taken(x, z, 0.1),
+    shut: (x, z) => { const k = at(p, x, z); return k >= 0 && p.cell[k] === Cell.shut; },
+    owner: (x, z) => ownerAt(p, x, z),
+  };
+  if (input.straight) {
+    const more = goOn(tiles.flatMap((t) => t.runs ?? []), tiles.flatMap((t) => t.gates ?? []), tiles.flatMap((t) => t.barriers.filter((b) => b.kind === 'hedge').map((b) => b.line)), place);
+    for (const r of more) fences.add(r.line);
+    runs.push(...more.filter((r) => r.line[0]! >= own.x0 && r.line[0]! < own.x1 && r.line[1]! >= own.z0 && r.line[1]! < own.z1));
+  }
+  /** Homes whose fences are drawn here, and with `straight` those round about, which decide where ours can end. */
+  const round = input.straight ? p.homes.filter((h) => h.ground >= 14 && h.x > own.x0 - 50 && h.x < own.x1 + 50 && h.z > own.z0 - 50 && h.z < own.z1 + 50) : mine;
+  const ours = new Set(mine);
+  const borders = findBorders(p, site, round, fences, input.straight);
   const front = (b: Border, x: number, z: number): boolean => {
     const [A, B] = [p.homes[b.n - 1]!, b.m > 0 ? p.homes[b.m - 1]! : null];
     return wall(A, inAxes(A, x, z)[1]) && (!B || wall(B, inAxes(B, x, z)[1]));
   };
+  const laid: { line: number[]; A: Home; B: Home | null; open: boolean; kind: NonNullable<ReturnType<typeof between>> }[] = [];
   for (const b of borders) {
     const [A, B] = [p.homes[b.n - 1]!, b.m > 0 ? p.homes[b.m - 1]! : null];
     // towards a way the baked fences stand in front of the house; here only what they leave open behind it
@@ -233,23 +251,29 @@ export function designGardens(input: GardenInput): GardenPart {
       if (b.m <= 0 && before && A.kind !== 'parcel') continue;
       const kind = between(A, B, before);
       if (!kind || doubled(line)) continue;
-      let l = 0;
-      for (let i = 0; i + 3 < line.length; i += 2) l += Math.hypot(line[i + 2]! - line[i]!, line[i + 3]! - line[i + 1]!);
-      for (const part of b.m <= 0 && A.kind === 'parcel' ? withGate(line, l, A) : [line]) {
-        if (kind.sort === 'hedge') {
-          if (hedgeMetres + l > MOST.hedge) continue;
-          hedges.push({ line: part.map(cm), height: Math.round(kind.h * 100) / 100, tile: tileId, own: pick(A.seed ^ (B?.seed ?? 0), 8) });
-          hedgeMetres += l;
-        } else {
-          if (fenceMetres + l > MOST.fence) continue;
-          runs.push({ t: kind.sort, h: Math.round(kind.h * 100) / 100, from: 'rule', why: 'garden', line: part.map(cm), ...(kind.colour ? { c: kind.colour } : {}) });
-          fenceMetres += l;
-        }
-        fences.add(part);
-        for (let i = 0; i + 3 < part.length; i += 2) {
-          const [ax, az, bx, bz] = [part[i]!, part[i + 1]!, part[i + 2]!, part[i + 3]!];
-          site.taken.add({ x: (ax + bx) / 2, z: (az + bz) / 2, hx: Math.hypot(bx - ax, bz - az) / 2, hz: kind.sort === 'hedge' ? 0.42 : 0.1, r: along(bx - ax, bz - az) });
-        }
+      laid.push({ line, A, B, open: b.m <= 0, kind });
+      if (!input.straight) lay(laid.pop()!);
+    }
+  }
+  const ends = closeEnds(laid.map((l) => l.line), place);
+  laid.forEach((l, i) => void (ends[i] && ours.has(l.A) && !doubled(ends[i]!) && lay({ ...l, line: ends[i]! })));
+  function lay({ line, A, B, open, kind }: (typeof laid)[number]): void {
+    let l = 0;
+    for (let i = 0; i + 3 < line.length; i += 2) l += Math.hypot(line[i + 2]! - line[i]!, line[i + 3]! - line[i + 1]!);
+    for (const part of open && A.kind === 'parcel' ? withGate(line, l, A) : [line]) {
+      if (kind.sort === 'hedge') {
+        if (hedgeMetres + l > MOST.hedge) continue;
+        hedges.push({ line: part.map(cm), height: Math.round(kind.h * 100) / 100, tile: tileId, own: pick(A.seed ^ (B?.seed ?? 0), 8) });
+        hedgeMetres += l;
+      } else {
+        if (fenceMetres + l > MOST.fence) continue;
+        runs.push({ t: kind.sort, h: Math.round(kind.h * 100) / 100, from: 'rule', why: 'garden', line: part.map(cm), ...(kind.colour ? { c: kind.colour } : {}) });
+        fenceMetres += l;
+      }
+      fences.add(part);
+      for (let i = 0; i + 3 < part.length; i += 2) {
+        const [ax, az, bx, bz] = [part[i]!, part[i + 1]!, part[i + 2]!, part[i + 3]!];
+        site.taken.add({ x: (ax + bx) / 2, z: (az + bz) / 2, hx: Math.hypot(bx - ax, bz - az) / 2, hz: kind.sort === 'hedge' ? 0.42 : 0.1, r: along(bx - ax, bz - az) });
       }
     }
   }

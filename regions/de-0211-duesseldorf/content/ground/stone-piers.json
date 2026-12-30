@@ -1,0 +1,4 @@
+{
+  "about": "Gates between high walls whose two piers are blocks of stone, by the id of the gate on the map (src/world/barriers/plan.ts, switch steppedWalls); all others are of the wall's bricks.",
+  "gates": ["n260143398", "n1290387226"]
+}

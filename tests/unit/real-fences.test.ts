@@ -25,6 +25,8 @@ describe('runs that are drawn', () => {
   });
 
   it('keep an enclosure in one kind, and what may go on in the next tile', () => {
+    const both = completeRuns(file({ runs: [{ ...run('jaeger', [200, 100, 206, 100]), id: 'a' }, { ...run('chain', [207.2, 100, 211, 100]), id: 'a' }] }), true).runs;
+    expect(new Set(both.map((r) => r.t)).size).toBe(1);
     const f = completeRuns(file({ runs: [run('jaeger', [100, 100, 106, 100]), run('chain', [106, 100, 106, 103]), run('brick', [499, 300, 499, 302])] }));
     expect(f.runs).toHaveLength(3);
     expect(f.runs.slice(0, 2).map((r) => r.t)).toEqual(['jaeger', 'jaeger']);

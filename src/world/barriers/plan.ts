@@ -5,7 +5,8 @@ import { isOn } from '../../core/switches';
 import { ownRailings, type Ring, withoutTwins } from './own-railing';
 import { type OneShape, planRailings, wholeRailings } from './railings';
 import { completeRuns } from './runs';
-import { evenTop } from './wall-top';
+import { evenTop, levels } from './wall-top';
+import stone from '@region/content/ground/stone-piers.json';
 
 interface Barrier {
   t: string;
@@ -49,6 +50,9 @@ export const SORTS: Record<string, { length: number; half: number; sunk: number 
   render: { length: 2.5, half: 0.1, sunk: 0.3 },
   concrete: { length: 2.5, half: 0.12, sunk: 0.3 },
   stone: { length: 2.5, half: 0.18, sunk: 0.3 },
+  /** Beside a gate in a high wall (rule in `piersOf`): of the wall's bricks, or of blocks of stone. */
+  pier: { length: 0.5, half: 0.25, sunk: 0.3 },
+  stone_pier: { length: 0.56, half: 0.28, sunk: 0.3 },
   noise: { length: 4, half: 0.12, sunk: 0.3 },
   jaeger: { length: 2, half: 0.05, sunk: 0 },
   picket: { length: 2, half: 0.05, sunk: 0 },
@@ -94,6 +98,13 @@ export interface BarrierPlan {
 
 /** Colliders are at least this thick (half), so that a fast car does not pass between two steps. */
 export const THICK = 0.1;
+/** Walls laid in courses. */
+const MASONRY = /^(brick|render|stone|concrete)$/;
+/** From this height a wall has piers at its gates, which stand so much higher. */
+const HIGH = 1.5;
+const PIER_OVER = 0.55;
+/** So near to the post of a gate a wall has to end. */
+const AT_GATE = 0.7;
 /** Height of a railing on a low wall. */
 const CREST = 0.45;
 /** Longest solid box, and how much the ground may rise under one. */
@@ -113,6 +124,8 @@ export function planBarriers(file: Pick<BarrierFile, 'runs' | 'pieces'>, groundA
     }
     const age = Math.abs(Math.sin(run.line[0]! * 12.9898 + run.line[1]! * 78.233) * 43758.5453) % 1;
     const even = run.retain && isOn('evenWalls') ? evenTop(run.line, groundAt) : null;
+    const free1 = !run.retain && isOn('steppedWalls') && MASONRY.test(run.t) ? evenTop(run.line, groundAt, true) : null;
+    const level = levels();
     let before = 0; // metres of the run up to this segment
     for (let i = 0; i + 3 < run.line.length; before += Math.hypot(run.line[i + 2]! - run.line[i]!, run.line[i + 3]! - run.line[i + 1]!), i += 2) {
       const [ax, az, bx, bz] = [run.line[i]!, run.line[i + 1]!, run.line[i + 2]!, run.line[i + 3]!];
@@ -140,7 +153,14 @@ export function planBarriers(file: Pick<BarrierFile, 'runs' | 'pieces'>, groundA
           continue;
         }
         const [p, q] = [joints[k], joints[k + 1]];
-        if (p && q) {
+        const ground = p && q && free1 ? [k, k + 1].map((j) => free1(before + (j / n) * length)) : null;
+        const top = ground && ground[0] != null && ground[1] != null ? level((ground[0] + ground[1]) / 2 + run.h) : null;
+        if (p && q && top !== null) {
+          const foot = Math.min(p.foot, q.foot);
+          out.panels.push({ sort: run.t, a: [p.x, foot, p.z], b: [q.x, foot, q.z], h: top - foot, colour: run.c ?? null, age });
+          p.top = q.top = top;
+          if (run.crest) out.panels.push({ sort: 'crest', a: [p.x, top, p.z], b: [q.x, top, q.z], h: CREST, colour: 'dark', age, base: [p.x, foot, p.z] });
+        } else if (p && q) {
           const h = Math.max(p.top - p.foot, q.top - q.foot);
           // an even top: both ends hang from it, so the coping is one line; what is too long goes into the ground
           const [low, high] = even ? [p.top - h, q.top - h] : [p.foot, q.foot];
@@ -176,6 +196,7 @@ export function planBarriers(file: Pick<BarrierFile, 'runs' | 'pieces'>, groundA
     if (y === null || open?.(p.x, p.z)) continue;
     out.pieces.push({ ...p, y });
     const h = p.h ?? 1;
+    if (isOn('steppedWalls')) piersOf(p, y, file.runs, groundAt, out);
     if (p.t === 'hoop') out.boxes.push({ x: p.x, z: p.z, y0: y - 0.3, y1: y + 1, hx: p.w / 2, hz: THICK, rotation: Math.atan2(-p.u[1], p.u[0]), sort: 'hoop' });
     else if (p.t === 'lift') out.boxes.push({ x: p.x, z: p.z, y0: y - 0.3, y1: y + 1.1, hx: 0.17, hz: 0.17, rotation: Math.atan2(-p.u[1], p.u[0]), sort: 'lift' });
     // only the posts of a gate are solid; its leaves stand open
@@ -185,11 +206,34 @@ export function planBarriers(file: Pick<BarrierFile, 'runs' | 'pieces'>, groundA
   return out;
 }
 
+/** A gate between the ends of high walls hangs on two piers. */
+function piersOf(p: BarrierPiece, y: number, runs: readonly BarrierRun[], groundAt: GroundAt, out: BarrierPlan): void {
+  if (p.t !== 'gate' && p.t !== 'gate_wide') return;
+  const sides = [-1, 1].map((s) => {
+    const [x, z] = [p.x + (p.u[0] * p.w * s) / 2, p.z + (p.u[1] * p.w * s) / 2];
+    const wall = runs.find((r) => MASONRY.test(r.t) && r.h >= HIGH && [0, r.line.length - 2].some((i) => Math.hypot(r.line[i]! - x, r.line[i + 1]! - z) < AT_GATE));
+    return wall && { s, wall };
+  });
+  if (!sides[0] || !sides[1]) return;
+  const blocks = p.id !== undefined && stone.gates.includes(p.id);
+  const sort = blocks ? 'stone_pier' : 'pier';
+  const { length, half, sunk } = SORTS[sort]!;
+  // both of one height, over the higher wall
+  const h = Math.max(sides[0].wall.h, sides[1].wall.h) + PIER_OVER;
+  for (const { s } of [sides[0], sides[1]]) {
+    const at = (d: number): [number, number] => [p.x + p.u[0] * s * (p.w / 2 + d), p.z + p.u[1] * s * (p.w / 2 + d)];
+    const [a, b, m] = [at(0.04), at(0.04 + length), at(0.04 + length / 2)];
+    const foot = Math.min(y, groundAt(...m) ?? y) - sunk;
+    out.panels.push({ sort, a: [a[0], foot, a[1]], b: [b[0], foot, b[1]], h: y + h - foot, colour: blocks ? 'bank' : (sides[0].wall.c ?? null), age: 0.5 });
+    out.boxes.push({ x: m[0], z: m[1], y0: foot, y1: y + h, hx: length / 2, hz: half, rotation: Math.atan2(-p.u[1], p.u[0]), sort });
+  }
+}
+
 /** What is drawn of a tile's file as baked: without the railings landmark models bring themselves (`own`), railings in whole runs, and with real fences only runs that close something off. */
-export function inUse(id: string, file: BarrierFile, whole = isOn('realFences'), one = isOn('oneRailing'), own: readonly Ring[] = ownRailings()): BarrierFile {
+export function inUse(id: string, file: BarrierFile, whole = isOn('realFences'), one = isOn('oneRailing'), alike = isOn('straightFences'), own: readonly Ring[] = ownRailings()): BarrierFile {
   const once = withoutTwins(file, own);
   const f = one ? wholeRailings(id, once) : once;
-  return whole ? completeRuns(f) : f;
+  return whole ? completeRuns(f, alike) : f;
 }
 
 /** What the older drawing (furniture.ts, vegetation) must leave to this module, and the hedges it draws for it. */

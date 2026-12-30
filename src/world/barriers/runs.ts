@@ -52,10 +52,12 @@ function groups(lines: readonly Line[], gap: number): number[][] {
   return [...out.values()];
 }
 
-const widthOf = (p: BarrierPiece): Line => [p.x - (p.u[0] * p.w) / 2, p.z - (p.u[1] * p.w) / 2, p.x + (p.u[0] * p.w) / 2, p.z + (p.u[1] * p.w) / 2];
+/** A gate from post to post. */
+export const widthOf = (p: BarrierPiece): number[] => [p.x - (p.u[0] * p.w) / 2, p.z - (p.u[1] * p.w) / 2, p.x + (p.u[0] * p.w) / 2, p.z + (p.u[1] * p.w) / 2];
 const atBorder = (l: Line): boolean => l.some((v) => Math.abs(v - Math.round(v / TILE) * TILE) < BORDER);
 
-export function completeRuns(file: BarrierFile): BarrierFile {
+/** `alike`: the fence of one house keeps its look on both sides of its gates, and the gates have it too (switch `straightFences`). */
+export function completeRuns(file: BarrierFile, alike = false): BarrierFile {
   const gates = file.pieces.filter((p) => p.t.startsWith('gate'));
   const parts = [...file.runs, ...file.hedges, ...gates];
   const lines = [...file.runs.map((r) => r.line), ...file.hedges.map((h) => h.line), ...gates.map(widthOf)];
@@ -66,7 +68,14 @@ export function completeRuns(file: BarrierFile): BarrierFile {
   }
   const garden = file.runs.filter((r) => r.why === GARDEN && !gone.has(r));
   const looks = new Map<BarrierRun, BarrierRun>();
-  for (const g of groups(garden.map((r) => r.line), TOUCH)) {
+  let same = groups(garden.map((r) => r.line), TOUCH);
+  if (alike) {
+    for (const id of new Set(garden.map((r) => r.id))) {
+      const of = id ? same.filter((g) => g.some((i) => garden[i]!.id === id)) : [];
+      if (of.length > 1) same = [...same.filter((g) => !of.includes(g)), of.flat()];
+    }
+  }
+  for (const g of same) {
     const long = g.map((i) => garden[i]!).reduce((a, b) => (lengthOf(b.line) > lengthOf(a.line) ? b : a));
     const [x, z] = [Math.round(long.line[0]! * 10), Math.round(long.line[1]! * 10)];
     const pick = ((Math.imul(x, 7919) ^ Math.imul(z, 104729)) >>> 0) % 100;
@@ -75,5 +84,11 @@ export function completeRuns(file: BarrierFile): BarrierFile {
     const crest = (long.t === 'brick' || long.t === 'render') && long.h <= 0.9 && pick < 40;
     for (const i of g) looks.set(garden[i]!, { ...garden[i]!, t, h: long.h, ...(long.c ? { c: long.c } : {}), ...(crest ? { crest: 1 as const } : {}) });
   }
-  return { ...file, runs: file.runs.filter((r) => !gone.has(r)).map((r) => looks.get(r) ?? r), hedges: file.hedges.filter((h) => !gone.has(h)), pieces: file.pieces.filter((p) => !gone.has(p)) };
+  const gate = (p: BarrierPiece): BarrierPiece => {
+    const next = alike && p.why === GARDEN && p.t.startsWith('gate') && garden.find((r) => distance(p.x, p.z, r.line) < p.w / 2 + TOUCH);
+    if (!next) return p;
+    const { t, h, c } = looks.get(next)!;
+    return { ...p, h: Math.max(0.8, Math.min(h, 1.1)), c: c && /^(jaeger|picket|board|rail|weld|chain)$/.test(t) ? c : 'dark' };
+  };
+  return { ...file, runs: file.runs.filter((r) => !gone.has(r)).map((r) => looks.get(r) ?? r), hedges: file.hedges.filter((h) => !gone.has(h)), pieces: file.pieces.filter((p) => !gone.has(p)).map(gate) };
 }
