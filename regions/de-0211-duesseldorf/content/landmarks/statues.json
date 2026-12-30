@@ -1,0 +1,13 @@
+{
+  "about": "Statues modelled with Blender in the place of the simple ones inside a landmark model (src/world/statues.ts, switch statues). `at` = place and height of the underside, metres; `front` = compass direction it looks to; `mirror` = the other hand. The simple ones go by the boxes of the switch in finish.json. Never drawn from a guess: one entry per work that stands there. `switch` = its own switch, if not `statues`.",
+  "schloss": [
+    { "id": "lion-inner-east", "model": "lion", "at": [110.3, 45.13, -913.4], "front": -1.5, "scale": 0.87 },
+    { "id": "lion-inner-west", "model": "lion", "mirror": true, "at": [88.1, 45.13, -914.0], "front": -1.5, "scale": 0.87 },
+    { "id": "lion-outer-east", "model": "lion", "mirror": true, "at": [120.3, 43.43, -922.6], "front": 268.5, "scale": 0.87 },
+    { "id": "lion-outer-west", "model": "lion", "at": [79.35, 43.43, -923.9], "front": 88.5, "scale": 0.87 },
+    { "id": "pan-plinth", "switch": "gardenFigures", "model": "garland-plinth", "at": [104.5, 43.4, -844.8], "front": 178.5 },
+    { "id": "pan", "switch": "gardenFigures", "model": "pan", "at": [104.5, 43.4, -844.8], "front": 178.5 },
+    { "id": "flora-plinth", "switch": "gardenFigures", "model": "garland-plinth", "at": [89.7, 43.4, -845.3], "front": 178.5 },
+    { "id": "flora", "switch": "gardenFigures", "model": "flora", "at": [89.7, 43.4, -845.3], "front": 178.5 }
+  ]
+}

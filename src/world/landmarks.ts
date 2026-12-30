@@ -144,7 +144,7 @@ export class Landmark {
   private casterMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   private info: LandmarkInfo | null = null;
   /** Corrections of the region, where their switch is on. */
-  private finish: Finish | null;
+  private finish: Omit<Finish, 'switch'> | null;
 
   constructor(
     private base: string,

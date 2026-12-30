@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { setSwitch } from '../../src/core/switches';
 import { inUse, type BarrierFile, type BarrierRun } from '../../src/world/barriers/plan';
 import { ownRailings, withoutTwins } from '../../src/world/barriers/own-railing';
-import { cutOut, finishInUse, finishOf, recolour } from '../../src/world/landmark-finish';
+import { cutOut, finishesOf, finishInUse, recolour } from '../../src/world/landmark-finish';
 
 /** One corner with a byte colour, as the model files store it. */
 function corner(rgb: number[], up = 0): THREE.BufferGeometry {
@@ -13,7 +13,7 @@ function corner(rgb: number[], up = 0): THREE.BufferGeometry {
   g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array([0, up, 1 - up]), 3));
   return g;
 }
-const rules = finishOf('schloss')!.colours;
+const rules = finishesOf('schloss')[0]!.colours;
 
 describe('landmark finish', () => {
   it('recolours every shade of the plaster and keeps the metres below the eaves', () => {
@@ -43,7 +43,7 @@ describe('landmark finish', () => {
     recolour(tread, 'terrace', 'stone', rules);
     expect(riser.getAttribute('color').getX(0)).toBeGreaterThan(tread.getAttribute('color').getX(0));
   });
-  it('has nothing to correct at other landmarks', () => expect(finishOf('rheinturm')).toBeNull());
+  it('has nothing to correct at other landmarks', () => expect(finishesOf('rheinturm')).toEqual([]));
   it('belongs to a switch of its own at every landmark', () => {
     setSwitch('janWellem', true);
     setSwitch('palaceLook', false);
@@ -54,7 +54,7 @@ describe('landmark finish', () => {
 });
 
 describe('the monument to Jan Wellem', () => {
-  const finish = finishOf('rathaus')!;
+  const finish = finishesOf('rathaus').find((f) => f.switch === 'janWellem')!;
   const anchor = [-6572, -8318];
 
   it('takes out the triangles inside the box and leaves those that reach out of it', () => {
