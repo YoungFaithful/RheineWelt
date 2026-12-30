@@ -77,6 +77,16 @@ const DEFAULTS = {
   signs: PLAYER,
   /** Stop signs with frame, name and lines at bus and tram stops (src/world/stops/); needs streetKit and signs. */
   stopSigns: PLAYER,
+  /** The real departures of each stop on the timetable in its case (src/world/stops/board.ts); needs stopSigns. Off = grey bars. */
+  stopTimetables: PLAYER,
+  /** On foot in front of a timetable the action key shows it large (src/world/stops/view.ts); needs stopTimetables. */
+  timetableView: PLAYER,
+  /** A yellowed plastic film over the timetables one can stand in front of, on some with remains of stickers (src/world/stops/film.ts); needs stopTimetables. */
+  timetableFilm: PLAYER,
+  /** The timetable cases on the posts with frame, pane, lock and clamps (src/world/stops/case-look.ts); needs stopTimetables, and parkedCars for the material. */
+  mouldedCases: PLAYER,
+  /** The timetable of the stop on the board inside a modelled shelter too (src/world/stops/look.ts); needs stopTimetables and mouldedShelters. */
+  shelterTimetables: PLAYER,
   /** Parked cars and bicycles; needs streetKit. */
   parkedCars: PLAYER,
   /** Lane lines by the German patterns: dense before junctions, solid before stop lines, dashed through at side streets
@@ -459,7 +469,7 @@ function fromAddress(key: 'on' | 'off' | 'only'): string[] {
 }
 
 /** A part that cannot work without another: turning the other off turns it off too, unless the address asks for it by name. */
-const NEEDS: Partial<Record<SwitchName, SwitchName>> = { chooseFigure: 'figures', ladders: 'riverside', stairHeads: 'underground', waitForGround: 'courseFirst', ruhrsideCars: 'carShade', mirrors: 'insideViews', clearPanes: 'insideViews', brightCabins: 'cabinLook', parachute: 'fliegen', fullClouds: 'weather', rainDrops: 'weather', flatPuddles: 'weather', farLand: 'overview', amphibian: 'swimming', signs: 'streetKit', signals: 'streetKit', parkedCars: 'streetKit', parkedBikes: 'parkedCars', mouldedBins: 'parkedCars', mouldedSignals: 'signals', mouldedStops: 'signs', mouldedSigns: 'signs', cycleSigns: 'signs', mouldedShelters: 'parkedCars', graves: 'streetKit', unkraut: 'streetKit', graffiti: 'streetKit', posters: 'streetKit', gaerten: 'streetKit', treePits: 'streetKit', tramWires: 'streetKit', paintShop: 'blaulicht', arrest: 'blaulicht', tyreShots: 'blaulicht', skyline: 'overview', dentPlace: 'clearDents', crashGlass: 'dentPlace', looseBumper: 'dentPlace', stuntJumps: 'street', trail: 'street', againKey: 'stuntJumps', winch: 'fliegen', jet: 'fliegen', airCockpits: 'airModels', railRide: 'rails', railNetwork: 'rails', calendar: 'clock', japanDay: 'calendar', skiRace: 'calendar', stationBenrath: 'stations', carports: 'streetKit' };
+const NEEDS: Partial<Record<SwitchName, SwitchName>> = { chooseFigure: 'figures', ladders: 'riverside', stairHeads: 'underground', waitForGround: 'courseFirst', ruhrsideCars: 'carShade', mirrors: 'insideViews', clearPanes: 'insideViews', brightCabins: 'cabinLook', parachute: 'fliegen', fullClouds: 'weather', rainDrops: 'weather', flatPuddles: 'weather', farLand: 'overview', amphibian: 'swimming', signs: 'streetKit', signals: 'streetKit', parkedCars: 'streetKit', parkedBikes: 'parkedCars', mouldedBins: 'parkedCars', mouldedSignals: 'signals', mouldedStops: 'signs', stopTimetables: 'stopSigns', timetableView: 'stopTimetables', timetableFilm: 'stopTimetables', mouldedCases: 'stopTimetables', shelterTimetables: 'stopTimetables', mouldedSigns: 'signs', cycleSigns: 'signs', mouldedShelters: 'parkedCars', graves: 'streetKit', unkraut: 'streetKit', graffiti: 'streetKit', posters: 'streetKit', gaerten: 'streetKit', treePits: 'streetKit', tramWires: 'streetKit', paintShop: 'blaulicht', arrest: 'blaulicht', tyreShots: 'blaulicht', skyline: 'overview', dentPlace: 'clearDents', crashGlass: 'dentPlace', looseBumper: 'dentPlace', stuntJumps: 'street', trail: 'street', againKey: 'stuntJumps', winch: 'fliegen', jet: 'fliegen', airCockpits: 'airModels', railRide: 'rails', railNetwork: 'rails', calendar: 'clock', japanDay: 'calendar', skiRace: 'calendar', stationBenrath: 'stations', carports: 'streetKit' };
 
 const state: Record<string, boolean> = { ...DEFAULTS };
 if (search?.has('only')) for (const name of Object.keys(state)) state[name] = fromAddress('only').includes(name);

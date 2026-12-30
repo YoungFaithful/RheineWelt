@@ -436,7 +436,7 @@ The controller raises the same actions from its own table (see "Controller").
 - `input.onAction(name, handler)` calls on every press, `input.actionDown(name)` tells whether it is held.
 - Texts name keys only through `prompt('interact')`, which gives the mark `{interact}`; content files write the
   same mark. Interface draws the key's name or the controller's symbol there (`Prompts.write`, `Prompts.nodes`).
-- Lists work with `menuUp`, `menuDown`, `menuConfirm` and `menuBack` alone.
+- Lists work with `menuUp`, `menuDown`, `menuConfirm` and `menuBack` alone. A list with `MenuSpec.esc` (the large timetable) also closes with Esc; over any other list Esc opens the pause menu.
 - Aiming is `input.aim` in radians, whatever the device; `assist` in it is the controller's aim help (0 with the mouse).
 
 | Action | Key | Counts in | Effect |

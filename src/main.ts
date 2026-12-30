@@ -71,6 +71,7 @@ import { Jumps } from './vehicles/air/jump';
 import { RotorWind } from './vehicles/air/rotor-wind';
 import { ParkedCars, hornOfModel } from './player/parked';
 import { DRESSING } from './world/dressing/switches';
+import { TimetableView } from './world/stops/view';
 import { Player } from './player/player';
 import { createUi } from './ui';
 import { createAvatar, fetchFigures } from './avatar';
@@ -462,6 +463,9 @@ async function boot(): Promise<void> {
     });
     game.calendar?.register(name, closures.around(eventParts[name]));
   }
+  // after all others: a timetable never takes the action key from an event at the same spot
+  const timetable = isOn('timetableView') ? new TimetableView({ events, player, camera, stops: () => world.dressing?.timetables() ?? null, openList: game.openList, closeList: game.closeList }) : null;
+  if (timetable) game.moreActions.push((key) => timetable.action(key));
   // the cheat "wischiwaschi" goes through the weathers, at once; with the switch `weather` off it keeps saying that nobody listens
   if (weather.enabled) {
     const kinds = (['clear', 'overcast', 'rain', 'storm', 'fog', 'snow'] as const).map((id) => ({ id, name: STATES[id].label }));
@@ -591,6 +595,7 @@ async function boot(): Promise<void> {
       game.update(dt);
       pubs?.update(dt);
       history?.update(dt);
+      timetable?.update();
       hushPlaces(player.getPosition().x, player.getPosition().z);
       stunts?.update(dt);
       trail?.update(dt);
@@ -841,6 +846,8 @@ async function boot(): Promise<void> {
     pubs,
     /** History boards (switch `historyBoards`), or null. */
     history,
+    /** The timetable shown large (switch `timetableView`): `reading` = id of the stop or null; or null. */
+    timetable,
     /** The concert in the arena (switch `concert`): `state()`, `hall()` = the hall for pictures (`setOn`, `seek`, `world(x, y, z)` from its frame); or null. */
     concert: (eventParts.concert as ConcertEvening | undefined) ?? null,
     /** The parts that show dated events, by name (src/game/events/index.ts). */

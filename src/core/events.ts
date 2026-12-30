@@ -213,7 +213,7 @@ export interface GameEvents {
   /** The one effect that runs out (coffee), or null. */
   'effect.changed': { name: string; seconds: number } | { name: null; seconds: null };
   /** Draw this list, or draw it again. Prices in cents. */
-  'menu.show': { id: string; title: string; note: string | null; balance: number; rows: MenuRow[]; selected: number; keys: string[] };
+  'menu.show': { id: string; title: string; note: string | null; balance: number; rows: MenuRow[]; selected: number; keys: string[]; esc?: boolean };
   'menu.hide': Record<string, never>;
 
   // ---- the panel of races and jobs (Game) -> interface

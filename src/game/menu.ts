@@ -17,6 +17,8 @@ export interface MenuSpec {
   verb?: string;
   /** Word for leaving, default "schließen"; null = cannot be left with "back". */
   back?: string | null;
+  /** Escape leaves it too, instead of opening the pause menu. */
+  esc?: boolean;
   onClose?: () => void;
 }
 
@@ -103,6 +105,6 @@ export class ListMenu {
     const s = this.spec!;
     const keys = [`${prompt('menuUp')} ${prompt('menuDown')} – wählen`, `${prompt('menuConfirm')} – ${s.verb ?? 'auswählen'}`];
     if (s.back !== null) keys.push(`${prompt('menuBack')} – ${s.back ?? 'schließen'}`);
-    this.events.emit('menu.show', { id: s.id, title: s.title, note: s.note ?? null, balance: this.balance(), rows: this.shown(), selected: this.selected, keys });
+    this.events.emit('menu.show', { id: s.id, title: s.title, note: s.note ?? null, balance: this.balance(), rows: this.shown(), selected: this.selected, keys, ...(s.esc && { esc: true }) });
   }
 }

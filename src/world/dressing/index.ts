@@ -42,7 +42,10 @@ import { sheetAt } from '../../water/flat-water';
 import { SurfaceMap } from './surface-map';
 import { dressingParts } from './switches';
 import { WeedLayer } from './weed-layer';
+import type { TimetableFile } from '../stops/board';
+import { caseItems, caseModels } from '../stops/case-look';
 import { StopSigns } from '../stops/look';
+import type { Case } from '../stops/reach';
 import type { GardenPart } from './gardens/design';
 import { floraLook } from './gardens/flora';
 import { layPaint, liftPaint, updateGround } from './gardens/ground';
@@ -673,12 +676,19 @@ export class Dressing {
     if (on.graffiti) this.layer(new InstanceLayer('graffiti', graffitiModels(graffitiSheet(anisotropy)), { name: 'iPaint', size: 4 }), (p) => graffitiItems(p.graffiti));
     if (on.posters) this.layer(new InstanceLayer('posters', posterModels(posterSheet(anisotropy)), { name: 'iRect', size: 4 }), (p) => posterItems(p.posters));
     if (on.stops && this.signs) {
-      const signs = new StopSigns(this.night, anisotropy);
+      const times = isOn('stopTimetables') ? await import('@region/content/traffic/timetables.json').then((m) => m.default as unknown as TimetableFile).catch((e) => {
+        console.warn('world: timetables not loaded, the cases keep their grey bars', e);
+        return null;
+      }) : null;
+      const cases = times && carLook && isOn('mouldedCases') ? await caseModels(carLook.opaque, carLook.glass) : null;
+      const signs = new StopSigns(this.night, anisotropy, times, isOn('timetableFilm'), cases !== null, shelters !== null && isOn('shelterTimetables'));
       const layer = new InstanceLayer('stop signs', signs.models, { name: 'iSheet', size: 4 });
       this.stops = { signs, layer };
       // a stop with a modelled post and board of its own (stop-look.ts) gets no second sign
       const flags = stops ? this.flags : null;
-      this.layer(layer, (p) => signs.items(p.objects.filter((o) => stopName(o, flags) === null), matrixOf));
+      const other = (o: Placed): boolean => stopName(o, flags) !== null;
+      this.layer(layer, (p) => signs.items(p.objects, matrixOf, other));
+      if (cases) this.layer(new InstanceLayer('timetable cases', cases, { name: 'iPaint', size: 4 }), (p) => caseItems(p.objects, matrixOf, other));
     }
     if (on.graves) this.layer(new InstanceLayer('graves', graveModels(this.night), { name: 'iTint', size: 4 }), (p) => graveItems(p.graves, matrixOf));
     if (this.beds) this.layer(new InstanceLayer('gardens', gardenModels(), { name: 'iTint', size: 4 }), (p) => gardenItems(p.gardens?.things ?? [], matrixOf));
@@ -914,7 +924,7 @@ export class Dressing {
     const flags = isOn('mouldedStops') && isOn('parkedCars') ? await stopFlags(book) : null;
     if (flags) {
       const print = printModels(plateMaterial(await picture(flags.picture), this.night));
-      this.layer(new InstanceLayer('stop boards', print, { name: 'iRect', size: 4 }), (p) => printItems(p.objects, flags, matrixOf));
+      this.layer(new InstanceLayer('stop boards', print, { name: 'iRect', size: 4 }), (p) => printItems(p.objects, flags, matrixOf, isOn('stopSigns') && isOn('stopTimetables')));
     }
     this.flags = flags;
     const plain = (p: { objects: readonly Placed[] }): readonly Placed[] => (flags ? p.objects.filter((o) => stopName(o, flags) === null) : p.objects);
@@ -965,6 +975,13 @@ export class Dressing {
     }
     this.corners.set(model, list);
     return list;
+  }
+
+  /** The timetables at the stops, for whoever stands in front of one (switch `stopTimetables`); null without them. */
+  timetables(): { times: TimetableFile; near(x: number, z: number, r: number): Case[] } | null {
+    const stops = this.stops;
+    const times = stops?.signs.times;
+    return stops && times ? { times, near: (x, z, r) => stops.signs.cases(stops.layer, x, z, r) } : null;
   }
 
   /** Once per picture. `growth`: the detail of what grows. */
@@ -1113,7 +1130,7 @@ export class Dressing {
   /** Copies in other lists that belong to an object: name boards, traffic signs and their posts, graffiti, posters. */
   private hangingOn(id: string): string[] {
     const o = this.signed.get(id);
-    return [`${id}#tag`, `${id}#stop`, `${id}#poster0`, `${id}#poster1`, ...(o ? signIds(o) : nameIds(id))];
+    return [`${id}#tag`, `${id}#stop`, `${id}#case`, `${id}#poster0`, `${id}#poster1`, ...(o ? signIds(o) : nameIds(id))];
   }
 }
 

@@ -190,11 +190,17 @@ export function createUi(ctx: UiContext): Ui {
   events.on('dialogue.show', () => (dialogueOpen = true));
   events.on('dialogue.hide', () => (dialogueOpen = false));
 
+  /** The open list closes with Escape (MenuSpec.esc). */
+  let escCloses = false;
+  events.on('menu.show', ({ esc }) => void (escCloses = !!esc));
+  events.on('menu.hide', () => void (escCloses = false));
+
   events.on('input.pointer_lock', ({ locked }) => {
     const lost = captured && !locked;
     captured = locked;
     if (lost && playing && !paused && !dialogueOpen) {
       pausedByLostMouse = performance.now();
+      if (escCloses) return events.emit('input.decline', {});
       setPaused(true);
     }
   });
@@ -205,6 +211,7 @@ export function createUi(ctx: UiContext): Ui {
     if (e.code === 'Escape' && performance.now() - pausedByLostMouse < 300) return;
     if (remap.cancel() || controls.back()) return; // one page back
     if (e.code === 'Escape' && menuBelow()?.back()) return;
+    if (e.code === 'Escape' && escCloses && !paused) return events.emit('input.decline', {});
     setPaused(!paused);
   });
 

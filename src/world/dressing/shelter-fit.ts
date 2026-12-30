@@ -11,6 +11,9 @@ const KIT = 4;
 export const CASE_OUT = 0.0735;
 export const SHELTER_LIGHT = [0, 2.3, -0.14] as const;
 
+/** The sheet on the timetable's board in a shelter: x, y, z of its middle, width, height; a finger before the printed one of the file, behind its pane. */
+export const shelterSheet = (look: (typeof FIELDS)[number]): readonly number[] => [-((FIELDS.indexOf(look) + 2) * FIELD) / 2 + 0.36, 1.52, 0.4908, 0.42, 0.594];
+
 export function shelterFit(scaleX = 1): { model: string; scale: number; end: number } {
   const n = Math.max(2, Math.min(4, Math.round((KIT * scaleX - 0.26) / FIELD)));
   const scale = Math.max(0.88, Math.min(1.15, (KIT * scaleX) / (n * FIELD + 0.26)));

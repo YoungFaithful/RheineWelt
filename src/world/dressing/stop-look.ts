@@ -57,13 +57,14 @@ export function printModels(material: THREE.Material): Map<string, LayerModel> {
   return new Map([['flag', one(print(FLAG), STOP_LEVELS.far)], ['case', one(print(CASE), 60)]]);
 }
 
-export function* printItems(objects: readonly Placed[], flags: Flags, matrixOf: (o: Placed) => THREE.Matrix4): Generator<LayerItem> {
+/** `timed`: posts that are stops of their own get their timetable from src/world/stops/ instead of the common print. */
+export function* printItems(objects: readonly Placed[], flags: Flags, matrixOf: (o: Placed) => THREE.Matrix4, timed = false): Generator<LayerItem> {
   for (const o of objects) {
     const name = stopName(o, flags);
     if (name === null) continue;
     // the names of the plates that it replaces: who hides or fells a post finds them (signIds)
     const matrix = matrixOf({ ...o, scaleX: 1 });
     yield { id: `${o.id}#sign0`, model: 'flag', matrix, data: flags.cells[name]! };
-    yield { id: `${o.id}#sign1`, model: 'case', matrix, data: flags.cells['']! };
+    if (!(timed && o.stop)) yield { id: `${o.id}#sign1`, model: 'case', matrix, data: flags.cells['']! };
   }
 }
