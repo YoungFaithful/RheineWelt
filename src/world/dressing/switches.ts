@@ -47,6 +47,8 @@ export interface DressingParts {
   shelters?: boolean;
   /** Overhead line of the trams (switch `tramWires`). */
   tramWires?: boolean;
+  /** … and of the railway (switch `railWires`). */
+  railWires?: boolean;
 }
 
 export const DRESSING = {
@@ -57,4 +59,4 @@ export const DRESSING = {
 };
 
 /** What is asked for at the start of the game. */
-export const dressingParts = (): DressingParts => ({ plots: DRESSING.plots, borders: !isOn('barriers'), wear: DRESSING.wear, tracks: isOn('trackBed'), parked: isOn('parkedCars'), graves: isOn('graves'), weeds: isOn('unkraut'), fineWeeds: isOn('realPavements'), onePaving: isOn('realPavements') && isOn('cleanGround'), graffiti: isOn('graffiti'), posters: isOn('posters'), stops: isOn('stopSigns'), gardens: isOn('gaerten'), streetFronts: isOn('streetFronts'), shopRows: isOn('shopRows'), houseModels: isOn('houseModels'), groups: isOn('gardenGroups'), pits: isOn('treePits'), carports: isOn('carports'), sharePosts: isOn('mouldedSigns'), shelters: isOn('mouldedShelters'), tramWires: isOn('tramWires') });
+export const dressingParts = (): DressingParts => ({ plots: DRESSING.plots, borders: !isOn('barriers'), wear: DRESSING.wear, tracks: isOn('trackBed'), parked: isOn('parkedCars'), graves: isOn('graves'), weeds: isOn('unkraut'), fineWeeds: isOn('realPavements'), onePaving: isOn('realPavements') && isOn('cleanGround'), graffiti: isOn('graffiti'), posters: isOn('posters'), stops: isOn('stopSigns'), gardens: isOn('gaerten'), streetFronts: isOn('streetFronts'), shopRows: isOn('shopRows'), houseModels: isOn('houseModels'), groups: isOn('gardenGroups'), pits: isOn('treePits'), carports: isOn('carports'), sharePosts: isOn('mouldedSigns'), shelters: isOn('mouldedShelters'), tramWires: isOn('tramWires'), railWires: isOn('railWires') });

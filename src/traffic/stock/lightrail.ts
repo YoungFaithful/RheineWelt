@@ -1,8 +1,9 @@
 // The high-floor car of the U lines as in 2005: two bodies on three bogies, a cab at both ends, dark red with a white
 // band. Both halves are the same but for the roof; the rear one is drawn turned round.
 // Measures and sources: regions/de-0211-duesseldorf/docs/trains-2005.md.
+import * as THREE from 'three';
 import { DARK, GLASS, LAMP, Maker, stations, upright, within, type Look, type Section, type Shape, type Station } from './maker';
-import { LENGTH } from './parts';
+import { COLLECTOR, LENGTH, RAISED } from './parts';
 
 const WINE = '#8e1526';
 const SEAM = '#5c0c18';
@@ -113,10 +114,28 @@ function roof(m: Maker, end: 'front' | 'rear'): void {
   for (const x of [-0.7, 0.7]) for (const z of [2.75, 4.05]) m.bar([x, 3.28, z], [x, 3.5, z], 0.1, '#5a3d32');
   for (const x of [-0.7, 0.7]) m.box(x - 0.04, 3.48, 2.5, x + 0.04, 3.54, 4.3, '#3b3d3e');
   for (const z of [2.75, 4.05]) m.box(-0.7, 3.48, z - 0.04, 0.7, 3.54, z + 0.04, '#3b3d3e');
-  m.scissors(3.54, 3.4, 4.35); // not higher: all of it stays under 4.4 m, for the tubes
   for (const x of [-0.35, 0, 0.35]) m.box(x - 0.09, 3.3, 5.0, x + 0.09, 3.5, 5.5, '#26292b');
   m.bar([0.35, 3.46, 4.2], [0.35, 3.44, 6.6], 0.035, DARK);
   m.bar([-0.35, 3.46, 4.2], [-0.35, 3.44, 6.6], 0.035, DARK);
+}
+
+/** The arms of the collector on their own, raised, with their foot at 0: `collectorAt` moves them. */
+export const ARMS = { y: 3.54, z: COLLECTOR.u_front! };
+/** From there to the middle of the bars on top when raised. */
+const HIGH = RAISED - 0.03 - ARMS.y;
+export function collectorArms(): Shape {
+  const m = new Maker();
+  m.scissors(0, 0, HIGH);
+  return m.shape();
+}
+/** Half of one arm between its foot and its knee: across, and up when raised (maker.ts, scissors). */
+const [OUT, BACK] = [1.15, 0.45];
+const LONG = Math.hypot(OUT - BACK, HIGH / 2);
+/** Its size when it reaches so high over the rail: the knees go apart as it comes down, for the arms keep their length. */
+export function collectorAt(reach: number, out: THREE.Matrix4): THREE.Matrix4 {
+  const up = Math.max(0.1, (reach - 0.03 - ARMS.y) / HIGH);
+  const knee = BACK + Math.sqrt(LONG ** 2 - (up * HIGH * 0.5) ** 2);
+  return out.makeScale(1, up, knee / OUT).setPosition(0, ARMS.y, ARMS.z);
 }
 
 export const lightRailShapes = { u_front: (far?: boolean) => half('front', far), u_rear: (far?: boolean) => half('rear', far) };

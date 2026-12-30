@@ -19,6 +19,7 @@ One page per part, for whoever works on it. Where a page and the code differ, th
 | [history.md](history.md) | add or change a history board, its card, or the titles for reading |
 | [hud.md](hud.md) | draw something on the screen while the game runs |
 | [tram-wires.md](tram-wires.md) | change the overhead line of the trams, or put masts and wires along something else |
+| [rail-wires.md](rail-wires.md) | change the overhead line of the S-Bahn and the railway |
 | [map.md](map.md) | work on the big map or the small round one |
 | [menu.md](menu.md) | change the start screen or the pause menu |
 | [avatar.md](avatar.md) | write a text that speaks of the player, or change who can be played |

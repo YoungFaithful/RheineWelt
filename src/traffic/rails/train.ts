@@ -1,7 +1,7 @@
 // The rail vehicles: a row of bodies on one track, driven by the same rules as the cars.
 import type { GroundAt } from '../../core/types';
 import { Vehicle, boxDistance, type Box, type Kind, type Service } from '../sim';
-import { LENGTH, part, type Part, type PartId, type Stock } from '../stock/parts';
+import { COLLECTOR, LENGTH, part, reachAt, type Part, type PartId, type Stock } from '../stock/parts';
 import type { RailLine, RailPath } from './path';
 
 /** Metres from the middle of a body to where it sits on the track: bogies of the coaches; a tram is held at its joints. */
@@ -79,6 +79,7 @@ export class Train extends Vehicle implements Stock {
       const [dx, dz, dy] = [a.x - b.x, a.z - b.z, a.y! - b.y!];
       const [x, z] = [(a.x + b.x) / 2, (a.z + b.z) / 2];
       Object.assign(p, { x, z, y: (a.y! + b.y!) / 2, heading: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)), shown: this.loaded(x, z) });
+      if (p.id === 'u_front') p.reach = reachAt(this.line.under, u - half - COLLECTOR.u_front!);
       u -= half * 2;
     }
     // the driving rules look from the front body

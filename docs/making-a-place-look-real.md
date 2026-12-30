@@ -179,12 +179,16 @@ Each builder ends with a short list of rules that hold beyond its own place. The
 - A post belongs to the tile of the line it serves, not to the tile its foot stands in, or posts just over the border vanish.
 - Run a placement rule over every tile of the city in a unit test before the first picture. Ours found masts in houses and wires through a depot in minutes; no camera would have passed there.
 - Look at the class in the map before you filter by name: much of what everybody calls the tram is `light_rail`.
+- Let the test look at what is drawn, not at the plan's own idea of it. Ours shared the plan's guess of how deep a bridge is, found nothing wrong, and hung wires through girders.
+- Count what is there as well as what is wrong. A rule that leaves the wire out wherever it is in doubt has no faults and long gaps.
 
 **Taking pictures you can trust**
 - Compare pairs only in the same light, and judge every place in summer, winter and dusk.
 - Stop the clock while loading, set the weather, wait for the squares and the leaves, put the player off the road.
 - Choose the camera so that unfinished houses fall outside the frame, instead of cropping afterwards. In July take dusk pictures at about 22:10; at 21:30 no window is lit.
 - Judge from driver height and from a raised view, not only from below.
+- Try a new camera on the empty place first: ours stood once in a tree and once in a bus shelter, and each cost a whole turn.
+- To show that something throws light, take the same spot with it off. A bright ground alone proves nothing.
 - Never edit source while a picture run is going.
 
 **Measuring speed**

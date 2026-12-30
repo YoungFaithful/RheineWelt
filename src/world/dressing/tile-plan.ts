@@ -13,7 +13,11 @@ import type { Poster } from './posters/place';
 import { facesOf, type Faces, type Graffito } from './place-graffiti';
 import type { Weeds } from './place-weeds';
 import type { Carport } from '../carports/choose';
+import { beamsIn } from '../tram-wires/beams';
+import { isRailMast } from '../rail-wires/mast-model';
+import { wiredIn } from '../rail-wires/plan';
 import { isMast } from '../tram-wires/mast-model';
+import { wired } from '../tram-wires/tracks';
 import type { GardenPart } from './gardens/design';
 import type { PitPlan } from './pits/place';
 import type { SignBook } from './sign-facts';
@@ -52,6 +56,8 @@ export interface TileGround {
   lids: RaisedGround | null;
   /** Walls of bridges and underpasses. */
   faces: Faces[];
+  /** Undersides of bridges (../tram-wires/beams.ts), read when a plan first needs them. */
+  beams: () => Float32Array;
 }
 
 /** What stands in one tile. */
@@ -70,8 +76,8 @@ export interface TilePart {
   pits: PitPlan | null;
   /** Carports in the tile's own list of buildings. */
   carports: Carport[];
-  /** Pieces of the trams' overhead line (../tram-wires/); its masts are among the objects. */
-  tramWires: Float32Array | null;
+  /** Pieces of the overhead lines of trams and railway (../tram-wires/, ../rail-wires/); their masts are among the objects. */
+  wires: Float32Array | null;
 }
 
 export interface Books {
@@ -108,6 +114,11 @@ export function neighbourhood<T extends { x0: number; z0: number }>(tiles: reado
 /** Does a road tunnel run through this tile? */
 export const hasTunnel = (t: Pick<SiteTile, 'roads'>): boolean => tubesOf(t.roads).length > 0;
 
+const once = <T>(make: () => T): (() => T) => {
+  let made: T | undefined;
+  return () => (made ??= make());
+};
+
 export class TilePlanner {
   private grounds = new Map<string, Promise<TileGround>>();
 
@@ -143,7 +154,8 @@ export class TilePlanner {
       if (solid) (raised = new RaisedGround()).add(solid);
       if (over) (lids = new RaisedGround()).add(over);
       const drives = f.drives ?? [];
-      return { heights, raised, lids, surface, driven: drives.flatMap(stripsOf), slabs: drives.flatMap(slabsOf), kerbs: lowered(f.edges?.kerbs ?? [], drives), parking: f.edges?.parking ?? [], layer: f.layer, faces: f.streets.map(facesOf) };
+      const bridges = f.streets.slice(f.edges ? 1 : 0); // `roads.glb` comes first, where there is one
+      return { heights, raised, lids, surface, driven: drives.flatMap(stripsOf), slabs: drives.flatMap(slabsOf), kerbs: lowered(f.edges?.kerbs ?? [], drives), parking: f.edges?.parking ?? [], layer: f.layer, faces: f.streets.map(facesOf), beams: once(() => beamsIn(bridges)) };
     });
     made.catch(() => this.grounds.delete(t.id)); // may be tried again
     this.grounds.set(t.id, made);
@@ -185,6 +197,7 @@ export class TilePlanner {
     };
     const near = (x: number, z: number): boolean => x > own.x0 - size && x < own.x0 + 2 * size && z > own.z0 - size && z < own.z0 + 2 * size;
     const crossings = all && { upperLines: (all.upperLines ?? []).filter((u) => u.line.some((p) => near(p[0], p[2]))) };
+    const onRail = wiredIn(tiles);
     const plan = planTown({
       tiles, standAt,
       edges: { kerbs: grounds.flatMap((g) => g.kerbs), parking: grounds.flatMap((g) => g.parking) },
@@ -194,6 +207,8 @@ export class TilePlanner {
       kit: books.kit, cars: books.cars, signs: books.signs,
       area: { x0: own.x0 - STRIP, z0: own.z0 - STRIP, x1: own.x0 + size + STRIP, z1: own.z0 + size + STRIP },
       faces: grounds.flatMap((g) => g.faces),
+      // most of the city has no wires
+      beams: tiles.some((t) => t.rails?.some((r) => (books.on.tramWires && wired(r)) || (books.on.railWires && onRail(r)))) ? grounds.map((g) => g.beams()) : undefined,
       quiet: (m.landmarks ?? []).map((l) => ({ x: l.anchor[0], z: l.anchor[2] })),
       own: { x0: own.x0, z0: own.z0, x1: own.x0 + size, z1: own.z0 + size },
     }, crossings, books.on);
@@ -202,7 +217,8 @@ export class TilePlanner {
     const mine = plan.pits?.pits.filter((p) => here(p.tree)) ?? [];
     const trunks = new Set(mine.map((p) => `${p.tree.x.toFixed(2)} ${p.tree.z.toFixed(2)}`));
     const pits = plan.pits && { pits: mine, hoops: plan.pits.hoops.filter((h) => trunks.has(h.id.slice(5, -2))) };
-    const part = { objects: plan.objects.filter((o) => isMast(o.model) || here(o)), cars: plan.cars.filter(here), decals: plan.decals.filter(here), hedges: [...plan.hedges.filter((h) => here({ x: h.line[0]!, z: h.line[1]! })), ...(plan.gardens?.hedges ?? [])], graves: plan.graves.filter(here), weeds: plan.weeds, graffiti: plan.graffiti, posters: plan.posters, gardens: plan.gardens, pits, carports: plan.carports.filter((c) => c.tile === own.id), tramWires: plan.tramWires?.wires.length ? Float32Array.from(plan.tramWires.wires) : null };
+    const wires = [...(plan.tramWires?.wires ?? []), ...(plan.railWires?.wires ?? [])];
+    const part = { objects: plan.objects.filter((o) => isMast(o.model) || isRailMast(o.model) || here(o)), cars: plan.cars.filter(here), decals: plan.decals.filter(here), hedges: [...plan.hedges.filter((h) => here({ x: h.line[0]!, z: h.line[1]! })), ...(plan.gardens?.hedges ?? [])], graves: plan.graves.filter(here), weeds: plan.weeds, graffiti: plan.graffiti, posters: plan.posters, gardens: plan.gardens, pits, carports: plan.carports.filter((c) => c.tile === own.id), wires: wires.length ? Float32Array.from(wires) : null };
     return { part, ms: performance.now() - t0 };
   }
 }

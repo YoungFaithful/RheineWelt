@@ -227,10 +227,11 @@ describe('the tubes', () => {
                 if (gap < 0.02) trouble.push(`${l.ref} ${l.to}, body ${n} at ${end.toFixed(0)} m (${x.toFixed(0)}, ${y.toFixed(1)}, ${z.toFixed(0)}): ${up} m up, ${gap.toFixed(2)}`);
               }
             }
+            if (o.reach === undefined || k !== -3.5) continue; // where the collector is
             ray.set(a.set(x, y + 0.1, z).clone(), b.set(0, 1, 0).clone());
             for (const w of list) for (let i = 1; i + 1 < w.length; i++) {
               const met = ray.intersectTriangle(a.set(...w[0]!), b.set(...w[i]!), c.set(...w[i + 1]!), false, hit);
-              if (met && met.distanceTo(ray.origin) < 4.38 + (TUBES.mouths.some((m) => Math.hypot(m.x - x, m.z - z) < 30) ? 0.15 : 0.1) - 0.1) trouble.push(`${l.ref} ${l.to} at ${end.toFixed(0)} m (${x.toFixed(0)}, ${y.toFixed(1)}, ${z.toFixed(0)}): collector, ${(met.distanceTo(ray.origin) + 0.1).toFixed(2)}`);
+              if (met && met.distanceTo(ray.origin) < o.reach + 0.03 + (TUBES.mouths.some((m) => Math.hypot(m.x - x, m.z - z) < 30) ? 0.15 : 0.1) - 0.1) trouble.push(`${l.ref} ${l.to} at ${end.toFixed(0)} m (${x.toFixed(0)}, ${y.toFixed(1)}, ${z.toFixed(0)}): collector, ${(met.distanceTo(ray.origin) + 0.1).toFixed(2)}`);
             }
           }
         }

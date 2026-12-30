@@ -57,6 +57,8 @@ import { carportBodies } from '../carports/place';
 import type { PlanAnswer, PlanRequest } from './worker';
 import { isPost, markPost } from '../finer/posts';
 import { finerLampShapes, withFinerLamps } from '../finer/lamps';
+import { withRailMasts } from '../rail-wires/mast-model';
+import { addRailMasts } from '../rail-wires/look';
 import { withTramMasts } from '../tram-wires/mast-model';
 import { addMasts, warmTramWires, wireMesh } from '../tram-wires/look';
 import { finerBinShapes, finerLook, withFinerBins } from '../finer/bins';
@@ -77,7 +79,7 @@ interface Maker {
   items(p: Part, lift: Lift, name: string): Iterable<LayerItem>;
 }
 const catalogues = (): Promise<[StreetCatalogue, CarCatalogue]> =>
-  Promise.all([fetchOk(`${STREET}/street.json`).then(async (r) => withTramMasts(withFinerBins(withFinerLamps(withSignModels((await r.json()) as StreetCatalogue))), isOn('tramWires'))), fetchOk(`${CARS}/parked.json`).then(async (r) => withNewCars((await r.json()) as CarCatalogue))]);
+  Promise.all([fetchOk(`${STREET}/street.json`).then(async (r) => withRailMasts(withTramMasts(withFinerBins(withFinerLamps(withSignModels((await r.json()) as StreetCatalogue))), isOn('tramWires')), isOn('railWires'))), fetchOk(`${CARS}/parked.json`).then(async (r) => withNewCars((await r.json()) as CarCatalogue))]);
 
 /** What the traffic signs need; null when they are switched off or their files are missing (then the kit's simple signs stand). */
 const signBook = async (base: string): Promise<SignBook | null> =>
@@ -234,7 +236,7 @@ export class DressingPlanner {
 
 /** Nothing: what is there when the tiles come one by one. */
 const NONE: DressingPlan = {
-  objects: [], cars: [], decals: [], hedges: [], graves: [], weeds: null, graffiti: [], posters: [], gardens: null, pits: null, carports: [], tramWires: null, shelters: [],
+  objects: [], cars: [], decals: [], hedges: [], graves: [], weeds: null, graffiti: [], posters: [], gardens: null, pits: null, carports: [], tramWires: null, railWires: null, shelters: [],
   stats: { kit: { placed: {}, mapped: 0, invented: 0, moved: {}, dropped: {}, notDrawn: {} }, cars: null, bicycles: 0, decals: 0, placeMs: 0 },
 };
 
@@ -265,7 +267,7 @@ export class Dressing {
   private felled = new Set<string>();
   private patches = new Map<string, { tile: string; key: string; from: number; count: number }>();
   private lightMaterial = lampLightMaterial(this.night);
-  /** The overhead line of the trams, one mesh for a tile. */
+  /** The overhead lines of trams and railway, one mesh for a tile. */
   private wires = new Map<string, THREE.Mesh>();
   /** The modelled shelters have a light under the roof. */
   private litShelters = false;
@@ -352,8 +354,9 @@ export class Dressing {
     }
     await this.bringCarports('', this.plan.carports);
     this.carports.get('')?.layer.reveal('');
-    if (this.plan.tramWires?.wires.length) {
-      this.addWires('', Float32Array.from(this.plan.tramWires.wires));
+    const wires = [...(this.plan.tramWires?.wires ?? []), ...(this.plan.railWires?.wires ?? [])];
+    if (wires.length) {
+      this.addWires('', Float32Array.from(wires));
       this.wires.get('')!.visible = true;
     }
     if (this.plan.weeds) this.weeds?.add('', this.plan.weeds);
@@ -510,7 +513,7 @@ export class Dressing {
       await breathe();
     }
     await this.bringCarports(id, p.carports);
-    if (p.tramWires) this.addWires(id, p.tramWires);
+    if (p.wires) this.addWires(id, p.wires);
     if (p.weeds) this.weeds?.add(id, p.weeds);
     if (p.gardens) {
       this.beds?.add(id, p.gardens.beds);
@@ -623,10 +626,9 @@ export class Dressing {
       this.signs ? this.addSigns(this.signs, anisotropy) : null,
     ]);
     for (const [name, g] of [...lamps, ...finerBins]) kitMeshes.set(name, g);
-    if (on.tramWires) {
-      addMasts(kitMeshes);
-      warmTramWires();
-    }
+    if (on.tramWires) addMasts(kitMeshes);
+    if (on.railWires) addRailMasts(kitMeshes);
+    if (on.tramWires || on.railWires) warmTramWires();
     if (isOn('finerProps')) for (const [name, g] of kitMeshes) if (isPost(name)) markPost(g);
     const bins = carLook && isOn('mouldedBins') ? await binModels(carLook.opaque) : null;
     // without `signals` nobody lights the lamps of the modelled ones: the kit's have theirs painted on

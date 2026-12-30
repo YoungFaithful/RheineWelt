@@ -5,12 +5,17 @@ import { Squares, addTo, type Segment } from '../lines';
 import { rounded } from '../tracks/lines';
 import type { P2 } from '../tracks/mesh';
 
-/** Metres between two supports on the straight, the least in a curve, and how far the wire may leave the middle of its track there. */
-const APART = 28;
-const LEAST = 11;
-const ASIDE = 0.6;
 
 export const wired = (r: RailLine): boolean => /^(tram|light_rail)$/.test(r.class) && !r.tunnel && r.electrified !== 'no';
+
+/** Which tracks carry a line, metres between two of its supports on the straight, the least in a curve, and how far the wire may leave the middle of its track there. */
+export interface LineKind {
+  wired: (r: RailLine) => boolean;
+  apart: number;
+  least: number;
+  aside: number;
+}
+const TRAM: LineKind = { wired, apart: 28, least: 11, aside: 0.6 };
 
 /** One track from end to end within its tile. */
 export interface Run {
@@ -33,7 +38,7 @@ export interface Run {
 const dist = (a: P2, b: P2): number => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const key = (p: P2): string => `${Math.round(p[0] * 5)},${Math.round(p[1] * 5)}`;
 
-export function runsOf(tile: string, rails: readonly RailLine[], size = 500): Run[] {
+export function runsOf(tile: string, rails: readonly RailLine[], kind = TRAM, size = 500): Run[] {
   interface Part {
     id: string;
     points: P2[];
@@ -42,7 +47,7 @@ export function runsOf(tile: string, rails: readonly RailLine[], size = 500): Ru
   }
   const parts: Part[] = [];
   for (const r of rails) {
-    if (!wired(r)) continue;
+    if (!kind.wired(r)) continue;
     const points = rounded(r.line).filter((p, i, all) => !i || dist(p, all[i - 1]!) > 1e-3);
     if (points.length > 1) parts.push({ id: r.id, points, bridge: points.slice(1).map(() => (r.bridge ? r.id : null)), yard: r.service === 'yard' });
   }
@@ -86,7 +91,7 @@ export function runsOf(tile: string, rails: readonly RailLine[], size = 500): Ru
       const [a, b] = [placeAt(run, mid - 9), placeAt(run, mid + 9)];
       const angle = Math.acos(Math.max(-1, Math.min(1, a.ux * b.ux + a.uz * b.uz)));
       const radius = 18 / Math.max(angle, 1e-4);
-      run.share.push(run.share[i - 1]! + (at[i]! - at[i - 1]!) / Math.min(APART, Math.max(LEAST, Math.sqrt(8 * radius * ASIDE))));
+      run.share.push(run.share[i - 1]! + (at[i]! - at[i - 1]!) / Math.min(kind.apart, Math.max(kind.least, Math.sqrt(8 * radius * kind.aside))));
     }
     return run;
   });
