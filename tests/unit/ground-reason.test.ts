@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { reasonGround, type Reasons } from '../../src/world/ground-reason';
+import { bakeGlb } from './street-glb';
 
 const [N, M] = [200, 0.5];
 const [ASPHALT, PAVED, LAWN, HOUSE] = [1, 2, 4, 11];
@@ -40,30 +41,11 @@ describe('the reason for laid ground', () => {
   });
 });
 
-/** The smallest street file: one square of a kind, 40 … 60 m both ways. */
-function street(kind: string): ArrayBuffer {
-  const at = new Float32Array([40, 0, 40, 60, 0, 40, 60, 0, 60, 40, 0, 60]);
-  const index = new Uint32Array([0, 1, 2, 0, 2, 3]);
-  const json = new TextEncoder().encode(JSON.stringify({
-    nodes: [{ mesh: 0, extras: { kind } }], meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
-    accessors: [{ bufferView: 0, componentType: 5126, count: 4 }, { bufferView: 1, componentType: 5125, count: 6 }],
-    bufferViews: [{ byteOffset: 0, byteLength: 48 }, { byteOffset: 48, byteLength: 24 }],
-  }));
-  const long = Math.ceil(json.length / 4) * 4;
-  const file = new Uint8Array(20 + long + 8 + 72).fill(32);
-  const v = new DataView(file.buffer);
-  v.setUint32(12, long, true);
-  file.set(json, 20);
-  file.set(new Uint8Array(at.buffer), 28 + long);
-  file.set(new Uint8Array(index.buffer), 76 + long);
-  return file.buffer;
-}
-
 it('below a street the lawn beside it is drawn, and whoever asks gets the street: asphalt, gravel or earth', () => {
   for (const [kind, cls] of [['road_asphalt', ASPHALT], ['path_gravel', 3], ['path_earth', 7], ['verge_grass', LAWN]] as const) {
     const p = new Uint8Array(N * N).fill(LAWN);
     put(p, 38, 38, 62, 62, PAVED); // the photo's own, wider copy of the street
-    const r = reasonGround(p, N, M, [], { ...none, streets: street(kind) });
+    const r = reasonGround(p, N, M, [], { ...none, streets: bakeGlb(kind) });
     expect([at(r.picture, 50, 50), at(r.picture, 39, 50), at(r.street, 50, 50), at(r.street, 39, 50)], kind).toEqual([LAWN, LAWN, cls, 0]);
   }
 });
@@ -72,7 +54,7 @@ it('the ragged hem of gravel beside a drawn path goes, a square of gravel stays'
   const p = new Uint8Array(N * N).fill(LAWN);
   put(p, 38, 38, 62, 62, 3);
   put(p, 62, 40, 80, 60, 3);
-  const { picture } = reasonGround(p, N, M, [], { ...none, streets: street('path_gravel') });
+  const { picture } = reasonGround(p, N, M, [], { ...none, streets: bakeGlb('path_gravel') });
   expect([at(picture, 39, 50), at(picture, 50, 39), at(picture, 70, 50)]).toEqual([LAWN, LAWN, 3]);
 });
 
@@ -81,8 +63,8 @@ describe('a carriageway that only the structures file draws', () => {
     const p = new Uint8Array(N * N).fill(LAWN);
     put(p, 40, 40, 60, 60, ASPHALT);
     expect(at(reasonGround(p, N, M, [], none).picture, 50, 50)).toBe(LAWN);
-    const driven = reasonGround(p, N, M, [], { ...none, decks: street('road_motorway') });
+    const driven = reasonGround(p, N, M, [], { ...none, decks: bakeGlb('road_motorway') });
     expect([at(driven.picture, 50, 50), at(driven.street, 50, 50)]).toEqual([ASPHALT, ASPHALT]);
-    expect(at(reasonGround(p, N, M, [], { ...none, decks: street('concrete') }).picture, 50, 50)).toBe(LAWN);
+    expect(at(reasonGround(p, N, M, [], { ...none, decks: bakeGlb('concrete') }).picture, 50, 50)).toBe(LAWN);
   });
 });

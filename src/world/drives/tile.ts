@@ -3,6 +3,8 @@ import type { AreaShape, Manifest, RailLine, RoadLine, StreetEdges, WaterShape }
 import { doorsOf } from '../dressing/gardens/doors';
 import { insideRing } from '../lines';
 import { EvenKerbs, fixedBy } from '../kerb-line';
+import { plotLimits, setBack } from '../mend/plot-edge';
+import { landOf } from '../street-land';
 import { townOf } from '../town';
 import { planDrives, slabsOf, type Drive, type DrivesInput, type Slab } from './plan';
 
@@ -15,6 +17,8 @@ export type DrivesWorld = Pick<Manifest, 'houses' | 'roads' | 'tileSize'> & {
   even?: boolean;
   /** Outlines of houses that have a model with a path of its own: none is laid to their doors. */
   ownPaths?: readonly (readonly number[])[];
+  /** Pavements end at the plots (switch `streetLand`). */
+  land?: boolean;
 };
 
 interface MapPart {
@@ -52,12 +56,15 @@ async function readPart(base: string, m: DrivesWorld, t: Place): Promise<Part> {
   // in the pedestrian zone the doors open onto paving
   const town = townOf({ roads: map.roads, areas: map.areas ?? [], buildings: map.buildings, pois: map.pois });
   const doors = file && kit ? doorsOf(file, kit.parts) : [];
+  // drives and paths go as far as the pavement really reaches
+  const own = m.land && edges ? await landOf(t.x0, t.z0) : undefined;
+  const kerbs = edges && own?.length ? setBack(edges.kerbs, plotLimits(edges.kerbs, own, map, { x0: t.x0, z0: t.z0, size: m.tileSize })) : edges?.kerbs;
   return {
     doors: doors.filter((d) => d.garage).map((d) => ({ ...d, wide: d.wide || 2.4 })),
     entries: m.even ? doors.filter((d) => !d.garage && !m.ownPaths?.some((r) => insideRing(d.x, d.z, r)) && !town?.(d.x + d.nx, d.z + d.nz)).map((d) => ({ ...d, wide: d.wide || 1.1 })) : [],
     buildings: map.buildings, roads: map.roads, bars: [...(map.rails ?? []), ...(map.water ?? [])],
     fences: (map.barriers ?? []).filter((b) => /hedge|fence|wall/.test(b.kind ?? '')),
-    kerbs: !edges ? [] : m.even ? new EvenKerbs(edges.kerbs, edges.parking, map.buildings, { x0: t.x0, z0: t.z0, size: m.tileSize, fixed: fixedBy(map) }).kerbs : edges.kerbs,
+    kerbs: !kerbs || !edges ? [] : m.even ? new EvenKerbs(kerbs, edges.parking, map.buildings, { x0: t.x0, z0: t.z0, size: m.tileSize, fixed: fixedBy(map) }).kerbs : kerbs,
   };
 }
 

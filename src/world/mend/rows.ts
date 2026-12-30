@@ -7,6 +7,7 @@
 import type { KerbLine } from '../../core/types';
 import { RingIndex } from '../lines';
 import type { Sheet } from './glb';
+import { LEAST as PLOT_LEAST } from './plot-edge';
 
 export const MENDED = /^(pave|verge|bank)_[a-z]+$/;
 /** What is read besides: it ends the paving. */
@@ -47,6 +48,8 @@ const SLOPE = 0.45;
 const ROUND = { wide: 2.2, least: 1.25, longest: 14 };
 /** A house stands at least so far behind paving that is moved. */
 const HOUSE = 0.12;
+/** A verge stays before a pavement that has this much room left behind it, metres. */
+const VERGE_LEAVES = 1.2;
 const CELL = 2;
 const DEG = 180 / Math.PI;
 
@@ -69,7 +72,7 @@ interface Row {
 }
 
 export interface Mended {
-  what: 'edge led over' | 'corner led round';
+  what: 'edge led over' | 'corner led round' | 'ends at the plot';
   x: number;
   z: number;
   /** Most that an edge moved or the paving grew, metres. */
@@ -277,19 +280,21 @@ export interface MendInput {
   sheets: readonly Sheet[];
   kerbs: readonly KerbLine[];
   buildings: readonly { ring: number[] }[];
+  /** For each kerb how deep its pavement may be at each point (plot-edge.ts). */
+  limits?: readonly (readonly number[] | null)[] | undefined;
 }
 
-export function mendRows({ sheets, kerbs, buildings }: MendInput): { sheets: Sheet[]; touched: [number, number][][]; covered: (x: number, z: number) => boolean; report: Report } | null {
+export function mendRows({ sheets, kerbs, buildings, limits }: MendInput): { sheets: Sheet[]; touched: [number, number][][]; covered: (x: number, z: number) => boolean; report: Report } | null {
   const g = new Ground();
   for (const s of sheets) g.add(s, MENDED.test(s.kind));
   const houses = new RingIndex(buildings.map((b) => b.ring));
   const report: Report = { mended: [], kept: [] };
   const touched: [number, number][][] = [];
-  for (const k of kerbs) if (k.behind === 'pavement') along(k);
+  kerbs.forEach((k, i) => k.behind === 'pavement' && along(k, limits?.[i] ?? null));
   if (!report.mended.length) return null;
   return { sheets: write(g), touched, covered: (x, z) => g.whatAt(x, z) !== Is.none, report };
 
-  function along(k: KerbLine): void {
+  function along(k: KerbLine, most: readonly number[] | null): void {
     const at = [0];
     for (let i = 2; i < k.line.length; i += 2) at.push(at[at.length - 1]! + Math.hypot(k.line[i]! - k.line[i - 2]!, k.line[i + 1]! - k.line[i - 1]!));
     const long = at[at.length - 1]!;
@@ -331,6 +336,40 @@ export function mendRows({ sheets, kerbs, buildings }: MendInput): { sheets: She
     }
     const steady = sound.filter((q) => q.to - q.from + 1 >= LEAST);
     for (let i = 1; i < steady.length; i++) join(rows, steady[i - 1]!, steady[i]!);
+    if (most) endAtPlots(rows, rows.map((r) => {
+      const i = Math.max(1, at.findIndex((v) => v >= r.s));
+      return Math.max(most[i - 1]!, most[i]!);
+    }));
+  }
+
+  /** What is paved beyond the border of the plots goes; verge that is left with no room for a pavement behind it becomes one. */
+  function endAtPlots(old: readonly Row[], most: readonly number[]): void {
+    // the bends made above are read again
+    const rows = old.map((r, i) => (most[i]! < Infinity ? row(g, r.x, r.z, r.nx, r.nz, r.s, 0) : r));
+    // the border as a calm line: the mean over two metres and a half
+    const to = most.map((v, i) => {
+      const near = most.slice(Math.max(0, i - 2), i + 3).filter((q) => q < Infinity);
+      return v < Infinity ? near.reduce((n, q) => n + q, 0) / near.length : v;
+    });
+    const over = rows.map((r, i) => r.why !== 'no street' && r.why !== 'no kerb' && r.why !== 'path or drive' && r.why !== 'street behind' && r.b > to[i]! + WORTH);
+    const paved = rows.map((r, i) => (r.b - r.f > 0.6 ? i : -1)).filter((i) => i >= 0);
+    if (!paved.length) return;
+    for (let from = 0; from < rows.length; from++) {
+      if (!over[from]) continue;
+      let end = from;
+      while (over[end + 1]) end++;
+      if (end - from + 1 >= LEAST) {
+        const like = (i: number): Row => rows[paved.reduce((a, b) => (Math.abs(b - i) < Math.abs(a - i) ? b : a))]!;
+        const made = rows.slice(from, end + 1).map((r, i): Row => {
+          const b = Math.max(r.c + PLOT_LEAST, to[from + i]!);
+          return { ...r, f: b - r.f >= VERGE_LEAVES ? r.f : r.c, b, behind: Is.bank };
+        });
+        lay(rows, from, made, [like(from), like(end)]);
+        const mid = made[made.length >> 1]!;
+        report.mended.push({ what: 'ends at the plot', x: mid.x + mid.nx * mid.b, z: mid.z + mid.nz * mid.b, by: rows[(from + end) >> 1]!.b - mid.b });
+      }
+      from = end;
+    }
   }
 
   function join(rows: Row[], A: Stretch, B: Stretch): void {

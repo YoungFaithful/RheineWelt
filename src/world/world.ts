@@ -48,6 +48,7 @@ import { drivesOfTile, slabsIn } from './drives/tile';
 import { laidIn, tidyPicture, type LaidAt } from './ground-picture';
 import { EvenKerbs, fixedBy } from './kerb-line';
 import { mended } from './mend';
+import { landOf } from './street-land';
 import { townOf } from './town';
 import { Levels } from './levels';
 import { drawingMirror, inMirrorPicture, notInMirrors } from './mirror-view';
@@ -456,7 +457,7 @@ export class World implements WorldApi {
         f.road.solid = { ...f.road.solid, vertices: e.move(f.road.solid.vertices) };
       }
       if (isOn('garageDrives') && f.data) {
-        drives.set(f.t.id, await drivesOfTile(base, { ...manifest, even: isOn('realPavements') }, f.t).catch((e: unknown) => (console.warn(`world: no garage drives in ${f.t.id}`, e), [])));
+        drives.set(f.t.id, await drivesOfTile(base, { ...manifest, even: isOn('realPavements'), land: isOn('streetLand') }, f.t).catch((e: unknown) => (console.warn(`world: no garage drives in ${f.t.id}`, e), [])));
         keepDriven(f.t.id, drives.get(f.t.id)!);
         f.layer.trees = f.layer.trees.filter((p) => !isDriven(p.x, p.z, true));
         f.layer.shrubs = f.layer.shrubs.filter((p) => !isDriven(p.x, p.z));
@@ -465,13 +466,13 @@ export class World implements WorldApi {
       if (f.surface && (tidy || slabs.length)) {
         const roads = tidy && manifest.roads?.tiles.includes(f.t.id) ? await fetch(`${base}/${manifest.roads.path}/${f.t.id}/roads.glb`).then((r) => (r.ok ? r.arrayBuffer() : null)) : null;
         if (roads && f.road) {
-          const m = mended({ file: roads, hide: f.road.hide }, asBaked!, f.data?.buildings ?? [], { x0: f.t.x0, z0: f.t.z0, size: manifest.tileSize }, f.data ? { roads: f.data.roads, areas: f.data.areas ?? [], buildings: f.data.buildings, pois: f.data.pois } : undefined);
+          const m = mended({ file: roads, hide: f.road.hide }, asBaked!, f.data?.buildings ?? [], { x0: f.t.x0, z0: f.t.z0, size: manifest.tileSize }, f.data ? { roads: f.data.roads, areas: f.data.areas ?? [], buildings: f.data.buildings, pois: f.data.pois } : undefined, isOn('streetLand') ? await landOf(f.t.x0, f.t.z0) : undefined);
           files.set(f.t.id, m.file);
           f.road.hide = m.hide as Uint8Array<ArrayBuffer>;
         }
         const town = tidy && f.data ? townOf({ roads: f.data.roads, areas: f.data.areas ?? [], buildings: f.data.buildings, pois: f.data.pois }) : null;
         if (town) f.layer.shrubs = f.layer.shrubs.filter((p) => !town(p.x, p.z));
-        const reasons = tidy ? { x0: f.t.x0, z0: f.t.z0, streets: files.get(f.t.id) ?? roads, areas: f.data?.areas ?? [], buildings: f.data?.buildings ?? [], roads: f.data?.roads ?? [], pois: f.data?.pois } : null;
+        const reasons = tidy ? { x0: f.t.x0, z0: f.t.z0, streets: files.get(f.t.id) ?? roads, areas: f.data?.areas ?? [], buildings: f.data?.buildings ?? [], roads: f.data?.roads ?? [], pois: f.data?.pois, land: isOn('streetLand') ? await landOf(f.t.x0, f.t.z0) : undefined } : null;
         const { picture, asked: classes, plan } = tidyPicture(f.surface.image as CanvasImageSource, manifest.tileSize, slabs, tidy, reasons);
         (f.surface as THREE.Texture).image = picture;
         asked.set(f.t.id, classes);

@@ -9,6 +9,7 @@ These rows of it are about files of this folder:
 | `content/jobs/lines.json` | OpenStreetMap, lines of 2005 | "Bus lines of 2005 for the bus job" (World data) |
 | `content/jobs/avoid.json` | OpenStreetMap | "Places the special delivery keeps away from" (World data) |
 | `content/jobs/places.json` | OpenStreetMap; names under `invented` are made up, the only ones for `special` kitchens | "Kitchens that offer deliveries" (World data) |
+| `content/ground/street-land/` | Land register (ALKIS, simplified), Geobasis NRW | "Land of streets, ways and squares from the land register" (World data) |
 | `content/races/` | OpenStreetMap; heights Geobasis NRW; `hand.json` set by hand | "Race courses" (World data) |
 | `content/market/places.json` | set by hand, kept clear of mapped things | "Places of the Christmas markets" (World data) |
 | `content/street-fronts/` | OpenStreetMap; walls Geobasis NRW; facades after free photographs, not contained | "The house fronts of the Kasernenstraße" (World data) |

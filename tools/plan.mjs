@@ -24,11 +24,14 @@ async function game() {
   const vite = await createServer({ root, configFile: false, resolve: { alias: alias(root) }, appType: 'custom', logLevel: 'error', server: { middlewareMode: true, watch: null, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true } });
   const plan = await vite.ssrLoadModule('/src/world/tiles/plan.ts');
   const baked = await vite.ssrLoadModule('/src/world/tiles/baked.ts');
-  return { vite, ...plan, ...baked };
+  const land = await vite.ssrLoadModule('/src/world/street-land.ts');
+  return { vite, ...plan, ...baked, ...land };
 }
 
+/** Files of the region have an address of vite, not of the disk. */
+const onDisk = (path) => (path.startsWith('/regions/') ? join(root, path.replace(/\?.*$/, '')) : path);
 const manifestOf = (world) => JSON.parse(readFileSync(join(world, 'manifest.json'), 'utf8'));
-const asked = (g, world, m, t) => g.planRequest(world, m, t, { tidy: g.BAKED_SWITCHES.tidy, drives: g.BAKED_SWITCHES.drives, even: true });
+const asked = (g, world, m, t) => g.planRequest(world, m, t, { tidy: g.BAKED_SWITCHES.tidy, drives: g.BAKED_SWITCHES.drives, even: true, land: g.BAKED_SWITCHES.land });
 
 /** Every file the plan of a tile may read. */
 function inputs(g, world, m, t) {
@@ -37,6 +40,8 @@ function inputs(g, world, m, t) {
   const streets = q.reasons?.streets;
   if (streets) files.push(streets, ...['edges.json', 'terrain_hide.bin'].map((n) => streets.replace(/[^/]*$/, n)));
   if (q.reasons?.decks) files.push(q.reasons.decks);
+  const land = q.reasons?.land && g.landFile(t.x0, t.z0);
+  if (land) files.push(onDisk(land));
   const d = q.drives;
   if (d) {
     for (const o of d.world.tiles) {
@@ -54,7 +59,7 @@ async function make() {
   // the game reads its files with fetch
   globalThis.fetch = async (path) => {
     try {
-      return new Response(await readFile(String(path)));
+      return new Response(await readFile(onDisk(String(path))));
     } catch (e) {
       return new Response(null, { status: e.code === 'ENOENT' ? 404 : 500 });
     }

@@ -326,6 +326,8 @@ const DEFAULTS = {
   /** Tidy borders between kinds of ground: edging stones and worn strips where paving meets green, soft broken blends between natural
    *  grounds (src/world/surfaces.ts, src/world/seams.ts). */
   cleanGround: PLAYER,
+  /** Pavements go on up to the plots, by the land register (src/world/street-land.ts); needs `realPavements` and `cleanGround`. */
+  streetLand: PLAYER,
   /** Kerbs of single granite stones along a smooth line, a gutter of setts, paving worked out slab by slab, and small plants in the
    *  joints that hold up close by (src/world/kerbstones.ts, src/world/streets.ts, src/world/dressing/weed-plants.ts). */
   realPavements: PLAYER,
