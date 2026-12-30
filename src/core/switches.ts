@@ -421,6 +421,12 @@ const DEFAULTS = {
   rainDrops: PLAYER,
   /** Puddles on level roads as well as in hollows, by day too (src/world/weather/shading.ts); needs `weather`. */
   flatPuddles: PLAYER,
+  /** The player's wheels throw the water of the puddles that are drawn (src/vehicles/puddles/); needs `weather`. Off until the owner has driven it. */
+  puddleSpray: false,
+  /** Rain stands along the kerb, deepest where it is lowered, before drains and at stops, and in ruts (src/world/weather/street-water.ts); needs `puddleSpray`. Off until the owner has seen it. */
+  streetWater: false,
+  /** People beside the road get wet from it and say so, and some wait at the stops (src/people/walkers.ts); needs `puddleSpray`. Off until the owner has seen it. */
+  wetWalkers: false,
   /** Fields, woods, towns and water to the horizon instead of haze at the end of the far view, windows and worn roofs on the far houses by day (src/world/overview/land.ts); needs `overview`. */
   farLand: PLAYER,
   /** The monument to Jan Wellem on the Marktplatz, modelled after photographs, in place of the rider in the town hall's model; the map's fence
@@ -459,7 +465,7 @@ function fromAddress(key: 'on' | 'off' | 'only'): string[] {
 }
 
 /** A part that cannot work without another: turning the other off turns it off too, unless the address asks for it by name. */
-const NEEDS: Partial<Record<SwitchName, SwitchName>> = { chooseFigure: 'figures', ladders: 'riverside', stairHeads: 'underground', waitForGround: 'courseFirst', ruhrsideCars: 'carShade', mirrors: 'insideViews', clearPanes: 'insideViews', brightCabins: 'cabinLook', parachute: 'fliegen', fullClouds: 'weather', rainDrops: 'weather', flatPuddles: 'weather', farLand: 'overview', amphibian: 'swimming', signs: 'streetKit', signals: 'streetKit', parkedCars: 'streetKit', parkedBikes: 'parkedCars', mouldedBins: 'parkedCars', mouldedSignals: 'signals', mouldedStops: 'signs', mouldedSigns: 'signs', cycleSigns: 'signs', mouldedShelters: 'parkedCars', graves: 'streetKit', unkraut: 'streetKit', graffiti: 'streetKit', posters: 'streetKit', gaerten: 'streetKit', treePits: 'streetKit', tramWires: 'streetKit', paintShop: 'blaulicht', arrest: 'blaulicht', tyreShots: 'blaulicht', skyline: 'overview', dentPlace: 'clearDents', crashGlass: 'dentPlace', looseBumper: 'dentPlace', stuntJumps: 'street', trail: 'street', againKey: 'stuntJumps', winch: 'fliegen', jet: 'fliegen', airCockpits: 'airModels', railRide: 'rails', railNetwork: 'rails', calendar: 'clock', japanDay: 'calendar', skiRace: 'calendar', stationBenrath: 'stations', carports: 'streetKit' };
+const NEEDS: Partial<Record<SwitchName, SwitchName>> = { chooseFigure: 'figures', ladders: 'riverside', stairHeads: 'underground', waitForGround: 'courseFirst', ruhrsideCars: 'carShade', mirrors: 'insideViews', clearPanes: 'insideViews', brightCabins: 'cabinLook', parachute: 'fliegen', fullClouds: 'weather', rainDrops: 'weather', flatPuddles: 'weather', puddleSpray: 'weather', wetWalkers: 'puddleSpray', streetWater: 'puddleSpray', farLand: 'overview', amphibian: 'swimming', signs: 'streetKit', signals: 'streetKit', parkedCars: 'streetKit', parkedBikes: 'parkedCars', mouldedBins: 'parkedCars', mouldedSignals: 'signals', mouldedStops: 'signs', mouldedSigns: 'signs', cycleSigns: 'signs', mouldedShelters: 'parkedCars', graves: 'streetKit', unkraut: 'streetKit', graffiti: 'streetKit', posters: 'streetKit', gaerten: 'streetKit', treePits: 'streetKit', tramWires: 'streetKit', paintShop: 'blaulicht', arrest: 'blaulicht', tyreShots: 'blaulicht', skyline: 'overview', dentPlace: 'clearDents', crashGlass: 'dentPlace', looseBumper: 'dentPlace', stuntJumps: 'street', trail: 'street', againKey: 'stuntJumps', winch: 'fliegen', jet: 'fliegen', airCockpits: 'airModels', railRide: 'rails', railNetwork: 'rails', calendar: 'clock', japanDay: 'calendar', skiRace: 'calendar', stationBenrath: 'stations', carports: 'streetKit' };
 
 const state: Record<string, boolean> = { ...DEFAULTS };
 if (search?.has('only')) for (const name of Object.keys(state)) state[name] = fromAddress('only').includes(name);

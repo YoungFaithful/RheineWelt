@@ -334,6 +334,7 @@ function makeMaterial(part: StreetPart, photo: THREE.Texture, rect: THREE.Vector
         c *= 1.0 - 0.22 * ( 1.0 - smoothstep( 0.01, 0.035, seam ) ) * clamp( 0.03 / max( fwidth( vUvM.x ), 0.001 ), 0.0, 1.0 );
       }
       ${WEAR_ASPHALT}
+      ${part === 'solid' && isOn('streetWater') ? `float wxRoad = ${KINDS.flatMap((k, i) => (/^(road|gutter)/.test(k) ? [`vKind == ${i}`] : [])).join(' || ')} ? 1.0 : 0.0;` : ''}
       ${FLOOR_GLSL(KINDS)}
       diffuseColor.rgb = mix( c, sPhoto, far );
       // verges and banks go through the year with the lawns beside them (surfaces.ts)

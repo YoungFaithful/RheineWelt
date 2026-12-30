@@ -280,6 +280,7 @@ export const LOOK = /* glsl */ `
     diffuseColor = vec4(vec3(0.8), a);
     sRough = 1.0; sThrough = 1.0;
   }
+  diffuseColor.rgb *= diffuse; // the colour of the material: white, but for the water of a road (src/vehicles/puddles/)
   // spray throws the sun's light every way, most of it on
   if (sThrough > 0.5) diffuseColor.rgb *= 1.0 + 0.9 * pow(max(dot(normalize(vWPos - cameraPosition), uSunDir), 0.0), 4.0);`;
 

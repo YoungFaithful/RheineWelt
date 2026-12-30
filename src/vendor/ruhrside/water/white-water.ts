@@ -164,43 +164,54 @@ const SPLASH: readonly Field[] = [['aAt', 4], ['aCrown', 4], ['aCore', 4], ['aFo
 
 export class Splashes {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry>;
-  private data = instances(SPLASHES, wide(SPLASH), -1000);
-  private until = new Float32Array(SPLASHES);
+  private data: THREE.InstancedInterleavedBuffer;
+  private until: Float32Array;
   private now = 0;
   private uniforms = { uNow: { value: 0 }, uPx: { value: 0.001 } };
 
-  constructor() {
+  constructor(private o: { most: number; drops: number; mist: number; name: string } = { most: SPLASHES, drops: 4200, mist: 16, name: 'splash' }) {
+    this.data = instances(o.most, wide(SPLASH), -1000);
+    this.until = new Float32Array(o.most);
     const swap = (a: number, b: number): readonly [number, number] => [b, a];
     const g = new Points()
       .net([18, 40], PART.surface, (row, column) => [row ** 1.3, column])
       .net([12, 18], PART.core, swap)
       .net([12, 56], PART.crown, swap)
-      .cards(16, PART.mist)
-      .cards(4200, PART.drop)
+      .cards(o.mist, PART.mist)
+      .cards(o.drops, PART.drop)
       .with(SPLASH, this.data);
-    this.mesh = inTheWorld('splash', g, sprayMaterial('splash', this.uniforms, declared(SPLASH) + SPLASH_HEAD, SPLASH_PLACE), 4) as Splashes['mesh'];
+    this.mesh = inTheWorld(o.name, g, sprayMaterial('splash', this.uniforms, declared(SPLASH) + SPLASH_HEAD, SPLASH_PLACE), 4) as Splashes['mesh'];
   }
 
   /** `flow`: the current there, m/s; `goes`: how the thing moved over the water. */
   add(at: { x: number; y: number; z: number }, speed: number, what: SplashThing, how: SplashWay, goes: { x: number; z: number }, flow: { x: number; z: number }): void {
     const c = splashOf(speed, what, how);
     const slow = Math.max(1, Math.hypot(goes.x, goes.z) / 7) * (what === 'body' ? 3 : 1);
-    let i = this.until.findIndex((t) => t <= this.now);
-    if (i < 0) i = this.until.indexOf(Math.min(...this.until));
-    this.data.array.set([
+    this.put([
       at.x, at.y, at.z, this.now,
       c.r, c.up, c.out, Math.random(),
       c.shoots, c.shuts, c.drops, c.high > 1.2 ? Math.min(1, c.high / 3) : 0,
       c.foam, c.lasts, c.waves, c.reach,
       goes.x / slow, goes.z / slow, flow.x, flow.z,
-    ], i * wide(SPLASH));
-    this.until[i] = this.now + c.lasts + 1.5;
+    ], c.lasts + 1.5);
+  }
+
+  /** Crown, drops and mist alone, with numbers of one's own: a wheel in a puddle (src/vehicles/puddles/). No column, no rings. */
+  burst(at: { x: number; y: number; z: number }, c: { r: number; up: number; out: number; drops: number; mist: number; seconds: number }, goes: { x: number; z: number }): void {
+    this.put([at.x, at.y, at.z, this.now, c.r, c.up, c.out, Math.random(), 0, 0, c.drops, c.mist, 1, -1.5, 0, 0, goes.x, goes.z, 0, 0], c.seconds + 0.7);
+  }
+
+  private put(numbers: number[], seconds: number): void {
+    let i = this.until.findIndex((t) => t <= this.now);
+    if (i < 0) i = this.until.indexOf(Math.min(...this.until));
+    this.data.array.set(numbers, i * wide(SPLASH));
+    this.until[i] = this.now + seconds;
     this.data.clearUpdateRanges();
     this.data.needsUpdate = true;
   }
 
   update(dt: number, pixel: number): void {
-    let n = SPLASHES;
+    let n = this.o.most;
     while (n && this.until[n - 1]! <= this.now) n--;
     this.mesh.visible = n > 0;
     this.mesh.geometry.instanceCount = Math.max(1, n);

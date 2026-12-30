@@ -2,15 +2,20 @@
 // trees and with the low quality. All patches of a picture are one drawing.
 import * as THREE from 'three';
 import type { GroundAt } from '../core/types';
+import { isOn } from '../core/switches';
+import { wx } from '../world/weather/uniforms';
 
 const MOST = 256;
 /** A floor farther than this from the terrain is a deck or a stair: the patch lies level. */
 const DECK = 0.3;
+/** Wet ground is dark by itself and shines: as deep a black under somebody reads as a hole (switch `wetWalkers`). */
+const ON_WET = isOn('wetWalkers') ? 0.3 : 1;
 
 export class SoftShadows {
   readonly mesh: THREE.InstancedMesh;
   private strength: THREE.InstancedBufferAttribute;
   private n = 0;
+  private share = 1;
   private m = new THREE.Matrix4();
   private x = new THREE.Vector3();
   private y = new THREE.Vector3();
@@ -42,6 +47,8 @@ export class SoftShadows {
   begin(scene: THREE.Scene): void {
     if (this.mesh.parent !== scene) scene.add(this.mesh);
     this.n = 0;
+    const { x: wet, w: shows } = wx.wxGround.value;
+    this.share = shows > 0 ? 1 + (ON_WET - 1) * Math.min(1, wet * 1.5) : 1;
   }
 
   add(x: number, y: number, z: number, radius: number, strength: number, groundAt: GroundAt | null): void {
@@ -63,7 +70,7 @@ export class SoftShadows {
     this.y.set(0, 1, 0);
     this.m.makeBasis(this.x, this.y, this.z).setPosition(x, y + 0.012, z);
     this.mesh.setMatrixAt(this.n, this.m);
-    this.strength.setX(this.n, strength);
+    this.strength.setX(this.n, strength * this.share);
     this.n++;
   }
 

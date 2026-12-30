@@ -43,6 +43,7 @@ import { FIRST } from './game/street/clock';
 import { live as instruments } from './vehicles/instruments/live';
 import type { Day, EventPart } from './game/calendar';
 import { createWalkers } from './people/street';
+import { Waiting } from './people/waiting';
 import type { Walkers } from './people/walkers';
 import { createCyclists, type Cyclists } from './cyclists';
 import { createSignals, type SignalLights } from './signals';
@@ -65,6 +66,8 @@ import { Mirrors } from './player/inside/mirrors';
 import { flooded, level, loadRiverLevel } from './water/level';
 import { HighWater } from './water/level/high-water';
 import { RiverMap } from './water/river-map';
+import { PuddleSpray } from './vehicles/puddles';
+import { LINES } from './vehicles/puddles/rules';
 import { TyreEffects } from './vehicles/tyre-effects';
 import { Hoist } from './vehicles/air/hoist';
 import { Jumps } from './vehicles/air/jump';
@@ -326,9 +329,19 @@ async function boot(): Promise<void> {
   const campers = isOn('campers') ? new Campers(scene, world, player.physics, models.figures, () => ({ month: game.street?.date()?.month ?? 6, hour: peopleHour.now, rain: ['rain', 'storm', 'snow'].includes(weather.getWeather().state) })) : null;
   events.on('look.preset', (e) => peopleHour.ask(e));
   let walkers: Walkers | null = null;
+  const wetting = isOn('wetWalkers');
+  const waiting = wetting ? new Waiting(world) : null;
+  // one of them says something, not all, and not every time
+  let [lastWords, words] = [-Infinity, Math.floor(Math.random() * LINES.length)];
+  const grumble = (): void => {
+    if (performance.now() - lastWords < 9000) return;
+    lastWords = performance.now();
+    events.emit('toast', { text: `„${LINES[words++ % LINES.length]!}“`, seconds: 3.5 });
+  };
+  const puddles = isOn('puddleSpray') ? new PuddleSpray({ scene, camera, renderer, events, player, poolAt: (x, z, y) => weather.poolAt(x, z, y), roadLiftAt: world.roadLiftAt, low: () => look.quality === 'low', ...(wetting && { hit: (b) => walkers?.splash(b) }) }) : null;
   if (isOn('walkers')) {
     events.on('area.ready', () => {
-      walkers = createWalkers({ scene, camera, figures: models.figures, world, player, quality: () => look.quality, standing: () => game.standing(), struck: (x, z) => events.emit('deed.done', { deed: 'mensch', x, z }) });
+      walkers = createWalkers({ scene, camera, figures: models.figures, world, player, quality: () => look.quality, standing: () => game.standing(), struck: (x, z) => events.emit('deed.done', { deed: 'mensch', x, z }), ...(wetting && { splashed: () => grumble() }) });
       game.street?.jobs.people(walkers);
     });
   }
@@ -391,6 +404,7 @@ async function boot(): Promise<void> {
     peopleHour.follow(date ? date.hour + date.minute / 60 : null, game.street?.holdsHour ?? false);
     const wish = weather.people();
     walkers?.setDay(peopleHour.now, wish.hurry);
+    waiting?.update(dt, player.getPosition(), walkers);
     cyclists?.setDay(peopleHour.now, wish.cyclists);
     siren?.update(dt);
     stepStreet(dt, player.getPosition(), { walkers, signals, traffic, cyclists, patrol: game.police });
@@ -599,6 +613,7 @@ async function boot(): Promise<void> {
       weather.update(dt);
       stepDisplays(dt);
       tyres?.update(dt);
+      puddles?.update(dt);
       rotorWind?.update(dt);
       wash?.update(dt);
       birds?.update(dt);
@@ -640,6 +655,7 @@ async function boot(): Promise<void> {
       perf.watch('weather', weather, 'update', 'draw');
       perf.watch('tyre effects', tyres, 'update');
       perf.watch('rotor wind', rotorWind, 'update');
+      perf.watch('puddles', puddles, 'update');
       perf.watch('white water', wash, 'update');
       perf.watch('startled birds', birds, 'update');
       perf.watch('animals', animals, 'update');
@@ -781,6 +797,8 @@ async function boot(): Promise<void> {
     winch: () => hoist?.state() ?? null,
     /** Dust and spray under the player's rotor (switch `rotorWind`), or null. */
     rotorWind: () => rotorWind?.state() ?? null,
+    /** Water under the player's wheels and what they threw (switch `puddleSpray`), or null. */
+    puddles: () => puddles?.state() ?? null,
     /** Spray, splash and wake of the amphibious car (switch `amphibian`), or null. */
     wash: () => wash?.state() ?? null,
     /** Birds that fly up from bushes (switch `startledBirds`), or null. */
@@ -922,6 +940,7 @@ async function boot(): Promise<void> {
           weather.update(FIXED_DT * 2);
           stepDisplays(FIXED_DT * 2);
           tyres?.update(FIXED_DT * 2);
+          puddles?.update(FIXED_DT * 2);
           rotorWind?.update(FIXED_DT * 2);
           wash?.update(FIXED_DT * 2);
           birds?.update(FIXED_DT * 2);

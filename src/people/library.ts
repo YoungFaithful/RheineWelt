@@ -8,7 +8,8 @@ import type { GroundAt } from '../core/types';
 import { avatarFigure } from '../avatar/choice';
 import { Figure } from './figure';
 import type { NaturalSpeeds } from './gait';
-import { dressMaterial } from './cloth';
+import { isOn } from '../core/switches';
+import { dressMaterial, soakedCloth } from './cloth';
 import { NearKinds } from './near-kinds';
 import { photoFace } from './photo-faces';
 import { halfView, offView } from './sight';
@@ -85,6 +86,9 @@ export class FigureLibrary {
   private files = new Map<string, Promise<GLTF | null>>();
   private clipSets = new Map<string, Promise<ClipSet>>();
   private materials = new Map<string, THREE.MeshStandardMaterial>();
+  /** Each material's twin for soaked clothes (switch `wetWalkers`). */
+  private wet = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+  private soaks = isOn('wetWalkers');
   private kinds = new NearKinds();
   /** How many hold a detailed body, by file. */
   private held = new Map<string, number>();
@@ -191,13 +195,23 @@ export class FigureLibrary {
   material(file: string, m: THREE.MeshStandardMaterial, variant: number): THREE.Material {
     const key = `${file}|${m.name}|${variant}`;
     let own = this.materials.get(key);
-    if (!own) this.materials.set(key, (own = dressMaterial(m.clone() as THREE.MeshStandardMaterial, variant)));
+    if (!own) {
+      this.materials.set(key, (own = dressMaterial(m.clone() as THREE.MeshStandardMaterial, variant)));
+      if (this.soaks) this.wet.set(own, soakedCloth(own)); // made with it, not when somebody gets wet
+    }
     else if (own.map !== m.map || own.normalMap !== m.normalMap) {
       // the file was let go and has come back: same material (its shader stays), new pictures
       for (const k of PICTURES) own[k] = m[k];
+      const wet = this.wet.get(own);
+      if (wet) for (const k of PICTURES) wet[k] = m[k];
       if (own.map) own.map.anisotropy = 8;
     }
     return own;
+  }
+
+  /** The soaked twin of such a material; itself where there is none. */
+  soaked(m: THREE.Material): THREE.Material {
+    return this.wet.get(m) ?? m;
   }
 
   /** May this kind of person show its detailed body now? Each kind holds many megabytes of pictures, so only some do at a time. */

@@ -28,6 +28,16 @@ export const copyCloth = (m: THREE.MeshStandardMaterial): THREE.MeshStandardMate
   return copy;
 };
 
+/** The same clothes soaked: darker and with a little shine, hair and skin less so. No shader of its own. */
+export function soakedCloth(m: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  const wet = copyCloth(m);
+  const v = (wet.userData.cloth as { value: THREE.Vector4 }).value;
+  // 'far' is one material for the whole of a simple body
+  v.y *= /head|opacity/.test(m.name) ? 0.82 : 0.5;
+  wet.roughness = m.roughness * 0.7;
+  return wet;
+}
+
 /** One function for all, so that all figures share one shader program. */
 function clothHook(this: THREE.Material, shader: THREE.WebGLProgramParametersWithUniforms): void {
   shader.uniforms.cloth = this.userData.cloth as THREE.IUniform;

@@ -37,6 +37,7 @@ class Body {
   /** Joints as the clips left them, while a pose lies over them. */
   private joints: { o: THREE.Object3D; q: THREE.Quaternion; p: THREE.Vector3 }[] = [];
   private covered = false;
+  private dry: THREE.Material[] = [];
   private actions = new Map<string, THREE.AnimationAction>();
   private now: THREE.AnimationAction | null = null;
 
@@ -66,6 +67,14 @@ class Body {
       if (o) this.feet.push(o);
     }
     this.mixer = new THREE.AnimationMixer(this.root);
+  }
+
+  /** Soaked clothes, or dry ones again. */
+  soak(library: FigureLibrary, wet: boolean): void {
+    for (const [i, m] of this.meshes.entries()) {
+      this.dry[i] ??= m.material as THREE.Material;
+      m.material = wet ? library.soaked(this.dry[i]) : this.dry[i];
+    }
   }
 
   /** Call before a pose is laid over the clips' own … */
@@ -175,6 +184,7 @@ export class Figure {
   private wantPitch = 0;
   private turning: { from: number; by: number } | null = null;
   private noGear = false;
+  private wet = false;
 
   constructor(
     private library: FigureLibrary,
@@ -265,6 +275,7 @@ export class Figure {
     void this.library.file(file).then((g) => {
       if (!g || this.info !== info) return;
       this.bodies[level] = new Body(this.library, file, g.scene, level, this.variant, this.size);
+      if (this.wet) this.bodies[level]!.soak(this.library, true);
       if (level === 'near') this.library.arrived(file);
     });
   }
@@ -381,6 +392,17 @@ export class Figure {
     const t = headTurn(target.x - p.x, target.y + up - (p.y + this.height * 0.92), target.z - p.z, this.root.rotation.y);
     this.wantYaw = t.yaw;
     this.wantPitch = t.pitch;
+  }
+
+  /** Water has got him: his clothes are dark until he is dry again. */
+  soak(wet: boolean): void {
+    if (wet === this.wet) return;
+    this.wet = wet;
+    for (const b of Object.values(this.bodies)) b?.soak(this.library, wet);
+  }
+
+  get isWet(): boolean {
+    return this.wet;
   }
 
   /** Backpacks and bags off while it sits in a car. */

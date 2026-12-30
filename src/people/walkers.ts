@@ -11,6 +11,7 @@ import { FACE } from './manner';
 import { pickPerson, wantedCount, Zones, type Quality } from './mix';
 import { BODY, dangerFrom, inBoxFrame, outOfBox, runsInto, stepAside, type Danger, type MovingBox, type Passing } from './sense';
 import { halfView, inSight, type Eye } from './sight';
+import { soaks, type Burst } from '../vehicles/puddles/rules';
 import { onCarriageway, planWay, pointOnWay, reversed, type OnWay, type Way, type WayWorld } from './ways';
 
 interface Player extends Vec3 {
@@ -35,6 +36,8 @@ export interface WalkersContext {
   solid(id: string, boxes: readonly BoxCollision[]): void;
   /** The player's car knocked somebody over there, or ran into him: once for each fall. */
   struck?(x: number, z: number): void;
+  /** Somebody is wet through because of him: once for each time. */
+  splashed?(x: number, z: number): void;
 }
 
 /** For other parts: where the walkers are. */
@@ -126,7 +129,16 @@ interface Walker extends Vec3 {
   driver: Driver | null;
   /** The clock's time from which another blow by the player's car counts again. */
   told: number;
+  /** A splash on its way to him: seconds until it is there, how much, and its way. */
+  coming: { after: number; much: number; ox: number; oz: number } | null;
+  /** He tells the car what he thinks, for as long as he is `startled`. */
+  scolds: boolean;
+  /** Seconds until his clothes are dry. */
+  dries: number;
 }
+
+/** Somebody splashed: metres he hops aside, seconds he looks after the car, seconds until he is dry, metres from the eye from which nobody sees it happen. */
+const SPLASHED = { hop: 0.55, stares: [2.4, 1.8], dries: 80, unseen: 30, wets: 0.3 } as const;
 
 /** Drawn up to here by quality; people exist a little farther, so that nobody pops up in the picture. */
 const REACH: Record<Quality, number> = { low: 110, medium: 140, high: 170 };
@@ -205,7 +217,7 @@ export class Walkers {
   /** Factor of the weather on everybody's walk. */
   private hurry = 1;
   /** Counted for tests. */
-  readonly counts = { spawned: 0, gone: 0, jumps: 0, falls: 0, trapped: 0, cuts: 0, struck: 0 };
+  readonly counts = { spawned: 0, gone: 0, jumps: 0, falls: 0, trapped: 0, cuts: 0, struck: 0, splashed: 0, soaked: 0 };
   /** Tests: called with every coming and going. */
   onChange: ((what: 'come' | 'gone', x: number, y: number, z: number, cut: boolean) => void) | null = null;
 
@@ -269,6 +281,50 @@ export class Walkers {
     this.posts.delete(id);
   }
 
+  /** Water from a wheel flies there: whoever it reaches is splashed when it arrives. */
+  splash(b: Burst): void {
+    for (const w of this.list) {
+      if (w.coming || lies(w) || w.driver || Math.abs(w.x - b.x) > 9 || Math.abs(w.z - b.z) > 9) continue;
+      const hit = soaks(b, w.x, w.z, w.y);
+      if (hit) w.coming = { ...hit, ox: b.ox, oz: b.oz };
+    }
+  }
+
+  /** It is there: a hop back, dark clothes, and a long look after the car. */
+  private getWet(w: Walker, c: { much: number; ox: number; oz: number }): void {
+    if (c.much > SPLASHED.wets) {
+      if (!w.figure.isWet) this.counts.soaked++;
+      w.figure.soak(true);
+      w.dries = SPLASHED.dries;
+    }
+    if (w.scolds || w.mode === 'back') return;
+    this.counts.splashed++;
+    w.fear = this.close.find((b) => b.mine) ?? w.fear;
+    if (c.much > SPLASHED.wets) this.ctx.splashed?.(w.x, w.z);
+    if (w.mode === 'jump' || w.mode === 'startled') {
+      // he was leaping from the car already: he says it when he stands again
+      w.scolds = true;
+      if (w.mode === 'startled') this.stare(w);
+      return;
+    }
+    goal(w, w.x, w.z);
+    w.pair = 0;
+    w.v = 0;
+    w.scolds = true;
+    if (this.clearWay(w, c.ox, c.oz, SPLASHED.hop)) {
+      w.mode = 'jump';
+      [w.jx, w.jz, w.jleft] = [c.ox, c.oz, SPLASHED.hop];
+      w.heading = Math.atan2(c.ox, c.oz); // backwards, his face to the road
+    } else this.stare(w);
+  }
+
+  private stare(w: Walker): void {
+    w.mode = 'startled';
+    w.timer = SPLASHED.stares[0] + Math.random() * SPLASHED.stares[1];
+    w.figure.gait = 'idle';
+    w.figure.play('talk', { fade: 0.2, at: 2 + Math.random() * 20 }); // with both hands
+  }
+
   /** Up to `most` of those who stand there, for somebody who moves and removes them from now on (they get into a bus); their places stay empty. */
   handOver(id: string, most: number): { figure: Figure; x: number; z: number; heading: number }[] {
     const posts = this.posts.get(id) ?? [];
@@ -278,6 +334,7 @@ export class Walkers {
       const w = who!;
       this.list.splice(this.list.indexOf(w), 1);
       this.unsolid(w);
+      w.figure.soak(false);
       w.figure.lookAt(null);
       this.counts.gone++;
       return { figure: w.figure, x: w.x, z: w.z, heading: w.heading };
@@ -577,7 +634,7 @@ export class Walkers {
     const pace = figure.natural.walk * paceShare;
     const w: Walker = {
       id: this.nextId++, figure, key, way, s, on, lane, d: lane, pace, v: pace, x, z, y: on.y, heading: Math.atan2(-on.dx, -on.dz), vx: 0, vz: 0,
-      mode: 'walk', timer: 0, jx: 0, jz: 0, jleft: 0, hx: 0, hz: 0, fear: null, stuck: 0, idle: 0, knot: 0, ax: x, az: z, kerb: false, jam: 0, yields: false, post: null, solid: false, looked: 0, rest: 10 + Math.random() * 60, pair: 0, driver: null, told: 0,
+      mode: 'walk', timer: 0, jx: 0, jz: 0, jleft: 0, hx: 0, hz: 0, fear: null, stuck: 0, idle: 0, knot: 0, ax: x, az: z, kerb: false, jam: 0, yields: false, post: null, solid: false, looked: 0, rest: 10 + Math.random() * 60, pair: 0, driver: null, told: 0, coming: null, scolds: false, dries: 0,
     };
     w.y = this.floor(w);
     figure.reach = this.reach;
@@ -597,6 +654,7 @@ export class Walkers {
     this.list.splice(i, 1);
     if (w.post) w.post.who = null;
     this.unsolid(w);
+    w.figure.soak(false);
     w.figure.root.removeFromParent();
     this.counts.gone++;
     this.onChange?.('gone', w.x, w.y, w.z, cut);
@@ -617,6 +675,16 @@ export class Walkers {
     if (w.driver) this.driverPlans(w, w.driver, dt);
     const hit = lies(w) ? undefined : this.close.find((b) => b.mine && runsInto(b, w.x, w.z, dt, w.solid ? FIRM + 0.1 : BODY));
     if (hit) this.knock(w, hit);
+    if (w.coming && (w.coming.after -= dt) <= 0) {
+      const c = w.coming;
+      w.coming = null;
+      if (!lies(w)) this.getWet(w, c);
+    }
+    if (w.dries > 0 && (w.dries -= dt) <= 0) {
+      // clothes do not turn dry before one's eyes
+      if (Math.hypot(w.x - this.eye.x, w.z - this.eye.z) < SPLASHED.unseen && inSight(this.eye, w.x, w.y, w.z, this.reach)) w.dries = 2;
+      else w.figure.soak(false);
+    }
     const danger = lies(w) ? null : this.danger(w);
     if (danger) this.escape(w, danger);
     else if (!lies(w)) {
@@ -639,7 +707,9 @@ export class Walkers {
         break;
       case 'startled':
         w.timer -= dt;
+        if (w.scolds && w.fear) w.heading = Math.atan2(w.x - w.fear.x, w.z - w.fear.z);
         if (w.timer < 0) {
+          w.scolds = false;
           w.mode = 'back';
           w.stuck = 0;
         }
@@ -675,7 +745,7 @@ export class Walkers {
       if (!f.isTurning) {
         const k = 1 - Math.exp(-dt * (w.mode === 'jump' ? 22 : 7));
         f.root.rotation.y += wrapAngle(w.heading - f.root.rotation.y) * k;
-        if (w.mode !== 'pause') f.move(Math.hypot(w.vx, w.vz));
+        if (w.mode !== 'pause' && !(w.scolds && w.mode === 'startled')) f.move(Math.hypot(w.vx, w.vz));
       }
       this.lookAbout(w, dt, player);
     }
@@ -996,6 +1066,7 @@ export class Walkers {
     if (from && !onTheRoad(w)) goal(w, w.x, w.z);
     if (w.mode !== 'jump') this.counts.jumps++;
     w.mode = 'jump';
+    w.scolds = false;
     w.pair = 0;
     w.jx = d.dx * s;
     w.jz = d.dz * s;
@@ -1051,6 +1122,7 @@ export class Walkers {
     const b = w.fear;
     if (w.jleft > 1e-3) return;
     w.v = 0;
+    if (w.scolds) return this.stare(w); // nobody falls over from a splash
     // turn round to the car that has just rushed past; now and then somebody loses his footing
     const fast = b ? Math.abs(b.speed) : 0;
     const room = this.clearWay(w, w.jx, w.jz, 1.4);
@@ -1095,6 +1167,7 @@ export class Walkers {
   /** Backwards, away from the car's way: sits down hard, lies, gets up again unhurt. */
   private fall(w: Walker): void {
     this.counts.falls++;
+    w.scolds = false;
     w.mode = 'down';
     w.heading = Math.atan2(w.jx, w.jz);
     const f = w.figure;

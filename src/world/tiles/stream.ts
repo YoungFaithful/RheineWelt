@@ -20,6 +20,7 @@
 //
 // In the air (rules.ts, `flightOf`): high and fast, the far view is enough and nothing comes in. Lower than
 // 90 m, or there within 12 s of sinking, the squares below and 8 s ahead get their solids first, in slices.
+import type { StreetFacts } from '../weather/street-water';
 import { otherCanopies } from '../carports/choose';
 import * as THREE from 'three';
 import { overTunnels } from '../lids';
@@ -937,6 +938,18 @@ export class TileStream {
   boundsOf(id: string): Bounds {
     const t = this.byId.get(id)!;
     return { x0: t.x0, x1: t.x0 + this.size, z0: t.z0, z1: t.z0 + this.size };
+  }
+
+  private facts: { key: string; is: StreetFacts } = { key: '', is: { kerbs: [], roads: [], points: [], areas: [] } };
+  /** Kerbs, roads and points of the tiles whose files are there; another object when that has changed. */
+  streetFacts(): StreetFacts {
+    const here = this.near.ids().filter((id) => this.near.get(id)?.ready);
+    const key = here.join();
+    if (key !== this.facts.key) {
+      const maps = here.map((id) => this.byId.get(id)!.data);
+      this.facts = { key, is: { kerbs: here.flatMap((id) => this.near.get(id)!.kerbs), roads: maps.flatMap((d) => d?.roads ?? []), points: maps.flatMap((d) => d?.points ?? []), areas: maps.flatMap((d) => d?.areas ?? []) } };
+    }
+    return this.facts.is;
   }
 
   tileAt(x: number, z: number): string | null {

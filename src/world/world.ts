@@ -1,5 +1,6 @@
 // World: loads the whole area behind a progress bar (no loading while moving),
 // shows ground and buildings, and owns `groundAt`.
+import type { StreetFacts } from './weather/street-water';
 import { otherCanopies } from './carports/choose';
 import * as THREE from 'three';
 import { dataUrl } from '../core/base';
@@ -255,6 +256,14 @@ export class World implements WorldApi {
   readonly laneGroundAt: GroundAt = (x, z) => this.lids.roadAt(x, z, this.roughStandAt(x, z));
 
   readonly gripAt = (x: number, z: number, y?: number): number => SURFACE_LOOK[SURFACE_CLASSES[this.surfaceAt(x, z, y)] ?? 'unknown'].grip;
+
+  private facts: { of: unknown; is: StreetFacts } | null = null;
+  /** What decides where rain stands on streets (src/world/weather/street-water.ts); another object when more of it is known. */
+  readonly streetFacts = (): StreetFacts => {
+    if (this.stream) return this.stream.streetFacts();
+    if (this.facts?.of !== this.mapTiles) this.facts = { of: this.mapTiles, is: { kerbs: this.streetEdges.kerbs, roads: this.mapTiles.flatMap((t) => t.roads), points: this.mapTiles.flatMap((t) => t.points ?? []), areas: this.mapTiles.flatMap((t) => t.areas ?? []) } };
+    return this.facts!.is;
+  };
 
   /**
    * How far a carriageway is drawn above the terrain that physics uses (1 to 4 cm, thicker in the

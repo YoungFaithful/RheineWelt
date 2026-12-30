@@ -2,6 +2,7 @@
 // everything, single sounds are placed in the world and heard from their side, thunder follows the
 // weather's strikes. All of it goes through one gain into the mixer's effects bus.
 // Looks around five times a second, not every picture, and makes nothing new per picture.
+import { isOn } from '../../core/switches';
 import type { Events } from '../../core/events';
 import type { TileData } from '../../core/types';
 import type { Weather } from '../../world/weather';
@@ -11,6 +12,9 @@ import type { Cars } from './passing';
 import { Places, type Near } from './places';
 import type { SoundWish } from '../../world/weather/wishes';
 import { CHURCH_REACH, bedsFor, bellGain, byDistance, earHour, muffle, pause, puddleWay, schoolBell, shotLimit, shotsFor, strokes, thunderFor, type Bed, type Place, type Scene, type Seat, type Shot } from './scene';
+
+/** Switch `puddleSpray`. */
+const TRUE_PUDDLES = isOn('puddleSpray');
 
 /** What the ears need from the rest of the game. */
 export interface Around {
@@ -317,6 +321,7 @@ export class Ambient {
 
   /** `way` metres on hard ground: through a puddle now and then. */
   overGround(way: number, wheels: boolean, speed: number): void {
+    if (wheels && TRUE_PUDDLES) return; // they sound where they are (src/vehicles/puddles/)
     const s = this.scene;
     if (!s || s.roof || s.snowCover > 0.4 || s.puddles < 0.25) {
       this.toPuddle = Infinity;

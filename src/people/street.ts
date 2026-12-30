@@ -39,6 +39,8 @@ export function createWalkers(o: {
   standing(): readonly { x: number; z: number }[];
   /** The player's car ran into somebody there. */
   struck?(x: number, z: number): void;
+  /** The water from his wheels has soaked somebody there. */
+  splashed?(x: number, z: number): void;
 }): Walkers {
   const { world, player } = o;
   const [stands, shut] = [nobodyStands(world), noGo(world.mapTiles)];
@@ -92,5 +94,6 @@ export function createWalkers(o: {
     standing: o.standing,
     solid: (id, boxes) => player.addObstacles(id, boxes),
     ...(o.struck && { struck: o.struck }),
+    ...(o.splashed && { splashed: o.splashed }),
   });
 }
