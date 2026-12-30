@@ -444,6 +444,10 @@ const DEFAULTS = {
   closedExits: PLAYER,
   /** Walls and roofs of a row in calm colours: one roof family, at most two of plaster besides brick (src/world/house-families/). */
   houseFamilies: PLAYER,
+  /** Roofs seen from above show the air photo of their tile; from the street they stay as they are (src/world/photo-roofs.ts). Off until the owner has looked at it. */
+  photoRoofs: false,
+  /** Dormers, stair and lift heads and large plant on the roofs, measured by the state's laser (src/world/roof-parts.ts); so far round three test areas. Off until approved. */
+  roofParts: false,
   /** Shows and measures what each picture costs, by system (docs/dev/perf.md). */
   perf: false,
   /** Galvanised ladders on the quay walls that the player climbs out of the river and back down (src/ladders/, docs/dev/ladders.md); needs `riverside`. */

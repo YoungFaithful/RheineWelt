@@ -7,8 +7,9 @@ here **before** the asset or library is used.
 
 | What | Source | Licence |
 |---|---|---|
-| Terrain 1 m (DGM1), buildings LoD2, aerial photos 10 cm (DOP10, 2025) | Geobasis NRW, https://www.opengeodata.nrw.de/produkte/geobasis/ | Datenlizenz Deutschland – Zero – Version 2.0 (https://www.govdata.de/dl-de/zero-2-0) |
+| Terrain 1 m (DGM1), buildings LoD2, aerial photos 10 cm (DOP10, 2025; on the ground and, seen from above, on roofs) | Geobasis NRW, https://www.opengeodata.nrw.de/produkte/geobasis/ | Datenlizenz Deutschland – Zero – Version 2.0 (https://www.govdata.de/dl-de/zero-2-0) |
 | Height above ground (nDOM50, 2023), used for trees | Geobasis NRW, https://www.opengeodata.nrw.de/produkte/geobasis/hm/ndom50_tiff/ | Datenlizenz Deutschland – Zero – Version 2.0 |
+| Dormers, stair and lift heads and plant on roofs (`regions/de-0211-duesseldorf/content/roof-parts/`), made by `tools/roofs/parts.py`: place, size and shape measured, colours and windows by rule; shapes are made in code (`src/world/roof-parts.ts`) | Geobasis NRW: airborne laser points (3D-Messdaten, 2022/23), buildings LoD2, terrain, aerial photo DOP10, https://www.opengeodata.nrw.de/produkte/geobasis/hm/3dm_l_las/ | Datenlizenz Deutschland – Zero – Version 2.0 (https://www.govdata.de/dl-de/zero-2-0) |
 | Roads, paths, water, land use, street furniture, names (`osm.json`, parts of `trees.json` and `surface.png`) | © OpenStreetMap contributors, extract by Geofabrik, https://download.geofabrik.de | ODbL 1.0 |
 | Cycle signposts: destinations, distances, route names and junction numbers (`regions/de-0211-duesseldorf/content/cycle.json`), made by `tools/signs/cycle.py` from the extract of 21 December 2026; the signs are drawn by the game | © OpenStreetMap contributors, extract by Geofabrik, https://download.geofabrik.de | ODbL 1.0 |
 | Street geometry (`roads/` in the baked world), made by `tools/bake/roads_geom.py` | © OpenStreetMap contributors; terrain and aerial photos of Geobasis NRW | ODbL 1.0; Datenlizenz Deutschland – Zero – Version 2.0 |

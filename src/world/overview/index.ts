@@ -7,11 +7,13 @@
 // Which tiles are held is decided in rules.ts; fetching and unpacking happens
 // in worker.ts. three.js calls `update(camera)` once per picture because of `isLOD`.
 import * as THREE from 'three';
+import { isOn } from '../../core/switches';
 import type { GroundAt } from '../../core/types';
 import type { Field } from '../fields/data';
 import { fieldsShown } from '../fields/tiles';
 import { read } from '../files';
 import { still } from '../meshes';
+import { FAR_BLOCKS_ORDER, roofPhoto, type RoofPhoto } from '../photo-roofs';
 import { crownGeometry, farCrownGeometry } from './crown';
 import { snapBorder, type MeshData, type OverviewManifest, type OverviewTileInfo } from './format';
 import type { RiverLevel } from '../../water/level';
@@ -35,6 +37,8 @@ interface Tile {
   painted: boolean;
   /** Is it nearer than the end of the far view? */
   within: boolean;
+  /** The same photo for the roofs of its blocks (switch `photoRoofs`). */
+  roofs: RoofPhoto | null;
 }
 
 interface WaterPiece {
@@ -109,6 +113,8 @@ export class Overview extends THREE.Object3D {
   private viewMatrix = new THREE.Matrix4();
   private box = new THREE.Box3();
   private worstMs = 0;
+  /** Blocks that came during the last picture: seen from the next on, once the look (look.ts) knows their material. Drawn before, each costs a second program. */
+  private unlit: THREE.Object3D[] = [];
   /** A photo is being laid out (src/photo/): what has come is shown at once, whatever a picture then costs. */
   hurry = false;
   private errors = 0;
@@ -234,6 +240,7 @@ export class Overview extends THREE.Object3D {
     const now = performance.now();
     treeEnd.value = this.hurry ? this.spec.trees : treesReach(treeEnd.value, this.spec.trees, (now - this.lastUpdate) / 1000);
     this.lastUpdate = now;
+    for (const o of this.unlit.splice(0)) o.visible = true;
     if (this.arrived.length && (this.hurry || now - this.lastTile > 1000 / (this.air ? AIR.perSecond : PER_SECOND))) {
       this.lastTile = now;
       do this.take(this.arrived.shift()!);
@@ -322,6 +329,7 @@ export class Overview extends THREE.Object3D {
       const m = old.ground.material;
       m.map!.dispose();
       m.map = photo;
+      if (old.roofs) old.roofs.photo.value = photo;
       old.px = p.px;
       old.painted = p.painted;
       return;
@@ -332,10 +340,17 @@ export class Overview extends THREE.Object3D {
     g.setAttribute('uv', new THREE.BufferAttribute(a.ground!.uv, 2));
     const ground = still(new THREE.Mesh(g, farGround(photo)), 'far ground', 'receive');
     group.add(ground);
+    const roofs = isOn('photoRoofs') && a.blocks!.index.length ? roofPhoto(photo, p.info.x0, p.info.z0, this.manifest.tileSize) : null;
     if (a.blocks!.index.length) {
       const b = toGeometry(a.blocks!);
       b.setAttribute('color', new THREE.BufferAttribute(a.blocks!.color, 3, true));
-      group.add(still(new THREE.Mesh(b, this.blocksMaterial), 'far blocks', 'none'));
+      const blocks = still(new THREE.Mesh(b, roofs ? farBlocks(roofs) : this.blocksMaterial), 'far blocks', 'none');
+      group.add(blocks);
+      if (roofs) {
+        blocks.renderOrder = FAR_BLOCKS_ORDER;
+        blocks.visible = false;
+        this.unlit.push(blocks);
+      }
     }
     let trees: THREE.InstancedMesh | null = null;
     if (a.trees!.count) {
@@ -350,7 +365,7 @@ export class Overview extends THREE.Object3D {
       group.add(trees);
     }
     group.matrixAutoUpdate = false;
-    const tile: Tile = { info: p.info, group, ground, trees, wooded: false, px: p.px, painted: p.painted, within: true };
+    const tile: Tile = { info: p.info, group, ground, trees, wooded: false, px: p.px, painted: p.painted, within: true, roofs };
     this.showParts(tile);
     this.join(tile);
     this.tiles.set(p.info.id, tile);
@@ -381,6 +396,7 @@ export class Overview extends THREE.Object3D {
     this.remove(t.group);
     for (const o of t.group.children as THREE.Mesh[]) if (o !== t.trees) o.geometry.dispose();
     t.trees?.dispose();
+    if (t.roofs) for (const o of t.group.children as THREE.Mesh[]) if (o.name === 'far blocks') (o.material as THREE.Material).dispose();
     t.ground.material.map!.dispose();
     t.ground.material.dispose();
   }
