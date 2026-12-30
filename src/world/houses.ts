@@ -482,8 +482,13 @@ export class Houses {
     return mesh;
   }
 
+  /** The materials of walls and roofs by name, for what is built beside the houses in the same way. */
+  get materials(): Record<string, THREE.Material> {
+    return this.mats;
+  }
+
   /** Takes the buildings on these outlines out (bus shelters that have a model of their own); `tile`: only in this one. */
-  async cut(rings: readonly number[][], keep: (vertices: Float32Array, indices: ArrayLike<number>) => Uint32Array, inside: (x: number, z: number) => boolean, tile?: string, breathe: Rest = pause): Promise<void> {
+  async cut(rings: readonly (readonly number[])[], keep: (vertices: Float32Array, indices: ArrayLike<number>) => Uint32Array, inside: (x: number, z: number) => boolean, tile?: string, breathe: Rest = pause): Promise<void> {
     const near = this.chunks.filter((c) => (tile === undefined || c.id.startsWith(`${tile}/`)) && rings.some((r) => r.some((x, i) => i % 2 === 0 && x > c.box.min.x - 2 && x < c.box.max.x + 2 && r[i + 1]! > c.box.min.z - 2 && r[i + 1]! < c.box.max.z + 2)));
     const v = new THREE.Vector3();
     const zero = new THREE.Matrix4().makeScale(0, 0, 0);

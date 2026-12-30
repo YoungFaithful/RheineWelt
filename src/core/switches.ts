@@ -351,6 +351,9 @@ const DEFAULTS = {
   channelEnds: false,
   /** Walls that hold back a bank have one calm top line and the tone of old damp stone (src/world/barriers/wall-top.ts). */
   evenWalls: PLAYER,
+  /** Walls that the survey has among the buildings are drawn as walls with foot, plaster or brick and coping, at a landmark's gate with cornice, slate roof and banded piers,
+   *  instead of blank grey slabs (src/world/free-walls/). */
+  freeWalls: PLAYER,
   /** Beds of front gardens planted in groups with an evergreen frame and bare soil between, instead of rows (src/world/dressing/gardens/groups.ts); needs `gaerten`. */
   gardenGroups: false,
   /** Ponds stand at the height the survey saw of their surface and have a bed under it (src/water/flat-water.ts); needs `waterLevel`. */

@@ -1,0 +1,7 @@
+{
+  "about": "Looks of the walls that run up to a landmark (src/world/free-walls/, switch `freeWalls`): the building data has them as grey slabs, the landmark's model does not have them. By the survey's id of the building they join; sRGB colours; the plaster is the ochre of the model, greyed and paler as old plaster is (the code adds the dark foot and the streaks).",
+  "joins": {
+    "DENW20AL00000kBb": { "plaster": "#C2A46C", "stone": "#A7A59B", "foot": "#8D8A80", "gate": true },
+    "DENW20AL00000kBa": { "plaster": "#C2A46C", "stone": "#A7A59B", "foot": "#8D8A80", "gate": true }
+  }
+}

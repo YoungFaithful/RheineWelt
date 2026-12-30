@@ -30,6 +30,8 @@ import { isOn } from '../../core/switches';
 import { headingToDir } from '../../core/coords';
 import type { SolidMesh } from '../../player/physics';
 import { loadBuildings } from '../buildings';
+import { drawWalls, slabs, wallBoxes, wallsHere, wallsOn, withoutSlabs } from '../free-walls';
+import { toRing } from '../free-walls/plan';
 import { Bridges, leaveOut } from '../bridges';
 import { clearFronts, HOUSES } from '../house-models/plan';
 import { worldHas } from '../boulevard/covers';
@@ -244,6 +246,8 @@ const MARGIN = 30;
 const OBJECTS = 40;
 const WATER = SURFACE_CLASSES.indexOf('water');
 const NOTHING: ReadonlySet<string> = new Set();
+/** Outlines of the fountains in a tile. */
+const basinsOf = (t: { data: TileData | null }): (readonly number[])[] => (t.data?.areas ?? []).filter((a) => a.kind === 'fountain').flatMap((a) => a.rings.slice(0, 1));
 const LANDMARK = { load: 1200, drop: 1500 };
 /** Plants booked per slice. */
 const PLANTS = 400;
@@ -710,6 +714,8 @@ export class TileStream {
     // bus shelters have a model of their own: their building goes, also as a solid
     const rings = this.goneIn(t);
     if (f.walls && rings.length) f.walls.indices = cutOutlines(f.walls.vertices, f.walls.indices, rings);
+    const grey = this.slabsIn(t);
+    if (f.walls && grey.length) f.walls.indices = withoutSlabs(f.walls.vertices, f.walls.indices, grey);
     editTile(t.id, f, t.t);
     clearWalls(t.id, f);
     editCanal(t.id, f, t.t);
@@ -1700,6 +1706,15 @@ export class TileStream {
     void this.uploads?.send([root]); // on its way while the houses are built; nothing changes these any more
     if (houses && m.houses?.tiles.includes(t.id)) {
       await this.buildHouses(t, houses, part, light, signal);
+      const grey = this.slabsIn(t);
+      if (grey.length) {
+        await houses.cut(grey, (v, i) => withoutSlabs(v, i, grey), (x, z) => grey.some((r) => toRing(r, x, z) < 0.25), t.id);
+        const near = round.flatMap((o) => o.data?.buildings ?? []);
+        const walls = wallsHere({ own: t.data?.buildings ?? [], near, basins: basinsOf(t), gone: NOTHING, inTile: (x, z) => x >= t.x0 && x < t.x0 + m.tileSize && z >= t.z0 && z < t.z0 + m.tileSize }, host.field.groundAt);
+        root.add(drawWalls(walls, houses.materials));
+        this.sink.addObjects(t.id, [], wallBoxes(walls));
+        await breathe();
+      }
     } else if ('buildings.glb' in t.t.files) {
       const b = await loadBuildings(await (await get(`${this.base}/tiles/${t.id}/buildings.glb`, signal)).arrayBuffer(), photo, this.wallMaterial, bridges?.passages);
       for (const o of b.group.children as THREE.Mesh[]) if ((o.material as THREE.Material).name !== this.wallMaterial.name) (o.material as THREE.Material).userData.perTile = true;
@@ -1981,6 +1996,11 @@ export class TileStream {
   /** Buildings that something else stands for: bus shelters, entrances of stations. */
   private goneIn(t: Tile): number[][] {
     return [...this.sheltersIn(t), ...(this.host.openings?.goneOf(t.x0, t.z0, this.size) ?? [])];
+  }
+
+  /** Outlines of the survey's walls, which are built as walls instead of slabs (switch `freeWalls`). */
+  private slabsIn(t: Tile): (readonly number[])[] {
+    return wallsOn() && this.houses ? slabs(t.data?.buildings ?? [], NOTHING, basinsOf(t)) : [];
   }
 
   /** Outlines of bus shelters that touch a tile, and of other houses that have a model instead. */
