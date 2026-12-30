@@ -135,7 +135,7 @@ export class DressingPlanner {
     };
     this.send({
       base: new URL(base, location.href).href, manifest, first, fences, whole: isOn('realFences'), railings: isOn('oneRailing'), gardens: (dressingParts().gardens || dressingParts().pits) ?? false,
-      level: isOn('levelStreets'), still, even: isOn('realPavements'), drives: isOn('garageDrives'), tidy: isOn('realPavements') && isOn('cleanGround'), rings: ownRailings(),
+      level: isOn('levelStreets'), still, even: isOn('realPavements'), drives: isOn('garageDrives'), tidy: isOn('realPavements') && isOn('cleanGround'), land: isOn('streetLand'), rings: ownRailings(),
     });
     this.signs = signBook(base);
     Promise.all([this.books, this.signs]).then(([[kit, cars], signs]) => this.send({ books: { keepFree, kit, cars, signs, on: dressingParts() } }), () => undefined);

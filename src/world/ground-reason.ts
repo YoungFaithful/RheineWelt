@@ -32,6 +32,8 @@ const YARD = 3;
 const TARRED = 16;
 /** How far a neighbour's file may hold the carriageway at the rim of a tile, metres. */
 const RIM = 4;
+/** On street land what is laid belongs to the pavement as far as this from it, metres. */
+const REACH = 12;
 /** Dust and gravel beside tracks, metres. */
 const RAILS = 9;
 
@@ -45,6 +47,8 @@ export interface Reasons {
   roads: readonly { line: readonly number[]; width?: number; bridge?: unknown; class?: string; surface?: string }[];
   /** Shops, offices, markets: `type` is the value of the map's tag. */
   pois?: readonly { type?: string; x: number; z: number }[];
+  /** Outlines of street land (street-land.ts), holes among them. */
+  land?: readonly (readonly number[])[];
   x0: number;
   z0: number;
 }
@@ -231,6 +235,14 @@ export function reasonGround(picture: Uint8Array, n: number, metres: number, sla
   if (town) for (let k = 0; k < N2; k++) {
     if (picture[k] === HOUSE || picture[k] === WATER || !town(r.x0 + ((k % n) + 0.5) * metres, r.z0 + (Math.floor(k / n) + 0.5) * metres)) continue;
     [out[k], tagged[k]] = [PAVED, 1];
+  }
+  // no garden lies on street land: what the picture calls laid there is laid, and a pavement goes on over it up to the plots
+  if (r.streets && r.land?.length) {
+    const own = new Uint8Array(N2);
+    for (const ring of r.land) inside(ring, n, metres, r.x0, r.z0, (k) => (own[k]! ^= 1));
+    const walk = covered(r.streets, n, metres, r.x0, r.z0, /^pave_/);
+    const toWalk = distances(n, metres, (k) => walk[k]! > 0);
+    for (let k = 0; k < N2; k++) if (own[k] && laid(k) && !tagged[k] && !park[k] && toWalk[k]! <= REACH) [out[k], tagged[k]] = [PAVED, 1];
   }
   const gone = new Uint8Array(N2);
   for (let k = 0; k < N2; k++) {

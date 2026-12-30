@@ -48,6 +48,7 @@ import { drivesOfTile, slabsIn } from './drives/tile';
 import { laidIn, tidyPicture, type LaidAt } from './ground-picture';
 import { EvenKerbs, fixedBy } from './kerb-line';
 import { mended } from './mend';
+import { landOf } from './street-land';
 import { townOf } from './town';
 import { Levels } from './levels';
 import { drawingMirror, inMirrorPicture, notInMirrors } from './mirror-view';
@@ -471,7 +472,7 @@ export class World implements WorldApi {
         }
         const town = tidy && f.data ? townOf({ roads: f.data.roads, areas: f.data.areas ?? [], buildings: f.data.buildings, pois: f.data.pois }) : null;
         if (town) f.layer.shrubs = f.layer.shrubs.filter((p) => !town(p.x, p.z));
-        const reasons = tidy ? { x0: f.t.x0, z0: f.t.z0, streets: files.get(f.t.id) ?? roads, areas: f.data?.areas ?? [], buildings: f.data?.buildings ?? [], roads: f.data?.roads ?? [], pois: f.data?.pois } : null;
+        const reasons = tidy ? { x0: f.t.x0, z0: f.t.z0, streets: files.get(f.t.id) ?? roads, areas: f.data?.areas ?? [], buildings: f.data?.buildings ?? [], roads: f.data?.roads ?? [], pois: f.data?.pois, land: isOn('streetLand') ? await landOf(f.t.x0, f.t.z0) : undefined } : null;
         const { picture, asked: classes, plan } = tidyPicture(f.surface.image as CanvasImageSource, manifest.tileSize, slabs, tidy, reasons);
         (f.surface as THREE.Texture).image = picture;
         asked.set(f.t.id, classes);
