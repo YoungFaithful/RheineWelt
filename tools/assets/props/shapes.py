@@ -90,9 +90,9 @@ class Part:
     """One mesh of the finished file, collected from pieces. A piece brings its colour: (r, g, b, roughness) in linear light,
     or a function of place and normal that gives it. `kind` goes into the fourth colour channel, in quarters."""
 
-    def __init__(self, name):
+    def __init__(self, name, points=None, tris=None):
         self.name = name
-        self.points, self.tris = [], []
+        self.points, self.tris = [] if points is None else points, [] if tris is None else tris
 
     def put(self, mesh, colour, kind=0, angle=40, metal=0.0):
         mesh.shade_smooth()
@@ -111,9 +111,10 @@ class Part:
         return self
 
 
-def export(path, parts, uv=(0.9375, 0.875)):
+def export(path, parts, uv=(0.9375, 0.875), box=None):
     """Points as floats, the rest in bytes, laid out as in public/models/vehicles/parked.glb, whose material draws them.
-    `uv` = a white spot in the picture of that material."""
+    `uv` = a white spot in the picture of that material. `box` = (metres of one tile on upright faces, on level ones): a picture that tiles
+    is laid on from the six sides instead, for the material of the street kit (KitMaterials.repaint)."""
     blob, views, accs, meshes, nodes, counts = bytearray(), [], [], [], [], {}
 
     def add(arr, ctype, kind, norm=False, target=34962, bounds=False):
@@ -133,6 +134,15 @@ def export(path, parts, uv=(0.9375, 0.875)):
 
     for part in parts:
         q = np.array(part.points)
+        if box:  # every triangle takes the side it looks to most; corners between two sides are doubled
+            t = np.array(part.tris)
+            a, b, c = (q[t[:, i], :3] for i in range(3))
+            n = np.abs(np.cross(b - a, c - a)) * (1, 1.15, 1)
+            side = np.repeat(n.argmax(1), 3)
+            q = np.column_stack([q[t.reshape(-1)], np.zeros((len(side), 2))])
+            size = np.where(side == 1, box[1], box[0])[:, None]
+            q[:, 12:14] = np.where((side == 0)[:, None], q[:, [2, 1]], np.where((side == 1)[:, None], q[:, [0, 2]], q[:, [0, 1]])) / size + side[:, None] * 0.37
+            part = Part(part.name, q, np.arange(len(q)).reshape(-1, 3))
         key = np.round(np.column_stack([q[:, :3] * 1e4, q[:, 3:6] * 100, q[:, 6:] * 255])).astype(np.int64)
         _, first, inverse = np.unique(key, axis=0, return_index=True, return_inverse=True)
         tris = inverse.reshape(-1)[np.array(part.tris)]
@@ -144,7 +154,7 @@ def export(path, parts, uv=(0.9375, 0.875)):
         surf[:, :2] = np.round(q[:, 10:12] * 255)
         attributes = {
             'POSITION': add(q[:, :3].astype('<f4'), 5126, 'VEC3', bounds=True), 'NORMAL': add(four, 5120, 'VEC3', True),
-            'TEXCOORD_0': add(np.tile(np.round(np.array([uv]) * 65535).astype('<u2'), (len(q), 1)), 5123, 'VEC2', True),
+            'TEXCOORD_0': add(q[:, 12:14].astype('<f4'), 5126, 'VEC2') if box else add(np.tile(np.round(np.array([uv]) * 65535).astype('<u2'), (len(q), 1)), 5123, 'VEC2', True),
             'COLOR_0': add(np.round(q[:, 6:10] * 255).astype(np.uint8), 5121, 'VEC4', True), '_SURF': add(surf, 5121, 'VEC2', True)}
         meshes.append({'name': part.name, 'primitives': [{'attributes': attributes, 'indices': add(tris.astype('<u2').reshape(-1), 5123, 'SCALAR', target=34963)}]})
         nodes.append({'name': part.name, 'mesh': len(meshes) - 1})

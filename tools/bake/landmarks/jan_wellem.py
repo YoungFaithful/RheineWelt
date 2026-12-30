@@ -36,6 +36,7 @@ GOLD, GOLDD = lin("#E0A83A"), lin("#7E5716")
 COPPER, COPPERD, BLOCK = lin("#8FBD92"), lin("#4F7566"), lin("#2B332F")
 IRON = lin("#1C211E")
 VERDIGRIS = A([.90, 1.10, .80])  # the game's noon light is bluer than that of the photographs: the bronze a little yellower
+BRONZE_NIGHT = .3  # share of the floodlight that reaches the bronze: warm light on pale patina shines yellow-green when it is strong
 RIGHT = ["IOANNI. GUILIELMO.", "COM. PAL. RHEN. S. R. I. ARCHIDAP. ET. EL.", "BAV. IUL. CLIV. MONT. DUCI. PRINC. OPT.", "MERITO. URBIS. AMPLIFICATORI.", "PINACOTHECAE. FUNDATORI."]
 LINES = [(1.39, -1.51), (2.80, -1.695), (2.84, -1.885), (2.25, -2.075), (2.08, -2.265)]  # width and foot of each line
 
@@ -473,7 +474,7 @@ def main():
         m.group, m.eave, m.base = "monument", 60.0, GROUND
         s = Stone(m, level == "near")
         d = np.load(form)
-        s.add(d["P"], np.clip(d["C"] * VERDIGRIS, 0, 1), WARM, d["L"], d["N"])
+        s.add(d["P"], np.clip(d["C"] * VERDIGRIS, 0, 1), WARM, d["L"] * BRONZE_NIGHT, d["N"])
         bronze = len(d["P"])
         plinth(s)
         base = sum(len(x[0]) for v in m.b.values() for x in v) - bronze

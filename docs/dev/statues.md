@@ -44,3 +44,24 @@ inside Blender; plinth, letters, gilding and railing from `tools/bake/landmarks/
 
 In a test that lists meshes, the far file's triangles turn up a second time: every landmark has a stand-in that throws its shadow. Before taking a picture wait until the detailed mesh is there; the far one shows first and
 looks finished from a distance. Look at the left rear, the far version close up, and a night picture too. Tests: `tests/unit/landmark-finish.test.ts`.
+
+## Smaller works that stand several times: the lions of Schloss Benrath
+
+Switch `statues`, script `tools/assets/props/lion.py` (Blender, `blender -b -noaudio --python tools/assets/props/lion.py`), places in `content/landmarks/statues.json`, drawn as one
+instanced layer by `src/world/statues.ts`. The simple ones go by a box in `finish.json` as above.
+
+- **Measure through the photo's own camera.** Set a camera so that a part of known size (here the slab) falls on its place in the photo, then read the other places through it. Guessed by eye, the
+  head was too small and the rump 20 cm too short. Render from the same camera and lay the result beside the photo before going into the game.
+- **Stone is relief, not paint.** Without pores a white figure is polished plastic. One set of pictures for all figures (`tools/assets/props/stone_pictures.py`, 512 px, 0.17 MB) holds a dense sandy
+  grain of pits of 1 to 3.6 mm and one of 5 to 8 mm here and there, all of it in the normal map. White in white: a pit shows by its own shadow and never by a colour, else it reads as a spotted coat or as
+  cheese. The mesh lays the pictures on from six sides, closer on level faces, where stone wears more. They go through `KitMaterials.repaint`, so no shader is added.
+- **Corner colours** hold only what is larger than the mesh: dark creases and undersides, a little moss-grey in the deepest, a faint grey on top. Large patches read as dirt.
+- **Look at the bare clay first** and only then at the thinned form. Torn lids, dark nicks and slots came from the thinning, not from the modelling.
+- **Magnify the face for the thinning** (`magnified`, `warp` of `finish`): three times as large while the triangles are taken away, then back. Weights alone (`care`) shift too little.
+- **Eyeballs and lids are own small pieces** (`eyes`, some 200 triangles an eye), set into the clay: no thinning blunts them.
+- **Dents** in the clay must be wide and shallow; small sharp ones become dark nicks. What is smaller belongs into the pictures.
+- **Strands of hair** are laid out along the bare form, their distance from it evened out over their length, each ending in a curl. Too thick, they melt into one lump; the groove between them is what is seen.
+- **Dark triangles on level faces** (paws, slab) come from `groundContact`, not from the model: it takes every face that looks up for ground and judges it by its flat side. `?off=groundContact` shows the work
+  without them. An evener slope hardly helped; the cure belongs in `src/world/ground-contact.ts`.
+- **The far form** comes from a coarser clay, not from thinning the fine one: curls with holes between them cannot be thinned far enough.
+- A new work needs a script, an entry in `statues.json`, a box in `finish.json` if the landmark holds a simple one, and a line in `CREDITS.md`. Only works that a free photograph shows.
