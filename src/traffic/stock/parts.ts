@@ -19,6 +19,21 @@ export const LENGTH: Readonly<Record<PartId, number>> = {
   bus: 11.95, bus_front: 9.85, bus_rear: 8.09,
 };
 
+/** Where a body carries a current collector: metres behind its middle, as it is drawn. */
+export const COLLECTOR: Partial<Record<PartId, number>> = { low_mid: 0.4, new_long: 0.4, old_front: -1.4, u_front: 3.4 };
+/** Metres over the rail to a raised collector, just under the wire (src/world/tram-wires/plan.ts), and to a lowered one in the tubes. */
+export const RAISED = 5.42;
+export const LOWERED = 4.35;
+/** It is down so long before the tunnel begins, and takes so long to come up again, metres. */
+const [DOWN_BY, RISES] = [12, 24];
+/** How high it is `s` metres along a line that runs under the ground between `under`. */
+export function reachAt(under: readonly [number, number] | readonly number[] | undefined, s: number): number {
+  if (!under) return RAISED;
+  const away = Math.max(under[0]! - s, s - under[1]!);
+  const f = Math.max(0, Math.min(1, (away - DOWN_BY) / RISES));
+  return LOWERED + (RAISED - LOWERED) * f * f * (3 - 2 * f);
+}
+
 /** Placed by the middle of the body, on the rail or the road. */
 export interface Part extends Vec3 {
   id: PartId;
@@ -27,6 +42,8 @@ export interface Part extends Vec3 {
   /** Of the direction of travel, also when the body is drawn the other way round. */
   heading: number;
   pitch: number;
+  /** Metres over the rail to the top of its current collector, where that moves; else it is up at the wire. */
+  reach?: number;
   /** The ground under it is loaded: it is drawn and solid. */
   shown: boolean;
   /** Somebody looks out of it (rails/ride/coach.ts draws the room): the body itself is not drawn, its paint is seen from both sides. */

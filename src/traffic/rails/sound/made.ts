@@ -48,9 +48,30 @@ const chime = (): Float32Array<ArrayBuffer> => make(2.6, (t) => {
   return 0.24 * s;
 });
 
+/** Current that jumps a gap in the wet: single dry clicks, close together at first, with a little hiss between them. */
+/** By chance few and weak clicks come together: so loud (mean power) is every one at least, else nobody hears it. */
+const HEARD = 0.022;
+const crackle = (): Float32Array<ArrayBuffer> => {
+  const clicks: number[] = [];
+  for (let t = 0.002; t < 0.3; t += 0.004 + 0.05 * Math.random() ** 2 * (1 + 6 * t)) clicks.push(t);
+  let [low, k] = [0, 0];
+  let on = 0;
+  const d = make(0.36, (t) => {
+    while (k < clicks.length && clicks[k]! <= t) on = (0.4 + 0.6 * Math.random()) * Math.exp(-clicks[k++]! / 0.16);
+    on *= 0.985;
+    const noise = Math.random() * 2 - 1;
+    low += (noise - low) * 0.3;
+    // the deep half of the noise taken out: thin, not a bang
+    return (noise - low) * (0.55 * on + 0.035 * Math.exp(-t / 0.1));
+  });
+  const loud = Math.sqrt(d.reduce((sum, x) => sum + x * x, 0) / d.length);
+  return loud < HEARD ? d.map((x) => (x * HEARD) / loud) : d;
+};
+
 const MADE: Record<string, { seconds: number; volume: number; make: () => Float32Array<ArrayBuffer> }> = {
   rail_horn: { seconds: 1.15, volume: 0.55, make: horn },
   rail_warning: { seconds: 1.15, volume: 0.3, make: warning },
+  rail_crackle: { seconds: 0.36, volume: 0.35, make: crackle },
   rail_chime: { seconds: 2.6, volume: 0.4, make: chime },
 };
 export const RAIL_SOUNDS: readonly SoundDef[] = Object.entries(MADE).map(([id, m]) => ({ id, group: 'vehicle', kind: 'shot', files: { ogg: '', m4a: '' }, loop: false, length: m.seconds, volume: m.volume }));

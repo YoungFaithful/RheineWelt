@@ -8,8 +8,9 @@ import type { CarCatalogue, StreetCatalogue } from '../../src/world/dressing/cat
 import { shelterOutlines } from '../../src/world/dressing/place-kit';
 import { Site, readDecks, type SiteTile } from '../../src/world/dressing/site';
 import { Surface, SurfaceMap } from '../../src/world/dressing/surface-map';
-import { TilePlanner, type Crossings, type TileFiles, type TilePart } from '../../src/world/dressing/tile-plan';
+import { TilePlanner, hasTunnel, type Crossings, type TileFiles, type TilePart } from '../../src/world/dressing/tile-plan';
 import { parseShrubs, parseTrees } from '../../src/world/layers';
+import { Beams, beamsIn } from '../../src/world/tram-wires/beams';
 import { CONTACT, planTramWires, together } from '../../src/world/tram-wires/plan';
 import { MAST_HIGH, isMast, withTramMasts } from '../../src/world/tram-wires/mast-model';
 import { addMasts, wireMesh } from '../../src/world/tram-wires/look';
@@ -67,6 +68,52 @@ describe('an overhead line on open ground', () => {
     const w = planTramWires(s, tiles, [], own);
     expect(w.masts).toHaveLength(0);
     expect(w.stats.wall).toBe(36);
+  });
+  it('stands on the deck of its own bridge, at the height of the rails and not of the ground below', () => {
+    const line: [number, number, number][] = [[100, 48, 100], [400, 48, 100]];
+    const { tiles } = site({ rails: [rail('a', [0, 100, 100, 100]), rail('b', [100, 100, 400, 100], { bridge: true }), rail('c', [400, 100, 500, 100])] });
+    const s = new Site(tiles, [], new SurfaceMap({ x0: 0, x1: 500, z0: 0, z1: 500 }), (x) => (x > 100 && x < 400 ? 40 : 48), [], new Set(), [{ ways: ['b'], line, half: 2.3 }]);
+    const w = planTramWires(s, tiles, [], own);
+    expect(w.stats).toMatchObject({ none: 0, deck: 0 });
+    expect(w.masts.every((m) => m.y === 48)).toBe(true);
+    // beside the tracks, on the edge of the deck
+    expect(w.masts.filter((m) => m.x > 105 && m.x < 395).every((m) => Math.abs(m.z - 100) < 2.4)).toBe(true);
+  });
+  it('hangs from a low bridge over it', () => {
+    const { tiles } = site({ rails: [rail('a', [0, 100, 500, 100])] });
+    const s = new Site(tiles, [], new SurfaceMap({ x0: 0, x1: 500, z0: 0, z1: 500 }), () => 40, [], new Set(), [{ ways: ['r'], line: [[250, 46.5, 0], [250, 46.5, 200]], half: 14 }]);
+    expect(planTramWires(s, tiles, [], own).stats).toMatchObject({ bridge: 2, none: 0, deck: 0 });
+  });
+  it('hangs under the beams of a bridge as they are drawn, deeper than its road tells', () => {
+    const { site: s, tiles } = site({ rails: [rail('a', [0, 100, 500, 100])] });
+    // a slab from x 240 to 260 whose underside lies 4.8 m over the rail
+    s.beams = new Beams([Float32Array.from([240, 80, 260, 80, 260, 120, 44.8, 44.8, 44.8, 240, 80, 260, 120, 240, 120, 44.8, 44.8, 44.8])]);
+    const w = planTramWires(s, tiles, [], own);
+    const contact: number[] = [];
+    for (let i = 0; i < w.wires.length; i += 7) if (w.wires[i + 6] === 0.006 && w.wires[i]! < 247 && w.wires[i + 3]! > 247) contact.push(w.wires[i + 1]!);
+    expect(contact).toHaveLength(1); // and no carrying wire over it
+    expect(contact[0]).toBeCloseTo(44.65, 5);
+    expect(w.masts.some((m) => m.x > 240 && m.x < 260)).toBe(false);
+    // the carrying wire does not end in the air: on both sides it comes down to the contact wire
+    const carrying: number[][] = [];
+    for (let i = 0; i < w.wires.length; i += 7) if (w.wires[i + 6] === 0.006 && Math.max(w.wires[i + 1]!, w.wires[i + 4]!) > 45.5) carrying.push([...w.wires.slice(i, i + 6)]);
+    for (const side of [carrying.filter((c) => c[0]! < 250), carrying.filter((c) => c[0]! > 250)]) {
+      const last = side.flatMap((c) => [c.slice(0, 3), c.slice(3, 6)]).sort((a, b) => Math.abs(a[0]! - 250) - Math.abs(b[0]! - 250))[0]!;
+      expect(last[1]).toBeCloseTo(44.65, 2);
+    }
+    // and at every support it is where the arm holds it: at the top of the dropper there
+    const corners = new Set(carrying.flatMap((c) => [c.slice(0, 3), c.slice(3, 6)]).map((c) => c.map((v) => v.toFixed(2)).join(' ')));
+    let held = 0;
+    for (let i = 0; i < w.wires.length; i += 7) if (w.wires[i + 6] === 0.003 && Math.abs(w.wires[i + 4]! - w.wires[i + 1]! - 1.2) < 1e-6) {
+      held++;
+      expect(corners).toContain([3, 4, 5].map((c) => w.wires[i + c]!.toFixed(2)).join(' '));
+    }
+    expect(held).toBeGreaterThan(10);
+  });
+  it('reaches farther across a wide street than elsewhere', () => {
+    const lanes = (z: number): SiteTile['roads'][number] => ({ id: `r${z}`, class: 'primary', width: 16, line: [0, z, 500, z] }) as SiteTile['roads'][number];
+    const { site: s, tiles } = site({ rails: [rail('a', [0, 100, 500, 100]), rail('b', [0, 103, 500, 103])], roads: [lanes(91), lanes(112)] });
+    expect(planTramWires(s, tiles, [], own).stats).toMatchObject({ span: 18, none: 0 });
   });
   it('takes the place of an electric lamp near by', () => {
     const { site: s, tiles } = site({ rails: [rail('a', [0, 100, 500, 100])] });
@@ -129,7 +176,10 @@ describe.skipIf(!full)('the overhead line of real tiles', () => {
     const s = new SurfaceMap(m.bounds);
     for (const g of streets) s.add(g);
     surfaces.set(t.id, s);
-    return { layer: layer(t), heights: file(`tiles/${t.id}/height.bin`), solid: roads ? file(`roads/${t.id}/collision.bin`) : null, edges: roads ? json<StreetEdges>(`roads/${t.id}/edges.json`) : null, streets };
+    const map = layer(t);
+    // over a road tunnel the street lies on a lid, as in the game's worker
+    const lids = hasTunnel(map) && existsSync(join(dir, `tiles/${t.id}/buildings_col.bin`)) ? file(`tiles/${t.id}/buildings_col.bin`) : null;
+    return { layer: map, lids, heights: file(`tiles/${t.id}/height.bin`), solid: roads ? file(`roads/${t.id}/collision.bin`) : null, edges: roads ? json<StreetEdges>(`roads/${t.id}/edges.json`) : null, streets };
   }, Promise.resolve(crossings), Promise.resolve({ keepFree: [], kit: withTramMasts(book<StreetCatalogue>('street/street.json'), true), cars: book<CarCatalogue>('vehicles/parked.json'), signs: null, on: { plots: true, wear: true, parked: true, tracks: true, tramWires: true } }));
 
   it('meets at the border, and stands and hangs clear', async () => {
@@ -145,12 +195,14 @@ describe.skipIf(!full)('the overhead line of real tiles', () => {
     const all = [...layers.values()];
     const s = new Site(all, [], new SurfaceMap(m.bounds), () => 0, [], new Set(shelterOutlines(all).values()), crossings ? readDecks(crossings, all.flatMap((t) => t.roads)) : []);
     const tracks = new Tracks(all.flatMap((t) => runsOf(t.id, t.rails ?? [])));
+    const beams = new Beams([...layers.keys()].map((id) => `bridges/${id}/bridges.glb`).filter((p) => existsSync(join(dir, p))).map((p) => beamsIn([file(p)], /./))); // every kind, whatever the plan takes for a bridge
     const surface = (x: number, z: number): Surface => surfaces.get(`${Math.floor(x / 500)}_${Math.floor(z / 500)}`)?.at(x, z) ?? Surface.none;
     const wrong: string[] = [];
     const masts = [...parts.values()].flatMap((p) => p.objects.filter((o) => isMast(o.model)));
     for (const o of masts) {
       const at = `${o.x.toFixed(1)},${o.z.toFixed(1)}`;
       if (surface(o.x, o.z) === Surface.lane || surface(o.x, o.z) === Surface.drive) wrong.push(`mast on a carriageway ${at}`);
+      if (beams.over(o.x, o.z, o.y + 1) < o.y + MAST_HIGH) wrong.push(`mast through a bridge ${at}`);
       if (tracks.away(o.x, o.z, 3) < 1.5) wrong.push(`mast on a track ${at}`);
       if (s.houses.has(o.x, o.z)) wrong.push(`mast in a house ${at}`);
       if (s.trunk({ x: o.x, z: o.z, hx: 0.1, hz: 0.1, r: 0 }, 0.3)) wrong.push(`mast in a trunk ${at}`);
@@ -167,10 +219,10 @@ describe.skipIf(!full)('the overhead line of real tiles', () => {
         for (let d = 1; d < long - 1; d += 0.5) {
           const [x, z] = [ax + ((bx - ax) * d) / long, az + ((bz - az) * d) / long];
           const y = ay + ((by - ay) * d) / long;
-          // from the underside of a bridge up to its road
-          const deck = s.decksOver(x, z, 0).find((h) => y > h - 1.2 && y < h + 0.2);
-          if (deck !== undefined) {
-            wrong.push(`wire through a bridge ${x.toFixed(1)},${z.toFixed(1)}: ${y.toFixed(1)}, the road ${deck.toFixed(1)}`);
+          // the drawn underside of a bridge between it and the train below
+          const beam = beams.over(x, z, y - 1.8);
+          if (beam < y) {
+            wrong.push(`wire through a bridge ${x.toFixed(1)},${z.toFixed(1)}: ${y.toFixed(1)}, the beam ${beam.toFixed(1)}`);
             break;
           }
           const house = s.houses.has(x, z) && all.some((t) => t.buildings.some((b) => (b.h ?? 0) > 5 && Math.abs(b.ring[0]! - x) < 100 && Math.abs(b.ring[1]! - z) < 100 && inside(x, z, b.ring)));

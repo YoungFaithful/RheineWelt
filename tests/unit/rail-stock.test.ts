@@ -2,8 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { LOW, OLD, PAIR } from '../../src/traffic/rails/train';
-import { LENGTH, part, type PartId } from '../../src/traffic/stock/parts';
+import { collectorArms, collectorAt } from '../../src/traffic/stock/lightrail';
+import { LENGTH, LOWERED, RAISED, part, reachAt, type PartId } from '../../src/traffic/stock/parts';
 import { RAIL_FAR, SHAPES, StockView, checked, numberOf } from '../../src/traffic/stock/view';
+import { CONTACT } from '../../src/world/tram-wires/plan';
 
 const RAIL = (Object.keys(LENGTH) as PartId[]).filter((id) => !id.startsWith('bus'));
 const triangles = (shape: ReturnType<(typeof SHAPES)[PartId]>): number => Object.values(shape).reduce((n, g) => n + g!.getAttribute('position').count / 3, 0);
@@ -70,5 +72,19 @@ describe('bodies on rails', () => {
         expect(p.getY(i)).toBeLessThan(TUBE);
       }
     }
+  });
+
+  it('every collector ends just under the wire of the trams, and that of the U cars comes down before a tunnel', () => {
+    const top = (g: THREE.BufferGeometry): number => { g.computeBoundingBox(); return g.boundingBox!.max.y; };
+    const tops = (['low_mid', 'new_long', 'old_front'] as const).map((id) => top(SHAPES[id]().paint!));
+    const arms = collectorArms().paint!;
+    tops.push(top(arms.clone().applyMatrix4(collectorAt(RAISED, new THREE.Matrix4()))));
+    for (const y of tops) expect(CONTACT - y, tops.join(' ')).toBeGreaterThan(0);
+    for (const y of tops) expect(CONTACT - y).toBeLessThan(0.03);
+    expect(top(arms.clone().applyMatrix4(collectorAt(LOWERED, new THREE.Matrix4())))).toBeLessThan(4.4);
+    const at = [0, 150, 163, 187, 188, 300, 400, 412, 424, 437, 600].map((s) => reachAt([200, 400], s));
+    expect([at[0], at[1], at[10]]).toEqual([RAISED, RAISED, RAISED]);
+    expect(at.slice(4, 8)).toEqual([LOWERED, LOWERED, LOWERED, LOWERED]);
+    expect(at[8]).toBeGreaterThan(LOWERED);
   });
 });

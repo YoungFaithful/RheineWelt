@@ -13,7 +13,9 @@ import type { Poster } from './posters/place';
 import { facesOf, type Faces, type Graffito } from './place-graffiti';
 import type { Weeds } from './place-weeds';
 import type { Carport } from '../carports/choose';
+import { beamsIn } from '../tram-wires/beams';
 import { isMast } from '../tram-wires/mast-model';
+import { wired } from '../tram-wires/tracks';
 import type { GardenPart } from './gardens/design';
 import type { PitPlan } from './pits/place';
 import type { SignBook } from './sign-facts';
@@ -52,6 +54,8 @@ export interface TileGround {
   lids: RaisedGround | null;
   /** Walls of bridges and underpasses. */
   faces: Faces[];
+  /** Undersides of bridges (../tram-wires/beams.ts), read when a plan first needs them. */
+  beams: () => Float32Array;
 }
 
 /** What stands in one tile. */
@@ -108,6 +112,11 @@ export function neighbourhood<T extends { x0: number; z0: number }>(tiles: reado
 /** Does a road tunnel run through this tile? */
 export const hasTunnel = (t: Pick<SiteTile, 'roads'>): boolean => tubesOf(t.roads).length > 0;
 
+const once = <T>(make: () => T): (() => T) => {
+  let made: T | undefined;
+  return () => (made ??= make());
+};
+
 export class TilePlanner {
   private grounds = new Map<string, Promise<TileGround>>();
 
@@ -143,7 +152,8 @@ export class TilePlanner {
       if (solid) (raised = new RaisedGround()).add(solid);
       if (over) (lids = new RaisedGround()).add(over);
       const drives = f.drives ?? [];
-      return { heights, raised, lids, surface, driven: drives.flatMap(stripsOf), slabs: drives.flatMap(slabsOf), kerbs: lowered(f.edges?.kerbs ?? [], drives), parking: f.edges?.parking ?? [], layer: f.layer, faces: f.streets.map(facesOf) };
+      const bridges = f.streets.slice(f.edges ? 1 : 0); // `roads.glb` comes first, where there is one
+      return { heights, raised, lids, surface, driven: drives.flatMap(stripsOf), slabs: drives.flatMap(slabsOf), kerbs: lowered(f.edges?.kerbs ?? [], drives), parking: f.edges?.parking ?? [], layer: f.layer, faces: f.streets.map(facesOf), beams: once(() => beamsIn(bridges)) };
     });
     made.catch(() => this.grounds.delete(t.id)); // may be tried again
     this.grounds.set(t.id, made);
@@ -194,6 +204,8 @@ export class TilePlanner {
       kit: books.kit, cars: books.cars, signs: books.signs,
       area: { x0: own.x0 - STRIP, z0: own.z0 - STRIP, x1: own.x0 + size + STRIP, z1: own.z0 + size + STRIP },
       faces: grounds.flatMap((g) => g.faces),
+      // most of the city has no tram
+      beams: books.on.tramWires && tiles.some((t) => t.rails?.some(wired)) ? grounds.map((g) => g.beams()) : undefined,
       quiet: (m.landmarks ?? []).map((l) => ({ x: l.anchor[0], z: l.anchor[2] })),
       own: { x0: own.x0, z0: own.z0, x1: own.x0 + size, z1: own.z0 + size },
     }, crossings, books.on);

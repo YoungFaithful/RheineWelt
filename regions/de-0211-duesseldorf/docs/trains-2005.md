@@ -40,7 +40,7 @@ railway's emblem is left out; the panel on the engine's front where it sits is p
 | | In the game | Source |
 |---|---|---|
 | Car | 28 m, 2.65 m wide, three bogies 10 m apart with 2.1 m between the axles, 80 km/h by type | [T7] |
-| Roof | 3.35 m, its covers up to 3.6 m, collector raised only to 4.38 m: it stays under the lids of the tubes | [T7] says 3.36 m; the collector is lower than a real one in the street |
+| Roof | 3.35 m, its covers up to 3.6 m, collector up to the wire at 5.42 m in the open and down to 4.35 m in the tubes | [T7] says 3.36 m; how far a real one comes down is own choice |
 | Doors | two folding double doors on each side of each half, steps in the skirt | [T9, T11] |
 | Front | one wide pane with a cloth sign behind it, red bumper with square lamps, automatic coupling | [T9, T11] |
 

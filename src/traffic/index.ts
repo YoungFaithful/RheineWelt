@@ -33,6 +33,7 @@ import type { StopAhead } from './rails/ride/stops';
 import { Train } from './rails/train';
 import { RailSounds } from './rails/sounds';
 import { TrainSounds, type Aboard as InTrain } from './rails/sound';
+import { TramSparks } from './rails/sparks';
 import { wx } from '../world/weather/uniforms';
 import type { SignalPlan } from '../signals/plan';
 import { boxesOf } from '../vehicles/boxes';
@@ -188,6 +189,9 @@ export function createTraffic(o: {
   rails?.obey(o.lights ?? null, graph);
   const railSounds = rails && o.sounds ? new RailSounds(o.sounds) : null;
   const trainSounds = rails && o.sounds && isOn('trainSound') ? new TrainSounds(o.sounds, { trackOf: (t) => rails.trackOf(t), shared: (t) => rails.shared.sides.get(t.path) ?? [] }) : null;
+  const sparks = rails && isOn('tramSparks')
+    ? new TramSparks(o.scene, { shared: (path) => rails.shared.sides.get(path) ?? [], groundAt: world.standAt, crackle: (gain, rate) => trainSounds?.works && trainSounds.shot('rail_crackle', gain, rate) })
+    : null;
   // tried once now, because a line marks the junctions it needs
   // also without trams: on one line down the middle of that street the buses would meet head-on
   const tracks = RAIL_LINES.filter((l) => l.kind === 'tram' && !l.under).map((l) => new RailPath(l));
@@ -446,6 +450,8 @@ export function createTraffic(o: {
     /** A single sound at the player's train, in the room it is in; and what the trains sound like now. */
     railShot: (id: string, gain?: number, rate?: number): void => void (trainSounds?.works ? trainSounds.shot(id, gain, rate) : o.sounds?.()?.shot(id, gain, rate)),
     railSound: () => trainSounds?.state() ?? null,
+    /** One spark now at the collector nearest to the eye, for a picture; `seconds` it lasts, standing still at `t` until the next call. */
+    spark: (seconds?: number, t?: number) => (rails && sparks?.show(rails.trains, camera, seconds, t)) ?? null,
     /** Trains that only stand there and are drawn with the others (src/world/main-station/). */
     park: (list: readonly Stock[]): void => void (parked = list),
     /** The next trains of the light rail or the railway at a stop, for its boards. */
@@ -540,6 +546,7 @@ export function createTraffic(o: {
     draw(dt: number): void {
       view.update(sim.vehicles, camera, dt, motorway?.far);
       stock.update([...sim.vehicles.filter((v) => v instanceof Bus), ...(rails?.trains ?? []), ...parked], camera);
+      if (rails) sparks?.update(rails.trains, camera, wx.wxAir.value.x, wx.wxGround.value.x, dt);
       if (dt <= 0) (railSounds?.hush(), trainSounds?.hush());
     },
     state: () => ({

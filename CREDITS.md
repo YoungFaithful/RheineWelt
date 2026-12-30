@@ -279,7 +279,7 @@ The birds are own shapes made in code. Their wings are `pigeons_take_off` of the
 
 ## Trains (`src/traffic/rails/sound/`)
 
-Motors, inverters, gears, wheels, brakes, fans, compressor, horn, door warning, chime and the echo of tubes and halls are own
+Motors, inverters, gears, wheels, brakes, fans, compressor, horn, door warning, chime, the crackle at the wire and the echo of tubes and halls are own
 synthesis in code, no recordings. Doors, door beeps and the tram's bell come from the pack above.
 
 ## Horns (`src/vehicles/horns.ts`)

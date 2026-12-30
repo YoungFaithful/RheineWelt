@@ -10,8 +10,8 @@ import { dark, lampOn, seedOf, warmUp } from '../../world/night/dark';
 import { axlesOf, busShapes, busWork, FAR_FROM, farBuses, litWindows } from './buses';
 import { fineBus } from './fine-bus';
 import type { Shape, Surface } from './maker';
-import { LENGTH, type Part, type PartId, type Stock } from './parts';
-import { lightRailShapes } from './lightrail';
+import { LENGTH, RAISED, type Part, type PartId, type Stock } from './parts';
+import { collectorArms, collectorAt, lightRailShapes } from './lightrail';
 import { sbahnShapes } from './sbahn';
 import { foldShape, folds, loadTrams, tramFile, tramLevel, tramShape, type TramLevel, type TramSurface } from './tram-models';
 import { tramShapes } from './trams';
@@ -155,6 +155,8 @@ export class StockView {
   /** What the first body throws on the road. */
   private beams = new RoadBeams(MOST);
   private one = new THREE.Vector3(1, 1, 1);
+  /** The moving arms on the roof of the light rail. */
+  private arms = collectorArms().paint!;
   private tails = new THREE.Color();
   private heads = new THREE.Color();
   private windows = new THREE.Color();
@@ -201,6 +203,7 @@ export class StockView {
     twin(g, lettering('0', 1), 'none');
     twin(g, nameOnFoil(), 'none');
     twin(g, new THREE.MeshBasicMaterial({ map: sign('0', false) }), 'none');
+    if (shiny('u_front')) whitePoints(this.arms);
     // a body on rails takes up to 7 ms to make: better now than when it comes into view
     for (const id of Object.keys(SHAPES) as PartId[]) if (!busWork[id]) this.make(id, SHAPES[id]);
   }
@@ -383,6 +386,14 @@ export class StockView {
         this.room.copy(BY_DAY).multiplyScalar(Math.max(0.06, 1 - 2 * dark.value)).lerp(BY_NIGHT, night);
         const lamp = i > 0 ? RED : road ? this.heads.copy(DAY).lerp(BRIGHT, night) : BRIGHT;
         for (const [surface, g] of Object.entries(shape) as [Surface, THREE.BufferGeometry][]) this.put(id, surface, g, v.display, surface === 'number' ? numberOf(v, i) : '', lamp, tail);
+        if (part.id === 'u_front') {
+          const mesh = this.mesh('u_front collector', this.arms, () => (shiny(id) ? this.busPaint : this.paint), 'both');
+          if (mesh.count < MOST) {
+            mesh.setMatrixAt(mesh.count, collectorAt(part.reach ?? RAISED, this.w).premultiply(this.m));
+            this.soil(mesh, this.arms);
+            mesh.count++;
+          }
+        }
         if (night > 0 && shiny(id) && shape.glass && !shape.inside) {
           let lit = this.lit.get(id);
           if (!lit) this.lit.set(id, (lit = litWindows(shape.glass, CAB[part.id] ?? 0)));

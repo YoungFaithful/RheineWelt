@@ -36,7 +36,7 @@ export interface Rails {
   shared(train: Train): readonly { from: number; to: number }[];
 }
 
-const SHOTS = ['tram_bell', 'tram_door', 'tram_door_close', 'train_door', 'train_door_beeps', 'rail_horn', 'rail_warning', 'rail_chime'];
+const SHOTS = ['tram_bell', 'tram_door', 'tram_door_close', 'train_door', 'train_door_beeps', 'rail_horn', 'rail_warning', 'rail_chime', 'rail_crackle'];
 const VOICES = 3;
 /** Seconds between two messages to the audio thread. */
 const EACH = 0.05;

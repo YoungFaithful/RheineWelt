@@ -1,5 +1,6 @@
 // The ground plan every placement asks: is this spot free, where is the kerb, what is a lane.
 // Pure: built from the map data and the street files, thrown away when everything is placed.
+import type { Beams } from '../tram-wires/beams';
 import type { AreaShape, BarrierLine, GroundAt, KerbLine, PointObject, RailLine, RoadLine, WaterShape } from '../../core/types';
 import { RingIndex, RoadIndex, Squares } from '../lines';
 import { KerbIndex, Taken, pointToSegment, rectSamples, type Rect } from './geometry';
@@ -130,6 +131,8 @@ export class Site {
   swept: (x: number, z: number) => boolean = () => false;
   /** Kerbs that are no longer there, because a tram runs through them (src/world/tracks/). */
   gone: (k: { x: number; z: number; nx: number; nz: number }) => boolean = () => false;
+  /** Undersides of the drawn bridges (src/world/tram-wires/beams.ts); null = only their decks are known. */
+  beams: Beams | null = null;
   readonly houses: RingIndex;
   readonly grounds: RingIndex;
   readonly taken = new Taken();

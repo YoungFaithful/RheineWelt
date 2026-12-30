@@ -22,6 +22,7 @@ import type { SignBook } from './sign-facts';
 import { STREET, Site, readDecks, type Area, type Deck, type KeepFree, type SiteTile } from './site';
 import type { SurfaceMap } from './surface-map';
 import { dressingParts, type DressingParts } from './switches';
+import { Beams } from '../tram-wires/beams';
 import { planTramWires, type TramWires } from '../tram-wires/plan';
 
 export interface DressingStats {
@@ -77,6 +78,8 @@ export interface PlanInput {
   /** Standing faces of bridges, and the landmarks nobody sprays at. */
   faces?: readonly Faces[];
   quiet?: readonly { x: number; z: number }[];
+  /** Lying surfaces of the drawn bridges, for the overhead line. */
+  beams?: readonly Float32Array[];
   kit: StreetCatalogue;
   cars: CarCatalogue;
   /** Traffic signs (switch `signs`); without them the kit's simple signs stand. */
@@ -87,6 +90,7 @@ export function planDressing(input: PlanInput, on: DressingParts = dressingParts
   const t0 = performance.now();
   const shelters = shelterOutlines(input.tiles);
   const site = new Site(input.tiles, input.edges.kerbs, input.surface, input.standAt, input.keepFree, new Set(shelters.values()), input.decks, input.area);
+  if (on.tramWires && input.beams) site.beams = new Beams(input.beams);
   if (on.tracks) {
     const rails = input.tiles.flatMap((t) => t.rails ?? []);
     site.gone = kerbGone(rails);
