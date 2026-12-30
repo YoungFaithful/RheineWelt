@@ -11,7 +11,9 @@ import { LAYER_DETAIL } from './look';
 import { wallTextures } from './meshes';
 import { Passages, type Carve } from './passages';
 import { cutGeometry, type Outline } from './openings';
+import type { BoxCollision } from '../core/types';
 import type { Streets } from './streets';
+import { kitOn, layKit } from './bridge-kit';
 import { LEFT_BEHIND, follow, readModel, resting } from './give-up';
 import { breathe as pause } from './tiles/pace';
 
@@ -82,7 +84,7 @@ export function settleStreets(geometry: THREE.BufferGeometry, settle: StreetSett
 }
 
 /** [colour, roughness, metalness, texture folder or null, streaks 0..1] */
-const PARTS: Record<string, [number, number, number, 'concrete' | 'brick' | null, number]> = {
+const PARTS: Record<string, [number, number, number, 'concrete' | 'brick' | 'stone' | null, number]> = {
   concrete: [0x9c978c, 0.95, 0, 'concrete', 1],
   concrete_light: [0xbdb8ac, 0.95, 0, 'concrete', 1],
   soffit: [0x857a6d, 0.95, 0, 'concrete', 0.5],
@@ -94,6 +96,8 @@ const PARTS: Record<string, [number, number, number, 'concrete' | 'brick' | null
   works_yellow: [0xd99a18, 0.6, 0, null, 0.5],
   fascia_blue: [0x7c8fa3, 0.55, 0, null, 0.8],
   brick: [0x664a42, 0.95, 0, 'brick', 0.5],
+  old_stone: [0x54524b, 0.95, 0, 'stone', 1],
+  stone_slab: [0x66645d, 0.95, 0, 'concrete', 1],
   render_wall: [0xb9b2a4, 0.95, 0, 'concrete', 0.3],
   bearing: [0x24221f, 0.7, 0, null, 0],
   joint: [0x2a2a2b, 0.7, 0.3, null, 0],
@@ -141,6 +145,40 @@ function weather(m: THREE.MeshStandardMaterial, streaks: number, mean: THREE.Vec
   m.customProgramCacheKey = () => 'bridge';
 }
 
+/** Rough courses of natural stone for old bridges: the setts of the ground kit stood upright, their brown and blue taken back to grey. */
+async function coursedStone(ground: string, anisotropy: number): Promise<{ maps: [THREE.Texture, THREE.Texture]; mean: number[] }> {
+  const info = (await (await fetch(`${ground}/ground.json`)).json()) as { size: number; layers: { name: string }[] };
+  const [n, row] = [info.size, info.layers.findIndex((l) => l.name === 'sett')];
+  const mean = [0, 0, 0];
+  const cut = async (file: string, colour: boolean): Promise<THREE.Texture> => {
+    const bmp = await createImageBitmap(await (await fetch(`${ground}/${file}`)).blob(), 0, row * n, n, n, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = n;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(bmp, 0, 0);
+    if (colour) {
+      const img = ctx.getImageData(0, 0, n, n);
+      const d = img.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const grey = 0.3 * d[i]! + 0.59 * d[i + 1]! + 0.11 * d[i + 2]!;
+        for (let k = 0; k < 3; k++) {
+          d[i + k] = grey + 0.35 * (d[i + k]! - grey);
+          mean[k]! += (d[i + k]! / 255) ** 2.2 / (n * n);
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+    const t = new THREE.CanvasTexture(canvas);
+    if (colour) t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = anisotropy;
+    t.repeat.set(1 / 1.7, 1 / 1.7); // courses of 17 cm
+    t.rotation = Math.PI / 2;
+    return t;
+  };
+  return { maps: await Promise.all([cut('ground_c.webp', true), cut('ground_n.webp', false)]), mean };
+}
+
 /**
  * The edits of every tile: from the one file of a joined world where it has one, else a file per tile. A tile
  * without an edit changes nothing: one missing file must not stop the whole game from loading.
@@ -173,6 +211,8 @@ export async function readEdits(base: string, entry: BridgesEntry): Promise<Map<
 
 export class Bridges {
   readonly group = new THREE.Group();
+  /** What one bumps into at the bridges of the kit (switch `bridgeKit`), beside the solids of the world's files; by tile. */
+  readonly boxes = new Map<string, BoxCollision[]>();
   /** Where a tile's meshes go while it is being loaded piece by piece; null = straight into `group`. */
   into: THREE.Group | null = null;
   triangles = 0;
@@ -199,9 +239,14 @@ export class Bridges {
       });
       maps.set(n, pair);
     }
+    const stone = kitOn() ? await coursedStone(`${textures}/../ground`, anisotropy) : null;
+    if (stone) {
+      maps.set('stone', stone.maps);
+      meta.stone = { size: [], normalSize: [], meanLinear: stone.mean };
+    }
     const looks = new Map<string, THREE.Material>();
     for (const [k, [colour, roughness, metalness, tex, streaks]] of Object.entries(PARTS)) {
-      const p = tex ? maps.get(tex)! : null;
+      const p = tex ? (maps.get(tex) ?? maps.get('brick')!) : null;
       const m = new THREE.MeshStandardMaterial({ color: colour, roughness, metalness, ...(p ? { map: p[0], normalMap: p[1] } : {}) });
       if (k === 'joint' || k === 'drain') {
         m.polygonOffset = true;
@@ -221,7 +266,7 @@ export class Bridges {
         m.emissive.setHex(colour);
         m.emissiveIntensity = 0.5;
       }
-      weather(m, streaks, p ? new THREE.Vector3(...(meta[tex!]!.meanLinear as [number, number, number])) : null);
+      weather(m, streaks, p ? new THREE.Vector3(...((meta[tex!] ?? meta.brick)!.meanLinear as [number, number, number])) : null);
       m.name = `bridge ${k}`;
       looks.set(k, m);
     }
@@ -267,6 +312,7 @@ export class Bridges {
     const tile = new THREE.Group();
     tile.name = `bridges ${t.id}`;
     const surfaces: { geometry: THREE.BufferGeometry; kind: string }[] = [];
+    if (kitOn()) this.boxes.set(t.id, layKit(t.id, gltf.scene));
     for (const o of [...gltf.scene.children] as THREE.Mesh[]) {
       await breathe();
       const kind = String(o.userData.kind);

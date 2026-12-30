@@ -1,0 +1,31 @@
+{
+  "about": "Small bridges that the switch bridgeKit builds as one thing, over the decks of the world's files. s = metres along `from` to `to`, t = metres to the right of it, y = metres above sea level. Measured from the deck, the height grid and the water levels of the game.",
+  "bridges": [
+    {
+      "id": "w23980222", "name": "Drive at the orangery gate", "tile": "0_-2", "kind": "arch", "stone": true,
+      "from": [343.1, -699.7], "to": [332.5, -700], "deck": "road_sett",
+      "edges": [-2.37, 2.17], "parapet": [0.98, 10.79], "faces": [4.8, 10.3], "crown": 42.94, "spring": 42.09, "water": 41.61,
+      "pillars": [false, false], "sides": [null, 13.4]
+    },
+    {
+      "id": "w23979989", "name": "Drive at the south gate", "tile": "0_-2", "kind": "arch", "stone": true,
+      "from": [247.9, -598.7], "to": [232.1, -599.5], "deck": "road_sett",
+      "edges": [-2.62, 2.37], "parapet": [0.96, 13.84], "faces": [3.1, 10.2], "crown": 42.83, "spring": 41.74, "water": 41.2,
+      "pillars": [false, false], "sides": [-0.4, null],
+      "gone": [
+        { "house": "DENW20AL0000NF29", "why": "the parapet once more, as a house 3 m high across the stream" },
+        { "house": "DENW20AL00012Fkv", "why": "the bank wall: built below in the stone of the bridge" }
+      ],
+      "walls": [{ "line": [236.05, -577.7, 238.05, -595.95], "top": 43.1, "foot": 39.9, "thick": 0.36 }],
+      "turf": [{ "ring": [235.95, -578.0, 237.9, -595.6, 234.0, -595.6, 234.0, -578.0], "y": 43.06 }]
+    },
+    {"id": "w111425887", "name": "Humperdinckstraße", "tile": "0_-2", "kind": "slab", "from": [456, -850.9], "to": [454.9, -829.3], "deck": "road_asphalt", "edges": [-8.15, 8.28], "parapet": [3.93, 18.68], "faces": [8.0, 16.5], "depth": 0.6, "water": 41.48},
+    {"id": "w821745542", "name": "Path at the pool", "tile": "1_-2", "kind": "slab", "from": [610.2, -842.3], "to": [609.7, -827.5], "deck": "path_concrete", "edges": [-1.8, 2.03], "parapet": [-0.03, 15.84], "faces": [2.5, 13.6], "depth": 0.45, "water": 41.61},
+    {"id": "w23979984", "name": "White park bridge, east", "tile": "0_-1", "kind": "slab", "from": [210.7, -207.3], "to": [195.7, -220.2], "deck": "path_sett", "edges": [-1.83, 1.83], "parapet": [2.95, 16.83], "faces": [4.0, 15.8], "depth": 0.45, "water": 40.62, "sides": [1.5, 18.1]},
+    {"id": "w23979722", "name": "White park bridge at the weir", "tile": "0_-1", "kind": "slab", "from": [73.9, -162.4], "to": [66.3, -141.6], "deck": "path_concrete", "edges": [-1.24, 1.37], "parapet": [1.01, 21.14], "faces": [5.6, 16.9], "depth": 0.4, "water": 40.54}
+  ],
+  "lift_about": "Decks that sag in the files: everything of them, solids too, goes up by `by` in the middle and by nothing `half` metres before and behind it.",
+  "lift": [
+    {"id": "w241260102", "name": "Footbridge at the palace ponds", "tile": "0_-2", "from": [222.6, -884.2], "to": [222.7, -888.8], "middle": 2, "half": 4.7, "by": 0.3}
+  ]
+}

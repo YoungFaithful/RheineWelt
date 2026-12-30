@@ -19,6 +19,8 @@ export interface Cause {
   dx: number;
   dz: number;
   kind: 'sill' | 'mouth';
+  /** A narrow pipe between still waters: nothing stirs before it. */
+  still?: boolean;
 }
 
 /** Sills of the streams and the mouths where a stream comes out of a pipe or goes into one. */
@@ -36,7 +38,7 @@ export function causesOf(shapes: readonly WaterShape[], cuts: readonly Cut[]): C
       const open = lines.some((o) => !o.tunnel && [[0, 1], [o.line!.length - 2, o.line!.length - 1]].some(([i, j]) => Math.hypot(o.line![i!]! - x, o.line![j!]! - z) < 0.6));
       if (!open) continue;
       const r = Math.hypot(bx - x, bz - z) || 1;
-      out.push({ x, z, dx: ((bx - x) / r) * into, dz: ((bz - z) / r) * into, kind: 'mouth' });
+      out.push({ x, z, dx: ((bx - x) / r) * into, dz: ((bz - z) / r) * into, kind: 'mouth', ...((pipe.width ?? 2) < 3 && { still: true }) });
     }
   }
   return out;
@@ -64,7 +66,7 @@ export function noteCauses(w: WaterLevels, shapes: readonly WaterShape[], walls:
       const along = (x - c.x) * c.dx + (z - c.z) * c.dz;
       const across = Math.abs((x - c.x) * c.dz - (z - c.z) * c.dx);
       // it runs out downstream, and hardly begins before
-      raise(rough, k, (along < 0 ? 1 + along / 1.5 : 1.4 - along / r) - Math.max(0, across - 3) / 2);
+      if (!c.still) raise(rough, k, (along < 0 ? 1 + along / 1.5 : 1.4 - along / r) - Math.max(0, across - 3) / 2);
       raise(stone, k, 1.6 - Math.abs(along) / s - Math.max(0, across - 6) / 3);
     });
   }

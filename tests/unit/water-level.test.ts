@@ -95,3 +95,12 @@ test('big rivers and land without water are left alone', () => {
   expect(waterLevels([{ id: 'r', kind: 'river', width: 200, line: [50, 0, 50, 100] }], TILE, () => 30)).toBeNull();
   expect(waterLevels([], TILE, () => 30)).toBeNull();
 });
+
+test('a stream runs on over a low bar of mud, a high bank stays dry', () => {
+  const bar = (high: number) => (x: number, z: number): number => channel(x, z) + (Math.abs(z - 50) < 3 ? high : 0);
+  const middle = 25 * 51 + 25;
+  expect(waterLevels([stream], TILE, bar(0.45))!.over[middle]!).toBeGreaterThan(0);
+  expect(waterLevels([stream], TILE, bar(0.45), [], false, {}, true)!.over[middle]!).toBeLessThan(0);
+  forgetLevels();
+  expect(waterLevels([stream], TILE, (x, z) => (Math.abs(z - 50) < 30 && x > 51 ? 42 : channel(x, z)), [], false, {}, true)!.over[middle + 1]!).toBeGreaterThan(0);
+});

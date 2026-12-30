@@ -343,6 +343,11 @@ const DEFAULTS = {
   groundVariety: PLAYER,
   /** Every pond and stream has a level: a flat sheet with small waves fills its bed up to it (src/water/flat-water.ts, src/world/ground.ts, src/world/surfaces.ts); needs `waterBanks`. */
   waterLevel: PLAYER,
+  /** A stream runs on inside its mapped banks where the survey saw a low bar of mud across it, instead of breaking up into puddles (src/water/flat-water.ts); needs `waterLevel`. */
+  streamBeds: PLAYER,
+  /** Small bridges are one thing: arch, walls down to the bank, parapets with pillars at their ends, setts in straight rows (src/world/bridge-kit/); in place of
+   *  loose blocks, a flat underside and a bank wall and parapet that the building data has as houses. */
+  bridgeKit: PLAYER,
   /** Small waters are calm and dark, rough only below sills and at the mouths of pipes; no pale line and no strip of gravel at the edge but a wet lip of earth; stone only where something causes it (src/world/calm-water.ts, src/water/bank-causes.ts); needs `waterLevel`. */
   calmWater: PLAYER,
   /** Tall grass, reeds and dry stalks along the water line of streams and ditches, leaves in still corners (src/water/bank-line.ts, src/world/streambank/); needs `waterLevel`. */
