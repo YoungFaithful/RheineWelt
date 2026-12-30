@@ -7,7 +7,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { HEDGE_YEAR, LEAF_YEAR } from '../autumn'
-import { DECIDUOUS, leaf, winter } from '../season'
+import { DECIDUOUS, EVERGREEN, leaf, winter } from '../season'
 import { withRoots } from './roots'
 import { isOn } from '../../core/switches'
 import type { VariantInfo, VegetationManifest } from './pick-tree'
@@ -231,13 +231,15 @@ const MOSS: Record<string, number> = { wood_birch: 0.35, wood_plane: 0.3, wood_b
 
 function patch(m: THREE.MeshLambertMaterial, foliage: boolean) {
   const leafyFace = m.name === 'hedge_face' // the closed picture of leaves behind the loose ones
-  const uThin = { value: m.userData.translucency ?? (leafyFace ? 0.45 : 1) } // 1 = leaves of a crown, near 0 = litter on the ground
+  const clipped = isOn('clippedHedges') && isOn('greenFamily')
+  const uThin = { value: m.userData.translucency ?? (leafyFace ? (clipped ? 0.8 : 0.45) : 1) } // 1 = leaves of a crown, near 0 = litter on the ground
   const vary = varied(), soft = !!m.userData.soft
   const uTone = { value: new THREE.Vector3(...barkTone(m.name)) }, uHedge = { value: m.name.startsWith('hedge') ? 1 : 0 }, uMoss = { value: MOSS[m.name] ?? (m.name.startsWith('wood_') ? 1 : 0) }
+  const uBush = { value: clipped && /^(hedge|shrub)/.test(m.name) ? 1 : 0 }, uWave = { value: clipped ? 0.12 : 1 }
   m.onBeforeCompile = (s) => {
     const uTurns = { value: m.userData.turns ? 1 : 0 } // its leaves follow the year (season.ts)
     const uTwigs = { value: m.userData.twigs ? 1 : 0 } // the cards show bare twigs (bare.ts)
-    Object.assign(s.uniforms, vegetationUniforms, { uThin, uTurns, uTwigs }, vary && { uTone, uHedge, uMoss })
+    Object.assign(s.uniforms, vegetationUniforms, { uThin, uTurns, uTwigs }, vary && { uTone, uHedge, uMoss, uBush, uWave })
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERT_HEAD}${vary ? VARY_HEAD : ''}${foliage || !vary ? '' : '\nuniform float uMoss;'}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${withShape()}${vary ? VARY_VERTEX : ''}${foliage || !vary ? '' : NOT_THINNER}`)
     let f = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAG_HEAD}uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uLeafFill; uniform float uThin;`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n diffuseColor.rgb *= ${soft ? 'vec3(dot(vTree.rgb, vec3(0.3)))' : 'vTree.rgb'};\n if (vTree.w > 1.5 && vTree.w < 2.5) diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), diffuseColor.rgb, 0.45);`)
@@ -266,6 +268,12 @@ function patch(m: THREE.MeshLambertMaterial, foliage: boolean) {
       f = f.replace('#include <common>', '#include <common>\nuniform float uWinter; uniform float uShade;')
         .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(1.0, 0.42, (1.0 - uWinter) * smoothstep(uShade * 0.7, uShade * 1.1, length(vViewPosition)));')
     }
+    if ((foliage || leafyFace) && isOn('greenFamily')) {
+      // the light inside a crown is green as well, but no greener than its leaves
+      const own = foliage ? 'uTurns < 0.5' : 'true'
+      f = f.replace('#include <common>', `#include <common>\n${EVERGREEN}`)
+        .replace('#include <alphatest_fragment>', `if (${own}) diffuseColor.rgb = evergreen(diffuseColor.rgb, uWinter);\n#include <alphatest_fragment>`)
+    }
     if (foliage || leafyFace) {
       // hedges: their leaves and the closed picture behind them alike
       f = f.replace('#include <common>', `#include <common>\n${foliage ? '' : 'uniform vec3 uYear; varying float vLeaf;'} uniform float uWinter; ${HEDGE_YEAR}`)
@@ -281,7 +289,7 @@ function patch(m: THREE.MeshLambertMaterial, foliage: boolean) {
     reflectedLight.directDiffuse += leafLight * uSunColor * through * lit * 0.42 * uThin;
     // The sky lights the outside; inside the crown the light is green and dim (vertex colour = depth).
     float depthInCrown = saturate(vColor.g * 1.15);
-    reflectedLight.indirectDiffuse *= mix(vec3(0.75, 0.9, 0.5), vec3(1.15), depthInCrown);
+    reflectedLight.indirectDiffuse *= mix(${vary ? 'mix(vec3(0.75, 0.9, 0.5), vec3(0.95, 0.97, 0.8), uBush)' : 'vec3(0.75, 0.9, 0.5)'}, vec3(1.15), depthInCrown);
     reflectedLight.indirectDiffuse += diffuseColor.rgb * uLeafFill * BRDF_Lambert(vec3(1.0)) * 3.0 * uThin;
   }`)
     }

@@ -7,6 +7,7 @@ import { TREE_CONIFER, type ShrubRecord, type TreeRecord } from '../layers';
 import { RingIndex, RoadIndex } from '../lines';
 import { leafCode } from '../autumn';
 import { onPlatform } from '../stations/plan';
+import { isOn } from '../../core/switches';
 import type { TreePlacement } from './forest';
 import { isDriven } from '../drives/driven';
 import { alongLine, chainCells, fillArea, hedgeAt, hedgeLeaf, hedgeLook, hedgeWidth, type HedgePiece } from './hedges';
@@ -144,7 +145,7 @@ export function plantWorld(tiles: readonly PlantTile[], manifest: VegetationMani
         rotation: q * 6.283,
         scale,
         spread: Math.min(1.6, Math.max(0.6, 1.1 / (v.crownRadius * scale))),
-        tint: [0.88 + 0.24 * r, 0.94 + 0.12 * q, 0.88],
+        tint: shrubTint(r, q),
       };
       placements.push(p);
       stats.shrubs++;
@@ -201,7 +202,7 @@ export function plantGardens(plants: readonly GardenPlant[], manifest: Vegetatio
     if (g.species === 'shrub_laurel' || g.species === 'shrub_dogwood') {
       const v = manifest.species[g.species]!.variants[0]!;
       const scale = g.h / v.height;
-      const p: TreePlacement = { species: g.species, variant: 0, x: g.x, y, z: g.z, rotation: q * 6.283, scale, spread: Math.min(1.6, Math.max(0.6, g.r / (v.crownRadius * scale))), tint: [0.9 + 0.2 * q, 0.96, 0.88] };
+      const p: TreePlacement = { species: g.species, variant: 0, x: g.x, y, z: g.z, rotation: q * 6.283, scale, spread: Math.min(1.6, Math.max(0.6, g.r / (v.crownRadius * scale))), tint: isOn('greenFamily') ? shrubTint((q * 7.3) % 1, q) : [0.9 + 0.2 * q, 0.96, 0.88] };
       out.placements.push(p);
       out.keepOut.push(crown(p, v.camera));
       continue;
@@ -258,23 +259,42 @@ const BESIDE = 8;
 const AROUND = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((k) => [BESIDE / 2, BESIDE].map((d) => [Math.cos((k * Math.PI) / 4) * d, Math.sin((k * Math.PI) / 4) * d] as const));
 const besideHouse = (buildings: RingIndex) => (x: number, z: number): boolean => AROUND.some(([a, b]) => buildings.has(x + a, z + b));
 
+/** Bushes differ in brightness more than in hue: beside each other a green that leans to red or blue looks like another camera. */
+const shrubTint = (r: number, q: number): [number, number, number] => {
+  if (!isOn('greenFamily')) return [0.88 + 0.24 * r, 0.94 + 0.12 * q, 0.88];
+  const [k, w] = [0.86 + 0.24 * r, 0.07 * (q - 0.5)];
+  return [k * (1 + w), k, k * (1 - w)];
+};
 const crossing = (ways: RoadIndex) => (x: number, z: number): boolean => {
   if (isDriven(x, z)) return true;
   const w = ways.nearest(x, z, 6);
   return w !== null && w.distance < w.road.width / 2 - 0.3;
 };
 
+/** Steeper than this no hedge is cut along the ground, metres per metre. */
+const TOO_STEEP = 0.8;
+/**
+ * How a hedge piece stands on the ground between its two ends. Neighbours share the height of their joint, so the top runs on without
+ * steps and no gap opens under the foot.
+ */
+export function onSlope(h: Pick<HedgePiece, 'x' | 'z' | 'length' | 'rotation'>, middle: number, groundAt: GroundAt): { y: number; rise: number } {
+  const [dx, dz] = [(Math.cos(h.rotation) * h.length) / 2, (-Math.sin(h.rotation) * h.length) / 2];
+  const [a, b] = [groundAt(h.x - dx, h.z - dz) ?? middle, groundAt(h.x + dx, h.z + dz) ?? middle];
+  const rise = (b - a) / h.length;
+  return Math.abs(rise) > TOO_STEEP ? { y: Math.min(a, b, middle), rise: 0 } : { y: (a + b) / 2, rise };
+}
 type Grown = HedgePiece & { own: number };
 
 function growHedges(pieces: readonly Grown[], manifest: VegetationManifest, groundAt: GroundAt): Hedges {
   const out: Hedges = { placements: [], boxes: [], keepOut: [], metres: 0 };
   const depth = 2 * manifest.species['hedge']!.variants[0]!.camera.halfDepth!;
   for (const h of pieces) {
-    const y = groundAt(h.x, h.z);
-    if (y === null) continue;
+    const middle = groundAt(h.x, h.z);
+    if (middle === null) continue;
+    const { y, rise } = isOn('clippedHedges') ? onSlope(h, middle, groundAt) : { y: middle, rise: 0 };
     const scale = h.height / HEDGE_MODEL.height;
     // 3 % longer than its share, so that neighbours overlap instead of showing a slit
-    out.placements.push({ species: 'hedge', variant: 0, x: h.x, y, z: h.z, rotation: h.rotation, scale, spread: h.width / (depth * scale), along: (h.length / HEDGE_MODEL.length) * 1.03, tint: hedgeLook(h.own).tint, leaf: hedgeLeaf(h.own) });
+    out.placements.push({ species: 'hedge', variant: 0, x: h.x, y, z: h.z, rotation: h.rotation, scale, spread: h.width / (depth * scale), along: (h.length / HEDGE_MODEL.length) * 1.03, tint: hedgeLook(h.own).tint, leaf: hedgeLeaf(h.own), ...(rise && { rise }) });
     out.metres += h.length;
     const hx = h.length / 2;
     const hz = h.width / 2;

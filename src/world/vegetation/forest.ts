@@ -7,8 +7,9 @@
 // Plants can also come and go in groups (`addGroup`, `removeGroup`: loading by distance). The lists then grow
 // with what stands there at the same time, not with the world.
 import * as THREE from 'three';
+import { isOn } from '../../core/switches';
 import { LEAF_YEAR, leafCode } from '../autumn';
-import { DECIDUOUS } from '../season';
+import { DECIDUOUS, EVERGREEN } from '../season';
 import { MIRROR_FAR, inMirrors, mirrorView, notInMirrors } from '../mirror-view';
 import { CAMERA_INSIDE, depthMaterial, LEAF_CUT, keepCanvasOpaque, SWAY, thinOut, vegetationUniforms, type Species } from './foliage';
 import { modelled } from './model-trees';
@@ -27,6 +28,8 @@ export interface TreePlacement {
   spread?: number;
   /** Stretch along x, for hedge pieces. */
   along?: number;
+  /** Rise of a hedge piece per metre of its length, along its own x axis: it runs with the ground and stays upright. */
+  rise?: number;
   /** Its autumn: kind of colour and pace (../autumn.ts); without it a guess by its model. */
   leaf?: number;
   /** Metres from the ground to the lowest leaf, for a street tree pruned up; without it the crown is the model's. */
@@ -732,7 +735,8 @@ export class Forest extends THREE.Group {
     a[o + 14] = t.z;
     a[o + 15] = 1;
     // the lists are filled anew all the time: what a fallen tree wrote there must go again
-    a[o + 1] = a[o + 9] = 0;
+    a[o + 1] = (t.rise ?? 0) * (t.along ?? 0);
+    a[o + 9] = 0;
     a[o + 4] = from[k + 5]!;
     a[o + 6] = from[k + 6]!;
     const f = this.fallen.size ? this.fallen.get(i) : undefined;
@@ -842,7 +846,7 @@ function farMaterial(atlas: Atlas, soft = false, core = false): THREE.MeshLamber
       vTurns = row < 32.0 && ((uEvergreen >> int(row)) & 1) == 1 ? 0.0 : 1.0; vLeaf = vec2(aStem.z, seen);
       vFade = aFar.w; vTint = aTint.rgb; vRot = aFar.z;`)
     s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */ `#include <common>
-      uniform sampler2D uNormals; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uLeafFill; uniform float uWinter; uniform vec3 uYear; varying float vTurns; varying vec2 vLeaf; ${LEAF_YEAR} varying vec4 vUv2; varying float vBlend; varying float vFade; varying vec3 vTint; varying float vRot;`)
+      uniform sampler2D uNormals; uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uLeafFill; uniform float uWinter; uniform vec3 uYear; varying float vTurns; varying vec2 vLeaf; ${LEAF_YEAR}${EVERGREEN} varying vec4 vUv2; varying float vBlend; varying float vFade; varying vec3 vTint; varying float vRot;`)
       .replace('#include <alphatest_fragment>', soft ? 'diffuseColor.a = min(diffuseColor.a * min(abs(vFade), 1.0) * (vTurns > 0.5 && uWinter < 0.5 ? uYear.z : 1.0), 1.0); if (diffuseColor.a < 0.012) discard;' : `#include <alphatest_fragment>\n${thinOut('vUv2.xy * vec2(textureSize(map, 0)) / 4.0', 'vTint', 'min(2.0 * abs(vFade), 1.0) * (vTurns > 0.5 && uWinter < 0.5 ? leafHangs(vLeaf.x, uYear) : 1.0)')}`)
       .replace('#include <map_fragment>', /* glsl */ `
       float bl = smoothstep(0.3, 0.7, vBlend);
@@ -857,7 +861,8 @@ function farMaterial(atlas: Atlas, soft = false, core = false): THREE.MeshLamber
       // trunk and boughs stand in the shade of their own leaves; trees this far away throw none
       if (uWinter < 0.5) diffuseColor.rgb *= mix(0.42, 1.0, smoothstep(0.0, 0.02, tx.g - tx.r));
       // the picture holds trunk and boughs too: only what is green turns
-      if (vTurns > 0.5 && uWinter < 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, leafYear(diffuseColor.rgb, vLeaf.x, 0.25 + vLeaf.y * 0.85, uYear), smoothstep(0.0, 0.02, tx.g - tx.r));`)
+      if (vTurns > 0.5 && uWinter < 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, leafYear(diffuseColor.rgb, vLeaf.x, 0.25 + vLeaf.y * 0.85, uYear), smoothstep(0.0, 0.02, tx.g - tx.r));
+      ${isOn('greenFamily') ? 'if (vTurns < 0.5) diffuseColor.rgb = evergreen(diffuseColor.rgb, uWinter);' : ''}`)
       .replace('#include <normal_fragment_begin>', /* glsl */ `
       vec3 nt = mix(texture2D(uNormals, vUv2.xy).xyz, texture2D(uNormals, vUv2.zw).xyz, bl) * 2.0 - 1.0;
       float cr = cos(vRot), sr = sin(vRot);

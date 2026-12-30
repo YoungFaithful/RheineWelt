@@ -78,6 +78,17 @@ vec3 winterGreen( vec3 c, float winter ) {
 }`;
 
 /**
+ * GLSL: leaves that stay on in winter (hedges, evergreen shrubs, conifers), brought to the greens of the lawns: olive, not
+ * bright, darker than the grass they stand in. Only what is green changes. The models' own pictures are of midsummer.
+ */
+export const EVERGREEN = /* glsl */ `
+vec3 evergreen( vec3 c, float winter ) {
+  float green = clamp( ( c.g - c.r ) / max( c.g, 0.001 ) * 5.0, 0.0, 1.0 );
+  float l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
+  return mix( c, l * vec3( 0.88, 1.06, 0.52 ), green * ( 0.5 + 0.3 * winter ) );
+}`;
+
+/**
  * Growth beside motorways that nobody mows (motorway/weeds.ts): how dry a plant is, 0 = green … 1 = straw and rust. `own` 0 … 1 is its
  * pace: the first turn at the end of September, the last in November, and in spring they get green one after the other.
  */

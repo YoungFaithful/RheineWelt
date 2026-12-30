@@ -44,7 +44,7 @@ float plantNoise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 
 
 /** Vertex, before main: place on the bark, or a hedge's own shape. */
 export const VARY_HEAD = /* glsl */ `
-uniform float uHedge; varying vec4 vVary; varying vec3 vVaryN;
+uniform float uHedge; uniform float uWave; varying vec4 vVary; varying vec3 vVaryN;
 ${NOISE}`;
 /** Vertex, after the wind. `vVary`: xy how the plants of this spot differ, z metres above its foot, w a number of its own. */
 export const VARY_VERTEX = /* glsl */ `
@@ -56,20 +56,34 @@ export const VARY_VERTEX = /* glsl */ `
   if ( uHedge > 0.5 ) {
     // runs through from piece to piece, for it follows the place: slow swells, and shoots since the last cut
     float swell = plantNoise( lot.xz * 0.45 + 3.0 ) - 0.5, shoots = plantNoise( lot.xz * 2.6 ) - 0.5;
-    transformed.y *= 1.0 + 0.16 * swell + 0.09 * shoots;
-    transformed.z *= 1.0 + 0.24 * ( plantNoise( lot.xz * 0.6 + 19.0 ) - 0.5 ) + 0.16 * ( plantNoise( vec2( dot( lot.xz, vec2( 1.0, 0.7 ) ) * 1.9, lot.y * 2.1 ) ) - 0.5 );
+    transformed.y *= 1.0 + uWave * ( 0.16 * swell + 0.09 * shoots );
+    transformed.z *= 1.0 + uWave * ( 0.24 * ( plantNoise( lot.xz * 0.6 + 19.0 ) - 0.5 ) + 0.16 * ( plantNoise( vec2( dot( lot.xz, vec2( 1.0, 0.7 ) ) * 1.9, lot.y * 2.1 ) ) - 0.5 ) );
   }
 }
 #else
 vVary = vec4( 0.5, 0.5, position.y, 0.5 ); vVaryN = normal;
 #endif`;
-export const VARY_FRAG_HEAD = /* glsl */ `varying vec4 vVary; varying vec3 vVaryN; uniform vec3 uTone; uniform float uHedge; uniform float uMoss; ${NOISE}`;
-/** Leaves that stay on in winter are deeper and duller then; hedges and shrubs drift between yellowish, deep and dark. */
+export const VARY_FRAG_HEAD = /* glsl */ `varying vec4 vVary; varying vec3 vVaryN; uniform vec3 uTone; uniform float uHedge; uniform float uBush; uniform float uMoss; ${NOISE}`;
+/**
+ * Leaves that stay on in winter are deeper and duller then; hedges and shrubs drift between yellowish, deep and dark.
+ * With `clippedHedges` a hedge or shrub (uBush) takes the hue of the lawn whatever its picture or its own number says, differs from
+ * its neighbour by a little brightness only, and keeps light at its foot. A brown beech hedge stays brown.
+ */
 export const VARY_LEAF = /* glsl */ `
 {
   float spot = uHedge > 0.5 ? vVary.x * 0.7 + vVary.y * 0.3 : vVary.w;
   float l = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
-  if ( uTurns < 0.5 && vLeaf > -1.5 ) { // hornbeam and beech hedges are brown in winter (../autumn.ts)
+  if ( uBush > 0.5 && uTurns < 0.5 ) {
+    float green = clamp( ( diffuseColor.g - diffuseColor.r ) / max( diffuseColor.g, 0.001 ) * 5.0, 0.0, 1.0 );
+    float deep = clamp( vColor.g, 0.2, 1.0 );
+    float lift = mix( 0.72, 1.0, smoothstep( 0.3, 0.95, deep ) ) / deep; // the model darkens what lies inside; this much of it is enough
+    if ( vLeaf < -1.5 ) { // a hornbeam hedge in winter: dry brown leaves, not the orange that ../autumn.ts turns to under a low sun
+      lift = mix( 1.0, lift, green );
+      diffuseColor.rgb = mix( diffuseColor.rgb, l * vec3( 0.66, 0.54, 0.46 ), 1.0 - green );
+    }
+    vec3 olive = l * mix( vec3( 0.78, 1.1, 0.5 ), vec3( 0.84, 1.08, 0.5 ), uWinter ) * ( uHedge > 0.5 ? 0.86 : 0.66 ); // a little deeper and greener than the lawn
+    diffuseColor.rgb = mix( diffuseColor.rgb, olive, green ) * lift * mix( 0.88, 1.12, smoothstep( 0.15, 0.85, spot ) );
+  } else if ( uTurns < 0.5 && vLeaf > -1.5 ) { // hornbeam and beech hedges are brown in winter (../autumn.ts)
     diffuseColor.rgb = mix( diffuseColor.rgb, l * vec3( 0.78, 1.12, 0.62 ), 0.55 * uWinter ) * ( 1.0 - 0.3 * uWinter );
     diffuseColor.rgb *= mix( vec3( 0.62, 0.72, 0.7 ), vec3( 1.22, 1.1, 0.92 ), smoothstep( 0.15, 0.85, spot ) );
   }

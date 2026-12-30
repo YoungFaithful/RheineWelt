@@ -28,6 +28,11 @@ const DEFAULTS = {
   dayGrade: PLAYER,
   /** Clean twigs without speckles, lean, bark and colours that differ from plant to plant, uneven hedges (src/world/vegetation/variety.ts). */
   plantVariety: PLAYER,
+  /** Hedges, evergreen shrubs and conifers in one family of greens, the olive of a lawn (`EVERGREEN` in src/world/season.ts). */
+  greenFamily: PLAYER,
+  /** Hedges and evergreen shrubs light down to the foot, clipped hedges with a flat top, straight sides and closed ends
+   *  (src/world/vegetation/variety.ts, src/world/finer/plants.ts); needs `greenFamily`, `plantVariety` and `finerProps`. */
+  clippedHedges: PLAYER,
   modelTrees: PLAYER,
   /** Cyclists on cycle ways and at the edge of the smaller streets (src/cyclists/); works with and without `traffic`. */
   cyclists: PLAYER,
