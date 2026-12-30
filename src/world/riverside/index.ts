@@ -21,6 +21,7 @@ import { level } from '../../water/level';
 import { benchSolids, buildArea, buildBenches } from './court';
 import { buildBank } from './build';
 import { buildThings, thingSolids } from './details';
+import { buildFloods, floodLamps } from './flood-lamps';
 import { buildBasin } from './harbour';
 import { atRail, Guests, inGroups, type Now, type Terrace } from './guests';
 import { bankMaterial } from './look';
@@ -80,8 +81,8 @@ export class Part {
     return o;
   }
 
-  /** A round patch of warm light under each of the lamps, where there is `ground`. */
-  protected shine(lamps: readonly { x: number; z: number }[], ground: (x: number, z: number) => number | null): THREE.Mesh {
+  /** A round patch of warm light under each of the lamps, where there is `ground`. `share`: a weaker lamp, `reach`: metres. */
+  protected shine(lamps: readonly { x: number; z: number; share?: number; reach?: number }[], ground: (x: number, z: number) => number | null): THREE.Mesh {
     const [p, fall, seed, index]: [number[], number[], number[], number[]] = [[], [], [], []];
     const [ROUND, OUT] = [24, 7];
     for (const o of lamps) {
@@ -89,12 +90,12 @@ export class Part {
       const base = fall.length;
       const there: boolean[] = [];
       for (let j = 0; j <= OUT; j++) for (let i = 0; i < ROUND; i++) {
-        const [t, r] = [(i / ROUND) * 2 * Math.PI, (POOL * j) / OUT];
+        const [t, r] = [(i / ROUND) * 2 * Math.PI, ((o.reach ?? POOL) * j) / OUT];
         const [x, z] = [o.x + Math.cos(t) * r, o.z + Math.sin(t) * r];
         const y = ground(x, z);
         there.push(y !== null && Number.isFinite(y));
         p.push(x - this.origin.x, (y !== null && Number.isFinite(y) ? y : this.origin.y) + 0.035 - this.origin.y, z - this.origin.z);
-        fall.push((1 - j / OUT) ** 0.55);
+        fall.push((o.share ?? 1) * (1 - j / OUT) ** 0.55);
         seed.push(255 * (0.1 + 0.4 * seedAt(o.x, o.z)));
       }
       for (let j = 0; j < OUT; j++) for (let i = 0; i < ROUND; i++) {
@@ -302,7 +303,13 @@ class Court extends Part {
     buildBenches(m, this.area, this.back, taken);
     const halos: number[] = [];
     buildThings(m, own, (x, z) => this.area.heightAt(x, z), this.back, halos, things);
-    this.near.push(this.add(new THREE.Mesh(m.geometry(), this.paint.body), 'cafes', 'both', LAYER_DETAIL), this.heads(halos), this.shine(own.filter((t) => t[0] === 'globe' || t[0] === 'mast').map((t) => ({ x: t[1], z: t[2] })), (x, z) => this.area.heightAt(x, z)));
+    const height = (x: number, z: number): number | null => this.area.heightAt(x, z);
+    const inside = (x: number, z: number): boolean => this.area.inside(x, z);
+    const floods = floodLamps(inside);
+    buildFloods(m, floods, inside, height, this.back, halos);
+    const shining = own.filter((t) => t[0] === 'globe' || t[0] === 'mast').map((t) => ({ x: t[1], z: t[2] }));
+    const glare = floods.flatMap((l) => [{ ...l, share: 0.3, reach: 6 }, { ...l, share: 0.95, reach: 1.3 }]);
+    this.near.push(this.add(new THREE.Mesh(m.geometry(), this.paint.body), 'cafes', 'both', LAYER_DETAIL), this.heads(halos), this.shine([...shining, ...glare], height));
     this.physics.addObstacles(this.group.name, [...this.cafes.flatMap((c) => furniture(c, c.items)), ...benchSolids(this.area, taken), ...thingSolids(own, (x, z) => this.area.heightAt(x, z))]);
   }
 

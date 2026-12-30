@@ -11,6 +11,7 @@ import type { LandmarkEntry } from '../core/types';
 import { dataUrl } from '../core/base';
 import { measureBounds } from '../core/bounds';
 import { isOn } from '../core/switches';
+import { FLOOD_PARS, floodUniforms } from './floodlights';
 import { cutOut, finishInUse, recolour, type Finish } from './landmark-finish';
 import { LAMPS } from './light-clock';
 import { LAYER_DETAIL } from './look';
@@ -43,12 +44,15 @@ function waterMaterial(covering: number): THREE.Material {
  * Window panes: uv runs 0..1 (x 4096) across one window, vertex colour = its light at night.
  * With a first coordinate of 4 or more it is no window but a floodlit wall or a lamp (tools/bake/landmarks/city.py):
  * vertex colour = the colour by day, 4 white, 5 blue, 6 red, 7 warm light at night, |second coordinate| = its strength,
- * negative = shiny like tinted glass.
+ * negative = shiny like tinted glass. Where the region names the lamps (floodlights.ts), a wall's strength is worked out from them instead.
  */
-function glassMaterial(night: { value: number }): THREE.Material {
+function glassMaterial(night: { value: number }, name: string): THREE.Material {
+  const flood = floodUniforms(name);
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.05, vertexColors: true });
   mat.name = 'landmark-glass';
+  mat.userData.flood = flood; // for measuring in a test: a count of 0 = lamps out
   mat.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, flood);
     s.uniforms.uNight = night;
     s.uniforms.uLampsLow = LAMPS.low;
     s.uniforms.uLampsHigh = LAMPS.high;
@@ -56,6 +60,7 @@ function glassMaterial(night: { value: number }): THREE.Material {
       .replace('#include <common>', '#include <common>\nattribute vec2 pane; varying vec2 vPane;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPane = pane / 4096.;');
     s.fragmentShader = s.fragmentShader
+      .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>${FLOOD_PARS}`)
       .replace('#include <common>', `#include <common>
 uniform float uNight; varying vec2 vPane;
 vec3 lamp;
@@ -97,6 +102,28 @@ float paneNoise(vec3 p) {
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
+        if (litWall && uNight > 0. && uFloodNow.x > .5) {
+          vec3 spot = cameraPosition - vViewPosition * mat3(viewMatrix);
+          if (spot.y < uFloodNow.y) {
+            vec3 n = normalize(normal * mat3(viewMatrix));
+            diffuseColor.rgb *= 1. - uFloodNow.w * uNight * (1. - .7 * smoothstep(.85, 1., n.y)); // what lies open to the sky keeps its light
+            if (vPane.y > 0.) {
+              // the slope of a ledge gets its light back from the wall above it, more than its soot takes
+              float slope = smoothstep(.2, .6, n.y) * step(.15, length(n.xz)), steep, white;
+              float flood = floodAt(spot, slope > 0. ? normalize(vec3(n.x, 0., n.z)) : n, steep, white) * (1. + 1.4 * slope), off = length(vViewPosition);
+              if (vPane.x > 7.1) { // stone after photos: relief as long as it is wider than a pixel
+                float near = 1. - smoothstep(9., 30., off);
+                flood *= floodStone(spot, steep, near);
+                float close = 1. - smoothstep(6., 16., off);
+                if (close > 0.) { // pores of the plaster, lit from below
+                  vec3 p = vec3(mod(spot.x, 64.), spot.y, mod(spot.z, 64.)) * 46.;
+                  flood *= 1. + close * steep * clamp((paneNoise(p) - paneNoise(p - vec3(0., .7, 0.))) * .55, -.3, .3);
+                }
+              }
+              lamp *= mix(uFloodTint, vec3(1., 1.42, 2.5), white) * (flood + uFloodNow.z) / vPane.y;
+            }
+          }
+        }
         totalEmissiveRadiance += lamp * uNight * 1.5 * (litWall ? 1. : mix(.55 + .7 * smoothstep(.1, .8, vPane.y), .55, drape));`,
       )
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = vec3(.10); material.specularColorBlended = vec3(.10);');
@@ -154,7 +181,7 @@ export class Landmark {
     private night: { value: number },
     private passages: Passages | null = null,
   ) {
-    this.glass = glassMaterial(night);
+    this.glass = glassMaterial(night, entry.name);
     this.finish = finishInUse(entry.name);
     this.group.name = `landmark ${entry.name}`;
     this.group.position.set(entry.anchor[0], entry.anchor[1], entry.anchor[2]);

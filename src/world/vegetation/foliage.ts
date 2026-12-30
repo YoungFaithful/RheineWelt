@@ -10,6 +10,7 @@ import { HEDGE_YEAR, LEAF_YEAR } from '../autumn'
 import { DECIDUOUS, leaf, winter } from '../season'
 import { withRoots } from './roots'
 import { isOn } from '../../core/switches'
+import { footLampVertex, MOST, uFootLamps, uFootShare } from '../floodlights'
 import type { VariantInfo, VegetationManifest } from './pick-tree'
 import { barkTone, VARY_BARK, VARY_FRAG_HEAD, VARY_HEAD, VARY_LEAF, VARY_VERTEX, varied } from './variety'
 
@@ -232,13 +233,16 @@ const MOSS: Record<string, number> = { wood_birch: 0.35, wood_plane: 0.3, wood_b
 function patch(m: THREE.MeshLambertMaterial, foliage: boolean) {
   const leafyFace = m.name === 'hedge_face' // the closed picture of leaves behind the loose ones
   const uThin = { value: m.userData.translucency ?? (leafyFace ? 0.45 : 1) } // 1 = leaves of a crown, near 0 = litter on the ground
+  const lamps = !leafyFace && isOn('floodlightFromBelow') // a lamp at the foot lights trunk and crown (../floodlights.ts)
+  if (lamps) m.userData.footShare = uFootShare // for trying strengths in a test
   const vary = varied(), soft = !!m.userData.soft
   const uTone = { value: new THREE.Vector3(...barkTone(m.name)) }, uHedge = { value: m.name.startsWith('hedge') ? 1 : 0 }, uMoss = { value: MOSS[m.name] ?? (m.name.startsWith('wood_') ? 1 : 0) }
   m.onBeforeCompile = (s) => {
     const uTurns = { value: m.userData.turns ? 1 : 0 } // its leaves follow the year (season.ts)
     const uTwigs = { value: m.userData.twigs ? 1 : 0 } // the cards show bare twigs (bare.ts)
-    Object.assign(s.uniforms, vegetationUniforms, { uThin, uTurns, uTwigs }, vary && { uTone, uHedge, uMoss })
+    Object.assign(s.uniforms, vegetationUniforms, { uThin, uTurns, uTwigs }, vary && { uTone, uHedge, uMoss }, lamps && { uFootLamps, uFootShare })
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERT_HEAD}${vary ? VARY_HEAD : ''}${foliage || !vary ? '' : '\nuniform float uMoss;'}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${withShape()}${vary ? VARY_VERTEX : ''}${foliage || !vary ? '' : NOT_THINNER}`)
+    if (lamps) s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform vec4 uFootLamps[${MOST.trees}]; uniform vec2 uFootShare; varying float vFootLamp;`).replace('#include <project_vertex>', `${footLampVertex(foliage)}#include <project_vertex>`)
     let f = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAG_HEAD}uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uLeafFill; uniform float uThin;`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n diffuseColor.rgb *= ${soft ? 'vec3(dot(vTree.rgb, vec3(0.3)))' : 'vTree.rgb'};\n if (vTree.w > 1.5 && vTree.w < 2.5) diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), diffuseColor.rgb, 0.45);`)
     if (vary) {
@@ -262,6 +266,7 @@ function patch(m: THREE.MeshLambertMaterial, foliage: boolean) {
         // The normals describe the crown, not the card: a card's back side must not turn them round.
         .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;'))
     }
+    if (lamps) f = f.replace('#include <common>', '#include <common>\nvarying float vFootLamp;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.78, 0.48) * vFootLamp;')
     if (!foliage && !leafyFace) {
       f = f.replace('#include <common>', '#include <common>\nuniform float uWinter; uniform float uShade;')
         .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(1.0, 0.42, (1.0 - uWinter) * smoothstep(uShade * 0.7, uShade * 1.1, length(vViewPosition)));')

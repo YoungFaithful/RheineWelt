@@ -10,6 +10,7 @@ import { isDriven } from '../drives/driven';
 import { isStand } from '../stops';
 import { DECIDUOUS, winter } from '../season';
 import { inStrips } from '../tiles/strips';
+import { lightTrees } from '../floodlights';
 import { Cover, type StreetCover } from '../street-cover';
 import { borderShift } from '../surfaces';
 import { bareSpecies } from './bare';
@@ -229,6 +230,7 @@ export class Vegetation extends THREE.Group {
   setNight(night: number): void {
     vegetationUniforms.uSunColor.value.copy(this.sun.color).lerp(new THREE.Color(0.156, 0.192, 0.26), night);
     vegetationUniforms.uLeafFill.value.copy(LEAF_FILL).lerp(NIGHT_LEAF, night);
+    lightTrees(night);
   }
 
   /**

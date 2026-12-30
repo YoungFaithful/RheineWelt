@@ -1,0 +1,36 @@
+{
+  "about": "Where the lamps stand that light a landmark at night and where they aim, set from photos taken in the dark. Places [x, z] and heights y in world metres. `ring`: lamps on a circle, directions in degrees, 0 = east, 90 = south; they aim at its middle, `tilt` degrees upward, in a `cone` with full light inside the first half angle and none outside the second. `ledges`: upper edge and overhang of each string course; it shades the wall above it from every lamp below. `courses`: foot of a wall and height of its stones, `halves`: half stones round the tower. `top`: above it nothing is floodlit. `spill`: what comes back from ground and houses. `dim`: share of the grey night light the walls lose. `tint`: colour on top of the model's own warm light. `white`: share of white in a lamp's light. `paving`: the lamps sit in the ground. `ceiling`: they hang under a ceiling and look down. `block`: a porch that shades the wall behind it. `crown`: light that passes the wall and is caught under the eaves (three heights, strength). `trees`: trees with a lamp of their own at the foot.",
+  "schlossturm": {
+    "about": "Eight lamps in the paved ring round the tower, 4.5 m from the wall, and a small one at the foot of every side without a window on the ledge below the floor with nine sides. The lantern gets no lamps: only its eaves catch light that passes the wall. Four white lamps under the ceiling of the porch. The two planes before the porch have their own lamps.",
+    "lamps": [
+      { "ring": [-6628.1, -8473.05], "radius": 11.4, "y": 35.45, "at": [0, 45, 90, 135, 180, 225, 270, 315], "power": 17, "tilt": 39, "cone": [3, 33.5], "paving": true },
+      { "ring": [-6628.1, -8473.05], "radius": 6.62, "y": 53.5, "at": [30, 70, 110, 150, 230, 270, 310], "power": 1.1, "tilt": 62, "cone": [30, 58], "white": 0.55 },
+      { "ring": [-6628.1, -8473.05], "radius": 8.6, "y": 40.12, "at": [66.3, 73.7], "power": 4, "tilt": -90, "cone": [25, 75], "white": 1, "ceiling": true },
+      { "ring": [-6628.1, -8473.05], "radius": 9.69, "y": 40.12, "at": [60.25, 79.75], "power": 1.6, "tilt": -90, "cone": [30, 80], "white": 1, "ceiling": true }
+    ],
+    "ledges": [[41.92, 0.22], [47.8, 0.22], [53.4, 0.75], [58.9, 0.4]],
+    "courses": [[37.4, 0.4611], [42.0, 0.4545], [47.85, 0.425]],
+    "halves": 84,
+    "block": { "at": [-6625.381, -8465.58], "half": [2.35, 1.65], "looks": 70, "y": [40.2, 41.55] },
+    "crown": [58.95, 61.6, 64.2, 0.9],
+    "top": 70,
+    "spill": 0.012,
+    "dim": 0.85,
+    "tint": [1, 0.92, 0.72],
+    "trees": [
+      { "at": [-6617.3, -8461.3], "y": 35.4 },
+      { "at": [-6628.7, -8457.0], "y": 35.6 }
+    ]
+  },
+  "lambertus": {
+    "about": "Dim amber lamps on the roofs beside the tower: only the storeys above the ridge are lit, the brick church and the spire stay dark.",
+    "lamps": [
+      { "ring": [-6611, -8560.2], "radius": 8.2, "y": 51.5, "at": [5, 41, 95, 131, 185, 221, 275, 311], "power": 9, "tilt": 55, "cone": [15, 60] }
+    ],
+    "ledges": [[59.64, 0.14], [66.44, 0.14]],
+    "top": 71.1,
+    "spill": 0.012,
+    "dim": 0.35,
+    "tint": [1, 0.72, 0.5]
+  }
+}
