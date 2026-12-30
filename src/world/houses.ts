@@ -24,6 +24,7 @@ import { LAYER_DETAIL } from './look';
 import { farCaster, meshesOf, wallMaterial, type WallLook } from './meshes';
 import type { Passages } from './passages';
 import { lightBook } from './streets';
+import { ROOF_PARS, WORLD_NORMAL, photoUniforms, remember, showPhoto, type RoofPhoto } from './photo-roofs';
 import { surfaceClock } from './surfaces';
 import { LEFT_BEHIND, follow, readModel, resting } from './give-up';
 import { breathe as pause, type Rest } from './tiles/pace';
@@ -46,12 +47,14 @@ export async function loadHouseMaterials(base: string, maxAnisotropy: number): P
   if (isOn('houseFronts')) await loadFronts();
   const out: Record<string, THREE.Material> = {};
   await Promise.all(Object.entries(meta).map(async ([name, m]) => {
-    out[name] = await houseMaterial(base, name, m, maxAnisotropy, ['tiles', 'slate', 'gravel', 'bitumen'].includes(name));
+    out[name] = await houseMaterial(base, name, m, maxAnisotropy, ROOFS.has(name));
+    if (ROOFS.has(name)) remember(out[name]);
   }));
   const trim = new THREE.MeshStandardMaterial({ roughness: 0.7, vertexColors: true });
   weather(trim, true);
   out.trim = trim;
   out.far = farMaterial();
+  remember(out.far);
   return out;
 }
 
@@ -64,13 +67,19 @@ export async function houseMaterial(base: string, name: string, m: MatMeta, maxA
   return mat;
 }
 
+/** Materials that lie on roofs. */
+const ROOFS = new Set(['tiles', 'slate', 'gravel', 'bitumen']);
+
 /** Splash dirt at the foot of walls and slow stains, so large faces are not one flat colour. */
 function weather(mat: THREE.MeshStandardMaterial, roof: boolean, name = ''): void {
-  mat.onBeforeCompile = (s) => {
+  const air = roof && !!mat.map && isOn('photoRoofs');
+  mat.onBeforeCompile = function (this: THREE.Material, s) {
+    if (air) Object.assign(s.uniforms, photoUniforms(this));
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUp; varying vec3 vW;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef USE_MAP\n vUp = uv.y / ${UV}.0;\n#else\n vUp = 9.;\n#endif\n vW = (modelMatrix * vec4(position, 1.)).xyz;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vUp; varying vec3 vW;\n${NOISE}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vUp; varying vec3 vW;\n${NOISE}${air ? ROOF_PARS : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+        ${air ? 'vec3 laid = diffuseColor.rgb;' : ''}
         { float slow = bn(vec2(vW.x + vW.z, vW.y * .45) * .55) * .6 + bn(vec2(vW.x - vW.z, vW.y * .3) * 2.3) * .4;
           ${roof ? 'diffuseColor.rgb *= .88 + .24 * slow;' : `diffuseColor.rgb *= .94 + .12 * slow;
           float foot = smoothstep(-.1, 1.1, vUp + (bn(vec2((vW.x + vW.z) * 2.2, vW.y * .8)) - .5) * .7);
@@ -78,7 +87,8 @@ function weather(mat: THREE.MeshStandardMaterial, roof: boolean, name = ''): voi
           // rain streaks under the eaves: alpha = metres below them / 20
           float under = vColor.a * 20.;
           float run = bn(vec2((vW.x + vW.z * 1.3) * 5.5, vW.y * .25)) * bn(vec2((vW.x + vW.z * 1.3) * 1.3, 3.));
-          diffuseColor.rgb *= 1. - .27 * smoothstep(.12, .55, run) * exp(-max(under, 0.) * .85) * step(under, 19.);`} }`)
+          diffuseColor.rgb *= 1. - .27 * smoothstep(.12, .55, run) * exp(-max(under, 0.) * .85) * step(under, 19.);`} }
+        ${air ? `vec4 fromAir = roofFromAir(laid, vColor.rgb, vW, ${WORLD_NORMAL}); diffuseColor.rgb = mix(diffuseColor.rgb, fromAir.rgb, fromAir.a);` : ''}`)
       // plaster, brick and tiles are dusty: without this they glare white at flat angles
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= .3; material.specularColorBlended *= .3; material.specularF90 = .25;');
     const deep = !!mat.map && isOn('deepFronts');
@@ -106,14 +116,17 @@ const farDark = { get value() { return dark.value; } };
 function farMaterial(): THREE.Material {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.9, vertexColors: true });
   const evening = isOn('eveningWindows');
-  mat.onBeforeCompile = (s) => {
+  const air = isOn('photoRoofs');
+  mat.onBeforeCompile = function (this: THREE.Material, s) {
+    if (air) Object.assign(s.uniforms, photoUniforms(this));
     s.uniforms.uDark = farDark;
     s.uniforms.uClock = surfaceClock;
     // vWall: a number of its own for every wall
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 uv0; attribute vec4 _win; varying vec2 vCell; varying vec4 vWin; flat varying float vWall;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvCell = uv0 / ${UV}.0; vWin = _win; vWall = floor(dot(position.xz, normal.xz)) * .37 + floor(dot(_win.xyz, vec3(61., 37., 19.))) * .73;`);
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvCell = uv0 / ${UV}.0; vWin = _win; vWall = floor(dot(position.xz, normal.xz)) * .37 + floor(dot(_win.xyz, vec3(61., 37., 19.))) * .73;${air ? '\nvW = (modelMatrix * vec4(position, 1.)).xyz;' : ''}`);
+    if (air) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec2 vCell; varying vec4 vWin; flat varying float vWall; uniform float uDark; uniform float uClock;
+      varying vec2 vCell; varying vec4 vWin; flat varying float vWall; uniform float uDark; uniform float uClock;${air ? `\nvarying vec3 vW;${ROOF_PARS}` : ''}
       ${LAMP_NOW}
       float farDice(vec2 p) { vec3 q = fract(p.xyx * vec3(.1031, .103, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float bandAA(float c, float centre, float hw, float w){ float d = abs(fract(c - centre + .5) - .5); return clamp((hw - d) / max(w, 1e-4) + .5, 0., 1.); }`)
@@ -129,7 +142,10 @@ function farMaterial(): THREE.Material {
           vec3 pane = vWin.w > .25 ? vec3(.50) : vec3(.14, .16, .19);
           diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(.55), whole), pane, glass);
           farGlass = glass; farTiny = tiny;
-        }`)
+        }${air ? ` else {
+          vec4 fromAir = roofFromAir(diffuseColor.rgb, vColor.rgb, vW, ${WORLD_NORMAL});
+          diffuseColor.rgb = mix(diffuseColor.rgb, fromAir.rgb, fromAir.a);
+        }` : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${evening ? FAR_GLOW : FAR_LIT}`);
     if (!evening) return;
     s.uniforms.uEvening = EVENING;
@@ -350,7 +366,8 @@ export class Houses {
 
   /** `light`: the simple houses only (src/world/tiles/level.ts); their chunks go by `lightBook`.
    *  `buildings`: the outlines of the tile's houses; without them the fronts stay as they were baked. `roads`: for the fronts that go by the street.
-   *  `round`: buildings of the tiles beside and the streets here and there, for the colours of the rows; without it the houses keep the baked ones. */
+   *  `round`: buildings of the tiles beside and the streets here and there, for the colours of the rows; without it the houses keep the baked ones.
+   *  `photo`: the tile seen from the air, for its roofs. */
   private files = new Map<string, { files: ReturnType<Houses['read']>; stop: AbortController }>();
 
   /** Asks for the files of a tile ahead of `loadTile`, which then finds them on their way. */
@@ -377,7 +394,7 @@ export class Houses {
     ]);
   }
 
-  async loadTile(id: string, buildings?: readonly { id: string; fn: string; h: number; ring: number[] }[], roads: FrontData['roads'] = [], round?: Omit<Around, 'own'>, light = false, signal?: AbortSignal): Promise<void> {
+  async loadTile(id: string, buildings?: readonly { id: string; fn: string; h: number; ring: number[] }[], roads: FrontData['roads'] = [], round?: Omit<Around, 'own'>, light = false, signal?: AbortSignal, photo?: RoofPhoto): Promise<void> {
     const breathe = resting(pause, signal);
     this.ahead(id, light);
     const book = light ? lightBook(id) : id;
@@ -427,6 +444,7 @@ export class Houses {
     }
     if (light) {
       if (isOn('houseFamilies')) await calmFar([...map.values()].flatMap((c) => c.far.children as THREE.Mesh[]), breathe);
+      this.fromAir([...map.values()], photo);
       return;
     }
     // first: what follows reads the colours of the walls
@@ -438,6 +456,13 @@ export class Houses {
     signal?.throwIfAborted();
     // the passes above add windows, balconies and ledges of their own, also to walls that are not drawn
     if (newFronts()) hideBehindStreetFronts([...map.values()]);
+    this.fromAir([...map.values()], photo);
+  }
+
+  /** Gives the roofs of a tile the photo it has for its ground: one copy of each roof material for the whole tile. */
+  private fromAir(chunks: readonly Chunk[], photo?: RoofPhoto): void {
+    if (!photo || !isOn('photoRoofs')) return;
+    for (const c of chunks) for (const o of [...c.near.children, ...c.far.children] as THREE.Mesh[]) showPhoto(o, photo);
   }
 
   /** Lets go of a tile's books; whoever set `into` frees its meshes. */

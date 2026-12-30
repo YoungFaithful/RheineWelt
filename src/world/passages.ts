@@ -4,6 +4,7 @@
 // with the world, nothing changes while tiles come and go, and no number of boxes is too many.
 // Houses that no box touches keep their plain material.
 import * as THREE from 'three';
+import { remember, remembered } from './photo-roofs';
 
 /** An upright box to cut out of houses: centre [x, z], unit vector along, half lengths [along, across], y [from, to]. */
 export interface Carve {
@@ -110,9 +111,10 @@ export class Passages {
     const m = plain.clone();
     const before = plain.onBeforeCompile; // a copy does not take it along
     const key = plain.customProgramCacheKey();
-    m.onBeforeCompile = (s, r) => {
-      before.call(m, s, r);
-      Object.assign(s.uniforms, this.uniforms);
+    const { uniforms } = this;
+    m.onBeforeCompile = function (this: THREE.Material, s, r) {
+      before.call(this, s, r); // not `m`: the copy for a tile looks up its own photo (photo-roofs.ts)
+      Object.assign(s.uniforms, uniforms);
       s.vertexShader = s.vertexShader
         .replace('void main() {', 'varying vec3 vCut;\nvoid main() {')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvCut = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
@@ -127,6 +129,7 @@ export class Passages {
               if ( q.x < b.x && q.y < b.y && vCut.y > b.z && vCut.y < b.w ) discard; } } }`);
     };
     m.customProgramCacheKey = () => `${key}passages`;
+    if (remembered(plain)) remember(m);
     return m;
   }
 

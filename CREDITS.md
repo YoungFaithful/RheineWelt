@@ -7,7 +7,7 @@ here **before** the asset or library is used.
 
 | What | Source | Licence |
 |---|---|---|
-| Terrain 1 m (DGM1), buildings LoD2, aerial photos 10 cm (DOP10, 2025) | Geobasis NRW, https://www.opengeodata.nrw.de/produkte/geobasis/ | Datenlizenz Deutschland – Zero – Version 2.0 (https://www.govdata.de/dl-de/zero-2-0) |
+| Terrain 1 m (DGM1), buildings LoD2, aerial photos 10 cm (DOP10, 2025; on the ground and, seen from above, on roofs) | Geobasis NRW, https://www.opengeodata.nrw.de/produkte/geobasis/ | Datenlizenz Deutschland – Zero – Version 2.0 (https://www.govdata.de/dl-de/zero-2-0) |
 | Height above ground (nDOM50, 2023), used for trees | Geobasis NRW, https://www.opengeodata.nrw.de/produkte/geobasis/hm/ndom50_tiff/ | Datenlizenz Deutschland – Zero – Version 2.0 |
 | Roads, paths, water, land use, street furniture, names (`osm.json`, parts of `trees.json` and `surface.png`) | © OpenStreetMap contributors, extract by Geofabrik, https://download.geofabrik.de | ODbL 1.0 |
 | Cycle signposts: destinations, distances, route names and junction numbers (`regions/de-0211-duesseldorf/content/cycle.json`), made by `tools/signs/cycle.py` from the extract of 21 December 2026; the signs are drawn by the game | © OpenStreetMap contributors, extract by Geofabrik, https://download.geofabrik.de | ODbL 1.0 |
