@@ -5,6 +5,8 @@
 // Light and shadows come from look.ts by themselves; `userData.shadow` says who casts.
 import { isOn } from '../core/switches';
 import { covered, NONE } from './boulevard/covers';
+import { onGround, stepsOnGround } from './door-steps';
+import { insideRing } from './lines';
 import { behindArcade, hiddenByArcade } from './arcade-house/plan';
 import { behindFront, covered as behindFrontHere } from './street-fronts/plan';
 import { covered as behindShop } from './shop-rows/plan';
@@ -314,6 +316,10 @@ export class Houses {
   group = new THREE.Group();
   /** Where a tile's meshes go while it is being loaded piece by piece; null = straight into `group`. */
   into: THREE.Group | null = null;
+  /** The open ground as it is drawn, for the steps before the doors (door-steps.ts); without it they stay as they were baked. */
+  ground: ((x: number, z: number) => number | null) | null = null;
+  /** Is a place on the pavement of the street? Steps keep off it. */
+  isPublic: (x: number, z: number) => boolean = () => false;
   /** Simple copies of every house, drawn only into the far shadow bands (always "visible"). */
   private casters = new THREE.Group();
   private casterMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
@@ -392,9 +398,16 @@ export class Houses {
       const box = new THREE.Box3(lo, hi);
       if (bin) this.triangles += info.nearTris + info.instTris;
       const ch: Chunk = { id: `${book}/${c}`, box, near: new THREE.Group(), far: new THREE.Group() };
-      if (bin) for (const [part, start, count] of info.parts) {
-        await breathe();
-        ch.near.add(this.instances(part, new DataView(bin), start, count, index.recordBytes, box));
+      if (bin) {
+        const file = new DataView(bin);
+        const ground = isOn('doorSteps') && this.ground;
+        const walls = ground && buildings ? buildings.map((b) => b.ring).filter((r) => r.some((x, i) => i % 2 === 0 && x > lo.x - 20 && x < hi.x + 20 && r[i + 1]! > lo.z - 20 && r[i + 1]! < hi.z + 20)) : [];
+        for (const [part, start, count] of info.parts) {
+          if (ground && onGround(part)) continue;
+          await breathe();
+          ch.near.add(this.instances(part, file, start, count, index.recordBytes, box));
+        }
+        if (ground) for (const s of stepsOnGround(file, info.parts, ground, this.isPublic, (x, z) => walls.some((r) => insideRing(x, z, r)))) ch.near.add(this.instances(s.part, s.file, 0, s.count, index.recordBytes, box));
       }
       map.set(c, ch);
       this.chunks.push(ch);

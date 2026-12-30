@@ -243,6 +243,8 @@ const MARGIN = 30;
 /** Posts and boxes made per slice. */
 const OBJECTS = 40;
 const WATER = SURFACE_CLASSES.indexOf('water');
+/** Classes a pavement has. */
+const LAID: ReadonlySet<number> = new Set([SURFACE_CLASSES.indexOf('asphalt'), SURFACE_CLASSES.indexOf('paved')]);
 const NOTHING: ReadonlySet<string> = new Set();
 const LANDMARK = { load: 1200, drop: 1500 };
 /** Plants booked per slice. */
@@ -560,6 +562,9 @@ export class TileStream {
     this.landmarks.push(...marks.map((entry) => new Landmark(base, entry, looks!, host.night, this.bridges?.passages)));
     if (m.houses) {
       this.houses = new Houses(`${base}/${m.houses.path}`, looks!, this.bridges?.passages);
+      this.houses.ground = (x, z) => level.now?.groundAt(x, z) ?? this.host.field.exactAt(x, z);
+      // the solid pavement still lies on plots that were freed since; there the ground class is no longer that of a pavement
+      this.houses.isPublic = (x, z) => LAID.has(this.colours.surfaceAt(x, z)) && host.raised.topAt(x, z) !== null;
       this.houses.night = host.night;
     }
     await Promise.all([this.houses?.loadKit(), ...this.landmarks.map(async (mark) => {
