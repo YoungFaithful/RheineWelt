@@ -12,13 +12,25 @@
       { "what": "slates of the wings and gatehouses as light as those of the main house", "parts": ["wing_west", "wing_east", "gatehouse_east", "gatehouse_west"], "material": "slate", "like": [0.0745, 0.0765, 0.0885], "to": [0.125, 0.132, 0.15] }
     ]
   },
-  "rathaus": {
-    "what": "the monument to Jan Wellem: the rider, plinth and railing baked into the town hall's model make way for a model of their own (tools/bake/landmarks/jan_wellem.py)",
-    "switch": "janWellem",
-    "cut": [{ "min": [-7, 30, 10], "max": [10, 46, 26] }],
-    "railing": [[-6577.5, -8305.25], [-6565, -8306.6], [-6563.6, -8295.5], [-6576, -8294]],
-    "extra": ["jan-wellem.glb"],
-    "extraNear": ["jan-wellem-near.glb"],
-    "colours": []
-  }
+  "rathaus": [
+    {
+      "what": "the monument to Jan Wellem: the rider, plinth and railing baked into the town hall's model make way for a model of their own (tools/bake/landmarks/jan_wellem.py)",
+      "switch": "janWellem",
+      "cut": [{ "min": [-7, 30, 10], "max": [10, 46, 26] }],
+      "railing": [[-6577.5, -8305.25], [-6565, -8306.6], [-6563.6, -8295.5], [-6576, -8294]],
+      "extra": ["jan-wellem.glb"],
+      "extraNear": ["jan-wellem-near.glb"],
+      "colours": []
+    },
+    {
+      "what": "the old town hall itself: a finer model after photographs in the place of the baked one (tools/bake/landmarks/town_hall.py)",
+      "switch": "townHall",
+      "cut": [{ "min": [-34, 30, -30], "max": [20, 70, -2] }],
+      "extra": ["town-hall.glb"],
+      "extraNear": ["town-hall-near.glb"],
+      "clock": { "at": [3.124, 49.42, -9.319], "out": [0.1521, 0, 0.9884] },
+      "keepSteps": true,
+      "colours": []
+    }
+  ]
 }

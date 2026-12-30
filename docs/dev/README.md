@@ -24,6 +24,7 @@ One page per part, for whoever works on it. Where a page and the code differ, th
 | [avatar.md](avatar.md) | write a text that speaks of the player, or change who can be played |
 | [warm-up.md](warm-up.md) | add anything that is drawn, above all what appears only later: its shader has to be there before one plays |
 | [statues.md](statues.md) | build a statue or monument by script from free photographs, or replace a part of a published landmark |
+| [town-hall.md](town-hall.md) | change the town hall on the Marktplatz, or rebuild another historic front from photographs |
 | [perf.md](perf.md) | want to know what a part costs per frame, or make it cheaper |
 | [small-colours.md](small-colours.md) | write a colour below zero or an alpha into the scene picture, or change its format |
 | [closed-exits.md](closed-exits.md) | change the motorways, the roads beside them or the edge of the world, or the works closures at exits that lead nowhere |

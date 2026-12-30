@@ -426,6 +426,9 @@ const DEFAULTS = {
   /** The monument to Jan Wellem on the Marktplatz, modelled after photographs, in place of the rider in the town hall's model; the map's fence
    *  along its railing is not drawn a second time (src/world/landmark-finish.ts, barriers/own-railing.ts). */
   janWellem: PLAYER,
+  /** The old town hall on the Marktplatz as a finer model after photographs (small-paned windows, stepped gables, tower, portal,
+   *  flower boxes in summer) in place of the baked one (src/world/landmark-finish.ts). */
+  townHall: PLAYER,
   /** House fronts with depth: socles, sills, bands, eaves, doors and garage doors as real geometry, windows in walls the bake left bare,
    *  colours that tell neighbours apart, weathering by maths (src/world/house-depth/). */
   deepFronts: PLAYER,
