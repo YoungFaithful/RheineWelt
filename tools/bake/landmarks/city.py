@@ -2,7 +2,7 @@
 
 `LIT` surfaces use the material `glass` with a first texture coordinate of 4 or more. The game then shows the vertex
 colour by day like a plain wall, and at night the light that falls on it or comes out of it:
-    u = 4 white, 5 blue, 6 red, 7 warm;  |v| = strength up to 7.9;  v < 0: the surface is shiny (tinted panes)."""
+    u = 4 white, 5 blue, 6 red, 7 warm (7.2 to 7.9: warm on a wall that rain and splashes have marked, more and more);  |v| = strength up to 7.9;  v < 0: the surface is shiny (tinted panes)."""
 import numpy as np
 from geom import UP, Frame, box, tri2d
 

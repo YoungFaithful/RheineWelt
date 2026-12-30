@@ -94,7 +94,7 @@ def picture(M, eye, look, fov, size, night=False, ground=None):
     amb = .45 + .25 * N[..., 1:2]
     if night:
         L = base * amb * .035
-        hue = np.array([HUE.get(int(round(v)), (0, 0, 0)) for v in U[:, 0, 0]])[:, None]
+        hue = np.array([HUE.get(int(v + .02), (0, 0, 0)) for v in U[:, 0, 0]])[:, None]
         L = L + lit[:, None, None] * hue * np.abs(U[..., 1:2]) * np.where((np.abs(U[:, 0, 0] - 5.5) < 1)[:, None, None] | (U[..., 1:2] < 0), C.max(-1, keepdims=True), C) * 1.5 + plain[:, None, None] * C * .8
         back = np.array([.004, .006, .014])
     else:

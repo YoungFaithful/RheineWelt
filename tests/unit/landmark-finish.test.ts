@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { setSwitch } from '../../src/core/switches';
 import { inUse, type BarrierFile, type BarrierRun } from '../../src/world/barriers/plan';
 import { ownRailings, withoutTwins } from '../../src/world/barriers/own-railing';
-import { cutOut, finishInUse, finishOf, recolour } from '../../src/world/landmark-finish';
+import { cutOut, finishInUse, finishOf, recolour, turnSolid } from '../../src/world/landmark-finish';
 
 /** One corner with a byte colour, as the model files store it. */
 function corner(rgb: number[], up = 0): THREE.BufferGeometry {
@@ -99,5 +99,27 @@ describe('the monument to Jan Wellem', () => {
     setSwitch('janWellem', true);
     expect(inUse('x', file, false, false).runs).toEqual([past, rule]);
     setSwitch('janWellem', false);
+  });
+});
+
+describe('a newer model in the place of the published one', () => {
+  const tower = finishOf('schlossturm')!;
+  it('comes with both levels, behind its own switch (off in tests)', () => {
+    for (const f of [...tower.files!.near, ...tower.files!.far]) expect(existsSync(`public/models/landmarks/${f}`), f).toBe(true);
+    expect(tower.switch).toBe('castleTower');
+    expect(finishInUse('schlossturm')).toBeNull();
+  });
+  it('turns the solid porch with the drawn one and leaves the round wall and the roof alone', () => {
+    const { centre: [x, z] } = tower.solids!;
+    // front of the porch due south, its roof, the wall behind it, the top of the tower, the terrace on the other side
+    const v = new Float32Array([x, 35, z + 9.2, x, 41.4, z + 8.9, x, 35, z + 6.9, x, 64.7, z + 9, x, 35.49, z - 8.8]);
+    expect(turnSolid(v, tower.solids!)).toBe(2);
+    const angle = (i: number): number => (Math.atan2(v[i + 2]! - z, v[i]! - x) * 180) / Math.PI;
+    expect(angle(0)).toBeCloseTo(70, 1);
+    expect(angle(3)).toBeCloseTo(70, 1);
+    expect(angle(6)).toBeCloseTo(90, 1);
+    expect(angle(9)).toBeCloseTo(90, 1);
+    expect(angle(12)).toBeCloseTo(-90, 1);
+    expect(Math.hypot(v[0]! - x, v[2]! - z)).toBeCloseTo(9.2 * tower.solids!.reach!, 2);
   });
 });

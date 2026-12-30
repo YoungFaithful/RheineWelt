@@ -20,5 +20,11 @@
     "extra": ["jan-wellem.glb"],
     "extraNear": ["jan-wellem-near.glb"],
     "colours": []
+  },
+  "schlossturm": {
+    "switch": "castleTower",
+    "files": { "near": ["schlossturm-near.glb"], "far": ["schlossturm-far.glb"] },
+    "solids": { "tile": "-14_-17", "centre": [-6628.1, -8473.05], "radius": [6.3, 9.45], "except": [6.85, 6.95], "y": [34.9, 41.5], "sector": [60, 120], "turn": -20, "reach": 1.09 },
+    "colours": []
   }
 }

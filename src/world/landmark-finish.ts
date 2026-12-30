@@ -1,6 +1,6 @@
 // Corrections laid over a published landmark model when it is loaded: other colours for single materials, parts cut out, and
-// small extra models beside it or in the place of what was cut. The world folder stays as it is. What to correct is content of the region: content/landmarks/finish.json.
-// Every landmark's corrections have a switch of their own (`palaceLook`, `janWellem`). No material and no shader of its own: only vertex colours and triangles change.
+// small extra models beside it or in the place of what was cut, or a newer model instead of it. The world folder stays as it is. What to correct is content of the region: content/landmarks/finish.json.
+// Every landmark's corrections have a switch of their own (`palaceLook`, `janWellem`, `castleTower`). No material and no shader of its own: only vertex colours and triangles change.
 import * as THREE from 'three';
 import data from '@region/content/landmarks/finish.json';
 import { isOn, type SwitchName } from '../core/switches';
@@ -33,7 +33,28 @@ export interface Finish {
   extraNear?: string[];
   /** The rules colour the steps: landmarks.ts leaves them alone. */
   keepSteps?: boolean;
+  /** Files in public/models/landmarks/ that take the place of the world's own two levels. Same anchor and materials. */
+  files?: { near: string[]; far: string[] };
+  /** A part of the baked solid shape that the newer model has elsewhere: turned round the landmark's upright axis. */
+  solids?: TurnedSolid;
   colours: ColourRule[];
+}
+
+export interface TurnedSolid {
+  tile: string;
+  centre: [number, number];
+  /** Corners this far from the axis belong to the part … */
+  radius: [number, number];
+  /** … but not those of the round wall it leans on. */
+  except: [number, number];
+  /** … at these heights … */
+  y: [number, number];
+  /** … and in these directions, before it is turned: degrees, 0 = east, 90 = south. */
+  sector: [number, number];
+  /** Degrees, clockwise seen from above. */
+  turn: number;
+  /** The front corners (beyond the round wall) go out by this factor, when the newer part is deeper. */
+  reach?: number;
 }
 
 /** Two colours of the same hue may differ this much, as a share, after being stored in bytes. */
@@ -67,6 +88,31 @@ export function cutOut(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, cu
   const gone = (index.count - kept.length) / 3;
   if (gone) geometry.setIndex(at.count > 65535 ? new THREE.BufferAttribute(new Uint32Array(kept), 1) : new THREE.BufferAttribute(new Uint16Array(kept), 1));
   return gone;
+}
+
+/** Turns the corners of one part of a solid shape in place; returns how many moved. */
+export function turnSolid(vertices: Float32Array, s: TurnedSolid): number {
+  const [c, n] = [Math.cos((s.turn * Math.PI) / 180), Math.sin((s.turn * Math.PI) / 180)];
+  const within = (v: number, [a, b]: [number, number]): boolean => v >= a && v <= b;
+  let moved = 0;
+  for (let i = 0; i < vertices.length; i += 3) {
+    const [x, z] = [vertices[i]! - s.centre[0], vertices[i + 2]! - s.centre[1]];
+    const r = Math.hypot(x, z);
+    if (!within(r, s.radius) || within(r, s.except) || !within(vertices[i + 1]!, s.y) || !within(((Math.atan2(z, x) * 180) / Math.PI + 360) % 360, s.sector)) continue;
+    const k = r > s.except[1] ? (s.reach ?? 1) : 1;
+    vertices[i] = s.centre[0] + (x * c - z * n) * k;
+    vertices[i + 2] = s.centre[1] + (x * n + z * c) * k;
+    moved++;
+  }
+  return moved;
+}
+
+/** Fits the baked solids of a tile to the newer models that stand in it. Once per file read. */
+export function fitSolids(tile: string, vertices: Float32Array): void {
+  for (const name of Object.keys(all)) {
+    const s = all[name]?.solids;
+    if (s?.tile === tile && finishInUse(name)) turnSolid(vertices, s);
+  }
 }
 
 /** Applies the first fitting rule to every corner; returns how many corners changed. */

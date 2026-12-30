@@ -78,7 +78,21 @@ float paneNoise(vec3 p) {
         bool litWall = vPane.x > 3.5;
         if (litWall) {
           vec3 at = cameraPosition - vViewPosition * mat3(viewMatrix);
-          float grain = vPane.y < 0. ? 1. : .93 + .14 * paneNoise(at * 1.7) * (.4 + .6 * paneNoise(at * 9.));
+          float grain = 1.;
+          if (vPane.x > 7.1 && vPane.y >= 0.) { // an old wall in the open: 7.2 clean … 7.9 where rain and splashes leave their dirt
+            float dirt = clamp((vPane.x - 7.2) / .7, 0., 1.), off = length(vViewPosition);
+            at.xz = mod(at.xz, 64.); // small numbers: the hash below runs out of digits at world coordinates
+            float cloud = paneNoise(at * vec3(.6, 1.1, .6)) * .6 + paneNoise(at * 2.6) * .4;
+            float runs = paneNoise(vec3(at.x * 5., at.y * .4, at.z * 5.));
+            float worn = .4 * smoothstep(.45, .8, cloud) * (.4 + dirt) + dirt * dirt * (.3 + 1.1 * smoothstep(.35, .75, runs));
+            // the grain of plaster and stone, as long as it is wider than a pixel
+            float fine = off < 45. ? (paneNoise(at * 19.) - .5) * .16 * smoothstep(45., 15., off) : 0.;
+            // red stone was cut from many beds: every block a little different
+            float red = smoothstep(1.45, 1.7, lamp.r / max(lamp.g, .001));
+            float bed = red * (paneHash(floor(at * vec3(.9, 2.3, .9))) - .5) * .32;
+            lamp *= mix(vec3(1.), vec3(.55, .56, .54), clamp(worn, 0., 1.) * .62) * (1. + bed);
+            grain = 1. + fine;
+          } else if (vPane.y >= 0.) grain = .93 + .14 * paneNoise(at * 1.7) * (.4 + .6 * paneNoise(at * 9.));
           diffuseColor.rgb = lamp * grain;
           vec3 hue = vPane.x < 4.5 ? vec3(1., .98, .9) : vPane.x < 5.5 ? vec3(.02, .05, 1.) : vPane.x < 6.5 ? vec3(1., .06, .03) : vec3(1., .66, .34);
           // white and warm light shows a wall in its own colour; coloured lamps paint it; a lit room shines through tinted panes in its own light
@@ -179,10 +193,11 @@ export class Landmark {
     return [...this.parts.values()].map((p) => p.box);
   }
 
-  private async level(files: string[], into: THREE.Group, detail: boolean, extra = false, signal?: AbortSignal): Promise<void> {
+  /** `ours`: the files lie with the game, not with the world. */
+  private async level(files: string[], into: THREE.Group, detail: boolean, ours = !!this.finish?.files, signal?: AbortSignal): Promise<void> {
     const breathe = resting(pause, signal);
     const info = this.info!;
-    const from = extra ? dataUrl('/models/landmarks') : `${this.base}/${this.entry.path}`;
+    const from = ours ? dataUrl('/models/landmarks') : `${this.base}/${this.entry.path}`;
     for (const f of files) {
       const gltf = await readModel(this.loader, `${from}/${f}`, signal);
       gltf.scene.updateMatrixWorld(true);
@@ -190,7 +205,7 @@ export class Landmark {
       for (const o of meshesOf(gltf.scene)) {
         await breathe();
         const name = (o.material as THREE.Material).name;
-        if (!extra && this.finish?.cut) cutOut(o.geometry, o.matrixWorld, this.finish.cut);
+        if (!ours && this.finish?.cut) cutOut(o.geometry, o.matrixWorld, this.finish.cut);
         this.part(o, name, detail);
         const wet = name === 'water';
         if (name === 'glass') {
@@ -227,7 +242,7 @@ export class Landmark {
   /** The simple level: small, loaded with the world. */
   async loadFar(): Promise<void> {
     this.info = (await (await fetch(`${this.base}/${this.entry.path}/manifest.json`)).json()) as LandmarkInfo;
-    await this.level(this.entry.far, this.far, false);
+    await this.level(this.finish?.files?.far ?? this.entry.far, this.far, false);
     if (this.entry.name === STORE.landmark) this.group.add(roofName(this.group.position, this.night));
     // parts of their own names; without a file in `extraNear` they show at every distance
     if (this.finish?.extra) await this.level(this.finish.extra, this.far, false, true);
@@ -251,7 +266,7 @@ export class Landmark {
     const summer = this.info.states?.summer;
     const more = (typeof summer === 'object' ? (summer.files ?? []) : []).filter((f) => !this.entry.near.includes(f));
     try {
-      await this.level([...this.entry.near, ...more], this.near, true, false, signal);
+      await this.level(this.finish?.files?.near ?? [...this.entry.near, ...more], this.near, true, undefined, signal);
       if (this.finish?.extraNear) await this.level(this.finish.extraNear, this.near, true, true, signal);
       await ready?.(this.near);
     } catch (e) {

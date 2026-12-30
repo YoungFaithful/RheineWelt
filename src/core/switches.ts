@@ -436,6 +436,8 @@ const DEFAULTS = {
   houseFronts: PLAYER,
   /** Schloss Benrath: pale rose plaster, light stone steps and figures, stone edges at the pond and the lawns (src/world/landmark-finish.ts). */
   palaceLook: PLAYER,
+  /** The castle tower at the Burgplatz built anew after photos: cut stone, lantern with arches, porch in its true place (content/landmarks/finish.json). */
+  castleTower: PLAYER,
   /** Finer bodies, wheels and glass for the cars of the vehicle pack (src/vehicles/bodies/). */
   ruhrsideCars: PLAYER,
   /** Cars that reach the end of an exit drive on in the town, and town cars drive up the entries (src/traffic/motorway/ramps.ts). */

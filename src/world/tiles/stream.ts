@@ -48,6 +48,7 @@ import { buildGroundGeometry, buildWater, chunkGround, painted } from '../ground
 import { Far, near as touching, sheltersOf, surveyWorld } from '../far';
 import { HeightField } from '../heightgrid';
 import { Houses, loadHouseMaterials } from '../houses';
+import { fitSolids } from '../landmark-finish';
 import { Landmark } from '../landmarks';
 import { Power } from '../power';
 import { Overview } from '../overview';
@@ -709,6 +710,7 @@ export class TileStream {
     if (!f.ready) atOnce(this.levelled(t, f));
     // bus shelters have a model of their own: their building goes, also as a solid
     const rings = this.goneIn(t);
+    if (f.walls) fitSolids(t.id, f.walls.vertices);
     if (f.walls && rings.length) f.walls.indices = cutOutlines(f.walls.vertices, f.walls.indices, rings);
     editTile(t.id, f, t.t);
     clearWalls(t.id, f);
