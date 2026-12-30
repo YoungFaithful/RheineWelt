@@ -16,10 +16,12 @@ LOD2 = {"344_5677": ["DENW20AL00009Sv6", "DENW20AL00009SuW"]}
 G, TOP = 34.6, 47.3  # ground at the fronts, top of the brick = cornice of the town hall
 BRICK, BAND, CREAM, GREY, SLATE, SLATE2, LEAD = (lin(h) for h in ("#6B564C", "#A9A498", "#E2DACB", "#8D8980", "#4A4D51", "#404347", "#6F757A"))
 CURTAIN = lin("#A9B8A6")
-GLASS_, DARK, WHITE_, POST, RED, GOLD, BRONZE = (lin(h) for h in ("#4A575F", "#23272A", "#DFDDD5", "#4A5355", "#7E1F22", "#C9A23C", "#5C4A34"))
+GLASS_, DARK, WHITE_, RED, GOLD, BRONZE = (lin(h) for h in ("#4A575F", "#23272A", "#DFDDD5", "#7E1F22", "#C9A23C", "#5C4A34"))
+IRON, FLAME = lin("#2A3036"), lin("#FFF0DC")
 RIDER = np.array([-6570.05, -8299.55])
 RAIL = Polygon([(-6577.5, -8305.25), (-6565.0, -8306.6), (-6563.6, -8295.5), (-6576.0, -8294.0)])
 LAMPS = ((-6577.8, -8304.0), (-6564.4, -8295.2), (-6576.5, -8293.7), (-6565.6, -8305.3))
+GLOW_PANE = 7.25  # lit surface that the game shows at night only (glassMaterial in src/world/landmarks.ts)
 SQUARE = [(-6596.9, -8275.2), (-6597.2, -8283.0), (-6598.9, -8305.9), (-6599.95, -8324.95), (-6557.3, -8331.5), (-6546.0, -8330.5), (-6544.2, -8318.0), (-6543.0, -8300.0), (-6541.0, -8287.0),
                   (-6539.0, -8276.0), (-6552.0, -8273.4), (-6571.0, -8273.0), (-6575.0, -8275.0)]
 LEVEL = [(RAIL.buffer(1.5), 34.8), (sbox(-6606, -8325, -6592, -8309), 34.66)]  # the height model still carries the plinth and the canopy
@@ -228,23 +230,52 @@ def grupello(cx, plan):
 
 
 def lamp(cx, x, z):
-    """Cast lamp post with a glass lantern under a red hood with gilded ornaments and crown."""
-    m = cx.m
-    y = cx.level(x, z) - .05
-    p = (x, y, z)
-    revolve(m, "trim", p, [(.27, 0), (.27, .12), (.2, .2), (.17, .3), (.19, .5), (.15, .6), (.12, 1.0), (.14, 1.05), (.1, 1.15), (.075, 1.3), (.06, 2.9), (.09, 2.95), (.09, 3.02), (.055, 3.1), (.045, 4.35), (.1, 4.42), (.05, 4.5)], 8, POST)
-    revolve(m, "trim", p, [(.05, 4.48), (.17, 4.58), (.19, 4.66)], 6, RED, flat=True)
-    revolve(m, "glass", p, [(.18, 4.66), (.28, 5.12)], 6, lin("#D8D2C0"), hue=WARM, power=2.2, flat=True)
-    revolve(m, "trim", p, [(.36, 5.1), (.37, 5.16), (.34, 5.24), (.3, 5.42), (.17, 5.56), (.12, 5.6), (.15, 5.72), (.09, 5.8)], 12, RED)
-    revolve(m, "trim", p, [(.1, 5.78), (.13, 5.86), (.09, 5.92), (.12, 6.0), (.03, 6.06), (.045, 6.12), (.005, 6.18)], 8, GOLD)
-    if not m.far:
-        for i in range(6):
-            a = np.radians(60 * i)
-            u = np.array([np.cos(a), 0, -np.sin(a)])
-            q = np.array(p)
-            tube(m, "trim", [q + u * .19 + (0, 4.66, 0), q + u * .29 + (0, 5.12, 0)], .014, RED, 4, caps=False)
-            m.add("trim", [q + u * .35 + (0, 5.3, 0) + s for s in ((-.05 * u[2], -.08, .05 * u[0]), (.05 * u[2], -.08, -.05 * u[0]), (0, .08, 0))], GOLD)
-            m.add("trim", [q + u * .36 + (0, 5.3, 0) + s for s in ((.05 * u[2], -.08, -.05 * u[0]), (-.05 * u[2], -.08, .05 * u[0]), (0, .08, 0))], GOLD)
+    lantern(cx.m, (x, cx.level(x, z) - .05, z))
+
+
+def lantern(m, p):
+    """Slim cast post with rings, six-sided glass cage in red iron with the burner in it, red hood, gilded crown. Heights read off
+    free photographs against people and the railing: 5.4 m in all, the cage from 4.05 m."""
+    p, far = np.array(p, float), m.far
+    six = np.radians(60 * np.arange(7))
+    on = lambda r, y, a: p + (r * np.cos(a), y, -r * np.sin(a))  # noqa: E731
+    turn = lambda prof, seg, col, mat="trim", **k: revolve(m, mat, tuple(p), prof, seg, col, **k)  # noqa: E731
+    bar = lambda q, r, col, seg=4: tube(m, "trim", q, r, col, seg, caps=False)  # noqa: E731
+    low, high, y0, y1 = .165, .335, 4.06, 4.62  # the cage: half width below and above, its heights
+    turn([(.047, 4.17), (.06, 4.2), (.06, 4.42), (.03, 4.45)], 6 if far else 12, FLAME, "glass", hue=WARM, power=3.2)
+    # the lit glass, seen from inside only: the burner stands before it. Hue 7.25: the game shows it at night (src/world/landmarks.ts)
+    turn([(high - .012, y1), ((low + high) / 2, 4.34), (low - .01, y0 + .02)], 6, lin("#F2DDB8"), "glass", hue=GLOW_PANE, power=lambda h, a: 1.3 - 1.2 * abs(h - 4.34), flat=True)
+    turn([(.001, 4.63), (high - .01, 4.612)], 6, lin("#DAD8CF"), "glass", hue=WARM, power=.9, flat=True)  # white below the hood, lit by the burner
+    if far:
+        turn([(.21, 0), (.18, .45), (.12, .5), (.1, 1.08), (.068, 1.15), (.062, 2.45), (.1, 2.5), (.056, 2.6), (.054, 3.9)], 6, IRON)
+        turn([(.05, 3.9), (.17, 4.02), (.17, 4.09)], 6, GOLD, flat=True)
+        for a in six[:-1]:
+            bar([on(low, y0, a), on(high, y1, a)], .014, RED, 3)
+        turn([(.345, 4.61), (.31, 4.75), (.15, 4.87), (.14, 5.06), (.06, 5.12)], 6, RED, flat=True)
+        return turn([(.06, 5.12), (.095, 5.24), (.005, 5.36)], 6, GOLD)
+    turn([(.21, 0), (.21, .15), (.18, .18), (.17, .39), (.19, .42), (.19, .46), (.15, .49)], 8, IRON, flat=True)
+    turn([(.13, .48), (.115, .75), (.105, 1.02), (.135, 1.05), (.135, 1.1), (.085, 1.14)], 16, IRON)
+    for a in np.radians(36 * np.arange(10)):  # flutes
+        bar([on(.13, .52, a), on(.108, 1.0, a)], .012, IRON, 3)
+    turn([(.075, 1.12), (.07, 1.9), (.066, 2.42), (.095, 2.45), (.115, 2.49), (.115, 2.52), (.08, 2.56), (.062, 2.6), (.054, 3.5), (.08, 3.53), (.08, 3.57),
+          (.058, 3.61), (.06, 3.78), (.1, 3.82), (.105, 3.86), (.07, 3.89), (.075, 3.93)], 12, IRON)
+    turn([(.02, 4.0), (.15, 4.01), (.185, 4.03), (.185, 4.08), (.15, 4.09), (.02, 4.09)], 6, RED, flat=True)
+    for a, b in zip(six, six[1:]):
+        bar([on(.07, 3.88, a), on(.105, 3.95, a), on(.15, 4.03, a), on(.185, 4.01, a)], [.018, .022, .016, .005], GOLD, 5)  # leaves that carry the cage
+        bar([on(low, y0, a), on(high, y1, a)], .012, RED)
+        bar([on(high, y1, a), on(high, y1, b)], .018, RED)
+        bar([on(high + .004, y1 + .022, a), on(high + .004, y1 + .022, b)], .007, GOLD, 3)
+        bar([on(high + .02, y1 - .09, a), on(high + .045, y1, a), on(high + .015, y1 + .09, a)], [.008, .032, .01], GOLD, 5)
+    turn([(.345, 4.61), (.335, 4.66), (.315, 4.74), (.27, 4.81), (.2, 4.85), (.15, 4.87)], 6, RED, flat=True)
+    turn([(.15, 4.86), (.16, 4.89), (.14, 4.91), (.135, 5.02), (.165, 5.05), (.165, 5.08), (.09, 5.1), (.07, 5.14)], 14, RED)
+    for a in np.radians(36 * np.arange(10)):  # wreath on the collar
+        bar([on(.15, 5.07, a), on(.17, 5.13, a)], [.022, .012], GOLD)
+    turn([(.055, 5.13), (.08, 5.16), (.085, 5.2), (.06, 5.2)], 12, GOLD)
+    for a in np.radians(45 * np.arange(8)):  # the crown: points, hoops, orb
+        bar([on(.082, 5.19, a), on(.098, 5.25, a)], [.016, .004], GOLD)
+    for a in np.radians(90 * np.arange(4)):
+        bar([on(.08, 5.2, a), on(.092, 5.27, a), on(.055, 5.32, a), on(0, 5.33, a)], .009, GOLD)
+    turn([(.004, 5.315), (.024, 5.345), (.004, 5.42)], 6, GOLD)
 
 
 def small_things(cx):
