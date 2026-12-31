@@ -440,6 +440,14 @@ export class Houses {
     if (newFronts()) hideBehindStreetFronts([...map.values()]);
   }
 
+  /** Takes one sort of fitting out of the picture of a tile, for whoever makes things of it; what the passes above have hidden is still among it. */
+  take(part: string, id: string): THREE.InstancedMesh[] {
+    const out: THREE.InstancedMesh[] = [];
+    for (const c of this.chunks) if (c.id.startsWith(`${id}/`)) for (const o of [...c.near.children] as THREE.InstancedMesh[]) if (o.isInstancedMesh && o.name === part) out.push(o);
+    for (const o of out) o.removeFromParent();
+    return out;
+  }
+
   /** Lets go of a tile's books; whoever set `into` frees its meshes. */
   forget(id: string): void {
     this.chunks = this.chunks.filter((c) => !c.id.startsWith(`${id}/`));

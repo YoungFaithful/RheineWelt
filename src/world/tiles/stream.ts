@@ -1709,7 +1709,10 @@ export class TileStream {
     await breathe();
     this.forKit = true;
     const kit = await Promise.resolve(planned).finally(() => (this.forKit = false));
-    if (kit && houses) await this.cutCarports(t, houses, signal);
+    if (kit && houses) {
+      await this.cutCarports(t, houses, signal);
+      if (isOn('doorBins')) this.dressing!.standDoorBins(t.id, houses.take('bin', t.id));
+    }
     step('houses');
     void this.uploads?.send([root]);
     const yards = this.yardsOf(light ? null : t);
@@ -1843,7 +1846,10 @@ export class TileStream {
       step('streets');
       void this.uploads?.send([full]);
       if (houses && m.houses?.tiles.includes(t.id)) await this.buildHouses(t, houses, full, false, signal);
-      if ((await planned) && houses) await this.cutCarports(t, houses, signal);
+      if ((await planned) && houses) {
+        await this.cutCarports(t, houses, signal);
+        if (isOn('doorBins')) this.dressing!.standDoorBins(t.id, houses.take('bin', t.id));
+      }
       step('houses');
       void this.uploads?.send([full]);
       const yards = this.yardsOf(t);
