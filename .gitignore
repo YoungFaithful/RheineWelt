@@ -19,6 +19,7 @@ data/cache/
 /public/world
 /public/world-full
 /public/overview
+/public/photo-fronts
 /public/audio/world
 
 # agent tooling: skills, agents, rules and the shared settings are tracked, everything else (worktrees, local settings) is not

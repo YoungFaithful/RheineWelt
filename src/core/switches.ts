@@ -61,6 +61,8 @@ const DEFAULTS = {
   overview: PLAYER,
   /** Tall buildings beyond the far view, faint in the haze (src/world/overview/skyline.ts); needs `overview`. Off until the owner has looked at it. */
   skyline: false,
+  /** Houses farther than 90 to 120 m from the camera show the city's photos of their fronts (src/world/photo-fronts.ts). Off until the owner has looked at it; only one tile is made. */
+  photoFronts: false,
   /** Detailed tiles are loaded and dropped by distance instead of all at the start, in the four first tiles too; `fullWorld` does it anyway. */
   tileLoading: false,
   /** The world with more than the four first tiles (public/world-full). */

@@ -23,6 +23,7 @@ import { calmFar, calmHouses, type Around } from './house-families';
 import { LAYER_DETAIL } from './look';
 import { farCaster, meshesOf, wallMaterial, type WallLook } from './meshes';
 import type { Passages } from './passages';
+import { forgetPhotoFronts, photoFrontShader, photoFronts } from './photo-fronts';
 import { lightBook } from './streets';
 import { surfaceClock } from './surfaces';
 import { LEFT_BEHIND, follow, readModel, resting } from './give-up';
@@ -131,6 +132,7 @@ function farMaterial(): THREE.Material {
           farGlass = glass; farTiny = tiny;
         }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${evening ? FAR_GLOW : FAR_LIT}`);
+    if (isOn('photoFronts')) photoFrontShader(s);
     if (!evening) return;
     s.uniforms.uEvening = EVENING;
     s.fragmentShader = s.fragmentShader.replace('float farDice(', `${WHO}\nfloat farDice(`);
@@ -425,6 +427,7 @@ export class Houses {
         }
       }
     }
+    await photoFronts(id, [...map.values()].flatMap((c) => c.far.children as THREE.Mesh[]));
     if (light) {
       if (isOn('houseFamilies')) await calmFar([...map.values()].flatMap((c) => c.far.children as THREE.Mesh[]), breathe);
       return;
@@ -443,6 +446,8 @@ export class Houses {
   /** Lets go of a tile's books; whoever set `into` frees its meshes. */
   forget(id: string): void {
     this.chunks = this.chunks.filter((c) => !c.id.startsWith(`${id}/`));
+    const tile = id.split(' ')[0]!; // full or light
+    if (!this.chunks.some((c) => c.id.startsWith(`${tile}/`) || c.id.startsWith(`${lightBook(tile)}/`))) forgetPhotoFronts(tile);
   }
 
   private instances(part: string, v: DataView, start: number, count: number, bytes: number, box: THREE.Box3): THREE.InstancedMesh {

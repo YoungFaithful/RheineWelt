@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const FOLDERS = ['audio', 'brand', 'fonts', 'loading', 'models', 'overview', 'radio', 'textures', 'vegetation', 'vendor', 'world', 'world-full'];
+const FOLDERS = ['audio', 'brand', 'fonts', 'loading', 'models', 'overview', 'photo-fronts', 'radio', 'textures', 'vegetation', 'vendor', 'world', 'world-full'];
 /** A string that starts with a folder of public/: '/models…', 'models/…' or url(models/…). 'audio/mpeg' is a kind of file, not an address. */
 const ADDRESS = new RegExp(`(?:['"\`]|url\\(['"]?)(?:/(?:${FOLDERS.join('|')})(?![\\w-])|(?:audio/world|${FOLDERS.slice(1).join('|')})/)`, 'g');
 const pastTheHelper = (code: string): string[] =>
