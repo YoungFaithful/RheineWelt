@@ -50,6 +50,7 @@ import { ownersOf, readLines, type MarkOwner, type MarkShape } from './street-we
 import { StreetWear, paintLoss, type Way } from './street-wear/rule';
 import { WEAR_ASPHALT, WEAR_PAINT, WEAR_PARS, WEAR_VERTEX, WEAR_VERTEX_PARS } from './street-wear/shader';
 import { warmUp } from './night/dark';
+import { wayOver } from './way-over';
 import { nowhere } from './weather/warm';
 import { dressing, dressTracks, Fittings, growOn, sinkGround, TRACK_KINDS, trackGlsl, type Near } from './tracks';
 import { DELIGHT_FN, SURFACE_LOOK, detailTexture, loadStack, type GroundKit, type SurfaceClass } from './surfaces';
@@ -381,15 +382,15 @@ function makeMaterial(part: StreetPart, photo: THREE.Texture, rect: THREE.Vector
   return m;
 }
 
-/** The slope behind a pavement is baked paved or green by the photo: where the ground beside it grows, it does too. */
-function banks(s: Surface, grown: ((x: number, z: number) => boolean) | undefined): Surface[] {
+/** The slope behind a pavement is baked paved or green by the photo: where the ground beside it grows, it does too, but not where a way crosses it. */
+function banks(s: Surface, grown: ((x: number, z: number) => boolean) | undefined, way: (x: number, z: number) => boolean): Surface[] {
   if (s.kind !== 'bank_paved' || !grown) return [s];
   const [P, I] = [s.geometry.getAttribute('position'), s.geometry.index!];
   const [paved, green]: number[][] = [[], []];
   for (let k = 0; k < I.count; k += 3) {
     const t = [I.getX(k), I.getX(k + 1), I.getX(k + 2)];
     const [x, z] = [t.reduce((v, i) => v + P.getX(i), 0) / 3, t.reduce((v, i) => v + P.getZ(i), 0) / 3];
-    (grown(x, z) ? green! : paved!).push(...t);
+    (grown(x, z) && !way(x, z) ? green! : paved!).push(...t);
   }
   const part = (index: number[], kind: string): Surface[] => {
     if (!index.length) return [];
@@ -850,7 +851,8 @@ export class Streets {
       }
     }
     t.signal?.throwIfAborted();
-    const pieces = (roads.scene.children as THREE.Mesh[]).flatMap((o) => banks({ geometry: o.geometry, kind: String(o.userData.kind) }, t.laid?.grown));
+    const way = wayOver(t.stops?.roads ?? [], kerbs);
+    const pieces = (roads.scene.children as THREE.Mesh[]).flatMap((o) => banks({ geometry: o.geometry, kind: String(o.userData.kind) }, t.laid?.grown, way));
     if (real && t.stops) {
       const stands = standsOf(kerbs, t.stops.areas, t.stops.points, t.stops.buildings);
       await breathe();
