@@ -16,6 +16,19 @@ A single house can have a model in place of the baked one. The first is a detach
   scale pattern has a picture of its own, worn by the same kind of material, so there is no new shader program.
 - **Parts named `lay…`** have heights above the ground and are laid on it when loaded.
 
+## Churches with the city's body (`cityBodies`)
+
+The baked houses come from the state's building model. It has a plain block for many churches, without the tower. The city's building model has the
+whole body. `tools/assets/house-models/city_body.py` takes it from a read square (`--read`: triangles, house and kind in the frame of the game),
+checks that it is closed, gives walls brick, slopes slate and level roofs felt, and adds windows, sound openings, bands and clocks by hand.
+The city's pictures were only looked at to measure those; they are not in the files.
+
+- `instead` in `bodies.json` is the outline of the baked building with a metre to spare. What stands there goes, drawn and solid (`Openings.gone`).
+- The simple level is also the solid one, so that what one sees is what one bumps into. It shows from 1.6 km (`seen`), where the tile is loaded.
+- Beyond the loaded tiles the far view still shows the block without its tower.
+- If a file fails to load the place stays empty: the baked house is cut out before the model is there.
+- Take the wall colour from the city's own mean colour, not by eye: under the low sun a brick that looks right in the tool turns orange in the game.
+
 ## Making one
 
 `uv run tools/assets/house-models/slate_gable.py` writes both models, the slate picture and its values. Plan and place come from

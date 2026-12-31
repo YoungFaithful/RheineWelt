@@ -1,5 +1,6 @@
 // Single houses with a model of their own (switch `houseModels`, docs/dev/house-models.md): which baked house each one stands
 // for, and the ground before it that it lays itself. Pure, no three.js: the workers read it too.
+import bodies from '@region/content/house-models/bodies.json';
 import data from '@region/content/house-models/houses.json';
 import { insideRing } from '../lines';
 import type { NearFiles } from '../tiles/near';
@@ -12,8 +13,12 @@ export interface HouseModel {
   /** Files in `public/models/house-models/`. */
   far: string;
   near: string;
-  /** The baked house on this outline (x, z, x, z …) is not drawn; it stays solid. */
+  /** The baked house on this outline (x, z, x, z …) is not drawn; it stays solid, unless the model is `whole`. */
   instead: number[];
+  /** The model stands in for the whole house: nothing of the baked one is left, and the simple level is what is solid. */
+  whole?: boolean;
+  /** Metres from which it shows, if not the usual ones. */
+  seen?: number;
   /** Ground the model lays out itself: no garden by rule, no mapped trees and bushes. */
   front: number[];
   /** Mapped and invented fences that are not there, by the number of their building. */
@@ -27,6 +32,9 @@ export interface HouseModel {
 }
 
 export const HOUSES: readonly HouseModel[] = data.houses;
+
+/** Buildings with the body the city's building model has for them (switch `cityBodies`): no front garden, nothing laid on the ground. */
+export const BODIES: readonly HouseModel[] = bodies.houses.map((h) => ({ ...h, whole: true, front: [], runs: [], paved: [], pavedWide: [], solid: [], shrubs: [] }));
 
 const inFront = (x: number, z: number): boolean => HOUSES.some((h) => insideRing(x, z, h.front));
 

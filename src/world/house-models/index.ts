@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { BoxCollision } from '../../core/types';
 import { dataUrl } from '../../core/base';
-import type { Physics } from '../../player/physics';
+import type { Physics, SolidMesh } from '../../player/physics';
 import { houseMaterial, type MatMeta } from '../houses';
 import { LAYER_DETAIL } from '../look';
 import { farCaster, meshesOf, still, trianglesOf } from '../meshes';
@@ -40,9 +40,9 @@ export class HouseModels {
   private scales: Promise<Record<string, THREE.Material>> | null = null;
   private readonly casterMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 
-  constructor(scene: THREE.Scene, private readonly world: World, private readonly physics: Physics, private readonly anisotropy: number) {
+  constructor(scene: THREE.Scene, private readonly world: World, private readonly physics: Physics, private readonly anisotropy: number, houses: readonly HouseModel[] = HOUSES) {
     this.group.name = 'house models';
-    this.placed = HOUSES.map((house) => ({ house, far: null, near: null, asked: { far: false, near: false }, shown: false, root: new THREE.Group() }));
+    this.placed = houses.map((house) => ({ house, far: null, near: null, asked: { far: false, near: false }, shown: false, root: new THREE.Group() }));
     for (const p of this.placed) {
       p.root.visible = false;
       this.group.add(p.root);
@@ -94,7 +94,16 @@ export class HouseModels {
     made.visible = false;
     p.root.add(made);
     p[level] = made;
-    if (level === 'far') this.physics.addObstacles(`house model ${p.house.id}`, this.solids(p.house));
+    if (level !== 'far') return;
+    if (p.house.whole) this.harden(p, [...by.values()].flat());
+    else this.physics.addObstacles(`house model ${p.house.id}`, this.solids(p.house));
+  }
+
+  /** The simple level as something solid: nothing is left of the baked house. */
+  private harden(p: Placed, parts: readonly THREE.BufferGeometry[]): void {
+    const id = `house model ${p.house.id}`;
+    this.physics.openTile(id);
+    this.physics.addMesh(id, solidOf(parts, p.house.at as [number, number, number]));
   }
 
   /** The ground as it is drawn: behind a pavement a strip of green rises to its edge, so the highest within a step counts. */
@@ -127,7 +136,7 @@ export class HouseModels {
     for (const p of this.placed) {
       const [x, , z] = p.house.at as [number, number, number];
       const far = Math.hypot(eye.x - x, eye.z - z);
-      p.root.visible = far < FAR && this.world.isLoaded(x, z);
+      p.root.visible = far < (p.house.seen ?? FAR) && this.world.isLoaded(x, z);
       if (!p.root.visible) continue;
       this.ask(p, 'far');
       if (far < NEAR.ask) this.ask(p, 'near');
@@ -144,6 +153,20 @@ export class HouseModels {
       return { id: p.house.id, level: now ? (p.shown ? 'near' : 'far') : null, triangles: meshes.reduce((n, m) => n + trianglesOf(m.geometry), 0), draws: meshes.length };
     });
   }
+}
+
+/** Triangles of all parts in the world, for the physics. */
+export function solidOf(parts: readonly THREE.BufferGeometry[], [x, y, z]: readonly [number, number, number]): SolidMesh {
+  const vertices = new Float32Array(parts.reduce((n, g) => n + g.getAttribute('position').count * 3, 0));
+  const indices: number[] = [];
+  let first = 0;
+  for (const g of parts) {
+    const at = g.getAttribute('position');
+    for (let i = 0; i < at.count; i++) vertices.set([at.getX(i) + x, at.getY(i) + y, at.getZ(i) + z], (first + i) * 3);
+    for (let i = 0; i < g.index!.count; i++) indices.push(first + g.index!.getX(i));
+    first += at.count;
+  }
+  return { vertices, indices: Uint32Array.from(indices), kind: 'building' };
 }
 
 /** Metres instead of the file's whole numbers, so that parts can be laid on the ground and joined. */
