@@ -283,7 +283,9 @@ def choose_style(b, g):
 
 # ================================================================== generator
 class Generator:
-    def __init__(self, raw, ek, nk, facades, layers, overrides, observed=None, streets=None, old=None):
+    def __init__(self, raw, ek, nk, facades, layers, overrides, observed=None, streets=None, old=None, shapes=None):
+        self.shapes = json.loads(shapes.read_text()) if shapes else {}  # id -> roofs, walls, foot in place of the state's
+        self.reshaped = []
         self.old = old  # outline of the old town, whose houses follow old_town.py
         self.t0 = time.time()
         self.terrain = Terrain(raw, sorted({(int(m[1]), int(m[2])) for f in raw.glob("dgm1_32_*_1_nw_*.tif")
@@ -313,6 +315,8 @@ class Generator:
         self.far = defaultdict(Buf)
         self.inst = defaultdict(list)  # (tile, chunk) -> records
         self.stats = Counter()
+        if self.reshaped:
+            log(f"  {len(self.reshaped)} houses shaped after the city's model")
 
     # ------------------------------------------------------------ inputs
     def load_osm(self, layers):
@@ -387,6 +391,10 @@ class Generator:
     def load_buildings(self, gml):
         out = []
         for bid, fn, roofs, walls, foot in [*read_buildings(gml), *self.missing_buildings()]:
+            if own := self.shapes.get(bid):  # the city's model knows this house better
+                roofs, walls = ([([np.array(r, float) for r in rings], np.array(n, float)) for rings, n in own[k]] for k in ("roofs", "walls"))
+                foot = [np.array(f, float) for f in own["foot"]]
+                self.reshaped.append(bid)
             if not roofs and not walls:
                 continue
             b = Building()
@@ -520,6 +528,8 @@ class Generator:
             if num:
                 cum = np.cumsum([l for _, l in num])
                 b.eaves = float(num[int(np.searchsorted(cum, cum[-1] / 2))][0])
+                if b.id in self.shapes:
+                    b.eaves = self.eaves_above_extension(b, num)
             else:
                 b.eaves = float(b.top)
             areas = [(Polygon(r[0][:, [0, 2]]).area, np.degrees(np.arccos(min(1, abs(n[1]))))) for r, n in b.roofs]
@@ -565,12 +575,27 @@ class Generator:
                     continue  # sections of one tower block
                 if b.mat == o.mat == "render" and np.abs(np.array(b.wall) - o.wall).max() < 0.05:
                     k = np.array(pick(b.rng, [(1.03, 1.0, 0.90), (0.90, 0.90, 0.91), (1.04, 0.98, 0.93), (0.95, 0.97, 0.90)]))
+                    if (c := self.colours.get(b.id)) and "roofs" in c and c.get("ok"):
+                        continue  # its colour is known; the dice were thrown, so the rest of the house stays as it was
                     b.wall = tuple(np.clip(np.array(b.wall) * k, 0, 0.95))
                     for f in b.facades:
                         f.col = tuple(np.clip(np.array(f.col) * k, 0, 0.95))
             done.add(i)
             self.choose_front(b)
         self.places()
+
+    def eaves_above_extension(self, b, num):
+        """The many short walls of a low extension must not set the eaves of the house: where the registered storeys do not fit
+        below them, the next level counts that a fifth of the walls reach and that the storeys fit."""
+        seen = self.observed.get(b.id, {}).get("storeys")
+        if not seen or (b.eaves - b.ground - 0.5) / seen >= 2.3:
+            return b.eaves
+        total = sum(l for _, l in num)
+        for y in sorted({y for y, _ in num if y > b.eaves + 1}):
+            if sum(l for q, l in num if q > y - 0.3) >= 0.2 * total and 2.3 < (y - b.ground - 0.5) / seen < 4.2:
+                self.stats["(eaves taken above a low extension)"] += 1
+                return y
+        return b.eaves
 
     @staticmethod
     def look_alike(a, b):
@@ -625,6 +650,8 @@ class Generator:
             if measured and f.src is not None and b.mat == "render":
                 ratio = np.clip(np.asarray(f.src) / np.maximum(c["wall"], 0.05), 0.88, 1.10)
                 f.col = tuple(np.clip(np.array(b.wall) * (0.5 + 0.5 * ratio), 0, 0.95))
+                if "roofs" in c:  # read wall by wall, the light already taken out: a white front with a pink back stays that
+                    f.col = tuple(np.clip(np.array(b.wall) * np.clip(np.asarray(f.src) / np.maximum(c["wall"], 0.05), 0.6, 1.6), 0, 0.95))
 
     def choose_front(self, b):
         """The wall with the best mix of near street, facing it, being free and wide enough."""
@@ -810,13 +837,15 @@ class Generator:
                 self.quads(b, "tiles", [([P(out, y1 - drop + 0.06, lip), P(c, top + 0.06, lip), P(c, top + 0.06, -zt), P(out, y1 - drop + 0.06, -ze)], n if n[1] > 0 else -n)], tuple(b.over.get("roof", (0.3, 0.27, 0.26))), far=True)
 
     def storeys(self, b, seen=None):
-        s, room = b.st, b.eaves - b.st["floor0"]
+        s, room, usual = b.st, b.eaves - b.st["floor0"], b.st["storey"]
         s["n"] = max(1, int(round(room / s["storey"])))
         if seen:  # OBSERVED FACADES: official number of storeys
             s["n"], s["storey"] = seen, room / seen
         if "storeys" in b.over:
             s["n"], s["storey"] = b.over["storeys"], room / b.over["storeys"]
         s["sh"] = float(np.clip(room / s["n"], s["storey"] * 0.88, s["storey"] * 1.10))
+        if seen and b.id in self.shapes and not b.old:  # a parapet or a set-back storey makes the wall higher, not the storeys
+            s["sh"] = min(s["sh"], usual * 1.05)
         head = s["sh"] - 0.28 - s["sill"]
         s["win_h"] = min(s["win_h"], head) if head > 0.9 else 1.0
 
@@ -856,6 +885,8 @@ class Generator:
         room = b.eaves - b.st["floor0"]
         if "storeys" in b.over:
             why = "set by hand"
+        elif b.id in self.shapes and not b.old and room / seen > 3.7 and 2.6 < room / (seen + 1) < 3.5:
+            seen, why = seen + 1, "official number, a set-back storey on top"
         elif 2.3 < room / seen < 4.6:
             why = "official number, same as invented" if seen == invented_n else "official number, invented was wrong"
         elif seen > 1 and b.pitched and 2.3 < room / (seen - 1) < 4.6:
@@ -1097,7 +1128,7 @@ class Generator:
             mat = "tiles" if tiled else "gravel" if flat and area > 60 and b.kind not in ("garage", "annex", "shed") else "bitumen" if b.kind != "plain" else "concrete"
             if b.kind == "landmark" and tiled:
                 mat = "slate"
-            col = tile_col if tiled else b.wall if b.kind == "plain" else self.flat_colour(b, rings)
+            col = tile_col if tiled else b.wall if b.kind == "plain" else self.flat_colour(b, rings, pi)
             self.near[(*key, mat)].add(pts, n, uv, idx, col)
             self.far[(*key, "far")].add(pts, n, uv * 0, idx, col)
             for a, c, (p, q, out, st), d in outer:
@@ -1173,7 +1204,11 @@ class Generator:
             return
 
     def roof_colour(self, b, polys):
-        """Tile colour from the aerial photo: the best-lit slope, pulled to real tile colours."""
+        """Tile colour: read from the city's model, or from the aerial photo: the best-lit slope, pulled to real tile colours."""
+        read = self.colours.get(b.id) or {}
+        if "roofs" in read and "roof" in read:
+            self.stats["(roof colour from the city model)"] += 1
+            return tuple(np.clip(np.array(read["roof"]) * b.rng.uniform(0.97, 1.03), 0.05, 0.9))
         best = None
         for rings, n in polys:
             if not 0.25 < abs(n[1]) < 0.985:
@@ -1192,7 +1227,10 @@ class Generator:
         k = float(np.clip(v / 0.55, 0.8, 1.2)) * b.rng.uniform(0.94, 1.06)
         return tuple(np.clip(np.array(mix(t, c * 0.75, 0.3)) * k, 0.05, 0.9))
 
-    def flat_colour(self, b, rings):
+    def flat_colour(self, b, rings, i=None):
+        read = (self.colours.get(b.id) or {}).get("roofs") or []
+        if i is not None and i < len(read) and read[i]:
+            return tuple(np.clip(read[i], 0.16, 0.8))
         g = Polygon(rings[0][:, [0, 2]]).buffer(-0.4)
         c = self.photo_colour(g) if not g.is_empty and g.geom_type == "Polygon" else None
         if c is None:
@@ -1283,6 +1321,8 @@ class Generator:
                 "files": {f: (d / f).stat().st_size for f in ("near.glb", "far.glb", "instances.bin")},
                 "landmarks": [b.id for b in self.buildings if b.kind == "landmark" and b.tile == tid], "chunks": chunks,
             }
+            if real := sorted({b.id for b in self.buildings if b.tile == tid and (c := self.colours.get(b.id)) and "roofs" in c and c.get("ok")}):
+                idx["real"] = real  # read from pictures of these very houses: the game may leave their colours alone
             (d / "index.json").write_text(json.dumps(idx, separators=(",", ":")))
             report.append({k: idx[k] for k in ("tile", "instances", "nearTris", "instTris", "farTris", "files")})
         return report
@@ -1415,6 +1455,59 @@ class Facade:
 
     # -------------------------------------------------------- rules per kind
     def layout(self):
+        self.layout_kind()
+        if self.b.id in self.gen.shapes and self.b.kind in MAIN and not self.b.part:
+            state = self.b.rng.bit_generator.state
+            self.rows_above()
+            if not self.grounded and not self.holes:
+                self.front_on_roof()
+            self.b.rng.bit_generator.state = state
+
+    def rows_above(self):
+        """The register leaves out a set-back top storey. Where a level wall of a house shaped after the city's model stands on
+        above the counted storeys, the rows of windows go on."""
+        b, s = self.b, self.b.st
+        if self.grounded and not self.holes:
+            return  # a wall without any window stays one
+        cut = np.flatnonzero((np.abs(np.diff(self.top)) > 0.7) | (np.abs(np.diff(self.low)) > 0.7)) + 1
+        for m in np.split(np.arange(len(self.us)), cut):
+            u0, u1 = self.us[m[0]] - self.DU / 2, self.us[m[-1]] + self.DU / 2
+            if u1 - u0 < 1.6 or np.ptp(self.top[m]) > 0.6:
+                continue  # too narrow, or a gable, which has its own windows
+            k = max(1, int(round((u1 - u0) / (s["bay"] * (1.35 if self.role == "side" else 1)))))
+            sp, h = (u1 - u0) / k, min(s["win_h"], 1.4)
+            for fl in range(s["n"], s["n"] + 4):
+                a = s["floor0"] + fl * s["sh"] + s["sill"]
+                for i, w in enumerate(self.widths(k, sp)):
+                    c = u0 + sp * (i + 0.5)
+                    if w >= 0.5 and self.fits(c, w, a, a + h):
+                        self.win(c, w, a, h, main=False, zone=True)
+                        self.gen.stats["(windows above the counted storeys)"] += 1
+
+    def front_on_roof(self):
+        """A dormer or bay that stands on the roof with a sloping top. Its cheeks, which run out to nothing at one end, stay blank."""
+        free = self.top - self.low
+        inner = free[len(free) // 10: len(free) - len(free) // 10]
+        peak = int(np.argmax(free)) / max(len(free) - 1, 1)
+        if self.party or not 1.6 <= self.L <= 6 or free.max() < 1.3 or (inner.min() < 1.0 and not 0.25 < peak < 0.75):
+            return
+        k = max(1, int((self.L - 0.3) / 1.75))
+        for i in range(k):
+            c = self.u0 + self.L * (i + 0.5) / k
+            for w in (min(1.4, self.L / k - 0.5), 0.8):
+                m = np.abs(self.us - c) < w / 2 + 0.14
+                a, room = float(self.low[m].max()) + 0.35, float(self.top[m].min()) - 0.25
+                h = min(1.35, room - a)
+                if h < 0.7 or not self.fits(c, w, a, a + h, 0.14, 0.2, 0.05):
+                    continue
+                self.win(c, w, a, h, main=False, zone=True)
+                self.gen.stats["(windows in sloping fronts on the roof)"] += 1
+                b2 = a + 2.7
+                if room - b2 > 0.7 and self.fits(c, w, b2, min(b2 + 1.35, room), 0.14, 0.2, 0.05):
+                    self.win(c, w, b2, min(1.35, room - b2), main=False, zone=True)
+                break
+
+    def layout_kind(self):
         k = self.b.kind
         if k in ("plain", "landmark"):
             return
@@ -2120,6 +2213,7 @@ def main():
     ap.add_argument("--overrides", type=Path, default=here / "facade_overrides.json")
     ap.add_argument("--observed", type=Path, help="folder with {tile}.json from tools/observe (optional): real window positions, "
                     "used for the houses of the streets named in its streets.json and for no others")
+    ap.add_argument("--shapes", type=Path, help="houses whose shape comes from the city's model: {id: {roofs, walls, foot}} (optional)")
     ap.add_argument("--observed-streets", type=Path, help="another list of streets than <observed>/streets.json")
     ap.add_argument("--districts", type=Path, default=here.resolve().parents[1] / "regions/de-0211-duesseldorf/content/districts.json", help="outlines of the districts (optional)")
     ap.add_argument("--old-town", default="Altstadt", help="the district whose houses follow old_town.py; empty: none")
@@ -2130,7 +2224,7 @@ def main():
     ek, nk = (int(v) for v in a.state_tile.split("_"))
     t0 = time.time()
     g = Generator(a.raw, ek, nk, a.facades, a.layers, a.overrides, a.observed, a.observed_streets,
-                  old_town.district_outline(a.districts, a.old_town) if a.old_town and a.districts.exists() else None)
+                  old_town.district_outline(a.districts, a.old_town) if a.old_town and a.districts.exists() else None, a.shapes)
     g.analyse()
     log(f"  analysed at {time.time() - t0:.1f}s")
     if replaced:  # they stay in the list (other buildings refer to it by position) but are not built

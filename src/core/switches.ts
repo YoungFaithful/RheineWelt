@@ -444,6 +444,8 @@ const DEFAULTS = {
   closedExits: PLAYER,
   /** Walls and roofs of a row in calm colours: one roof family, at most two of plaster besides brick (src/world/house-families/). */
   houseFamilies: PLAYER,
+  /** Houses whose wall and roof colours were read from the city's 3D model keep them instead of the calm colours of their row. */
+  realHouseColours: false,
   /** Shows and measures what each picture costs, by system (docs/dev/perf.md). */
   perf: false,
   /** Galvanised ladders on the quay walls that the player climbs out of the river and back down (src/ladders/, docs/dev/ladders.md); needs `riverside`. */

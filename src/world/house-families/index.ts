@@ -18,6 +18,8 @@ interface Baked {
   wall: Rgb | null;
   roof: Rgb | null;
   brick: boolean;
+  /** Its colours were read from pictures of this very house: they stay (switch `realHouseColours`). */
+  real?: boolean;
 }
 
 const WALLS = /^(render|brick|clinker|concrete)$/;
@@ -60,6 +62,7 @@ const darker = (r: Range): Range => ({ h: r.h, s: r.s, v: [r.v[0] * 0.55, Math.m
 /** The new colour of a corner; `kind` = material of the mesh, '' in the far level. All linear. */
 export function repaint(c: Rgb, kind: string, up: boolean, house: Baked | null): Rgb {
   if (!house) return linear(calm(srgb(c), (up && !WALLS.test(kind)) || /^(render|concrete)$/.test(kind) ? 0.2 : 0.36));
+  if (house.real) return linear(calm(srgb(c), 0.5));
   const { dress } = house;
   const now = linear(house.brick ? dress.brick : dress.plaster);
   const range = darker(house.brick ? BRICK : PLASTER[dress.family]);
@@ -115,6 +118,8 @@ export interface Around {
   /** Those of the tiles beside it. */
   near: readonly House[];
   roads: readonly RoadLine[];
+  /** Ids of the houses that keep the colours of the bake. */
+  real?: ReadonlySet<string>;
 }
 
 export async function calmHouses(chunks: readonly ChunkLike[], map: Around, breathe: Rest = pause): Promise<void> {
@@ -203,7 +208,7 @@ export async function calmHouses(chunks: readonly ChunkLike[], map: Around, brea
   const dresses = await dressRows(houses, map.roads, breathe);
   const baked = map.own.map((b): Baked | null => {
     const dress = dresses.get(b.id);
-    return dress && !APART.test(b.fn) ? { dress, ...(bakes.get(b.id) ?? { wall: null, roof: null, brick: false }) } : null;
+    return dress && !APART.test(b.fn) ? { dress, ...(bakes.get(b.id) ?? { wall: null, roof: null, brick: false }), ...(map.real?.has(b.id) && { real: true }) } : null;
   });
 
   // ---- paint. A house has few colours: each is worked out once

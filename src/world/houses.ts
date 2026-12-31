@@ -29,7 +29,7 @@ import { LEFT_BEHIND, follow, readModel, resting } from './give-up';
 import { breathe as pause, type Rest } from './tiles/pace';
 
 type ChunkInfo = { box: [number[], number[]] | null; nearTris: number; instTris: number; farTris: number; parts: [string, number, number][] };
-type Index = { tile: string; recordBytes: number; chunks: Record<string, ChunkInfo> };
+type Index = { tile: string; recordBytes: number; chunks: Record<string, ChunkInfo>; /** Houses whose colours were read from pictures. */ real?: string[] };
 export type MatMeta = WallLook & { size: [number, number]; normalSize: [number, number] };
 export type Chunk = { id: string; box: THREE.Box3; near: THREE.Group; far: THREE.Group; swapped?: boolean };
 
@@ -430,7 +430,7 @@ export class Houses {
       return;
     }
     // first: what follows reads the colours of the walls
-    if (buildings && round && isOn('houseFamilies')) await calmHouses([...map.values()], { own: buildings, ...round }, breathe);
+    if (buildings && round && isOn('houseFamilies')) await calmHouses([...map.values()], { own: buildings, ...round, ...(index.real && isOn('realHouseColours') && { real: new Set(index.real) }) }, breathe);
     const data = buildings && { buildings, roads };
     const layered = data && isOn('houseFronts') ? onTheList(data) : null;
     if (buildings && isOn('deepFronts')) await deepenFronts([...map.values()], buildings, { parts: this.kit, material: this.kitMat, dirt: this.dirtMat, depth: this.depthMat }, (b) => handMade(b) || !!layered?.has(b.id), isOn('houseFamilies'), breathe);

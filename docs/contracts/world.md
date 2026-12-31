@@ -576,6 +576,13 @@ the key (the test fixture) shows the plain shapes as before.
   `facade_kit.py`, read by `src/world/houses.ts`; there is no separate description.
   16 chunks of 125 m per tile; a chunk shows its near level (walls with real openings plus
   instanced windows, doors, gutters ...) within `World.detailRange` of the eye, else its far level.
+- `facade_gen.py --shapes shapes.json` builds the listed houses on other surfaces than the state's:
+  `{ id: { roofs: [[rings, normal]], walls: [[rings, normal]], foot: [ring] } }`, corners in world metres,
+  outer ring first. `--observed` gives their storeys. `bake.py` does not know these shapes yet: outlines,
+  collision and the far view's blocks stay the old ones.
+- A colour file (`--facades`) may have `roofs`, one colour or `null` for each roof face, beside `roof`.
+  Such houses are named under `real` in `index.json`; the game leaves their colours alone with the
+  switch `realHouseColours`.
 - Vertex colours are linear light. The vertex-colour alpha is "metres below the eaves / 20"
   (rain streaks), not opacity.
 - Wall and roof textures are in the repository: `public/textures/buildings/` (CC0).

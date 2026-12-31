@@ -123,4 +123,13 @@ describe('colours of house rows', () => {
       expect(hsv(calm(orange))[1]).toBeCloseTo(0.36);
     }
   });
+
+  it('leaves a house the colours that were read from its own picture', async () => {
+    const { houses, roads } = town(5);
+    const [dress] = (await dressRows(houses, roads)).values();
+    const [wall, roof]: Rgb[] = [linear([0.72, 0.42, 0.38]), linear([0.55, 0.33, 0.29])];
+    const house = { dress: dress!, wall, roof, brick: false, real: true };
+    for (const [c, kind, up] of [[wall, 'render', false], [roof, 'tiles', true]] as const) repaint(c, kind, up, house).forEach((v, k) => expect(v).toBeCloseTo(c[k]!));
+    expect(repaint(wall, 'render', false, { ...house, real: false })).not.toEqual(wall);
+  });
 });
