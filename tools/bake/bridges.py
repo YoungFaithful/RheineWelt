@@ -1562,7 +1562,7 @@ def build(b):
     b.passage("passage-am-gruenhof-foot", "w33532310", 2.6, 2.8, "Durchgang Am Grünhof", meets=[("w93228570", 2.2)])
     b.passage("passage-am-gruenhof-side", "w93228570", 2.2, 2.8, "Seitlicher Durchgang Am Grünhof", meets=[("w33532310", 2.6)])
     b.passage("passage-paulsmuehle", "w762736548", 3.0, 3.0, "Durchgang nahe Max-Schmeling-Straße")
-    b.passage("passage-orangery", "w819059758", 3.2, 3.4, "Tordurchfahrt an der Orangerie", "road_sett")
+    b.passage("passage-orangery", "w819059758", 4.2, 4.5, "Tordurchfahrt an der Orangerie", "road_sett")
     b.passage("passage-driveway", "w820298240", 3.4, 3.0, "Einfahrt Paulsmühle", "road_asphalt")
     b.passage("passage-school", "w1192110582", 3.0, 3.0, "Durchgang im Schulgebäude")
 

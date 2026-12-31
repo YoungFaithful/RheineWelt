@@ -9,6 +9,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { measureBounds } from '../core/bounds';
 import { LAYER_DETAIL } from './look';
 import { wallTextures } from './meshes';
+import { isOn } from '../core/switches';
+import { fitLinings } from './passage-linings';
 import { Passages, type Carve } from './passages';
 import { cutGeometry, type Outline } from './openings';
 import type { Streets } from './streets';
@@ -270,6 +272,7 @@ export class Bridges {
     for (const o of [...gltf.scene.children] as THREE.Mesh[]) {
       await breathe();
       const kind = String(o.userData.kind);
+      if (isOn('passageLinings')) fitLinings(o.geometry, kind, this.edits.get(t.id)?.carve ?? []);
       cutGeometry(o.geometry, [...clear, ...without(kind)]);
       const m = this.looks.get(kind);
       if (!m) {

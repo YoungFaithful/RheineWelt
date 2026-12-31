@@ -353,6 +353,8 @@ const DEFAULTS = {
   evenWalls: PLAYER,
   /** Beds of front gardens planted in groups with an evergreen frame and bare soil between, instead of rows (src/world/dressing/gardens/groups.ts); needs `gaerten`. */
   gardenGroups: false,
+  /** Linings of passages that stand like a crate in a larger opening are moved out to fill it, without their pale frame (src/world/passage-linings.ts). */
+  passageLinings: PLAYER,
   /** Ponds stand at the height the survey saw of their surface and have a bed under it (src/water/flat-water.ts); needs `waterLevel`. */
   pondBeds: PLAYER,
   /** Ferns and ivy as bright as the lawn beside them, in damp groups away from paths; in winter most ferns are brown and flat or gone (src/world/vegetation/undergrowth.ts). */

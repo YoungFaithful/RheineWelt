@@ -1,0 +1,6 @@
+{
+  "about": "Linings of passages through houses that the bridge bake (tools/bake/bridges.py) made smaller than the opening in the house: by the name of the passage in bridges/<tile>/edit.json, how far each side goes out and the ceiling goes up, metres (a little more than the opening, the wall of the house hides the rest). Read by src/world/passage-linings.ts. An entry goes when a world pack with the right size is out.",
+  "linings": {
+    "passage-orangery": { "out": 0.5, "up": 1.1 }
+  }
+}
