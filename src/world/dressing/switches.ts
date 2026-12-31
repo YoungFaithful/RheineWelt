@@ -1,5 +1,6 @@
 // Parts of the street kit, for finding out what costs or disturbs. Whether the kit and the parked cars
 // are in the game at all is decided in src/core/switches.ts: `streetKit`, `parkedCars` and `graves`.
+import mend from '@region/content/ground/mend.json';
 import { isOn } from '../../core/switches';
 
 export interface DressingParts {
@@ -9,6 +10,10 @@ export interface DressingParts {
   borders?: boolean;
   /** Covers, drains, cracks, patches and leaves on the carriageways. */
   wear: boolean;
+  /** Areas of the map with a model of their own instead of the kit's things (switch `parkPlayground`). */
+  modelled?: readonly string[];
+  /** Boxes [x0, z0, x1, z1] whose walls stay without paint and posters (switch `palaceGround`). */
+  unpainted?: readonly number[][];
   /** Tracks cut kerbs out of their way (switch `trackBed`). */
   tracks?: boolean;
   /** Parked cars, and bicycles at stands and fences. */
@@ -57,4 +62,4 @@ export const DRESSING = {
 };
 
 /** What is asked for at the start of the game. */
-export const dressingParts = (): DressingParts => ({ plots: DRESSING.plots, borders: !isOn('barriers'), wear: DRESSING.wear, tracks: isOn('trackBed'), parked: isOn('parkedCars'), graves: isOn('graves'), weeds: isOn('unkraut'), fineWeeds: isOn('realPavements'), onePaving: isOn('realPavements') && isOn('cleanGround'), graffiti: isOn('graffiti'), posters: isOn('posters'), stops: isOn('stopSigns'), gardens: isOn('gaerten'), streetFronts: isOn('streetFronts'), shopRows: isOn('shopRows'), houseModels: isOn('houseModels'), groups: isOn('gardenGroups'), pits: isOn('treePits'), carports: isOn('carports'), sharePosts: isOn('mouldedSigns'), shelters: isOn('mouldedShelters'), tramWires: isOn('tramWires') });
+export const dressingParts = (): DressingParts => ({ plots: DRESSING.plots, borders: !isOn('barriers'), wear: DRESSING.wear, tracks: isOn('trackBed'), parked: isOn('parkedCars'), graves: isOn('graves'), weeds: isOn('unkraut'), fineWeeds: isOn('realPavements'), onePaving: isOn('realPavements') && isOn('cleanGround'), graffiti: isOn('graffiti'), posters: isOn('posters'), stops: isOn('stopSigns'), gardens: isOn('gaerten'), streetFronts: isOn('streetFronts'), shopRows: isOn('shopRows'), houseModels: isOn('houseModels'), groups: isOn('gardenGroups'), pits: isOn('treePits'), carports: isOn('carports'), modelled: isOn('parkPlayground') && isOn('palaceLook') ? mend.modelled : [], unpainted: isOn('palaceGround') ? mend.unpainted.map((u) => u.box) : [], sharePosts: isOn('mouldedSigns'), shelters: isOn('mouldedShelters'), tramWires: isOn('tramWires') });

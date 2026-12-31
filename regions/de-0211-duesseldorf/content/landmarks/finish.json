@@ -1,9 +1,27 @@
 {
-  "about": "Corrections laid over published landmark models (src/world/landmark-finish.ts), each with its switch. Colours are linear 0..1 per channel, as in the files; `like` is the baked colour, every shade of it is multiplied by to / like. `faces`: only level (up) or only upright (side) faces.",
+  "about": "Corrections laid over published landmark models (src/world/landmark-finish.ts), each with its switch. Colours are linear 0..1 per channel, as in the files; `like` is the baked colour, every shade of it is multiplied by to / like. `raise`: metres added to the height in the texture. `faces`: only level (up) or only upright (side) faces.",
   "schloss": {
     "switch": "palaceLook",
     "extra": ["schloss-edges.glb"],
+    "near": [{ "file": "schloss-steps.glb", "switch": "palaceSteps" }, { "file": "schloss-playground.glb", "switch": "parkPlayground" }, { "file": "schloss-shop.glb", "switch": "palaceShop" }],
     "keepSteps": true,
+    "tones": {
+      "dry": ["render"],
+      "colours": [
+        { "what": "treads: worn grey-brown stone; the texture leaves the zone of wall dirt by 16 whole pictures", "parts": ["terrace"], "material": "stone", "exact": [[36, 35, 34], [41, 40, 38], [55, 54, 51], [59, 57, 54], [65, 63, 60], [68, 65, 62], [74, 71, 68], [75, 71, 68]], "faces": "up", "to": [0.165, 0.143, 0.118], "raise": 24 },
+        { "what": "risers", "parts": ["terrace"], "material": "stone", "exact": [[36, 35, 34], [41, 40, 38]], "faces": "side", "to": [0.36, 0.316, 0.265], "raise": 24 },
+        { "what": "figures and their pedestals: old sandstone; brighter it is chalk at dusk, when the eye opens up", "parts": ["terrace", "garden"], "material": "stone", "like": [0.839, 0.823, 0.768], "to": [0.47, 0.445, 0.385] },
+        { "what": "walls of the terrace and the stairs: neutral grey, wall dirt only over the yard", "parts": ["terrace"], "material": "stone", "like": [0.596, 0.565, 0.49], "to": [0.575, 0.557, 0.518], "raise": 3 },
+        { "what": "towers: old ochre plaster, greyed like the gate walls between them (content/walls/gate-looks.json)", "parts": ["towers"], "material": "render", "like": [0.745, 0.381, 0.0742], "to": [0.53, 0.375, 0.165] },
+        { "what": "window frames and sills of the towers: the same plaster", "parts": ["towers"], "material": "stone", "like": [0.745, 0.381, 0.0742], "to": [0.53, 0.375, 0.165] },
+        { "what": "chapel: the same family, paler", "parts": ["chapel"], "material": "render", "like": [0.807, 0.645, 0.254], "to": [0.66, 0.475, 0.23] },
+        { "what": "clock and finials: dull gilding", "parts": ["corps"], "material": "trim", "like": [0.694, 0.397, 0.042], "to": [0.5, 0.325, 0.085] },
+        { "what": "plaster: rose as in the photos, also in the shade, where the blue of the sky eats the red", "material": "render", "like": [0.761, 0.388, 0.361], "to": [0.8, 0.465, 0.425] },
+        { "what": "ashlar: neutral grey instead of yellow", "material": "stone", "like": [0.596, 0.565, 0.49], "to": [0.575, 0.557, 0.518] },
+        { "what": "slates: grey-brown; the sky brings the blue", "parts": ["corps"], "material": "slate", "like": [0.137, 0.145, 0.161], "to": [0.128, 0.12, 0.116] },
+        { "what": "slates of the other houses", "material": "slate", "like": [0.0745, 0.0765, 0.0885], "to": [0.12, 0.113, 0.11] }
+      ]
+    },
     "colours": [
       { "what": "plaster: pale rose instead of coral", "material": "render", "like": [0.761, 0.388, 0.361], "to": [0.8, 0.5, 0.465] },
       { "what": "treads of the outside stairs", "parts": ["terrace"], "material": "stone", "exact": [[36, 35, 34], [41, 40, 38], [55, 54, 51], [59, 57, 54], [65, 63, 60], [68, 65, 62], [74, 71, 68], [75, 71, 68]], "faces": "up", "to": [0.27, 0.26, 0.24] },
@@ -11,6 +29,14 @@
       { "what": "lions, pedestals and garden figures: weathered stone instead of chalk", "parts": ["terrace", "garden"], "material": "stone", "like": [0.839, 0.823, 0.768], "to": [0.6, 0.575, 0.505] },
       { "what": "slates of the wings and gatehouses as light as those of the main house", "parts": ["wing_west", "wing_east", "gatehouse_east", "gatehouse_west"], "material": "slate", "like": [0.0745, 0.0765, 0.0885], "to": [0.125, 0.132, 0.15] }
     ]
+  },
+  "orangerie": {
+    "switch": "palaceLook",
+    "colours": [],
+    "tones": {
+      "dry": [],
+      "colours": [{ "what": "ochre plaster as in the photos: calmer than the bake, a little stronger than the towers", "material": "render", "like": [0.708, 0.402, 0.06], "to": [0.52, 0.365, 0.14] }]
+    }
   },
   "rathaus": {
     "what": "the monument to Jan Wellem: the rider, plinth and railing baked into the town hall's model make way for a model of their own (tools/bake/landmarks/jan_wellem.py)",

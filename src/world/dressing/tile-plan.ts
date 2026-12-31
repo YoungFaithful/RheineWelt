@@ -202,7 +202,8 @@ export class TilePlanner {
     const mine = plan.pits?.pits.filter((p) => here(p.tree)) ?? [];
     const trunks = new Set(mine.map((p) => `${p.tree.x.toFixed(2)} ${p.tree.z.toFixed(2)}`));
     const pits = plan.pits && { pits: mine, hoops: plan.pits.hoops.filter((h) => trunks.has(h.id.slice(5, -2))) };
-    const part = { objects: plan.objects.filter((o) => isMast(o.model) || here(o)), cars: plan.cars.filter(here), decals: plan.decals.filter(here), hedges: [...plan.hedges.filter((h) => here({ x: h.line[0]!, z: h.line[1]! })), ...(plan.gardens?.hedges ?? [])], graves: plan.graves.filter(here), weeds: plan.weeds, graffiti: plan.graffiti, posters: plan.posters, gardens: plan.gardens, pits, carports: plan.carports.filter((c) => c.tile === own.id), tramWires: plan.tramWires?.wires.length ? Float32Array.from(plan.tramWires.wires) : null };
+    const open = (o: { x: number; z: number }): boolean => !books.on.unpainted?.some((b) => o.x > b[0]! && o.z > b[1]! && o.x < b[2]! && o.z < b[3]!);
+    const part = { objects: plan.objects.filter((o) => isMast(o.model) || here(o)), cars: plan.cars.filter(here), decals: plan.decals.filter(here), hedges: [...plan.hedges.filter((h) => here({ x: h.line[0]!, z: h.line[1]! })), ...(plan.gardens?.hedges ?? [])], graves: plan.graves.filter(here), weeds: plan.weeds, graffiti: plan.graffiti.filter(open), posters: plan.posters.filter(open), gardens: plan.gardens, pits, carports: plan.carports.filter((c) => c.tile === own.id), tramWires: plan.tramWires?.wires.length ? Float32Array.from(plan.tramWires.wires) : null };
     return { part, ms: performance.now() - t0 };
   }
 }

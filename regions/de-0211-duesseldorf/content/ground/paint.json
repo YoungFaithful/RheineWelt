@@ -1,0 +1,22 @@
+{
+  "about": "Ground laid over the aerial picture and the class map of a tile when it is loaded (src/world/tiles/ground-paint.ts, switch palaceTones), by tile. `area`: id in the tile's data.json, or `ring`: an outline [x, z, ...]; `on`: only where the class map has this class; `class`: ground class (docs/contracts/world.md); `colour`: linear 0..1, what the picture shows there.",
+  "tiles": {
+    "-1_-2": [
+      { "what": "forecourt: worn asphalt strewn with brown grit", "area": "r12707632", "class": "gravel", "colour": [0.29, 0.247, 0.196] }
+    ],
+    "-1_-3": [
+      { "what": "forecourt: worn asphalt strewn with brown grit", "area": "r12707632", "class": "gravel", "colour": [0.29, 0.247, 0.196] }
+    ],
+    "0_-2": [
+      { "what": "forecourt: worn asphalt strewn with brown grit", "area": "r12707632", "class": "gravel", "colour": [0.29, 0.247, 0.196] },
+      { "what": "garden yard, east half: fine grit", "area": "r13167824", "class": "gravel", "colour": [0.31, 0.275, 0.22] },
+      { "what": "garden yard, west half: fine grit", "area": "r13167823", "class": "gravel", "colour": [0.31, 0.275, 0.22] },
+      { "what": "side yard east: the same grit, without the blue shadow of the palace", "ring": [124, -914, 152, -914, 152, -858, 124, -858], "on": "gravel", "class": "gravel", "colour": [0.31, 0.275, 0.22] },
+      { "what": "playground between the sands: trodden grit", "area": "w706789957", "on": "gravel", "class": "gravel", "colour": [0.3, 0.262, 0.2] },
+      { "what": "side yard west", "ring": [46, -914, 74, -914, 74, -858, 46, -858], "on": "gravel", "class": "gravel", "colour": [0.31, 0.275, 0.22] }
+    ],
+    "0_-3": [
+      { "what": "forecourt: worn asphalt strewn with brown grit", "area": "r12707632", "class": "gravel", "colour": [0.29, 0.247, 0.196] }
+    ]
+  }
+}

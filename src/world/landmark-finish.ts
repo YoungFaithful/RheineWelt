@@ -1,6 +1,6 @@
 // Corrections laid over a published landmark model when it is loaded: other colours for single materials, parts cut out, and
 // small extra models beside it or in the place of what was cut. The world folder stays as it is. What to correct is content of the region: content/landmarks/finish.json.
-// Every landmark's corrections have a switch of their own (`palaceLook`, `janWellem`). No material and no shader of its own: only vertex colours and triangles change.
+// Every landmark's corrections have a switch of their own (`palaceLook`, `janWellem`); `palaceTones` adds the block `tones`. No material and no shader of its own: only what the corners carry and the triangles change.
 import * as THREE from 'three';
 import data from '@region/content/landmarks/finish.json';
 import { isOn, type SwitchName } from '../core/switches';
@@ -16,6 +16,11 @@ export interface ColourRule {
   exact?: Three[];
   faces?: 'up' | 'side';
   to: Three;
+  /**
+   * Metres by which the height in the texture coordinates goes up. The house material (houses.ts, `weather`) takes it for the
+   * height above the street and dirties the lowest metre; these models count it from their floor, so that all below it was dirt.
+   */
+  raise?: number;
 }
 /** Everything of the published model inside this box goes; in the frame of the landmark's files (world place minus anchor). */
 export interface Cut {
@@ -29,24 +34,45 @@ export interface Finish {
   railing?: [number, number][];
   /** Files in public/models/landmarks/, in the frame of the landmark. */
   extra?: string[];
+  /** The same for near by only, each with a switch of its own. */
+  near?: { file: string; switch: SwitchName }[];
   /** The same, detailed: loaded with the detailed level; a part of the same name in `extra` stands in for it far away. */
   extraNear?: string[];
   /** The rules colour the steps: landmarks.ts leaves them alone. */
   keepSteps?: boolean;
   colours: ColourRule[];
+  /** Materials without rain streaks under the eaves. */
+  dry?: string[];
+  /** With the switch `palaceTones`: `colours` go before the ones above. */
+  tones?: { colours: ColourRule[]; dry: string[] };
 }
 
+/** Texture coordinates are stored in 1/256 m. */
+const UV = 256;
 /** Two colours of the same hue may differ this much, as a share, after being stored in bytes. */
 const HUE = 0.035;
 const FULL = 0.996;
 
-const all = data as unknown as Record<string, Finish | undefined>;
-export const finishOf = (name: string): Finish | null => all[name] ?? null;
+export function finishOf(name: string): Finish | null {
+  const f = (data as unknown as Record<string, Finish | undefined>)[name];
+  if (!f) return null;
+  return f.tones && isOn('palaceTones') ? { ...f, colours: [...f.tones.colours, ...f.colours], dry: f.tones.dry } : f;
+}
+
+/** No rain streaks: the colour's alpha is metres below the eaves / 20, and full means far below any. */
+export function keepDry(geometry: THREE.BufferGeometry): void {
+  const c = geometry.getAttribute('color');
+  if (!c || c.itemSize < 4) return;
+  for (let i = 0; i < c.count; i++) c.setW(i, 1);
+  c.needsUpdate = true;
+}
+
 /** The corrections that are switched on. */
 export function finishInUse(name: string): Finish | null {
   const f = finishOf(name);
   return f && isOn(f.switch) ? f : null;
 }
+
 /** Takes out the triangles that lie inside a box; `matrix` = place of the mesh in the landmark's frame. Returns how many went. */
 export function cutOut(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, cuts: readonly Cut[]): number {
   const index = geometry.index;
@@ -74,6 +100,8 @@ export function recolour(geometry: THREE.BufferGeometry, part: string, material:
   const mine = rules.filter((r) => r.material === material && (!r.parts || r.parts.includes(part)));
   const c = geometry.getAttribute('color');
   const n = geometry.getAttribute('normal');
+  const uv = geometry.getAttribute('uv');
+  let raised = false;
   if (!mine.length || !c) return 0;
   let changed = 0;
   for (let i = 0; i < c.count; i++) {
@@ -96,10 +124,15 @@ export function recolour(geometry: THREE.BufferGeometry, part: string, material:
         if (!fits(r, p) || !fits(g, q) || !fits(b, s)) continue;
         c.setXYZ(i, Math.min(1, k * x), Math.min(1, k * y), Math.min(1, k * z));
       } else continue;
+      if (rule.raise && uv) {
+        uv.setY(i, uv.getY(i) + rule.raise * UV);
+        raised = true;
+      }
       changed++;
       break;
     }
   }
   if (changed) c.needsUpdate = true;
+  if (raised) uv!.needsUpdate = true;
   return changed;
 }

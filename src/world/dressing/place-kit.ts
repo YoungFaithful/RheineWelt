@@ -121,7 +121,7 @@ const DIRECT: Record<string, string> = {
   street_cabinet: 'cabinet-power', fountain: 'fountain', cycle_barrier: 'cycle-barrier', small_pitch: 'play-table-tennis',
 };
 
-export function placeKit(site: Site, kit: StreetCatalogue, shelters: Map<string, number[]>, options: { plots: boolean; wear: boolean; borders?: boolean; stops?: boolean; signs?: SignBook | null; sharePosts?: boolean; shelters?: boolean } = { plots: true, wear: true }): KitPlan {
+export function placeKit(site: Site, kit: StreetCatalogue, shelters: Map<string, number[]>, options: { plots: boolean; wear: boolean; borders?: boolean; stops?: boolean; modelled?: readonly string[]; signs?: SignBook | null; sharePosts?: boolean; shelters?: boolean } = { plots: true, wear: true }): KitPlan {
   const placed: Placed[] = [];
   const decals: Decal[] = [];
   const hedges: KitPlan['hedges'] = [];
@@ -540,7 +540,7 @@ export function placeKit(site: Site, kit: StreetCatalogue, shelters: Map<string,
       if (a.kind === 'bicycle_parking' && a.rings[0]) {
         const o = outline(a.rings[0]);
         stands(a.id, o.x, o.z, Math.min(24, 2 * Math.floor(o.length)), o.ux, o.uz);
-      } else if (a.kind === 'playground' && a.rings[0]) {
+      } else if (a.kind === 'playground' && a.rings[0] && !options.modelled?.includes(a.id)) {
         const o = outline(a.rings[0]);
         ['play-swing', 'play-slide', 'play-sandbox'].forEach((name, i) => {
           const at = settle(name, o.x + (i - 1) * 4.5 * o.ux, o.z + (i - 1) * 4.5 * o.uz, () => along(o.ux, o.uz));
