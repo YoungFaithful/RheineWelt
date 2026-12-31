@@ -24,15 +24,21 @@ import { LAYER_DETAIL } from './look';
 import { farCaster, meshesOf, wallMaterial, type WallLook } from './meshes';
 import type { Passages } from './passages';
 import { lightBook } from './streets';
+import { ROOF_PARS, WORLD_NORMAL, photoUniforms, remember, showPhoto, type RoofPhoto } from './photo-roofs';
+import { loadRoofKit, type Kit as RoofKit } from './roof-kit';
+import { LAST, coloursInSteps, fetchParts, partsInSteps, under, type Pane, type RoofPart } from './roof-parts';
 import { surfaceClock } from './surfaces';
 import { LEFT_BEHIND, follow, readModel, resting } from './give-up';
-import { breathe as pause, type Rest } from './tiles/pace';
+import { atMost, breathe as pause, paced, type Rest } from './tiles/pace';
 
 type ChunkInfo = { box: [number[], number[]] | null; nearTris: number; instTris: number; farTris: number; parts: [string, number, number][] };
 type Index = { tile: string; recordBytes: number; chunks: Record<string, ChunkInfo> };
 export type MatMeta = WallLook & { size: [number, number]; normalSize: [number, number] };
-export type Chunk = { id: string; box: THREE.Box3; near: THREE.Group; far: THREE.Group; swapped?: boolean };
+export type Chunk = { id: string; box: THREE.Box3; near: THREE.Group; far: THREE.Group; swapped?: boolean; /** What stands on its roofs, seen from far (switch `roofParts`). */ parts?: THREE.Mesh };
 
+const TILE = 500;
+/** Milliseconds of a picture for the roof parts of one chunk. Several chunks can share a picture, within the slice all loaders share: the houses wait for them, so no less. */
+const ROOF_SLICE = 2;
 const UV = 256; // texture coordinates are stored in 1/256 m
 
 const NOISE = /* glsl */ `
@@ -46,12 +52,14 @@ export async function loadHouseMaterials(base: string, maxAnisotropy: number): P
   if (isOn('houseFronts')) await loadFronts();
   const out: Record<string, THREE.Material> = {};
   await Promise.all(Object.entries(meta).map(async ([name, m]) => {
-    out[name] = await houseMaterial(base, name, m, maxAnisotropy, ['tiles', 'slate', 'gravel', 'bitumen'].includes(name));
+    out[name] = await houseMaterial(base, name, m, maxAnisotropy, ROOFS.has(name));
+    if (ROOFS.has(name)) remember(out[name]);
   }));
   const trim = new THREE.MeshStandardMaterial({ roughness: 0.7, vertexColors: true });
   weather(trim, true);
   out.trim = trim;
   out.far = farMaterial();
+  remember(out.far);
   return out;
 }
 
@@ -64,13 +72,19 @@ export async function houseMaterial(base: string, name: string, m: MatMeta, maxA
   return mat;
 }
 
+/** Materials that lie on roofs. */
+const ROOFS = new Set(['tiles', 'slate', 'gravel', 'bitumen']);
+
 /** Splash dirt at the foot of walls and slow stains, so large faces are not one flat colour. */
 function weather(mat: THREE.MeshStandardMaterial, roof: boolean, name = ''): void {
-  mat.onBeforeCompile = (s) => {
+  const air = roof && !!mat.map && isOn('photoRoofs');
+  mat.onBeforeCompile = function (this: THREE.Material, s) {
+    if (air) Object.assign(s.uniforms, photoUniforms(this));
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vUp; varying vec3 vW;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef USE_MAP\n vUp = uv.y / ${UV}.0;\n#else\n vUp = 9.;\n#endif\n vW = (modelMatrix * vec4(position, 1.)).xyz;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vUp; varying vec3 vW;\n${NOISE}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vUp; varying vec3 vW;\n${NOISE}${air ? ROOF_PARS : ''}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+        ${air ? 'vec3 laid = diffuseColor.rgb;' : ''}
         { float slow = bn(vec2(vW.x + vW.z, vW.y * .45) * .55) * .6 + bn(vec2(vW.x - vW.z, vW.y * .3) * 2.3) * .4;
           ${roof ? 'diffuseColor.rgb *= .88 + .24 * slow;' : `diffuseColor.rgb *= .94 + .12 * slow;
           float foot = smoothstep(-.1, 1.1, vUp + (bn(vec2((vW.x + vW.z) * 2.2, vW.y * .8)) - .5) * .7);
@@ -78,7 +92,8 @@ function weather(mat: THREE.MeshStandardMaterial, roof: boolean, name = ''): voi
           // rain streaks under the eaves: alpha = metres below them / 20
           float under = vColor.a * 20.;
           float run = bn(vec2((vW.x + vW.z * 1.3) * 5.5, vW.y * .25)) * bn(vec2((vW.x + vW.z * 1.3) * 1.3, 3.));
-          diffuseColor.rgb *= 1. - .27 * smoothstep(.12, .55, run) * exp(-max(under, 0.) * .85) * step(under, 19.);`} }`)
+          diffuseColor.rgb *= 1. - .27 * smoothstep(.12, .55, run) * exp(-max(under, 0.) * .85) * step(under, 19.);`} }
+        ${air ? `vec4 fromAir = roofFromAir(laid, vColor.rgb, vW, ${WORLD_NORMAL}); diffuseColor.rgb = mix(diffuseColor.rgb, fromAir.rgb, fromAir.a);` : ''}`)
       // plaster, brick and tiles are dusty: without this they glare white at flat angles
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= .3; material.specularColorBlended *= .3; material.specularF90 = .25;');
     const deep = !!mat.map && isOn('deepFronts');
@@ -106,14 +121,17 @@ const farDark = { get value() { return dark.value; } };
 function farMaterial(): THREE.Material {
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.9, vertexColors: true });
   const evening = isOn('eveningWindows');
-  mat.onBeforeCompile = (s) => {
+  const air = isOn('photoRoofs');
+  mat.onBeforeCompile = function (this: THREE.Material, s) {
+    if (air) Object.assign(s.uniforms, photoUniforms(this));
     s.uniforms.uDark = farDark;
     s.uniforms.uClock = surfaceClock;
     // vWall: a number of its own for every wall
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 uv0; attribute vec4 _win; varying vec2 vCell; varying vec4 vWin; flat varying float vWall;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvCell = uv0 / ${UV}.0; vWin = _win; vWall = floor(dot(position.xz, normal.xz)) * .37 + floor(dot(_win.xyz, vec3(61., 37., 19.))) * .73;`);
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvCell = uv0 / ${UV}.0; vWin = _win; vWall = floor(dot(position.xz, normal.xz)) * .37 + floor(dot(_win.xyz, vec3(61., 37., 19.))) * .73;${air ? '\nvW = (modelMatrix * vec4(position, 1.)).xyz;' : ''}`);
+    if (air) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec2 vCell; varying vec4 vWin; flat varying float vWall; uniform float uDark; uniform float uClock;
+      varying vec2 vCell; varying vec4 vWin; flat varying float vWall; uniform float uDark; uniform float uClock;${air ? `\nvarying vec3 vW;${ROOF_PARS}` : ''}
       ${LAMP_NOW}
       float farDice(vec2 p) { vec3 q = fract(p.xyx * vec3(.1031, .103, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float bandAA(float c, float centre, float hw, float w){ float d = abs(fract(c - centre + .5) - .5); return clamp((hw - d) / max(w, 1e-4) + .5, 0., 1.); }`)
@@ -129,7 +147,10 @@ function farMaterial(): THREE.Material {
           vec3 pane = vWin.w > .25 ? vec3(.50) : vec3(.14, .16, .19);
           diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(.55), whole), pane, glass);
           farGlass = glass; farTiny = tiny;
-        }`)
+        }${air ? ` else {
+          vec4 fromAir = roofFromAir(diffuseColor.rgb, vColor.rgb, vW, ${WORLD_NORMAL});
+          diffuseColor.rgb = mix(diffuseColor.rgb, fromAir.rgb, fromAir.a);
+        }` : ''}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${evening ? FAR_GLOW : FAR_LIT}`);
     if (!evening) return;
     s.uniforms.uEvening = EVENING;
@@ -334,7 +355,9 @@ export class Houses {
     this.group.add(this.casters);
   }
 
+  private roofKit?: RoofKit;
   async loadKit(): Promise<void> {
+    if (isOn('roofParts') && isOn('roofKit')) this.roofKit = await loadRoofKit().catch((e: unknown) => (console.warn('houses: simple dormers', e), undefined));
     const [gltf, signs, finer] = await Promise.all([this.loader.loadAsync(`${this.base}/kit/kit.glb`), new THREE.TextureLoader().loadAsync(`${this.base}/kit/signs.webp`), finerDoorThings()]);
     signs.anisotropy = 8;
     this.kitMat = kitMaterial(this.night, signs);
@@ -350,7 +373,8 @@ export class Houses {
 
   /** `light`: the simple houses only (src/world/tiles/level.ts); their chunks go by `lightBook`.
    *  `buildings`: the outlines of the tile's houses; without them the fronts stay as they were baked. `roads`: for the fronts that go by the street.
-   *  `round`: buildings of the tiles beside and the streets here and there, for the colours of the rows; without it the houses keep the baked ones. */
+   *  `round`: buildings of the tiles beside and the streets here and there, for the colours of the rows; without it the houses keep the baked ones.
+   *  `photo`: the tile seen from the air, for its roofs. */
   private files = new Map<string, { files: ReturnType<Houses['read']>; stop: AbortController }>();
 
   /** Asks for the files of a tile ahead of `loadTile`, which then finds them on their way. */
@@ -374,17 +398,18 @@ export class Houses {
       fetch(`${dir}/index.json`, { signal }).then((r) => r.json() as Promise<Index>),
       light ? null : readModel(this.loader, `${dir}/near.glb`, signal), readModel(this.loader, `${dir}/far.glb`, signal),
       light ? null : fetch(`${dir}/instances.bin`, { signal }).then((r) => r.arrayBuffer()),
+      isOn('roofParts') ? fetchParts(id, TILE, signal).catch((e: unknown) => (signal.aborted || console.warn(`houses ${id}: plain roofs`, e), null)) : null,
     ]);
   }
 
-  async loadTile(id: string, buildings?: readonly { id: string; fn: string; h: number; ring: number[] }[], roads: FrontData['roads'] = [], round?: Omit<Around, 'own'>, light = false, signal?: AbortSignal): Promise<void> {
+  async loadTile(id: string, buildings?: readonly { id: string; fn: string; h: number; ring: number[] }[], roads: FrontData['roads'] = [], round?: Omit<Around, 'own'>, light = false, signal?: AbortSignal, photo?: RoofPhoto): Promise<void> {
     const breathe = resting(pause, signal);
     this.ahead(id, light);
     const book = light ? lightBook(id) : id;
     const { files, stop } = this.files.get(book)!;
     follow(signal, stop);
     this.files.delete(book); // the geometry goes into the scene: it is read once
-    const [index, near, far, bin] = await files;
+    const [index, near, far, bin, onRoofs] = await files;
     const map = new Map<string, Chunk>();
     for (const [c, info] of Object.entries(index.chunks)) {
       if (!info.box) continue;
@@ -427,6 +452,8 @@ export class Houses {
     }
     if (light) {
       if (isOn('houseFamilies')) await calmFar([...map.values()].flatMap((c) => c.far.children as THREE.Mesh[]), breathe);
+      await this.crown(map, onRoofs, true, breathe);
+      this.fromAir([...map.values()], photo);
       return;
     }
     // first: what follows reads the colours of the walls
@@ -438,6 +465,51 @@ export class Houses {
     signal?.throwIfAborted();
     // the passes above add windows, balconies and ledges of their own, also to walls that are not drawn
     if (newFronts()) hideBehindStreetFronts([...map.values()]);
+    await this.crown(map, onRoofs, false, breathe);
+    this.fromAir([...map.values()], photo);
+  }
+
+  /** Sets dormers and plant on the roofs (roof-parts.ts). They live and go with the chunk of their house. */
+  private async crown(map: ReadonlyMap<string, Chunk>, all: RoofPart[] | null, light: boolean, breathe: Rest): Promise<void> {
+    for (const [name, chunk] of all ? map : []) {
+      const parts = all!.filter((p) => p.chunk === name && !(isOn('boulevard') && covered(p.x, p.y, p.z)) && !(newFronts() && behindStreetFront(p.x, p.z, p.y)));
+      if (!parts.length) continue;
+      await breathe();
+      const rest = atMost(ROOF_SLICE, breathe);
+      await paced(coloursInSteps(parts, (light ? chunk.far : chunk.near).children.filter((o) => light || ROOFS.has(o.name.split('_')[1]!)) as THREE.Mesh[]), rest);
+      const { near, far } = await paced(partsInSteps(parts, this.mats, (part, panes) => this.panes(part, panes, chunk.box), light, this.roofKit), rest);
+      if (far) chunk.far.add((chunk.parts = far));
+      // roof windows and solar panels were placed by rule: none under a dormer
+      for (const o of chunk.near.children as THREE.InstancedMesh[]) if (o.name === 'roofwin' || o.name === 'solar') {
+        const [m, none] = [new THREE.Matrix4(), new THREE.Matrix4().makeScale(0, 0, 0)];
+        for (let i = 0; i < o.count; i++) {
+          o.getMatrixAt(i, m);
+          if (under(parts, m.elements[12]!, m.elements[14]!)) o.setMatrixAt(i, none);
+        }
+        o.instanceMatrix.needsUpdate = true;
+      }
+      for (const o of near) chunk.near.add(o);
+    }
+  }
+
+  /** Windows of the kit at places that are not in the files of the tile. */
+  private panes(part: string, panes: readonly Pane[], box: THREE.Box3): THREE.InstancedMesh {
+    const mesh = this.placed(part, panes.length, box);
+    const m = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3();
+    const { iSize, iTint1, iTint2 } = mesh.geometry.attributes as Record<string, THREE.BufferAttribute>;
+    panes.forEach((p, i) => {
+      mesh.setMatrixAt(i, m.compose(at.set(...p.at), q.setFromAxisAngle(up, p.yaw), one));
+      iSize!.setXYZW(i, p.w, p.h, 0, 0);
+      iTint1!.setXYZW(i, ...p.wall, p.own);
+      iTint2!.setXYZW(i, ...p.frame, 0);
+    });
+    return mesh;
+  }
+
+  /** Gives the roofs of a tile the photo it has for its ground: one copy of each roof material for the whole tile. */
+  private fromAir(chunks: readonly Chunk[], photo?: RoofPhoto): void {
+    if (!photo || !isOn('photoRoofs')) return;
+    for (const c of chunks) for (const o of [...c.near.children, ...c.far.children] as THREE.Mesh[]) showPhoto(o, photo);
   }
 
   /** Lets go of a tile's books; whoever set `into` frees its meshes. */
@@ -446,13 +518,8 @@ export class Houses {
   }
 
   private instances(part: string, v: DataView, start: number, count: number, bytes: number, box: THREE.Box3): THREE.InstancedMesh {
-    const g = new THREE.BufferGeometry();
-    const src = this.kit.get(part);
-    if (!src) throw new Error(`houses: the kit has no part "${part}"`);
-    g.index = src.index;
-    for (const k of Object.keys(src.attributes)) g.setAttribute(k, src.attributes[k]!);
-    const size = new Float32Array(count * 4), t1 = new Float32Array(count * 4), t2 = new Float32Array(count * 4);
-    const mesh = new THREE.InstancedMesh(g, part === 'stain' ? this.dirtMat : this.kitMat, count);
+    const mesh = this.placed(part, count, box);
+    const [size, t1, t2] = ['iSize', 'iTint1', 'iTint2'].map((k) => mesh.geometry.getAttribute(k).array as Float32Array) as [Float32Array, Float32Array, Float32Array];
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), c = new THREE.Color();
     const [skinned, streetSkinned] = [isOn('boulevard'), newFronts()];
     const tilted = part === 'roofwin' || part === 'solar';
@@ -469,9 +536,18 @@ export class Houses {
         arr.set([c.r, c.g, c.b, extra], i * 4);
       }
     }
-    g.setAttribute('iSize', new THREE.InstancedBufferAttribute(size, 4));
-    g.setAttribute('iTint1', new THREE.InstancedBufferAttribute(t1, 4));
-    g.setAttribute('iTint2', new THREE.InstancedBufferAttribute(t2, 4));
+    return mesh;
+  }
+
+  /** So many instances of a part of the kit, all still without place, size and tint. */
+  private placed(part: string, count: number, box: THREE.Box3): THREE.InstancedMesh {
+    const g = new THREE.BufferGeometry();
+    const src = this.kit.get(part);
+    if (!src) throw new Error(`houses: the kit has no part "${part}"`);
+    g.index = src.index;
+    for (const k of Object.keys(src.attributes)) g.setAttribute(k, src.attributes[k]!);
+    for (const k of ['iSize', 'iTint1', 'iTint2']) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4));
+    const mesh = new THREE.InstancedMesh(g, part === 'stain' ? this.dirtMat : this.kitMat, count);
     mesh.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
     mesh.boundingSphere.radius += 3;
     mesh.customDepthMaterial = this.depthMat;
@@ -616,6 +692,7 @@ export class Houses {
     for (const c of this.chunks) {
       c.near.visible = c.near.children.length > 0 && c.box.distanceToPoint(eye) < near; // a light tile has the simple ones only
       c.far.visible = !c.near.visible;
+      if (c.parts) c.parts.visible = c.box.distanceToPoint(eye) < LAST;
     }
   }
 }

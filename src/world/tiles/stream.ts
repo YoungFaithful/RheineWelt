@@ -62,6 +62,7 @@ import type { RaisedGround } from '../raised';
 import { RoadNetwork } from '../roads';
 import { Obstacles } from '../routing/obstacles';
 import { Streets, lightBook, shoreGeometry } from '../streets';
+import { dropPhoto, roofPhoto, type RoofPhoto } from '../photo-roofs';
 import { SURFACE_CLASSES, loadGroundKit, makePhotoMaterial, makeWallMaterial, type GroundKit } from '../surfaces';
 import { loadVegetation, Vegetation } from '../vegetation';
 import type { VegetationManifest } from '../vegetation/pick-tree';
@@ -197,6 +198,8 @@ interface Tile {
   laying: Promise<void> | null;
   furniture: THREE.Group | null;
   photo: THREE.Texture | null;
+  /** The same photo for its roofs (switch `photoRoofs`). */
+  roofs: RoofPhoto | null;
   /** Does its photo show the fields? null = it has none. */
   painted: boolean | null;
   surface: THREE.Texture | null;
@@ -666,7 +669,7 @@ export class TileStream {
     const tile: Tile = {
       t, stop: null, nearly: false, id: t.id, x0: t.x0, z0: t.z0, ix, iz, n, data: await data, asked: null,
       things: null, props: [],
-      jobs: null, solid: false, dressed: false, whole: false, planted: false, grown: false, state: 'out', failed: 0, retryAt: 0, floor: null, light: null, laying: null, root: null, furniture: null, photo: null, surface: null, colours: null, painted: null,
+      jobs: null, solid: false, dressed: false, whole: false, planted: false, grown: false, state: 'out', failed: 0, retryAt: 0, floor: null, light: null, laying: null, root: null, furniture: null, photo: null, roofs: null, surface: null, colours: null, painted: null,
     };
     progress(this.smallBytes(t), 'Karte');
     return tile;
@@ -1792,7 +1795,7 @@ export class TileStream {
   private async buildHouses(t: Tile, houses: Houses, into: THREE.Group, light: boolean, signal: AbortSignal): Promise<void> {
     houses.into = into;
     const round = neighbourhood(this.tiles, t, this.size);
-    await houses.loadTile(t.id, t.data?.buildings, t.data?.roads, { near: round.flatMap((o) => (o === t ? [] : (o.data?.buildings ?? []))), roads: round.flatMap((o) => o.data?.roads ?? []) }, light, signal);
+    await houses.loadTile(t.id, t.data?.buildings, t.data?.roads, { near: round.flatMap((o) => (o === t ? [] : (o.data?.buildings ?? []))), roads: round.flatMap((o) => o.data?.roads ?? []) }, light, signal, (t.roofs ??= roofPhoto(t.photo!, t.x0, t.z0, this.size)));
     houses.into = null;
     const rings = [...this.goneIn(t), ...this.host.drawnElsewhere.filter((r) => r.some((v, i) => i % 2 === 0 && v >= t.x0 && v < t.x0 + this.size && r[i + 1]! >= t.z0 && r[i + 1]! < t.z0 + this.size))];
     if (rings.length) await houses.cut(rings, (v, i) => cutOutlines(v, i, rings), (x, z) => rings.some((r) => insideRing(x, z, r)), light ? lightBook(t.id) : t.id, resting(breathe, signal));
@@ -2154,14 +2157,15 @@ export class TileStream {
     if (furniture) this.uploads?.forget(furniture);
     root?.removeFromParent();
     furniture?.removeFromParent();
-    const { photo, surface } = t;
-    t.root = t.furniture = t.photo = t.surface = t.colours = t.painted = t.light = null;
+    const { photo, surface, roofs } = t;
+    t.root = t.furniture = t.photo = t.roofs = t.surface = t.colours = t.painted = t.light = null;
     const materials = root ? await this.scrap(root) : [];
     for (const o of furniture?.children ?? []) {
       (o as THREE.InstancedMesh).dispose();
       await tidy();
     }
     for (const m of materials) m.dispose();
+    if (roofs) dropPhoto(roofs);
     await tidy();
     photo?.dispose();
     surface?.dispose();

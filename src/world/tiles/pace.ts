@@ -40,6 +40,13 @@ const next = (): Promise<void> => new Promise<void>((r) => waiting.push(r));
 /** What a loader's steps call in between: `breathe`, or nothing where nobody waits for a picture. */
 export type Rest = () => Promise<void> | undefined;
 
+/** For decoration that may come a little later: `rest`, and no more than so many milliseconds of its own in one picture. */
+export function atMost(ms: number, rest: Rest = breathe): Rest {
+  let from = performance.now();
+  const again = (): void => void (from = performance.now());
+  return () => (rest() ?? (performance.now() - from < ms ? undefined : nextPicture()))?.then(again);
+}
+
 /** Between two steps of a loader: goes on at once while there is time left in this picture. */
 export function breathe(): Promise<void> | undefined {
   if (!streaming || performance.now() - began < slice) return undefined;
