@@ -81,6 +81,54 @@ export function alongLine(line: readonly number[], height: number, width: number
   return out;
 }
 
+/** A guessed hedge is moved at most so far to get off paving; what is left of it is at least so long, metres. */
+const ASIDE = 2;
+const LEAST = 1.5;
+
+/**
+ * A hedge that is a guess gives way to paving: it is moved aside as a whole, by as little as it takes, and where there is no room
+ * for it the paved stretches are left out, and stumps with them. Mapped hedges stay where they are.
+ */
+export function offPaving(line: readonly number[], width: number, paved: (x: number, z: number) => boolean): number[][] {
+  const segments = Array.from({ length: line.length / 2 - 1 }, (_, i) => [line[i * 2]!, line[i * 2 + 1]!, line[i * 2 + 2]!, line[i * 2 + 3]!] as const).filter(([ax, az, bx, bz]) => Math.hypot(bx - ax, bz - az) > 0.05);
+  // the longest stretch says which way is aside
+  const [ax, az, bx, bz] = segments.reduce((a, b) => (Math.hypot(b[2] - b[0], b[3] - b[1]) > Math.hypot(a[2] - a[0], a[3] - a[1]) ? b : a), segments[0] ?? [0, 0, 0, 1]);
+  const long = Math.hypot(bx - ax, bz - az);
+  const [nx, nz] = [-(bz - az) / long, (bx - ax) / long];
+  /** The steps of a stretch, moved by `by`: which of them have paving anywhere under the width of the hedge? */
+  const steps = ([px, pz, qx, qz]: (typeof segments)[number], by: number): boolean[] => {
+    const l = Math.hypot(qx - px, qz - pz);
+    const n = Math.max(1, Math.round(l / STEP));
+    const [ux, uz] = [(qx - px) / l, (qz - pz) / l];
+    return Array.from({ length: n }, (_, k) => {
+      const [x, z] = [px + (qx - px) * ((k + 0.5) / n) + nx * by, pz + (qz - pz) * ((k + 0.5) / n) + nz * by];
+      return [-0.45, 0, 0.45].some((f) => paved(x - uz * width * f, z + ux * width * f));
+    });
+  };
+  const bare = (by: number): boolean => segments.every((s) => !steps(s, by).includes(true));
+  let by = 0;
+  if (!bare(0)) for (let d = 0.2; d <= ASIDE + 0.01 && !by; d += 0.2) by = [d, -d].find(bare) ?? 0;
+  const parts: number[][] = [];
+  let part: number[] = [];
+  const end = (): void => {
+    let l = 0;
+    for (let i = 0; i + 3 < part.length; i += 2) l += Math.hypot(part[i + 2]! - part[i]!, part[i + 3]! - part[i + 1]!);
+    if (l >= LEAST - 0.01) parts.push(part);
+    part = [];
+  };
+  for (const s of segments) {
+    const on = steps(s, by);
+    const at = (k: number): [number, number] => [s[0] + ((s[2] - s[0]) * k) / on.length + nx * by, s[1] + ((s[3] - s[1]) * k) / on.length + nz * by];
+    on.forEach((p, k) => {
+      if (p) return end();
+      if (!part.length) part.push(...at(k));
+      if (k + 1 === on.length || on[k + 1]) part.push(...at(k + 1));
+    });
+  }
+  end();
+  return parts;
+}
+
 /** Fills an outline with rows of hedge that run along its longest edge. */
 export function fillArea(ring: readonly number[], height: number): HedgePiece[] {
   const n = ring.length / 2;

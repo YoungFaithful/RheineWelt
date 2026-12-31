@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { InventedFurniture, StreetEdges, TileData } from '../../src/core/types';
-import { handOver, planBarriers, type BarrierFile } from '../../src/world/barriers/plan';
+import { handOver, planBarriers, withoutLoneGates, type BarrierFile } from '../../src/world/barriers/plan';
 import { neighbourhood } from '../../src/world/dressing/tile-plan';
 import { placeFurniture } from '../../src/world/furniture';
 import { parseShrubs, parseTrees } from '../../src/world/layers';
@@ -58,7 +58,7 @@ describe('things of a tile', () => {
     expect(text(made.flatMap((t) => t.props))).toEqual(text(street.instances));
     for (const t of made) {
       const fences = from.find((o) => o.id === t.id)!.near!.fences;
-      const f = fences && planBarriers(fences, world.standAt);
+      const f = fences && planBarriers(withoutLoneGates(fences, plants.tiles.find((o) => o.id === t.id)!.guessed), world.standAt);
       const [p, s] = [plants.tiles, street.tiles].map((l) => l.find((o) => o.id === t.id)!);
       expect(t.keepOut).toEqual(plants.tiles.find((o) => o.id === t.id)!.keepOut);
       expect(t.posts).toEqual([...p!.posts, ...s!.posts, ...(f?.posts ?? [])]);

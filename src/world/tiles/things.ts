@@ -4,7 +4,7 @@
 import { overTunnels } from '../lids';
 import { townOf } from '../town';
 import type { BoxCollision, GroundAt, KeepOut, KerbLine, PostCollision, TileData } from '../../core/types';
-import { handOver, planBarriers, type BarrierPlan, type BarrierRun } from '../barriers/plan';
+import { handOver, planBarriers, withoutLoneGates, type BarrierPlan, type BarrierRun } from '../barriers/plan';
 import { placeFurniture } from '../furniture';
 import { isCleared } from '../clearings';
 import { isOn } from '../../core/switches';
@@ -115,7 +115,7 @@ export function makeThings(id: string, round: readonly ThingsFrom[], o: ThingsRu
     mine.shrubs = [...mine.shrubs, ...green.shrubs];
   }
   const planted = o.vegetation && plantWorld(layers, o.vegetation, groundAt, o.classAt, id);
-  const fences = own.near?.fences ? planBarriers(own.near.fences, standAt, (x, z) => (o.open?.(x, z) ?? false) || inStairsWay(x, z), isStand) : null;
+  const fences = own.near?.fences ? planBarriers(planted ? withoutLoneGates(own.near.fences, planted.tiles[0]?.guessed ?? []) : own.near.fences, standAt, (x, z) => (o.open?.(x, z) ?? false) || inStairsWay(x, z), isStand) : null;
   const [plants, street] = [planted?.tiles[0], furniture.tiles.find((t) => t.id === id)!];
   return {
     posts: [...(plants?.posts ?? []), ...street.posts, ...(fences?.posts ?? [])],

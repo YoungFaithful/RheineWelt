@@ -1,6 +1,6 @@
 // Straight hedge pieces from lines, outlines and raster cells.
 import { describe, expect, it } from 'vitest';
-import { alongLine, chainCells, fillArea, hedgeLook } from '../../src/world/vegetation/hedges';
+import { alongLine, chainCells, fillArea, hedgeLook, offPaving } from '../../src/world/vegetation/hedges';
 
 const total = (p: { length: number }[]): number => p.reduce((s, h) => s + h.length, 0);
 
@@ -19,6 +19,19 @@ describe('hedges', () => {
     const pieces = alongLine([0, 0, 20, 0], 1.5, 0.9, (x) => Math.abs(x - 10) < 1.5);
     for (const p of pieces) expect(p.x + p.length / 2 <= 9 || p.x - p.length / 2 >= 11).toBe(true);
     expect(total(pieces)).toBeCloseTo(17, 0);
+  });
+
+  it('a guessed one gives way to paving', () => {
+    const line = [0, 0, 6, 0];
+    expect(offPaving(line, 0.9, () => false)).toEqual([line]);
+    // the pavement reaches 60 cm behind it: it moves back as a whole
+    const [moved] = offPaving(line, 0.9, (_, z) => z < 0.6);
+    expect(moved!.map((v) => +v.toFixed(2))).toEqual([0, 1.2, 6, 1.2]);
+    // a drive across: a gap as wide as the drive and the hedge's own steps, the stump beside it goes
+    const across = offPaving(line, 0.9, (x) => x > 1 && x < 3.4);
+    expect(across).toHaveLength(1);
+    expect(across[0]![0]).toBeCloseTo(3.5, 5);
+    expect(offPaving(line, 0.9, () => true)).toEqual([]);
   });
 
   it('fills a narrow outline and stays inside it', () => {

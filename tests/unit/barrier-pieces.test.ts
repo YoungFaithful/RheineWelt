@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { FIXED_DT, Physics, initPhysics } from '../../src/player/physics';
 import { BarrierLayer } from '../../src/world/barriers/layer';
-import { type BarrierPlan, type BarrierRun, SORTS, handOver, planBarriers } from '../../src/world/barriers/plan';
+import { type BarrierFile, type BarrierPiece, type BarrierPlan, type BarrierRun, SORTS, handOver, planBarriers, withoutLoneGates } from '../../src/world/barriers/plan';
 import { panelShape, pieceShape, wirePicture } from '../../src/world/barriers/shapes';
 
 const run = (t: string, line: number[], more: Partial<BarrierRun> = {}): BarrierRun => ({ t, h: 1, from: 'rule', why: 'test', line, ...more });
@@ -179,5 +179,23 @@ describe('the ironwork of the palace', () => {
     const { posts, boxes } = planBarriers({ runs: [], pieces: [{ t: 'gate_palace', from: 'map', why: 'map', x: 5, z: 5, u: [1, 0], w: 2.3, h: 2 }] }, flat);
     expect(boxes).toHaveLength(0);
     expect(posts.map((p) => p.x)).toEqual([3.85, 6.15]);
+  });
+});
+
+describe('gates by rule', () => {
+  const gate = (from: 'rule' | 'map'): BarrierPiece => ({ t: 'gate', from, why: 'front garden', x: 5, z: 0, u: [1, 0], w: 1.2 });
+  const hedges: BarrierFile['hedges'] = [{ h: 1.1, from: 'rule', why: 'front garden', line: [0, 0, 4.1, 0] }, { h: 1.1, from: 'rule', why: 'front garden', line: [5.9, 0, 10, 0] }];
+  const left = (pieces: BarrierPiece[], lines: number[][], runs: BarrierRun[] = []): number => withoutLoneGates({ runs, pieces, hedges }, lines).pieces.length;
+
+  it('go with the hedge they stood in', () => {
+    expect(left([gate('rule')], hedges.map((h) => h.line))).toBe(1);
+    expect(left([gate('rule')], [[5.9, 0, 10, 0]])).toBe(1); // one side is enough
+    expect(left([gate('rule')], [])).toBe(0);
+    expect(left([gate('rule')], [[0, 2, 4.1, 2]])).toBe(0); // the hedge was moved aside
+  });
+
+  it('stay where a fence holds them, and mapped ones always', () => {
+    expect(left([gate('rule')], [], [run('picket', [5.9, 0, 10, 0])])).toBe(1);
+    expect(left([gate('map')], [])).toBe(1);
   });
 });

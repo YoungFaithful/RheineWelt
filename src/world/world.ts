@@ -583,7 +583,7 @@ export class World implements WorldApi {
       if (col) solids.push(col);
       const plants = planted?.tiles.find((p) => p.id === f.t.id);
       const street = furniture.tiles.find((p) => p.id === f.t.id);
-      const fences = barriers?.plan(f.t.id, this.standAt);
+      const fences = barriers?.plan(f.t.id, this.standAt, planted?.tiles.find((p) => p.id === f.t.id)?.guessed);
       sink.addTile({
         id: f.t.id,
         x0: f.t.x0,

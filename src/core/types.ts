@@ -171,6 +171,8 @@ export interface BarrierLine {
   width?: number;
   type?: string;
   material?: string;
+  /** Put there by rule, not mapped: it gives way to paving. */
+  guess?: boolean;
   /** A hedge's own number, 0 … 1: it decides the kind. Without it the place does. */
   own?: number;
 }

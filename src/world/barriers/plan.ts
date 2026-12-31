@@ -185,6 +185,16 @@ export function planBarriers(file: Pick<BarrierFile, 'runs' | 'pieces'>, groundA
   return out;
 }
 
+/** So near, metres, the end of a hedge or fence lies beside the post of its gate. */
+const AT_GATE = 0.6;
+
+/** Without the gates set by rule whose hedge gave way to paving. `left`: what is left of the hedges by rule. */
+export function withoutLoneGates<T extends Pick<BarrierFile, 'runs' | 'pieces' | 'hedges'>>(file: T, left: readonly (readonly number[])[]): T {
+  const beside = (g: BarrierPiece, line: readonly number[]): boolean => line.some((x, i) => i % 2 === 0 && Math.hypot(x - g.x, line[i + 1]! - g.z) < g.w / 2 + AT_GATE);
+  const lone = (g: BarrierPiece): boolean => file.hedges.some((h) => beside(g, h.line)) && !left.some((l) => beside(g, l)) && !file.runs.some((r) => beside(g, r.line));
+  return { ...file, pieces: file.pieces.filter((p) => !(p.from === 'rule' && p.t.startsWith('gate') && lone(p))) };
+}
+
 /** What is drawn of a tile's file as baked: without the railings landmark models bring themselves (`own`), railings in whole runs, and with real fences only runs that close something off. */
 export function inUse(id: string, file: BarrierFile, whole = isOn('realFences'), one = isOn('oneRailing'), own: readonly Ring[] = ownRailings()): BarrierFile {
   const once = withoutTwins(file, own);
@@ -198,7 +208,7 @@ export function handOver<T extends { barriers: BarrierLine[]; points: MapPoint[]
     ...layer,
     barriers: [
       ...layer.barriers.filter((b) => b.kind === 'hedge' || b.kind === 'bollard_row'),
-      ...file.hedges.map((h, i) => ({ id: `rule hedge ${i}`, kind: 'hedge', line: h.line, height: h.h })),
+      ...file.hedges.map((h, i) => ({ id: `rule hedge ${i}`, kind: 'hedge', line: h.line, height: h.h, guess: true })),
     ],
     points: layer.points.filter((p) => p.kind !== 'gate' && p.kind !== 'lift_gate' && p.kind !== 'cycle_barrier'),
   };

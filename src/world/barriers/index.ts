@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { isOn } from '../../core/switches';
 import { warmLater } from '../../core/warm';
 import { nowhere } from '../weather/warm';
-import { type BarrierFile, type BarrierPlan, handOver, inUse, planBarriers } from './plan';
+import { type BarrierFile, type BarrierPlan, handOver, inUse, planBarriers, withoutLoneGates } from './plan';
 import type { BarrierLayer } from './layer';
 
 export type { BarrierLayer };
@@ -46,10 +46,11 @@ export class Barriers {
     return f ? handOver(layer, f) : layer;
   }
 
-  plan(id: string, groundAt: GroundAt): BarrierPlan | null {
+  /** `left`: what is left of the tile's hedges by rule. */
+  plan(id: string, groundAt: GroundAt, left?: readonly (readonly number[])[]): BarrierPlan | null {
     const f = this.files.get(id);
     if (!f) return null;
-    const plan = planBarriers(f, groundAt, undefined, isStand);
+    const plan = planBarriers(left ? withoutLoneGates(f, left) : f, groundAt, undefined, isStand);
     this.plans.set(id, plan);
     return plan;
   }

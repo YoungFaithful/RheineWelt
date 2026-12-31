@@ -9,7 +9,7 @@ import { leafCode } from '../autumn';
 import { onPlatform } from '../stations/plan';
 import type { TreePlacement } from './forest';
 import { isDriven } from '../drives/driven';
-import { alongLine, chainCells, fillArea, hedgeAt, hedgeLeaf, hedgeLook, hedgeWidth, type HedgePiece } from './hedges';
+import { alongLine, chainCells, fillArea, hedgeAt, hedgeLeaf, hedgeLook, hedgeWidth, offPaving, type HedgePiece } from './hedges';
 import { Neighbours, pickTree, pruneForStreet, shapesFor, type Setting, type VegetationManifest } from './pick-tree';
 
 /** Up to this height and trunk (radius, metres, as drawn) a tree counts as young and thin. */
@@ -18,6 +18,8 @@ const YOUNG = { height: 9, trunk: 0.18 };
 const young = (h: number, measured = 0.25, wide = 1): { young?: number } => (h <= YOUNG.height && (measured - 0.25) * wide <= YOUNG.trunk ? { young: h } : {});
 
 const FOREST_FLOOR = 6;
+/** Classes of ground no guessed plant stands on: asphalt, paving, sports ground, buildings. */
+const LAID: ReadonlySet<number> = new Set([1, 2, 9, 11]);
 const DRIVEN = /^(residential|tertiary|secondary|primary|unclassified|living_street)/;
 /** Hedges mapped as an area carry no height. */
 const AREA_HEDGE_HEIGHT = 1.2;
@@ -46,6 +48,8 @@ export interface PlantedTile {
   posts: PostCollision[];
   boxes: BoxCollision[];
   keepOut: KeepOut[];
+  /** What is left of the hedges by rule, lines [x, z, …]. */
+  guessed: number[][];
 }
 
 export interface PlantStats {
@@ -75,12 +79,13 @@ export function plantWorld(tiles: readonly PlantTile[], manifest: VegetationMani
   const parks = new RingIndex(areas.filter((a) => a.kind === 'park' || a.kind === 'garden').map((a) => a.rings[0]!));
   const woods = new RingIndex(areas.filter((a) => a.kind === 'forest').map((a) => a.rings[0]!));
   const byHouse = besideHouse(buildings);
+  const laid = (x: number, z: number): boolean => LAID.has(classAt(x, z));
   const streams = tiles.flatMap((t) => t.water ?? []);
   const rowTrees = tiles.flatMap((t) => t.trees.filter((r) => r.flags & 1));
 
   const out = (only === undefined ? tiles : tiles.filter((t) => t.id === only)).map((tile): PlantedTile => {
     const near = new Neighbours(); // tile by tile: the same trees whichever tiles are there
-    const made: PlantedTile = { id: tile.id, posts: [], boxes: [], keepOut: [] };
+    const made: PlantedTile = { id: tile.id, posts: [], boxes: [], keepOut: [], guessed: [] };
 
     for (const t of tile.trees) {
       if (buildings.has(t.x, t.z) || onPlatform(t.x, t.z)) {
@@ -127,7 +132,8 @@ export function plantWorld(tiles: readonly PlantTile[], manifest: VegetationMani
     }
 
     for (const s of tile.shrubs) {
-      if (s.hedge || onPlatform(s.x, s.z)) continue;
+      // seen from the air over paving it is the crown of something beside it
+      if (s.hedge || onPlatform(s.x, s.z) || laid(s.x, s.z)) continue;
       const r = (s.seed + 0.5) / 256;
       const q = (s.seed * 37 + Math.round(s.x * 10) * 11) % 256 / 256;
       const id = r < 0.5 ? 'shrub_dogwood' : 'shrub_laurel';
@@ -158,7 +164,10 @@ export function plantWorld(tiles: readonly PlantTile[], manifest: VegetationMani
     for (const b of tile.barriers) {
       if (b.kind !== 'hedge') continue;
       const h = b.height ?? 1.6;
-      grow(b.own ?? hedgeAt(b.line[0]!, b.line[1]!), alongLine(b.line, h, b.width ?? hedgeWidth(h), onWay));
+      const wide = b.width ?? hedgeWidth(h);
+      const lines = b.guess ? offPaving(b.line, wide, (x, z) => laid(x, z) || onWay(x, z)) : [b.line];
+      if (b.guess) made.guessed.push(...lines);
+      for (const line of lines) grow(b.own ?? hedgeAt(b.line[0]!, b.line[1]!), alongLine(line, h, wide, onWay));
     }
     for (const chain of chainCells(tile.shrubs.filter((s) => s.hedge))) {
       const h = Math.max(0.8, chain.height);
