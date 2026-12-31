@@ -14,6 +14,7 @@ import { FRONTS, signOf, SKYBRIDGES, THING_SIZE, type Front } from './plan';
 allWords();
 for (const f of FRONTS) {
   for (const b of f.ground.bays) if (b.name) word(signOf(b)!);
+  if (f.oriel?.glass?.porch) word(signOf({ name: f.oriel.glass.porch })!);
   if (f.lettering) word(signOf({ name: f.lettering.text, real: f.lettering.real })!);
 }
 

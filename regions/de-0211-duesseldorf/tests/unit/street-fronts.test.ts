@@ -15,7 +15,12 @@ describe('the house fronts designed for a street', () => {
 
   it('turns every front to the street, between its two sides', () => {
     // the Kasernenstraße runs north and south: ids with w stand on its west side and look east, those with e the other way
-    for (const f of FRONTS) expect(Math.sign(f.frame.n[0]), f.id).toBe(f.id.startsWith('w') ? 1 : -1);
+    for (const f of FRONTS) if (!f.id.startsWith('koe')) expect(Math.sign(f.frame.n[0]), f.id).toBe(f.id.startsWith('w') ? 1 : -1);
+    // Königsallee 63-65 stands on a corner: one side looks east, the cut corner south-east, the Adersstraße south
+    const n = (id: string): readonly [number, number] => FRONTS.find((f) => f.id === id)!.frame.n;
+    expect(n('koe63')[0]).toBeGreaterThan(0.9);
+    for (const i of [0, 1] as const) expect(n('koe63-corner')[i]).toBeGreaterThan(0.5);
+    for (const id of ['koe63-aders-e', 'koe63-aders-m', 'koe63-aders-w']) expect(n(id)[1], id).toBeGreaterThan(0.9);
   });
 
   it('builds every front, above its pavement and close before its wall', () => {

@@ -6,7 +6,7 @@ import type { Form } from '../boulevard/form';
 import { awning, buildThing } from '../boulevard/fronts';
 import { letters } from '../boulevard/goods';
 import { paint, POLISHED, quarter } from '../boulevard/look';
-import { SKIN, signOf, type BayData, type Front, type LookData, type Surface, type ThingKind } from './plan';
+import { SKIN, signOf, type BayData, type Front, type GlassTower, type LookData, type Surface, type ThingKind } from './plan';
 
 const S = SKIN;
 const at = (s: Surface): Paint => paint(s[0], s[1]);
@@ -50,7 +50,7 @@ function storeys(f: Form, w: number, y0: number, y1: number, o: Front): void {
   const bay = w / m;
   const deep = st.deep ?? 0.2;
   const seed = seedOf(o.id);
-  const ribbon = st.open >= 1;
+  const [ribbon, blind] = [st.open >= 1, st.open <= 0];
   const oriel = o.oriel ? o.oriel.at - w / 2 : null;
   // what stands behind the oriel is left out
   const hidden = (x: number): boolean => oriel !== null && Math.abs(x - oriel) < o.oriel!.r - 0.2;
@@ -62,7 +62,8 @@ function storeys(f: Form, w: number, y0: number, y1: number, o: Front): void {
       flat(f, -w / 2, w / 2, q, b, S, wall);
       flat(f, -w / 2, -w / 2 + 0.25, p, q, S, wall), flat(f, w / 2 - 0.25, w / 2, p, q, S, wall);
       for (let i = 0; i < m; i++) window_(f, Math.max(-w / 2 + 0.25, -w / 2 + i * bay), Math.min(w / 2 - 0.25, -w / 2 + (i + 1) * bay), p, q, S, deep, st, seed + s * 31 + i);
-    } else {
+    } else if (blind) flat(f, -w / 2, w / 2, a, b, S, wall);
+    else {
       const half = (bay * st.open) / 2;
       for (let i = 0; i < m; i++) {
         const [x0, x1] = [-w / 2 + i * bay, -w / 2 + (i + 1) * bay];
@@ -83,7 +84,8 @@ function storeys(f: Form, w: number, y0: number, y1: number, o: Front): void {
     const [a, b] = [Math.max(-w / 2, x - st.pier.width / 2), Math.min(w / 2, x + st.pier.width / 2)];
     if (!hidden(x)) slab(f, a, b, S, S + st.pier.out, y0, top - coping, at(st.pier.face ?? st.wall), 'bu');
   }
-  if (oriel !== null) rounded(f, oriel, o.oriel!.r, y0, top - coping, high, n, st, seed);
+  if (oriel !== null && o.oriel!.glass) glassTower(f, oriel, o.oriel!.r, y0, top, o.oriel!.glass, st, seed);
+  else if (oriel !== null) rounded(f, oriel, o.oriel!.r, y0, top - coping, high, n, st, seed);
   // coping or cornice, and what closes the new wall at its ends
   if (st.cornice > 0) {
     slab(f, -w / 2, w / 2, 0, S + st.cornice * 0.5, top - coping, top - coping + 0.22, trim);
@@ -104,6 +106,7 @@ function storeys(f: Form, w: number, y0: number, y1: number, o: Front): void {
     slab(f, -w / 2, w / 2, z, S, top - 0.02, top + 0.05, trim, '');
     for (const x of [-w / 2 + 0.01, w / 2 - 0.01]) f.quad([x, top, z], [x, top, S], [x, top + h - 0.2, S], [x, top + h - 0.2, z], wall);
   }
+  if (o.screen) glassRoof(f, w, top, o.screen, oriel === null ? null : [oriel - o.oriel!.r, oriel + o.oriel!.r], st);
   if (o.gables) {
     const gw = w / o.gables.n;
     for (let i = 0; i < o.gables.n; i++) {
@@ -122,6 +125,70 @@ function storeys(f: Form, w: number, y0: number, y1: number, o: Front): void {
       f.ball(mid, top + o.gables.high + 0.3, S - 0.1, 0.22, trim);
     }
   }
+}
+
+/** Glass against the sky: without the rooms and curtains of the picture of panes. */
+const CLEAR = paint('plain', '#dcebee');
+
+/** A glass roof leaning out over the wall's top: panes on slanting arms, a rail below and above; `gap` is left out (a tower stands there). */
+function glassRoof(f: Form, w: number, y: number, high: number, gap: readonly [number, number] | null, st: LookData): void {
+  const steel = paint('brushed', st.frame);
+  const [z0, z1] = [S - 0.5, S + 0.75];
+  const spans = gap ? [[-w / 2, gap[0]], [gap[1], w / 2]] as const : [[-w / 2, w / 2]] as const;
+  for (const [x0, x1] of spans) {
+    const n = Math.max(1, Math.round((x1 - x0) / 1.5));
+    for (let i = 0; i < n; i++) {
+      const [a, b] = [x0 + ((x1 - x0) * i) / n, x0 + ((x1 - x0) * (i + 1)) / n];
+      const corner = [[a, y + 0.35, z0], [b, y + 0.35, z0], [b, y + high, z1], [a, y + high, z1]] as const;
+      f.quad(corner[0], corner[1], corner[2], corner[3], CLEAR, POLISHED);
+      f.quad(corner[1], corner[0], corner[3], corner[2], CLEAR, POLISHED);
+    }
+    for (let i = 0; i <= n; i++) {
+      const x = x0 + ((x1 - x0) * i) / n;
+      f.rod([x, y + 0.3, z0 + 0.04], [x, y + high, z1 + 0.04], 0.04, steel, 4);
+      if (i % 2 === 0) f.rod([x, y, S - 0.05], [x, y + high * 0.55, (z0 + z1) / 2 + 0.05], 0.05, steel, 4);
+    }
+    for (const t of [0.05, 0.5, 1]) f.rod([x0, y + 0.3 + (high - 0.3) * t, z0 + (z1 - z0) * t + 0.05], [x1, y + 0.3 + (high - 0.3) * t, z0 + (z1 - z0) * t + 0.05], t === 0.5 ? 0.08 : 0.04, steel, 5);
+  }
+}
+
+/** A round stair tower all of glass, over a porch of dark metal. */
+function glassTower(f: Form, x: number, r: number, y0: number, top: number, g: GlassTower, st: LookData, seed: number): void {
+  const N = 12;
+  const y1 = top + g.over;
+  const metal = paint('brushed', st.frame);
+  const p = (k: number, out = 0): [number, number] => {
+    const t = (k / N) * Math.PI;
+    return [x - Math.cos(t) * (r + out), S + Math.sin(t) * (r + out) * 0.75];
+  };
+  const ring = (a: number, b: number, out: number): void => {
+    for (let k = 0; k < N; k++) {
+      const [c, d] = [p(k, out), p(k + 1, out)];
+      f.quad([c[0], a, c[1]], [d[0], a, d[1]], [d[0], b, d[1]], [c[0], b, c[1]], metal);
+    }
+  };
+  const rows = Math.max(1, Math.round((y1 - 0.5 - y0) / 1.1));
+  const tall = (y1 - 0.5 - y0) / rows;
+  for (let s = 0; s < rows; s++) {
+    const [a, b] = [y0 + s * tall, y0 + (s + 1) * tall];
+    for (let k = 0; k < N; k++) {
+      const [c, d] = [p(k), p(k + 1)];
+      f.quad([c[0], a, c[1]], [d[0], a, d[1]], [d[0], b, d[1]], [c[0], b, c[1]], paint('plain', rnd(seed, s, k) > 0.6 ? '#93a5ab' : '#7f9299'), POLISHED);
+    }
+    ring(a - 0.04, a + 0.04, 0.03);
+  }
+  for (let k = 0; k <= N; k += 2) f.rod([p(k, 0.02)[0], y0, p(k, 0.02)[1]], [p(k, 0.02)[0], y1 - 0.5, p(k, 0.02)[1]], 0.03, metal, 4);
+  ring(y1 - 0.5, y1, 0.05);
+  for (let k = 0; k < N; k++) {
+    const [c, d] = [p(k, 0.05), p(k + 1, 0.05)];
+    f.tri([x, y1 + 0.35, S], [c[0], y1, c[1]], [d[0], y1, d[1]], metal);
+  }
+  // what of it stands higher than the wall is closed behind
+  f.quad([x + r, top, S], [x - r, top, S], [x - r, y1, S], [x + r, y1, S], metal);
+  f.tri([x + r, y1, S], [x - r, y1, S], [x, y1 + 0.35, S], metal);
+  const [wide, front] = [r + 0.35, S + r * 0.75 + 0.25];
+  slab(f, x - wide, x + wide, 0, front, y0 - 0.75, y0 + 0.02, metal, 'b');
+  if (g.porch) letters(f, signOf({ name: g.porch })!, x, y0 - 0.38, front + 0.02, 0.36, wide * 2 - 0.4, '#e6e8e8', 0.2);
 }
 
 /** A half round bay with ribbon windows. */
@@ -183,6 +250,8 @@ function ground(f: Form, w: number, o: Front): void {
   const metal = paint('brushed', g.frame);
   const sum = g.bays.reduce((n, b) => n + b.w, 0);
   const foot = -0.6;
+  // the shops end here; over them there may be a row of windows
+  const shops = g.high - (g.upper ?? 0);
   let x = -w / 2;
   g.bays.forEach((b, i) => {
     const wide = (b.w / sum) * w;
@@ -192,11 +261,11 @@ function ground(f: Form, w: number, o: Front): void {
     const name = signOf(b);
     const post = b.kind === 'wall' ? 0 : Math.min(0.28, wide * 0.1);
     const board = name ? 0.85 : 0.35;
-    const head = g.high - board;
+    const head = shops - board;
     // posts at both ends, the board over the opening, a ledge over it
     if (post) for (const [a, c] of [[x0, x0 + post], [x1 - post, x1]] as const) slab(f, a, c, 0, S + 0.04, foot, head, stone, 'bu');
-    slab(f, x0, x1, 0, S + 0.02, head, g.high, b.board ? paint('stucco', b.board, 0.8) : stone);
-    slab(f, x0, x1, 0, S + 0.12, g.high - 0.1, g.high + 0.08, at(o.style.trim));
+    slab(f, x0, x1, 0, S + 0.02, head, shops, b.board ? paint('stucco', b.board, 0.8) : stone);
+    slab(f, x0, x1, 0, S + 0.12, shops - 0.1, shops + 0.08, at(o.style.trim));
     if (name) letters(f, name, mid, head + board / 2 - 0.05, S + 0.06, 0.52, wide - 0.5, b.ink ?? '#2a2622', 0.3);
     const [a, c] = [x0 + post, x1 - post];
     const room = ROOM[b.kind];
@@ -217,9 +286,9 @@ function ground(f: Form, w: number, o: Front): void {
       pane(f, mid - half, mid + half, 0.02, Math.min(head, 3), paint('wood', g.frame), inside, room![1], half);
       for (const e of [-1, 1]) f.rod([mid + e * 0.12, 0.85, 0.2], [mid + e * 0.12, 1.45, 0.2], 0.022, paint('brushed', '#d9ae55'), 6);
     } else if (b.kind === 'portal') {
-      // the way in between two round pillars, deep and dark
+      // the way in between two round pillars, deep and dark; under a glass tower it is open
       pane(f, a, c, 0.02, head - 0.1, metal, inside, room![1], 1.5);
-      for (const t of [1 / 3, 2 / 3]) slab(f, a + (c - a) * t - 0.3, a + (c - a) * t + 0.3, 0.1, S + 0.05, 0, head, stone, 'bu');
+      if (!o.oriel?.glass) for (const t of [1 / 3, 2 / 3]) slab(f, a + (c - a) * t - 0.3, a + (c - a) * t + 0.3, 0.1, S + 0.05, 0, head, stone, 'bu');
     } else {
       const sill = b.kind === 'cafe' ? 0.12 : 0.45;
       slab(f, a, c, 0, S, foot, sill, paint('granite', '#55524f'), 'bu');
@@ -230,6 +299,23 @@ function ground(f: Form, w: number, o: Front): void {
         pane(f, at0, at0 + 1.1, 0.02, Math.min(head, 2.7), paint('brushed', g.frame), paint('wood', '#2a2622'), 0.15, 1.1);
         f.rod([at0 + 0.9, 0.85, 0.2], [at0 + 0.9, 1.35, 0.2], 0.02, paint('brushed', '#c9ccce'), 6);
       }
+    }
+    if (g.upper) {
+      const [y0, y1] = [shops + 0.12, g.high - 0.3];
+      flat(f, x0, x1, y1, g.high, S, stone), flat(f, x0, x1, shops, y0, S, stone);
+      if (b.kind === 'wall') flat(f, x0, x1, y0, y1, S, stone);
+      else {
+        flat(f, x0, a, y0, y1, S, stone), flat(f, c, x1, y0, y1, S, stone);
+        window_(f, a, c, y0, y1, S, o.style.deep ?? 0.2, o.style, seedOf(o.id) + 977 + i);
+      }
+    }
+    if (b.canopy) {
+      const steel = paint('brushed', o.style.frame);
+      const y = shops + 0.12;
+      f.block(a, c, S, S + 1.15, [y + 0.12, y + 0.12], [y + 0.16, y + 0.16], CLEAR, 'b', POLISHED);
+      for (let k = 0; k <= 4; k++) f.rod([a + ((c - a) * k) / 4, y + 0.09, S], [a + ((c - a) * k) / 4, y + 0.09, S + 1.15], 0.025, steel, 4);
+      for (const e of [a, c]) f.rod([e, y - 0.55, S], [e, y + 0.08, S + 1.1], 0.035, steel, 5);
+      f.rod([a, y + 0.1, S + 1.12], [c, y + 0.1, S + 1.12], 0.035, steel, 5);
     }
     if (b.awning) awning(f, a, c, head - 0.02, S + 0.03, b.awning, false, 1.1, 0.5);
   });
