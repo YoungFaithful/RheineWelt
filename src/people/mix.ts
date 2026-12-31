@@ -1,5 +1,6 @@
 // Who is out on the street, where and when: rules without three.js (tests/unit/people.test.ts).
 import type { TileData } from '../core/types';
+import { Squares, boundsOf } from '../world/lines';
 
 export type Group = 'pupil' | 'young' | 'adult' | 'senior' | 'worker' | 'sport';
 export type Zone = 'school' | 'park' | 'station' | 'street';
@@ -84,13 +85,18 @@ export function pickPerson(zone: Zone, hour: number, random: () => number): { gr
   return { group, look: looks[Math.min(looks.length - 1, Math.floor(random() * looks.length))]!, pace: slow + (fast - slow) * random() };
 }
 
-/** Finds the zone of a point from the map lists of the loaded tiles. */
+type Round = { x: number; z: number; r: number };
+/** Metres round a station that belong to it. */
+const STATION = 110;
+
+/** Finds the zone of a point from the map lists of all tiles. Walkers and cyclists ask several times in every picture: by squares, not through the whole city. */
 export class Zones {
-  private schools: { x: number; z: number; r: number }[] = [];
-  private parks: number[][] = [];
-  private stations: { x: number; z: number }[] = [];
+  private schools = new Squares<Round>(64);
+  private stations = new Squares<Round>(64);
+  private parks = new Squares<number[]>(64);
 
   constructor(tiles: readonly TileData[]) {
+    const add = (to: Squares<Round>, c: Round): void => to.add(c.x - c.r, c.x + c.r, c.z - c.r, c.z + c.r, c);
     for (const t of tiles) {
       for (const a of t.areas ?? []) {
         const ring = a.rings?.[0];
@@ -101,17 +107,20 @@ export class Zones {
             x += ring[i]!;
             z += ring[i + 1]!;
           }
-          this.schools.push({ x: x / n, z: z / n, r: Math.sqrt(areaOf(ring) / Math.PI) + 90 });
-        } else if (a.kind === 'park' && areaOf(ring) > 2000) this.parks.push(ring);
+          add(this.schools, { x: x / n, z: z / n, r: Math.sqrt(areaOf(ring) / Math.PI) + 90 });
+        } else if (a.kind === 'park' && areaOf(ring) > 2000) {
+          const { x0, x1, z0, z1 } = boundsOf(ring);
+          this.parks.add(x0, x1, z0, z1, ring);
+        }
       }
-      for (const p of t.points ?? []) if (p.kind === 'station') this.stations.push({ x: p.x, z: p.z });
+      for (const p of t.points ?? []) if (p.kind === 'station') add(this.stations, { x: p.x, z: p.z, r: STATION });
     }
   }
 
   at(x: number, z: number): Zone {
-    if (this.stations.some((s) => Math.hypot(s.x - x, s.z - z) < 110)) return 'station';
-    if (this.schools.some((s) => Math.hypot(s.x - x, s.z - z) < s.r)) return 'school';
-    return this.parks.some((r) => inside(r, x, z)) ? 'park' : 'street';
+    if (anyRound(this.stations, x, z)) return 'station';
+    if (anyRound(this.schools, x, z)) return 'school';
+    return this.parks.in(this.parks.of(x), this.parks.of(z)).some((ring) => inside(ring, x, z)) ? 'park' : 'street';
   }
 }
 
@@ -119,6 +128,11 @@ function areaOf(ring: number[]): number {
   let sum = 0;
   for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) sum += ring[j]! * ring[i + 1]! - ring[i]! * ring[j + 1]!;
   return Math.abs(sum) / 2;
+}
+
+function anyRound(places: Squares<Round>, x: number, z: number): boolean {
+  for (const c of places.in(places.of(x), places.of(z))) if (Math.hypot(c.x - x, c.z - z) < c.r) return true;
+  return false;
 }
 
 function inside(ring: number[], x: number, z: number): boolean {

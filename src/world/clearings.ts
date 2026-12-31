@@ -1,6 +1,8 @@
 // Strips where no tree and no shrub stands, though the map has some there: a trail through a wood. Whoever needs one says
 // so before the world is loaded; the plants of a tile are planned without what stands in it (tiles/things.ts).
 // Beside them, strips closed only to the people of the town, for as long as an event lasts.
+import { Squares } from './lines';
+
 interface Strip {
   /** Points [x, z] in turn, and metres to each side. */
   line: readonly (readonly number[])[];
@@ -10,7 +12,8 @@ interface Strip {
   z0: number;
   z1: number;
 }
-const strips: Strip[] = [];
+/** By squares: every stair of the underground has one, and people ask at each step. */
+let strips = new Squares<Strip>(32);
 const closed = new Set<Strip>();
 
 function strip(line: readonly (readonly number[])[], half: number): Strip {
@@ -19,7 +22,8 @@ function strip(line: readonly (readonly number[])[], half: number): Strip {
 }
 
 export function clearStrip(line: readonly (readonly number[])[], half: number): void {
-  strips.push(strip(line, half));
+  const s = strip(line, half);
+  strips.add(s.x0, s.x1, s.z0, s.z1, s);
 }
 
 /** Nobody of the town walks here until the returned function is called; plants stay. */
@@ -29,7 +33,7 @@ export function closeToWalkers(line: readonly (readonly number[])[], half: numbe
   return () => void closed.delete(s);
 }
 
-export const isCleared = (p: { x: number; z: number }): boolean => within(strips, p);
+export const isCleared = (p: { x: number; z: number }): boolean => within(strips.in(strips.of(p.x), strips.of(p.z)), p);
 export const isClosedToWalkers = (p: { x: number; z: number }): boolean => within(closed, p);
 
 function within(some: Iterable<Strip>, p: { x: number; z: number }): boolean {
@@ -47,6 +51,6 @@ function within(some: Iterable<Strip>, p: { x: number; z: number }): boolean {
 
 /** For tests only. */
 export const forgetClearings = (): void => {
-  strips.length = 0;
+  strips = new Squares<Strip>(32);
   closed.clear();
 };

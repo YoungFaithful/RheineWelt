@@ -1,7 +1,8 @@
 // The lanes of the motorways as the traffic drives them: a line is one carriageway or slip road with lanes side by side,
 // a place on it is metres along it and a lane. No three.js. The file comes from tools/traffic/motorway_lanes.py.
 
-import type { Vec3 } from '../../core/types';
+import type { Bounds, Vec3 } from '../../core/types';
+import { grow, noBounds } from '../../world/lines';
 
 export interface NetFile {
   /** The number each line has in the alignment file, which the signs speak of. */
@@ -224,18 +225,33 @@ export class MotorwayNet {
     return i;
   }
 
+  private boxes: Bounds[] = [];
+
+  private boxOf(l: Line): Bounds {
+    let b = this.boxes[l.id];
+    if (!b) {
+      b = this.boxes[l.id] = noBounds();
+      for (let k = 0; k < l.x.length; k++) grow(b, l.x[k]!, l.z[k]!);
+    }
+    return b;
+  }
+
   /** The nearest place on the line within `reach` metres; metres along it, or −1. `from` = where to look first. */
   nearest(l: Line, x: number, z: number, reach: number): number {
-    let [best, at] = [reach * reach, -1];
     // points stand close enough together that every eighth finds the stretch
-    const n = l.x.length;
     const skip = 8;
+    // most who ask are in the town, far from every line
+    const more = reach + skip * l.step;
+    const b = this.boxOf(l);
+    if (x < b.x0 - more || x > b.x1 + more || z < b.z0 - more || z > b.z1 + more) return -1;
+    let [best, at] = [reach * reach, -1];
+    const n = l.x.length;
     let [near, k0] = [Infinity, 0];
     for (let k = 0; k < n; k += skip) {
       const d = (l.x[k]! - x) ** 2 + (l.z[k]! - z) ** 2;
       if (d < near) [near, k0] = [d, k];
     }
-    if (near > (reach + skip * l.step) ** 2) return -1;
+    if (near > more ** 2) return -1;
     for (let k = Math.max(0, k0 - skip); k < Math.min(n - 1, k0 + skip); k++) {
       const [dx, dz] = [l.x[k + 1]! - l.x[k]!, l.z[k + 1]! - l.z[k]!];
       const f = Math.max(0, Math.min(1, ((x - l.x[k]!) * dx + (z - l.z[k]!) * dz) / (dx * dx + dz * dz || 1)));
