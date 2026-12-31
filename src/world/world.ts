@@ -465,7 +465,7 @@ export class World implements WorldApi {
       if (f.surface && (tidy || slabs.length)) {
         const roads = tidy && manifest.roads?.tiles.includes(f.t.id) ? await fetch(`${base}/${manifest.roads.path}/${f.t.id}/roads.glb`).then((r) => (r.ok ? r.arrayBuffer() : null)) : null;
         if (roads && f.road) {
-          const m = mended({ file: roads, hide: f.road.hide }, asBaked!, f.data?.buildings ?? [], { x0: f.t.x0, z0: f.t.z0, size: manifest.tileSize }, f.data ? { roads: f.data.roads, areas: f.data.areas ?? [], buildings: f.data.buildings, pois: f.data.pois } : undefined);
+          const m = mended({ file: roads, hide: f.road.hide }, asBaked!, f.data?.buildings ?? [], { x0: f.t.x0, z0: f.t.z0, size: manifest.tileSize }, f.data ? { roads: f.data.roads, areas: f.data.areas ?? [], buildings: f.data.buildings, pois: f.data.pois } : undefined, isOn('pavedCrossings'), isOn('knownPaving'));
           files.set(f.t.id, m.file);
           f.road.hide = m.hide as Uint8Array<ArrayBuffer>;
         }

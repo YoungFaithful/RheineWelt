@@ -16,8 +16,16 @@ export const BAKED_SWITCHES = { tidy: true, drives: true } as const;
 export interface BakedSpec {
   path: string;
   version: number;
+  /** Made with the paving of the switches `pavedCrossings` and `knownPaving` (`--paving`). */
+  paving?: true;
   /** Tile id → file. */
   tiles: Record<string, string>;
+}
+
+/** Were the plans made with what this game asks for? Of the two kinds of paving a file knows both or none. */
+export function bakedFits(b: Pick<BakedSpec, 'version' | 'paving'>, on: { tidy: boolean; drives: boolean; crossings: boolean; known: boolean }): boolean {
+  const paving = !!b.paving;
+  return b.version === BAKED_VERSION && on.tidy === BAKED_SWITCHES.tidy && on.drives === BAKED_SWITCHES.drives && on.crossings === paving && on.known === paving;
 }
 
 const LAYERS = ['classes', 'drawn', 'angle', 'distance'] as const;

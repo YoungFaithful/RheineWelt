@@ -743,6 +743,8 @@ The ground plan of a tile (its class picture put in order and the drives of its 
   `plan.json` `{ "version", "drives": [Drive] }`; `classes`, `drawn`, `angle`, `distance` (1024 × 1024 bytes each, row 0
   north; `drawn` only where it differs from what the ground is). The streets with mended pavements are not in the file
   (they would be ten times its size): the picture worker makes them when the streets of the tile are built.
+- `"paving": true`: made with `--paving`, so with the paving of the switches `pavedCrossings` and `knownPaving`. The game uses such
+  plans only while both are on, and plans without the entry only while both are off.
 - The game uses it when `version` is `BAKED_VERSION` (`src/world/tiles/baked.ts`, goes up whenever the same map would
   give another plan) and its switches are a player's (`realPavements`, `cleanGround`, `garageDrives` on). Otherwise,
   or when a file is missing or unreadable, the picture worker plans the tile itself as before.

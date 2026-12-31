@@ -26,6 +26,7 @@ export const OWN: Record<string, RGB> = {
   brick: [0.25, 0.095, 0.062],
   render: PAINT.white!,
   concrete: [0.36, 0.355, 0.335],
+  rubble: [0.13, 0.125, 0.105],
   stone: [0.38, 0.345, 0.28],
   noise: [1, 1, 1],
   guard: [1, 1, 1],
@@ -179,6 +180,26 @@ export function panelShape(sort: string): PanelShape {
     case 'stone':
     case 'concrete':
       return { height: 1, solid: wall(L, half, 0.07), texture: sort === 'stone' ? 'concrete' : sort, far: [[0, 1]] };
+    case 'rubble': {
+      // rough blocks in uneven courses, some mossy, and flat stones on top; the joints are the dark core
+      b.box(0, L, 0, 0.99, -half + 0.03, half - 0.03, [0.3, 0.3, 0.28]);
+      const roll = (n: number): number => (Math.sin(n * 127.1) * 43758.5453) % 1;
+      const [rows, joint] = [5, 0.012];
+      for (let r = 0; r < rows; r++) {
+        let x = 0;
+        for (let i = 0; x < L; i++) {
+          const v = Math.abs(roll(r * 17 + i * 3 + 1));
+          const end = Math.min(L, x + 0.32 + 0.4 * v);
+          const to = L - end < 0.2 ? L : end;
+          const [t, out] = [0.62 + 0.6 * Math.abs(roll(r * 5 + i * 11 + 2)), 0.035 * Math.abs(roll(r * 7 + i * 13 + 3))];
+          const green = r < 3 ? 1.12 : 1;
+          b.box(x + joint, to - joint, r / (rows + 0.6) + 0.006, (r + 1) / (rows + 0.6), -half - out, half + out, [t, t * green, t * 0.94]);
+          x = to;
+        }
+      }
+      for (let i = 0; i < 3; i++) b.box((L * i) / 3 + 0.006, (L * (i + 1)) / 3 - 0.006, rows / (rows + 0.6) + 0.004, 1, -half - 0.05, half + 0.05, [1.3 + 0.12 * i, 1.3 + 0.12 * i, 1.25 + 0.1 * i]);
+      return { height: 1, solid: b.done(), texture: 'concrete', far: [[0, 1]] };
+    }
     case 'noise': {
       b.box(0, 0.18, 0, 3.3, -0.14, 0.14, ZINC).box(L - 0.02, L, 0, 3.3, -0.14, 0.14, ZINC).box(0.18, L, 0, 0.8, -0.08, 0.08, CONCRETE);
       for (let i = 0; i < 8; i++) b.box(0.18, L, 0.8 + i * 0.31, 0.8 + i * 0.31 + 0.285, -0.06, i % 2 ? 0.05 : 0.07, i % 2 ? TIMBER : [TIMBER[0] * 1.15, TIMBER[1] * 1.15, TIMBER[2] * 1.15]);

@@ -20,7 +20,7 @@ export interface PlanRequest {
   /** Outlines of laid ground put straight (src/world/ground-plan.ts). */
   tidy?: boolean;
   /** With `tidy`: corner and streets of the tile, by which laid ground has to give its reason (src/world/ground-reason.ts). */
-  reasons?: { x0: number; z0: number; streets: string | null; decks: string | null };
+  reasons?: { x0: number; z0: number; streets: string | null; decks: string | null; crossings?: boolean; known?: boolean };
   /** The promenade of a canal street is paved in it (switch `canalStreet`): corner of the tile. */
   pave?: { x0: number; z0: number };
   /** Drives of garages are laid into the ground (switch `garageDrives`). */
@@ -36,12 +36,12 @@ export interface Plan {
 }
 
 /** What is asked for a tile of the world under `base`; the page and the join tool ask the same. */
-export function planRequest(base: string, m: Pick<Manifest, 'houses' | 'roads' | 'bridges' | 'tileSize' | 'tiles'>, { id, x0, z0 }: Pick<Manifest['tiles'][number], 'id' | 'x0' | 'z0'>, on: { tidy: boolean; drives: boolean; even: boolean; ownPaths?: readonly (readonly number[])[] }): PlanRequest {
+export function planRequest(base: string, m: Pick<Manifest, 'houses' | 'roads' | 'bridges' | 'tileSize' | 'tiles'>, { id, x0, z0 }: Pick<Manifest['tiles'][number], 'id' | 'x0' | 'z0'>, on: { tidy: boolean; drives: boolean; even: boolean; ownPaths?: readonly (readonly number[])[]; crossings?: boolean; known?: boolean }): PlanRequest {
   const { houses, roads, bridges, tileSize } = m;
   const streets = roads?.tiles.includes(id) ? `${base}/${roads.path}/${id}/roads.glb` : null;
   const q: PlanRequest = { url: `${base}/tiles/${id}`, tidy: on.tidy };
   const decks = bridges?.tiles.some((b) => b.id === id && b.model) ? `${base}/${bridges.path}/${id}/bridges.glb` : null;
-  if (on.tidy) q.reasons = { x0, z0, streets, decks };
+  if (on.tidy) q.reasons = { x0, z0, streets, decks, ...(on.crossings && { crossings: true }), ...(on.known && { known: true }) };
   if (on.drives && houses && roads) {
     // only what is asked of the lists of tiles: they are long, and every message copies them
     const round = placesRound(m.tiles, { x0, z0 }, tileSize).map((t) => ({ id: t.id, x0: t.x0, z0: t.z0 }));
@@ -56,12 +56,12 @@ export async function mendedStreets(q: Pick<PlanRequest, 'url' | 'reasons'>, sig
   return q.reasons ? streetsOf(q.reasons, read(`${q.url}/data.json`, signal).then((r) => r.json() as Promise<TileData>), signal) : null;
 }
 
-async function streetsOf({ x0, z0, streets }: NonNullable<PlanRequest['reasons']>, data: Promise<TileData>, signal?: AbortSignal): Promise<StreetFiles | null> {
+async function streetsOf({ x0, z0, streets, crossings, known }: NonNullable<PlanRequest['reasons']>, data: Promise<TileData>, signal?: AbortSignal): Promise<StreetFiles | null> {
   if (!streets) return null;
   const beside = (name: string): Promise<Response> => read(streets.replace(/[^/]*$/, name), signal);
   const [d, file, edges, hide] = await Promise.all([data, read(streets, signal).then((r) => r.arrayBuffer()), beside('edges.json').then((r) => r.json() as Promise<StreetEdges>), beside('terrain_hide.bin').then((r) => r.arrayBuffer())]);
   await turn(signal);
-  return mended({ file, hide: new Uint8Array(hide) }, edges.kerbs, d.buildings ?? [], { x0, z0, size: TILE }, { roads: d.roads ?? [], areas: d.areas ?? [], buildings: d.buildings ?? [], pois: d.pois });
+  return mended({ file, hide: new Uint8Array(hide) }, edges.kerbs, d.buildings ?? [], { x0, z0, size: TILE }, { roads: d.roads ?? [], areas: d.areas ?? [], buildings: d.buildings ?? [], pois: d.pois }, crossings, known);
 }
 
 async function reasonsOf({ x0, z0, decks }: NonNullable<PlanRequest['reasons']>, data: Promise<TileData>, streets: Promise<StreetFiles | null>, signal?: AbortSignal): Promise<Reasons> {

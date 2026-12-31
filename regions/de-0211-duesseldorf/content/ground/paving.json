@@ -1,0 +1,29 @@
+{
+  "about": "Pavements whose stones are known. `ring`: x, z, … round the place; every pavement inside it is laid from the kerb inwards in `bands`: kind of paving (src/world/streets.ts) and metres, the last one up to the back.",
+  "known": [
+    {
+      "id": "schlossallee-stream-corner",
+      "why": "Large slabs from the railing to the kerb, no lawn between. The red-brown band in it is the cycle path (content/traffic/cycle-paths.json).",
+      "ring": [321, -1009, 340, -1007.5, 350, -1002.5, 357, -996, 357, -918, 347.8, -918, 349.5, -984.2, 348.3, -988, 346.6, -992.2, 342.6, -996.6, 337.1, -1000.1, 333, -1001.7, 327.1, -1002.7, 321, -1002.9],
+      "bands": [["pave_slabs", 14]]
+    },
+    {
+      "id": "schlossallee-bank-side",
+      "why": "Paved up to the kerb, no lawn (open aerial photo, Geobasis NRW, 2025).",
+      "ring": [325, -1026, 346, -1024, 350, -1014.8, 341, -1017, 325, -1019],
+      "bands": [["pave_slabs", 14]]
+    },
+    {
+      "id": "schlossallee-street-mouth",
+      "why": "The last lawn before the pedestrian street is paved too (open aerial photo, Geobasis NRW, 2025).",
+      "ring": [350, -1014.8, 349, -1018, 354.5, -1018, 356, -1011, 351, -1012],
+      "bands": [["pave_slabs", 3.6]]
+    },
+    {
+      "id": "allee-east-corner",
+      "why": "Paved up to the kerb, no lawn (open aerial photo, Geobasis NRW, 2025).",
+      "ring": [367.5, -977.5, 373.5, -977.5, 373.5, -964.5, 369, -964.5, 367.5, -969],
+      "bands": [["pave_slabs", 14]]
+    }
+  ]
+}

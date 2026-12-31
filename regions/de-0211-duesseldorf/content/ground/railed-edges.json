@@ -1,0 +1,14 @@
+{
+  "about": "Railings beside water whose ground stands firm up to the posts (src/world/railed-edge.ts, switch `railedEdges`). `id`: the railing on the map. `line`: x, z, … in whole runs through all tiles, made from the runs of barriers/ (OpenStreetMap contributors, ODbL 1.0). `meets`: places on the border of two tiles, x, z and the height both take. `wall`: a wall of dark stone goes down from the posts to the water. `without`: walls of the map that do not stand there.",
+  "edges": [
+    {
+      "id": "w932492013",
+      "wall": true,
+      "without": [
+        "w932492014"
+      ],
+      "meets": [[337.2, -1000, 41.95], [215.3, -1001, 41.46]],
+      "line": [215.3, -1001.0, 212.98, -1003.6, 212.94, -1003.99, 214.67, -1006.42, 215.08, -1006.6, 254.93, -1005.27, 282.82, -1004.05, 303.74, -1003.51, 311.86, -1003.21, 317.12, -1003.01, 327.09, -1002.61, 327.58, -1002.55, 328.61, -1002.45, 333.03, -1001.63, 337.2, -1000.0, 342.68, -996.51, 346.47, -992.53, 346.71, -992.1, 348.39, -987.94, 349.51, -984.64, 349.59, -984.15, 347.8, -915.2]
+    }
+  ]
+}

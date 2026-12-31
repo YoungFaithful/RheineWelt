@@ -2,7 +2,7 @@
 import { deflateSync, gzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sheetsOf, withSheets, type Sheet } from '../../src/world/mend/glb';
-import { BAKED_VERSION, joinParts, openPlan, planParts } from '../../src/world/tiles/baked';
+import { BAKED_VERSION, bakedFits, joinParts, openPlan, planParts } from '../../src/world/tiles/baked';
 import { makePlan, mendedStreets, planRequest } from '../../src/world/tiles/plan';
 import { grayPng } from '../../tools/png_gray.mjs';
 
@@ -109,4 +109,16 @@ describe('the grey PNG reader of the join tool', () => {
     const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', deflateSync(raw)), chunk('IEND', new Uint8Array(0))]);
     expect(grayPng(png)).toEqual({ width: w, height: h, data: want });
   });
+});
+
+it('plans are taken only with the paving they were made with', () => {
+  const on = { tidy: true, drives: true, crossings: false, known: false };
+  const paved = { ...on, crossings: true, known: true };
+  const version = BAKED_VERSION;
+  expect(bakedFits({ version }, on)).toBe(true);
+  expect(bakedFits({ version }, paved)).toBe(false);
+  expect(bakedFits({ version, paving: true }, paved)).toBe(true);
+  expect(bakedFits({ version, paving: true }, on)).toBe(false);
+  for (const half of [{ ...on, crossings: true }, { ...on, known: true }]) for (const b of [{ version }, { version, paving: true as const }]) expect(bakedFits(b, half)).toBe(false);
+  expect(bakedFits({ version: version + 1 }, on)).toBe(false);
 });

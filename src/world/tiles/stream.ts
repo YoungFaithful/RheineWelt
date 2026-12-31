@@ -46,7 +46,8 @@ import { Levels } from '../levels';
 import type { KeepFree } from '../dressing/site';
 import { buildGroundGeometry, buildWater, chunkGround, painted } from '../ground';
 import { Far, near as touching, sheltersOf, surveyWorld } from '../far';
-import { HeightField } from '../heightgrid';
+import { HeightField, sampleTile } from '../heightgrid';
+import { FirmEdge, keepEdge, sinkAtEdges } from '../railed-edge';
 import { Houses, loadHouseMaterials } from '../houses';
 import { Landmark } from '../landmarks';
 import { Power } from '../power';
@@ -97,7 +98,7 @@ import { makeThings, type Things } from './things';
 import { Towers, towersOf } from './towers';
 import type { PictureAnswer, PictureRequest } from './worker';
 import { useBundles } from '../bundles';
-import { BAKED_SWITCHES, BAKED_VERSION } from './baked';
+import { bakedFits } from './baked';
 import { planRequest, type PlanRequest } from './plan';
 
 /** What the Player offers beyond `CollisionSink` for tiles that come and go. */
@@ -700,6 +701,16 @@ export class TileStream {
       f.road.solid = { ...f.road.solid, vertices: f.levels.lift(f.road.solid.vertices) };
       yield;
     }
+    if (isOn('railedEdges')) {
+      const was = { ...f.heights, heights: f.heights.heights.slice() };
+      const edge = new FirmEdge({ x0: t.x0, z0: t.z0, size: m.tileSize }, (x, z) => sampleTile(was, x, z));
+      keepEdge(t.id, edge);
+      if (!edge.empty) {
+        f.firm = edge;
+        edge.raise(f.heights);
+        if (f.road) edge.lift(f.road.solid.vertices);
+      }
+    }
     f.ready = true;
   }
 
@@ -731,6 +742,7 @@ export class TileStream {
   private gone(t: Tile): void {
     const { host, sink } = this;
     host.field.remove(t.x0, t.z0);
+    keepEdge(t.id, null);
     level.now?.drop(t);
     host.raised.remove(t.id);
     this.obstacles.removeTile(t.x0, t.z0, this.size);
@@ -1413,7 +1425,7 @@ export class TileStream {
 
   /** What the picture worker is asked about the ground of a tile. */
   private planOf(t: Entry): Omit<PlanRequest, 'url'> {
-    const on = { tidy: this.tidy, drives: isOn('garageDrives'), even: isOn('realPavements'), ownPaths: isOn('houseModels') ? HOUSES.map((h) => h.instead) : [] };
+    const on = { tidy: this.tidy, drives: isOn('garageDrives'), even: isOn('realPavements'), ownPaths: isOn('houseModels') ? HOUSES.map((h) => h.instead) : [], crossings: isOn('pavedCrossings'), known: isOn('knownPaving') };
     const { url: _, ...q } = planRequest(new URL(this.base, location.href).href, this.manifest, t, on);
     return isOn('canalStreet') && CANAL.tiles.includes(t.id) ? { ...q, pave: { x0: t.x0, z0: t.z0 } } : q;
   }
@@ -1425,7 +1437,7 @@ export class TileStream {
     // baked plans still lay a path to the door of a house that has a model with a path of its own
     const { x0, z0 } = this.byId.get(id)!;
     const ownPath = isOn('houseModels') && HOUSES.some(({ at: [x, , z] }) => x! >= x0 && x! < x0 + this.size && z! >= z0 && z! < z0 + this.size);
-    const fits = file && !ownPath && baked.version === BAKED_VERSION && this.tidy === BAKED_SWITCHES.tidy && isOn('garageDrives') === BAKED_SWITCHES.drives;
+    const fits = file && !ownPath && bakedFits(baked, { tidy: this.tidy, drives: isOn('garageDrives'), crossings: isOn('pavedCrossings'), known: isOn('knownPaving') });
     return fits ? { baked: new URL(`${this.base}/${baked.path}/${file}`, location.href).href } : {};
   }
 
@@ -1531,6 +1543,7 @@ export class TileStream {
     ground.name = 'ground';
     ground.userData.shadow = 'receive';
     ground.matrixAutoUpdate = false;
+    if (isOn('railedEdges')) sinkAtEdges(t.id, ground.geometry.getAttribute('position').array as Float32Array);
     cutGeometry(ground.geometry, host.openings?.of(t.x0, t.z0, this.size) ?? []);
     return ground;
   }
@@ -1785,7 +1798,7 @@ export class TileStream {
     const shore = shoreGeometry(painted(ground, files.heights, t.data?.water ?? []), level.now ? (x, z) => level.now!.groundAt(x, z) ?? host.field.groundAt(x, z) : host.field.groundAt, { x0: t.x0, z0: t.z0, size: m.tileSize });
     const openings = host.openings?.of(t.x0, t.z0, m.tileSize) ?? [];
     streets.into = into;
-    await streets.loadTile({ id: t.id, light, signal, x0: t.x0, z0: t.z0, size: m.tileSize, photo: t.photo!, ground, hide: mended?.hide ?? files.road!.hide, file: mended?.file, openings, rails: t.data?.rails ?? [], groundAt: this.roughAt, roads: t.data?.roads, levels: files.levels, even: files.even, drives: p.drives, laid: p.laid && laidIn(p.laid, t.x0, t.z0, m.tileSize), stops: { roads: t.data?.roads ?? [], areas: t.data?.areas ?? [], points: t.data?.points ?? [], trees: files.trees, buildings: t.data?.buildings ?? [], pois: t.data?.pois } }, shore ? [{ geometry: shore, kind: 'path_gravel_edge' }] : [], leaveOut(bridges?.edit(t.id) ?? null, streetEdit(t.id)), host.field.groundAt);
+    await streets.loadTile({ id: t.id, light, signal, x0: t.x0, z0: t.z0, size: m.tileSize, photo: t.photo!, ground, hide: mended?.hide ?? files.road!.hide, file: mended?.file, openings, rails: t.data?.rails ?? [], groundAt: this.roughAt, roads: t.data?.roads, levels: files.levels, firm: files.firm, even: files.even, drives: p.drives, laid: p.laid && laidIn(p.laid, t.x0, t.z0, m.tileSize), stops: { roads: t.data?.roads ?? [], areas: t.data?.areas ?? [], points: t.data?.points ?? [], trees: files.trees, buildings: t.data?.buildings ?? [], pois: t.data?.pois } }, shore ? [{ geometry: shore, kind: 'path_gravel_edge' }] : [], leaveOut(bridges?.edit(t.id) ?? null, streetEdit(t.id)), host.field.groundAt);
     streets.into = null;
   }
 

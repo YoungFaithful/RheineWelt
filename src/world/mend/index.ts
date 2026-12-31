@@ -1,6 +1,8 @@
 // The streets of a tile with their pavements mended (rows.ts), as files: whoever reads `roads.glb` reads this one. Pure.
 import type { KerbLine } from '../../core/types';
 import { townOf, type TownMap } from '../town';
+import { laidAtCrossings } from './crossings';
+import { laidAsKnown } from './known-paving';
 import { sheetsOf, withSheets, type Sheet } from './glb';
 import { COVERS, fillHoles, GREEN } from './holes';
 import { MENDED, mendRows, READ, type Report } from './rows';
@@ -47,13 +49,17 @@ function inSetts(file: ArrayBuffer, map: TownMap): ArrayBuffer {
 /** Triangles of the open ground, two to a square of so many metres. */
 const SQUARE = 2;
 
-export function mended(streets: StreetFiles, kerbs: readonly KerbLine[], buildings: readonly { ring: number[] }[], tile: Tile, map?: TownMap): StreetFiles & { report?: Report } {
+/** `crossings`: paved up to the kerb where people cross (switch `pavedCrossings`). `known`: known pavements as they are (switch `knownPaving`). */
+export function mended(streets: StreetFiles, kerbs: readonly KerbLine[], buildings: readonly { ring: number[] }[], tile: Tile, map?: TownMap, crossings = false, known = false): StreetFiles & { report?: Report } {
   const read = map ? inSetts(streets.file, map) : streets.file;
   const m = mendRows({ sheets: sheetsOf(read, READ), kerbs, buildings });
   const hide = streets.hide.slice();
   // the open ground is left out where streets cover it: that has changed
   if (m) for (const s of squares(m.touched, tile)) leaveOut(hide, s, tile, m.covered);
-  return { file: filled(m ? withSheets(read, MENDED, m.sheets) : read, hide, buildings, tile), hide, report: m?.report };
+  let file = m ? withSheets(read, MENDED, m.sheets) : read;
+  if (crossings) file = laidAtCrossings(file, kerbs);
+  if (known) file = laidAsKnown(file, kerbs);
+  return { file: filled(file, hide, buildings, tile), hide, report: m?.report };
 }
 
 type Tile = { x0: number; z0: number; size: number };
