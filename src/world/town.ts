@@ -4,6 +4,7 @@
 // before the shops in small stones. The same goes for the pavement before a row of shops (shop-rows/) up to the street with cars. A market square with ground of its own is left as it is. Pure.
 import { RingIndex } from './lines';
 import { ROWS } from './shop-rows/plan';
+import { atOnce, type Steps } from './tiles/pace';
 
 interface Way {
   line: readonly number[];
@@ -78,7 +79,9 @@ export function beforeShops(m: TownMap): Town {
 }
 
 /** Null where the tile has no such street and no such shops. */
-export function townOf(m: TownMap): Town | null {
+export const townOf = (m: TownMap): Town | null => atOnce(townInSteps(m));
+
+export function* townInSteps(m: TownMap): Steps<Town | null> {
   const ways = m.roads.filter((r) => r.class === 'pedestrian' && !r.tunnel && !r.bridge && LAID.test(r.surface ?? 'sett'));
   const houses = new RingIndex(m.buildings.map((b) => b.ring));
   if (!ways.length && !shopsIn(houses).length) return null;
@@ -86,18 +89,23 @@ export function townOf(m: TownMap): Town | null {
   const squares = stalls.length ? m.areas.filter((a) => a.kind === 'square' && a.rings[0]).map((a) => new RingIndex([a.rings[0]!])) : [];
   const market = squares.filter((s) => stalls.some((p) => s.has(p.x, p.z)));
   const cars = drivenIn(m);
+  yield;
   const town = new Set<number>();
-  for (const w of ways) along(w, 1, (x, z) => {
-    for (let a = 0; a < RAYS; a++) {
-      const [dx, dz] = [Math.cos((a / RAYS) * 2 * Math.PI), Math.sin((a / RAYS) * 2 * Math.PI)];
-      for (let d = 0; d < FAR; d += 0.4) {
-        const [px, pz] = [x + dx * d, z + dz * d];
-        const k = key(px, pz);
-        if (cars.has(k) || (!town.has(k) && houses.has(px, pz))) break;
-        town.add(k);
+  for (const w of ways) {
+    yield;
+    along(w, 1, (x, z) => {
+      for (let a = 0; a < RAYS; a++) {
+        const [dx, dz] = [Math.cos((a / RAYS) * 2 * Math.PI), Math.sin((a / RAYS) * 2 * Math.PI)];
+        for (let d = 0; d < FAR; d += 0.4) {
+          const [px, pz] = [x + dx * d, z + dz * d];
+          const k = key(px, pz);
+          if (cars.has(k) || (!town.has(k) && houses.has(px, pz))) break;
+          town.add(k);
+        }
       }
-    }
-  });
+    });
+  }
+  yield;
   layShops(town, houses, cars);
   return (x, z) => town.has(key(x, z)) && !market.some((s) => s.has(x, z));
 }

@@ -79,7 +79,7 @@ import { Weeds } from '../motorway/weeds';
 import { LEFT_BEHIND, resting, until } from '../give-up';
 import type { Cancel } from '../files';
 import { Uploads } from '../uploads';
-import { atOnce, breathe, breathe as pause, hurry, nextPicture, picture, setStreaming, SOON, sliceBefore, tidy, tidyLater, tidyMore, type Steps } from './pace';
+import { atOnce, breathe, breathe as pause, hurry, nextPicture, paced, picture, setStreaming, SOON, sliceBefore, tidy, tidyLater, tidyMore, type Steps } from './pace';
 import { inStrips, writeStrips } from './strips';
 import { Waiting } from './queue';
 import { wayAhead, type Way } from './way';
@@ -93,7 +93,7 @@ import { channelEnds, wallOf } from '../../water/channel-ends';
 import type { WaterLevels } from '../../water/flat-water';
 import { channelEndMesh } from '../channel-ends';
 import { readSettings } from '../../core/settings';
-import { makeThings, type Things } from './things';
+import { thingsInSteps, type Things } from './things';
 import { Towers, towersOf } from './towers';
 import type { PictureAnswer, PictureRequest } from './worker';
 import { useBundles } from '../bundles';
@@ -175,6 +175,9 @@ interface Tile {
   props: PropInstance[];
   /** What is left to do until its solids are complete; null = not begun. */
   jobs: (() => void)[] | null;
+  /** What is left to do of its ground, streets and walls; and whether they are solid. The rest of the solids comes with the tile. */
+  base: (() => void)[] | null;
+  grounded: boolean;
   solid: boolean;
   /** Street kit and parked cars are solid too. */
   dressed: boolean;
@@ -666,7 +669,7 @@ export class TileStream {
     const tile: Tile = {
       t, stop: null, nearly: false, id: t.id, x0: t.x0, z0: t.z0, ix, iz, n, data: await data, asked: null,
       things: null, props: [],
-      jobs: null, solid: false, dressed: false, whole: false, planted: false, grown: false, state: 'out', failed: 0, retryAt: 0, floor: null, light: null, laying: null, root: null, furniture: null, photo: null, surface: null, colours: null, painted: null,
+      jobs: null, base: null, grounded: false, solid: false, dressed: false, whole: false, planted: false, grown: false, state: 'out', failed: 0, retryAt: 0, floor: null, light: null, laying: null, root: null, furniture: null, photo: null, surface: null, colours: null, painted: null,
     };
     progress(this.smallBytes(t), 'Karte');
     return tile;
@@ -799,10 +802,10 @@ export class TileStream {
     this.at(x, z)?.data?.water.some((w) => w.rings?.[0] && insideRing(x, z, w.rings[0]) && !w.rings.slice(1).some((h) => insideRing(x, z, h))) ? WATER : 0;
 
   /** What stands in a tile. */
-  private makeThings(t: Tile, round: readonly Tile[]): Things {
+  private planThings(t: Tile, round: readonly Tile[]): Steps<Things> {
     const { host } = this;
     const own = plantsAt(t.id);
-    return makeThings(
+    return thingsInSteps(
       t.id,
       round.map((o) => ({ id: o.id, x0: o.x0, z0: o.z0, species: o.t.treeSpecies ?? [], data: o.data, near: this.near.get(o.id) ?? null })),
       { size: this.size, vegetation: this.flora, kit: this.dressing !== null, trackside: isOn('trackside'), groundAt: (x, z) => own?.(x, z) ?? level.now?.groundAt(x, z) ?? host.field.groundAt(x, z), standAt: host.standAt, open: this.open, classAt: this.colours.surfaceAt },
@@ -816,7 +819,7 @@ export class TileStream {
     const rest = resting(breathe, signal);
     await until(Promise.all(round.map((o) => (o === t ? this.near.load(o.id) : this.near.load(o.id).catch(() => null)))), signal);
     await rest();
-    const things = (t.things = this.makeThings(t, round));
+    const things = (t.things = await paced(this.planThings(t, round), rest));
     await rest();
     return things;
   }
@@ -885,10 +888,15 @@ export class TileStream {
     let made = false;
     for (let k = 0; k < 4; k++) {
       const t = this.at(x + (k & 1 ? MARGIN : -MARGIN), z + (k & 2 ? MARGIN : -MARGIN));
-      if (!t || t.solid) continue;
-      for (const job of this.solidJobs(t)) job();
-      t.solid = true;
-      t.jobs = null;
+      if (!t || t.solid || (t.grounded && !t.things)) continue;
+      for (const job of this.groundJobs(t)) job();
+      t.grounded = true;
+      // plants and fences are not planned in a hurry: they become solid when the tile brings them
+      if (t.things) {
+        for (const job of this.thingJobs(t, t.things)) job();
+        t.solid = true;
+        t.jobs = null;
+      }
       made = true;
     }
     if (!made) return;
@@ -926,7 +934,8 @@ export class TileStream {
 
   /** Are the walls and floors at a point in the physics? */
   isSolid(x: number, z: number): boolean {
-    return this.at(x, z)?.solid ?? true;
+    const t = this.at(x, z);
+    return !t || t.solid || t.grounded;
   }
 
   /** The tiles that are read, and their place on the map. */
@@ -944,7 +953,7 @@ export class TileStream {
   }
 
   stats(): StreamStats {
-    return { loaded: [...this.shown], solid: this.tiles.filter((t) => t.solid).map((t) => t.id), coming: (this.coming ?? this.raising)?.id ?? null, going: this.going?.id ?? null, light: this.tiles.filter((t) => t.light).map((t) => t.id), missing: this.missing, leaving: this.leaving, known: this.near.ids().length, ...this.counts };
+    return { loaded: [...this.shown], solid: this.tiles.filter((t) => t.solid || t.grounded).map((t) => t.id), coming: (this.coming ?? this.raising)?.id ?? null, going: this.going?.id ?? null, light: this.tiles.filter((t) => t.light).map((t) => t.id), missing: this.missing, leaving: this.leaving, known: this.near.ids().length, ...this.counts };
   }
 
   // ── once per picture ───────────────────────────────────────────────────────────────
@@ -1040,7 +1049,7 @@ export class TileStream {
       if (left) void this.takeApart(left);
       else if (drop) void this.drop(drop);
       // solids made in a hurry for somebody who has left again
-      else for (const t of this.tiles) if (t.state === 'out' && t.solid && !this.held.has(t.id) && !this.awaited(t.id) && all.every((a) => gap(t, a.x, a.z, this.size) > this.reach.drop)) void this.dissolve(t);
+      else for (const t of this.tiles) if (t.state === 'out' && (t.solid || t.grounded) && !t.laying && !this.held.has(t.id) && !this.awaited(t.id) && all.every((a) => gap(t, a.x, a.z, this.size) > this.reach.drop)) void this.dissolve(t);
     }
     // a ring of tiles ahead of the loading (at speed what lies on the way) is read and planned; what lies far behind is forgotten
     const { load: near, drop } = this.reach;
@@ -1050,7 +1059,7 @@ export class TileStream {
     const busy = new Set([this.coming, this.raising, this.footed, this.laying].flatMap((t) => (t && !t.stop?.signal.aborted ? neighbourhood(this.tiles, t, this.size).map((o) => o.id) : [])));
     const within = (more: number) => (id: string): boolean => {
       const t = this.byId.get(id)!;
-      return t.state !== 'out' || t.solid || reading.has(id) || busy.has(id) || this.awaited(id) || all.some((a) => gap(t, a.x, a.z, this.size) < drop + more);
+      return t.state !== 'out' || t.solid || t.grounded || reading.has(id) || busy.has(id) || this.awaited(id) || all.some((a) => gap(t, a.x, a.z, this.size) < drop + more);
     };
     // what is built next needs its neighbours too: at speed the ring is a strip, and they may lie beside it
     const soon = arriving ? [home!] : load.slice(0, 3);
@@ -1557,7 +1566,7 @@ export class TileStream {
       this.host.group.add(mesh);
       t.floor = { pictures: p, mesh, ...made };
       this.tellFar();
-      await this.makeSolid(t, signal);
+      await this.makeGround(t, signal);
       this.sink.refreshQueries();
       this.laid.add(t.id);
       this.laidAt.set(t.id, performance.now());
@@ -1588,7 +1597,7 @@ export class TileStream {
   /** Is there ground to drive on, whole tile or not? */
   isLaid(x: number, z: number): boolean {
     const t = this.at(x, z);
-    return !!t && t.solid && (t.state === 'in' || !!t.floor);
+    return !!t && t.grounded && (t.state === 'in' || !!t.floor);
   }
 
   /** The speed (m/s) for somebody driving there: less where the ground straight ahead is not laid yet; Infinity = as he likes. */
@@ -1947,15 +1956,21 @@ export class TileStream {
     this.overview?.setNear(nearTiles(this.tiles, this.standby));
   }
 
-  private *solidJobs(t: Tile): Generator<() => void> {
+  /** Ground, streets and walls: what a driver needs first. */
+  private *groundJobs(t: Tile): Generator<() => void> {
+    if (t.grounded) return;
+    if (!t.base) {
+      const files = this.near.now(t.id); // somebody may be here before the files
+      const pieces = solidPieces(files.walls, files.road?.solid ?? null);
+      t.base = [() => this.sink.openTile(t.id), ...pieces.map((p) => () => this.sink.addMesh(t.id, p()))];
+    }
+    for (let job = t.base.shift(); job; job = t.base?.shift()) yield job;
+  }
+
+  private *thingJobs(t: Tile, { posts, boxes, keepOut, rails }: Things): Generator<() => void> {
     if (!t.jobs) {
       const { sink } = this;
-      // somebody may be here before the files: the tile's own at once, of its neighbours what is there
-      const files = this.near.now(t.id);
-      t.things ??= this.makeThings(t, neighbourhood(this.tiles, t, this.size));
-      const { posts, boxes, keepOut, rails } = t.things;
-      const pieces = solidPieces(files.walls, files.road?.solid ?? null);
-      t.jobs = [() => sink.openTile(t.id), ...pieces.map((p) => () => sink.addMesh(t.id, p()))];
+      t.jobs = [];
       for (let k = 0; k < posts.length; k += OBJECTS) t.jobs.push(() => sink.addObjects(t.id, posts.slice(k, k + OBJECTS), []));
       for (let k = 0; k < boxes.length; k += OBJECTS) t.jobs.push(() => sink.addObjects(t.id, [], boxes.slice(k, k + OBJECTS)));
       t.jobs.push(() => sink.addObjects(t.id, [], [], keepOut), () => sink.addRails(t.id, rails));
@@ -1963,14 +1978,25 @@ export class TileStream {
     for (let job = t.jobs.shift(); job; job = t.jobs?.shift()) yield job;
   }
 
-  /** The solids in slices; `secure` may finish the rest in between. */
+  /** In slices; `secure` may finish the rest in between. */
+  private async makeGround(t: Tile, signal?: AbortSignal): Promise<void> {
+    const rest = resting(breathe, signal);
+    for (const job of this.groundJobs(t)) {
+      job();
+      await rest();
+    }
+    t.grounded = true;
+    t.base = null;
+  }
+
+  /** All solids, once its things are planned. */
   private async makeSolid(t: Tile, signal?: AbortSignal): Promise<void> {
     if (t.solid) return;
     const rest = resting(breathe, signal);
-    // with the neighbours read, or the plants at the edge ask for their ground and everything waits for the files
-    if (!t.jobs && !t.things) await this.stock(t, signal);
+    await this.makeGround(t, signal);
+    const things = t.things ?? (await this.stock(t, signal));
     if (t.solid) return; // `secure` was faster
-    for (const job of this.solidJobs(t)) {
+    for (const job of this.thingJobs(t, things)) {
       job();
       await rest();
     }
@@ -2127,7 +2153,8 @@ export class TileStream {
 
   /** Takes the solids of a tile out, in slices. */
   private async dissolve(t: Tile): Promise<void> {
-    t.solid = false;
+    t.solid = t.grounded = false;
+    t.base = null;
     t.dressed = t.whole = false;
     t.planted = t.grown = false;
     t.jobs = t.things = null;

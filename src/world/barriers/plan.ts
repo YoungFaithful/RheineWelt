@@ -1,5 +1,6 @@
 // Fences, walls, guard rails, railings and gates of `barriers/{tile}.json` (tools/bake/barriers.py):
 // turns the lines into panels that follow the ground and into solid boxes. Pure, no three.js.
+import { atOnce, type Steps } from '../tiles/pace';
 import type { BarrierLine, BoxCollision, GroundAt, MapPoint, PostCollision } from '../../core/types';
 import { isOn } from '../../core/switches';
 import { ownRailings, type Ring, withoutTwins } from './own-railing';
@@ -100,9 +101,12 @@ const CREST = 0.45;
 export const BOX = 10;
 export const RISE = 0.5;
 
-export function planBarriers(file: Pick<BarrierFile, 'runs' | 'pieces'>, groundAt: GroundAt, open?: (x: number, z: number) => boolean, boarding?: (x: number, z: number) => boolean): BarrierPlan {
+export const planBarriers = (...a: Parameters<typeof barriersInSteps>): BarrierPlan => atOnce(barriersInSteps(...a));
+
+export function* barriersInSteps(file: Pick<BarrierFile, 'runs' | 'pieces'>, groundAt: GroundAt, open?: (x: number, z: number) => boolean, boarding?: (x: number, z: number) => boolean): Steps<BarrierPlan> {
   const out: BarrierPlan = { panels: [], pieces: [], boxes: [], posts: [] };
   for (const run of file.runs) {
+    yield;
     const sort = SORTS[run.t];
     if (!sort) continue;
     // a guard rail that is only a guess does not run between a bus and the people who wait for it
@@ -171,6 +175,7 @@ export function planBarriers(file: Pick<BarrierFile, 'runs' | 'pieces'>, groundA
       }
     }
   }
+  yield;
   for (const p of file.pieces) {
     const y = groundAt(p.x, p.z);
     if (y === null || open?.(p.x, p.z)) continue;

@@ -1,6 +1,7 @@
 // Decides what stands where: every tree, bush and stretch of hedge from the tile layers becomes a
 // placement for forest.ts, plus what the player bumps into and what the camera stays out of.
 // Pure: no three.js objects, no loading.
+import { atOnce, type Steps } from '../tiles/pace';
 import type { GardenPlant } from '../dressing/gardens/design';
 import type { AreaShape, BarrierLine, BoxCollision, GroundAt, KeepOut, PostCollision, RoadLine } from '../../core/types';
 import { TREE_CONIFER, type ShrubRecord, type TreeRecord } from '../layers';
@@ -64,25 +65,35 @@ export interface Planted {
   stats: PlantStats;
 }
 
+/** So many plants are one step. */
+const EACH = 40;
+
 /** `only`: plants this tile alone; the others say what lies round it. */
-export function plantWorld(tiles: readonly PlantTile[], manifest: VegetationManifest, groundAt: GroundAt, classAt: (x: number, z: number) => number, only?: string): Planted {
+export const plantWorld = (...a: Parameters<typeof plantInSteps>): Planted => atOnce(plantInSteps(...a));
+
+export function* plantInSteps(tiles: readonly PlantTile[], manifest: VegetationManifest, groundAt: GroundAt, classAt: (x: number, z: number) => number, only?: string): Steps<Planted> {
   const placements: TreePlacement[] = [];
   const stats: PlantStats = { trees: 0, shrubs: 0, hedgePieces: 0, hedgeMetres: 0, treesInBuildings: 0, species: {} };
   const areas = tiles.flatMap((t) => t.areas);
   const ways = new RoadIndex(tiles.flatMap((t) => t.roads));
   const streets = new RoadIndex(tiles.flatMap((t) => t.roads).filter((r) => DRIVEN.test(r.class)));
+  yield;
   const buildings = new RingIndex(tiles.flatMap((t) => t.buildings.map((b) => b.ring)));
   const parks = new RingIndex(areas.filter((a) => a.kind === 'park' || a.kind === 'garden').map((a) => a.rings[0]!));
   const woods = new RingIndex(areas.filter((a) => a.kind === 'forest').map((a) => a.rings[0]!));
   const byHouse = besideHouse(buildings);
   const streams = tiles.flatMap((t) => t.water ?? []);
   const rowTrees = tiles.flatMap((t) => t.trees.filter((r) => r.flags & 1));
+  yield;
 
-  const out = (only === undefined ? tiles : tiles.filter((t) => t.id === only)).map((tile): PlantedTile => {
+  const out: PlantedTile[] = [];
+  for (const tile of only === undefined ? tiles : tiles.filter((t) => t.id === only)) {
+    let k = 0;
     const near = new Neighbours(); // tile by tile: the same trees whichever tiles are there
     const made: PlantedTile = { id: tile.id, posts: [], boxes: [], keepOut: [] };
 
     for (const t of tile.trees) {
+      if (++k % EACH === 0) yield;
       if (buildings.has(t.x, t.z) || onPlatform(t.x, t.z)) {
         stats.treesInBuildings++;
         continue;
@@ -127,6 +138,7 @@ export function plantWorld(tiles: readonly PlantTile[], manifest: VegetationMani
     }
 
     for (const s of tile.shrubs) {
+      if (++k % EACH === 0) yield;
       if (s.hedge || onPlatform(s.x, s.z)) continue;
       const r = (s.seed + 0.5) / 256;
       const q = (s.seed * 37 + Math.round(s.x * 10) * 11) % 256 / 256;
@@ -155,6 +167,7 @@ export function plantWorld(tiles: readonly PlantTile[], manifest: VegetationMani
     const grow = (own: number, some: HedgePiece[]): void => void pieces.push(...some.map((q) => ({ ...q, own })));
     // no hedge grows across a way: leave the gap the map leaves out
     const onWay = crossing(ways);
+    yield;
     for (const b of tile.barriers) {
       if (b.kind !== 'hedge') continue;
       const h = b.height ?? 1.6;
@@ -166,14 +179,15 @@ export function plantWorld(tiles: readonly PlantTile[], manifest: VegetationMani
     }
     for (const a of tile.areas) if (a.kind === 'hedge_area') grow(hedgeAt(a.rings[0]![0]!, a.rings[0]![1]!), fillArea(a.rings[0]!, a.height ?? AREA_HEDGE_HEIGHT));
 
-    const hedges = growHedges(pieces, manifest, groundAt);
+    yield;
+    const hedges = yield* growHedges(pieces, manifest, groundAt);
     placements.push(...hedges.placements);
     made.boxes.push(...hedges.boxes);
     made.keepOut.push(...hedges.keepOut);
     stats.hedgePieces += hedges.boxes.length;
     stats.hedgeMetres += hedges.metres;
-    return made;
-  });
+    out.push(made);
+  }
   return { placements, tiles: out, stats };
 }
 
@@ -187,7 +201,7 @@ export interface Hedges {
 /** Hedges along lines, with a gap where a way crosses: for those that come with their tile. */
 export function plantHedges(lines: readonly { line: readonly number[]; height: number; own?: number }[], roads: readonly RoadLine[], manifest: VegetationManifest, groundAt: GroundAt): Hedges {
   const ways = new RoadIndex(roads);
-  return growHedges(lines.flatMap((b) => alongLine(b.line, b.height, hedgeWidth(b.height), crossing(ways)).map((q) => ({ ...q, own: b.own ?? hedgeAt(b.line[0]!, b.line[1]!) }))), manifest, groundAt);
+  return atOnce(growHedges(lines.flatMap((b) => alongLine(b.line, b.height, hedgeWidth(b.height), crossing(ways)).map((q) => ({ ...q, own: b.own ?? hedgeAt(b.line[0]!, b.line[1]!) }))), manifest, groundAt));
 }
 
 /** Trees and shrubs that a garden's plan asks for (src/world/dressing/gardens/design.ts). */
@@ -266,10 +280,12 @@ const crossing = (ways: RoadIndex) => (x: number, z: number): boolean => {
 
 type Grown = HedgePiece & { own: number };
 
-function growHedges(pieces: readonly Grown[], manifest: VegetationManifest, groundAt: GroundAt): Hedges {
+function* growHedges(pieces: readonly Grown[], manifest: VegetationManifest, groundAt: GroundAt): Steps<Hedges> {
+  let k = 0;
   const out: Hedges = { placements: [], boxes: [], keepOut: [], metres: 0 };
   const depth = 2 * manifest.species['hedge']!.variants[0]!.camera.halfDepth!;
   for (const h of pieces) {
+    if (++k % EACH === 0) yield;
     const y = groundAt(h.x, h.z);
     if (y === null) continue;
     const scale = h.height / HEDGE_MODEL.height;

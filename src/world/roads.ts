@@ -7,6 +7,7 @@
 //
 // Who may use what is in routing/profiles.ts, the way round houses off the roads in
 // routing/obstacles.ts, and who asks for a route and when in routing/navigation.ts.
+import { atOnce, type Steps } from './tiles/pace';
 import type { Bounds, BoxCollision, GroundAt, Movement, RailLine, RoadApi, RoadLine, RoadPoint, RoadUse, RoutePart, RoutePoint, RouteResult, TileData } from '../core/types';
 import { grow, measure, noBounds, pushTo } from './lines';
 import { Obstacles, SOLID, TRACK, type Flood } from './routing/obstacles';
@@ -1230,7 +1231,9 @@ function fencesBy(line: readonly number[], fences: Iterable<readonly number[]>):
  * trams are drawn flush in the paving, and a barrier nobody sees on flat ground is a fault.
  * `busNear`: a bus line runs within so many metres (line-ways.ts); along or across a tram track it stays free too.
  */
-export function railBarriers(rails: Iterable<RailLine>, roads: readonly RoadLine[], busNear?: (x: number, z: number, reach: number) => boolean, land?: TrackLand): [number, number][][] {
+export const railBarriers = (...a: Parameters<typeof railsInSteps>): [number, number][][] => atOnce(railsInSteps(...a));
+
+export function* railsInSteps(rails: Iterable<RailLine>, roads: readonly RoadLine[], busNear?: (x: number, z: number, reach: number) => boolean, land?: TrackLand): Steps<[number, number][][]> {
   const streets = new Map<number, RoadNetwork>();
   /** Metres to the edge of the nearest car road, negative on the road. */
   const roadEdge = (x: number, z: number, layer: number): number => {
@@ -1265,6 +1268,7 @@ export function railBarriers(rails: Iterable<RailLine>, roads: readonly RoadLine
   const loops: [number, number][][] = [];
   for (const rail of rails) {
     if (!openAir(rail)) continue;
+    yield;
     const main = mainLine(rail);
     const beside = main ? [] : fencesBy(rail.line, land?.fences ?? []);
     let run: { x: number; z: number; dx: number; dz: number; half: number; corner: boolean }[] = [];
@@ -1287,7 +1291,9 @@ export function railBarriers(rails: Iterable<RailLine>, roads: readonly RoadLine
       }
       run = [];
     };
+    let k = 0;
     for (const p of resample(rail.line, RAIL_STEP)) {
+      if (++k % 40 === 0) yield;
       const half = Math.min(RAIL_HALF, roadEdge(p.x, p.z, rail.layer ?? 0) - ROAD_CLEAR);
       if (half < RAIL_HALF_MIN || (!main && isLevel(p) && !fenced(p, beside)) || overTube(p.x, p.z) || buses?.(p.x, p.z, BUS_CLEAR)) {
         flush();

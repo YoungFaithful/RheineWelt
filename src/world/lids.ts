@@ -90,7 +90,8 @@ export const streetOf = (w: { standAt: GroundAt; streetAt?(x: number, z: number)
 
 /** Solids by which heights are looked up, kept as long as their tile. */
 const looked = new WeakMap<Triangles, RaisedGround>();
-function lookUp(walls: Triangles): RaisedGround {
+/** The first time for each tile takes some milliseconds. */
+export function lookUp(walls: Triangles): RaisedGround {
   let r = looked.get(walls);
   if (!r) looked.set(walls, (r = new RaisedGround())), r.add(walls);
   return r;
