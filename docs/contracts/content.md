@@ -22,7 +22,7 @@ files is in **euros**, in code and save in whole **cents**.
 | `spawn` | [lat, lon] | yes | where a person, an item, a car or the player stands |
 | `facing` | number | yes | compass bearing in degrees: 0 north, 90 east |
 | `tilt` | number | no | degrees the picture looks down when a new game begins here; 0 = level; default 11.5 |
-| `prop` | `kiosk`, `bakery` | no | what the game builds there: a kiosk behind the spawn point, a shop front on the nearest wall. Neither has collision |
+| `prop` | `bakery` | no | what the game builds there: a shop front on the nearest wall, without collision |
 
 **After adding or moving a place run `pnpm check:places`** (it checks the first region). It must print "ok"
 for every place and every pick-up spot (outside every building outline), and warns on water and
@@ -51,14 +51,13 @@ railway ballast. Roads are not checked — look at the picture too.
 
 ```json
 {
-  "id": "herr-kappes",
-  "name": "Herr Kappes",
-  "place": "buedchen",
-  "color": "#b5532f",
+  "id": "frau-aydin",
+  "name": "Frau Aydın",
+  "place": "backstube",
+  "color": "#e9e2d2",
   "smalltalk": [
-    "Dreißig Jahre steh ich hier. Der Baum da war mal so klein.",
-    "Früher hatten wir auch Handys. Die hingen an der Wand und hatten ein Kabel.",
-    "Flaschen nehm ich alle. Fragen stell ich keine."
+    "Um halb vier steh ich auf. Um halb vier! Da gehen andere erst ins Bett.",
+    "Mein Sohn will was mit Computern machen. Ich sag: Computer kann man nicht essen."
   ]
 }
 ```
@@ -105,36 +104,24 @@ railway ballast. Roads are not checked — look at the picture too.
 
 ```json
 {
-  "id": "buedchen-am-park",
-  "name": "Büdchen am Park",
-  "keeper": "herr-kappes",
+  "id": "backstube-morgenrot",
+  "name": "Backstube Morgenrot",
+  "keeper": "frau-aydin",
   "greeting": [
-    "Na, wat darf et sein?",
-    "Kaffee is frisch. Also, von heute.",
-    "Nur gucken kostet nix. Lohnt sich aber auch nich."
+    "Guten Morgen! Bei mir ist immer Morgen.",
+    "Vorsicht, das Blech ist heiß.",
+    "Der Streusel ist heute besonders gut. Sag ich jeden Tag, stimmt jeden Tag."
   ],
   "sells": [
     {
+      "item": "broetchen"
+    },
+    {
+      "item": "streuselkuchen"
+    },
+    {
       "item": "kaffee"
-    },
-    {
-      "item": "limo"
-    },
-    {
-      "item": "chips"
-    },
-    {
-      "item": "diabolos"
-    },
-    {
-      "item": "umhaengetasche"
-    },
-    {
-      "item": "turnschuhe"
     }
-  ],
-  "buys": [
-    "pfandflasche"
   ],
   "hours": [
     {
@@ -144,11 +131,17 @@ railway ballast. Roads are not checked — look at the picture too.
         "mi",
         "do",
         "fr",
-        "sa",
+        "sa"
+      ],
+      "from": "06:30",
+      "to": "18:00"
+    },
+    {
+      "days": [
         "so"
       ],
-      "from": "07:00",
-      "to": "22:00"
+      "from": "08:00",
+      "to": "11:00"
     }
   ]
 }

@@ -44,11 +44,11 @@ describe('choice', () => {
   });
 
   it('is the figure of everybody called "player", and of nobody else', () => {
-    const others = figureOf('herr-kappes');
+    const others = figureOf('frau-aydin');
     for (const who of Object.keys(AVATARS) as Avatar[]) {
       setAvatar(who);
       expect(figureOf('player')).toBe(AVATARS[who].figure);
-      expect(figureOf('herr-kappes')).toBe(others);
+      expect(figureOf('frau-aydin')).toBe(others);
     }
   });
 });

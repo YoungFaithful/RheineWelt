@@ -77,7 +77,7 @@ Many tests skip themselves without a world; see [setup.md](setup.md#unit-tests).
 | `id`, `name` | text |
 | `label`, `spawn` | `[latitude, longitude]` |
 | `facing` | number, compass degrees |
-| `prop` | optional: `kiosk` or `bakery` |
+| `prop` | optional: `bakery` |
 
 ### Example: add a place
 

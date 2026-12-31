@@ -480,11 +480,11 @@ export interface PlaceDef {
   facing: number;
   /** Degrees the picture looks down on a player who begins a game here; 0 = level, towers and sky in view; default 11.5. */
   tilt?: number;
-  /** Built behind the spawn point, looking the way `facing` says: a kiosk, a bakery shop front. */
+  /** Built behind the spawn point, looking the way `facing` says: a bakery shop front. */
   prop?: PlaceProp;
 }
 
-export type PlaceProp = 'kiosk' | 'bakery';
+export type PlaceProp = 'bakery';
 
 /** A place with its spawn point converted to world coordinates. */
 export interface Place extends PlaceDef {

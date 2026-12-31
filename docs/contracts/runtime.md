@@ -421,7 +421,7 @@ ground, roofs and walls.
 - **Ground in pieces** (`chunkGround` in `ground.ts`): each tile's ground is 16 meshes that share
   one list of points, so ground outside the picture is skipped; the group keeps the name `ground`.
 - **Solid props of Game**: `PlayerApi.addObstacles(id, boxes)` makes boxes solid for walker and
-  car (kiosk, bakery stand); calling it again with the same id replaces them.
+  car (a market stand); calling it again with the same id replaces them.
 - **Photos** (`src/photo/`, [photo-mode.md](../dev/photo-mode.md)): `look.still(plan, camera)` gives the targets and shadows of one
   photo and takes them away again with `end()`. Events `photo.begin` and `photo.end` let a part show more meanwhile; debug hook
   `photo({width, height, frames, …})`.

@@ -113,7 +113,7 @@ const SETTLE_FROM = 320;
 const REACH = 9;
 const SLOW = 3;
 /** Who waves for a lift: people of the game's cast (src/people/cast.ts). */
-const WAVERS = ['anybody', 'frau-aydin', 'herr-kappes', 'frau-sommerfeld'];
+const WAVERS = ['anybody', 'frau-aydin', 'waver-vest', 'frau-sommerfeld'];
 
 export function createJobs(c: JobsContext): Jobs {
   const { events, world, player, menu } = c;

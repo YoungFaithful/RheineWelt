@@ -1,4 +1,4 @@
-// Money, bottles and the two shops, with reloads in between. It continues a real save of the version before
+// Money, bottles and the bakery, with reloads in between. It continues a real save of the version before
 // money existed. Ways are teleported here.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
@@ -80,7 +80,7 @@ async function open(page: Page): Promise<void> {
   await page.evaluate((s) => localStorage.setItem('suedwaerts.save.v1', JSON.stringify(s)), V1.done);
   await reload(page);
 }
-test('bottles, kiosk, bakery, bag', async ({ page }) => {
+test('bottles, bakery, bag', async ({ page }) => {
   const problems = watch(page);
   await open(page);
   expect((await game(page)).money, 'a save from before money: 20.00').toBe(2000);
@@ -95,39 +95,21 @@ test('bottles, kiosk, bakery, bag', async ({ page }) => {
   }
   await expect(page.locator('#toasts')).toContainText('Mehr als 10');
 
-  // ---- kiosk: empties, lemonade, too expensive
-  await talkTo(page, 'herr-kappes');
-  expect((await game(page)).menu?.id).toBe('shop:buedchen-am-park');
-  await choose(page, 'empties');
-  let s = await game(page);
-  expect(s.money, 'ten bottles at 0.25').toBe(2250);
-  expect(s.items['pfandflasche'] ?? 0).toBe(0);
-  await choose(page, 'buy:limo');
-  const shoes = await select(page, 'buy:turnschuhe');
-  expect(shoes.enabled).toBe(false);
-  expect(shoes.reason).toBe('Dir fehlen 28,45 €');
-  await press(page, 'menuConfirm');
-  expect((await game(page)).money, 'nothing bought, nothing paid').toBe(2055);
-  await press(page, 'menuBack');
-  await press(page, 'bag');
-  await choose(page, 'item:limo');
-  await press(page, 'menuBack');
-  s = await game(page);
-  expect(s.effect?.item).toBe('limo');
-  expect(s.items).toEqual({ pfandflasche: 1 });
-  await talkTo(page, 'herr-kappes');
-  await choose(page, 'empties');
-  await press(page, 'menuBack');
-  expect((await game(page)).money, 'the bottle of the lemonade gives 0.25').toBe(2080);
-
-  // ---- bakery
+  // ---- bakery: cake for later, coffee to drink now. Nobody in the region takes empties, so the bottles stay in the bag
   await talkTo(page, 'frau-aydin');
+  expect((await game(page)).menu?.id).toBe('shop:backstube-morgenrot');
   await choose(page, 'buy:streuselkuchen');
   await choose(page, 'buy:streuselkuchen');
+  await choose(page, 'buy:kaffee');
+  await press(page, 'menuBack');
+  let s = await game(page);
+  expect(s.money, 'two pieces cost 5.60, a coffee 2.20').toBe(1220);
+  await press(page, 'bag');
+  await choose(page, 'item:kaffee');
   await press(page, 'menuBack');
   s = await game(page);
-  expect(s.money, 'two pieces cost 5.60').toBe(1520);
-  expect(s.items).toEqual({ streuselkuchen: 2 });
+  expect(s.effect?.item).toBe('kaffee');
+  expect(s.items).toEqual({ pfandflasche: 10, streuselkuchen: 2 });
 
   // ---- everything survives a reload
   await reload(page);

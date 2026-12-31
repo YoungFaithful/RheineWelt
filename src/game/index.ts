@@ -371,7 +371,7 @@ export function createGame(ctx: GameContext): Game {
       const y = world.standAt(x, z);
       return y === null ? null : y + world.roadLiftAt(x, z);
     }, ctx.models);
-    player.addObstacles('stands', buildStands(ctx.scene, content.places.values(), world.standAt));
+    buildStands(ctx.scene, content.places.values(), world.standAt);
     pickupViews = pickups.map((f) => new PickupView(ctx.scene, f, world.standAt));
     tellMarks();
   });

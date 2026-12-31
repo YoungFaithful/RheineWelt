@@ -1,6 +1,6 @@
 // Broken content files: the message must name the file and the field.
 import { describe, expect, it } from 'vitest';
-import { buildContent, withoutKiosks, type RawContent } from '../../src/core/content';
+import { buildContent, type RawContent } from '../../src/core/content';
 import { readContent } from './content-helper';
 
 const broken = (change: (c: any) => void): string => {
@@ -24,9 +24,9 @@ describe('content checks', () => {
     ['typing mistake', (c) => (find(c.items, 'kaffee').prize = 2), /kaffee\.json, field "prize": is not known/],
     ['unknown kind', (c) => (find(c.items, 'kaffee').kind = 'drink'), /kaffee\.json, field "kind": must be one of/],
     ['keeper', (c) => (c.shops[0].keeper = 'niemand'), /content\/shops\/backstube-morgenrot\.json, field "keeper": unknown person "niemand"/],
-    ['goods', (c) => (c.shops[1].sells[2].item = 'schips'), /buedchen-am-park\.json, field "sells\[2\]\.item": unknown item "schips"/],
-    ['no price anywhere', (c) => delete find(c.items, 'chips').price, /field "sells\[2\]\.price": is missing here and in content\/items\/chips\.json/],
-    ['money machine', (c) => (find(c.items, 'chips').sellPrice = 1.5), /chips\.json, field "sellPrice": .*60 %/],
+    ['goods', (c) => (c.shops[0].sells[2].item = 'schips'), /backstube-morgenrot\.json, field "sells\[2\]\.item": unknown item "schips"/],
+    ['no price anywhere', (c) => delete find(c.items, 'kaffee').price, /field "sells\[2\]\.price": is missing here and in content\/items\/kaffee\.json/],
+    ['money machine', (c) => (find(c.items, 'kaffee').sellPrice = 1.5), /kaffee\.json, field "sellPrice": .*60 %/],
     ['pick-up spot', (c) => (c.pickups[0].spots[3] = [51.1]), /content\/pickups\/pfand-schlossviertel\.json, field "spots\[3\]"/],
     ['balance', (c) => (c.balance.startMoney = -5), /content\/balance\.json, field "startMoney": must be at least 0/],
     ['person', (c) => (c.people[0].place = 'dort'), /content\/people\/frau-aydin\.json, field "place": unknown place "dort"/],
@@ -41,19 +41,10 @@ describe('content checks', () => {
     expect(m).toMatch(/keeper/);
   });
 
-  it('without the kiosk nobody and no shop is left at it, and the rest stays, the bakery too', () => {
-    const all = buildContent(readContent());
-    const stands = [...all.places.values()].filter((p) => p.prop === 'kiosk').map((p) => p.id);
-    expect(stands).toEqual(['buedchen']);
-    const c = withoutKiosks(buildContent(readContent()));
-    expect([...c.places.keys()]).toEqual([...all.places.keys()].filter((id) => !stands.includes(id)));
-    expect([...c.people.values()].filter((p) => stands.includes(p.place))).toEqual([]);
-    // every mark on the map asks for the keeper's place
-    for (const s of c.shops.values()) expect(c.place(c.person(s.keeper).place).prop).not.toBe('kiosk');
-    expect([...c.shops.keys()]).toEqual(['backstube-morgenrot']);
-    expect([...c.people.keys()]).toEqual(['frau-aydin']);
-    for (const id of [c.config.startPlace, ...c.config.vehicles.map((v) => v.place)]) expect(c.places.has(id)).toBe(true);
-    expect(c.items.size).toBe(all.items.size);
+  it('every keeper and every person has a place, and the game starts at one', () => {
+    const c = buildContent(readContent());
+    for (const s of c.shops.values()) expect(c.places.has(c.person(s.keeper).place), s.id).toBe(true);
+    for (const id of [c.config.startPlace, ...c.config.vehicles.map((v) => v.place)]) expect(c.places.has(id), id).toBe(true);
   });
 
   it('rejects barriers that cannot be built', () => {

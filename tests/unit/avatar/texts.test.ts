@@ -12,7 +12,7 @@ const GENDERED =
 /** They speak of somebody else, or are names. */
 const OTHERS = [
   'Alter Hof', 'Wachtmeister', 'Junge, die Bremse', 'Alter Streifenwagen', 'nichts für Anfänger', 'Der Kollege steckt', 'Fahrer is krank', 'Der Fahrer ist krank', 'Sofa hat',
-  'Zweiter Anstrich', 'Der Meister wartet', 'dem Chef jedenfalls', 'Bester Gegner', 'Bester Stein', 'Bester Lohn', 'Neun Mann', 'über dem Fahrer', 'der Mann mit der Winde', 'Der Mann neben dir', 'Mein Sohn', 'Herr Kappes',
+  'Zweiter Anstrich', 'Der Meister wartet', 'dem Chef jedenfalls', 'Bester Gegner', 'Bester Stein', 'Bester Lohn', 'Neun Mann', 'über dem Fahrer', 'der Mann mit der Winde', 'Der Mann neben dir', 'Mein Sohn',
   'Herr Müller', 'ist König.', 'ist Schützenkönig', 'sagt meine Schwester', 'Zweiter Weihnachtstag', 'Erster Weihnachtstag', 'zieht nach',
 ];
 /** Data and names from the map, and the boards about history: nobody is spoken to. */

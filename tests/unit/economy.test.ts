@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildContent } from '../../src/core/content';
+import type { ShopDef } from '../../src/core/types';
 import { formatDelta, formatEuro, toCents } from '../../src/core/money';
 import { Inventory } from '../../src/game/inventory';
 import { PickupField } from '../../src/game/pickups';
@@ -12,7 +13,8 @@ import { WALKER } from '../../src/player/walker';
 import { readContent } from './content-helper';
 
 const content = buildContent(readContent());
-const kiosk = content.shops.get('buedchen-am-park')!;
+/** A shop of the test: no shop of the region sells all of these or takes empties. */
+const kiosk: ShopDef = { id: 'kiosk', name: 'Kiosk', keeper: 'frau-aydin', sells: ['kaffee', 'limo', 'diabolos', 'turnschuhe'].map((item) => ({ item })), buys: ['pfandflasche'] };
 const bakery = content.shops.get('backstube-morgenrot')!;
 
 let wallet: Wallet;

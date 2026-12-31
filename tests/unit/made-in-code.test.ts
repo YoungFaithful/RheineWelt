@@ -30,23 +30,21 @@ const size = (o: THREE.Object3D): number[] => new THREE.Box3().setFromObject(o).
 const place = (id: string, prop: Place['prop'], x: number, z: number): Place => ({ id, name: id, label: [0, 0], spawn: [0, 0], facing: 0, prop, x, z, heading: 0 });
 
 describe('made in code', () => {
-  it('a kiosk stands free and is solid, a bakery hangs on the wall behind it, and without a wall there is none', () => {
+  it('a bakery hangs on the wall behind it, and without a wall there is none', () => {
     const scene = new THREE.Scene();
     const world = Object.assign(new THREE.Group(), { name: 'world' });
     const wall = new THREE.Mesh(new THREE.BoxGeometry(30, 10, 1));
     wall.position.set(40, 0, 43);
     scene.add(world.add(wall));
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const solid = buildStands(scene, [place('k', 'kiosk', 5, 6), place('b', 'bakery', 40, 40), place('far', 'bakery', -90, 40)], flat);
+    buildStands(scene, [place('b', 'bakery', 40, 40), place('far', 'bakery', -90, 40)], flat);
     expect(warn).toHaveBeenCalledOnce();
     warn.mockRestore();
-    expect(solid).toHaveLength(1);
-    expect(solid[0]).toMatchObject({ x: 5, hx: 1.4, hz: 1 });
-    expect([...new Set(letters)]).toEqual(['Büdchen am Park', 'Backstube Morgenrot']);
-    const [kiosk, bakery] = ['place k', 'place b'].map((n) => scene.getObjectByName(n)!);
-    expect([meshes(kiosk!).length, meshes(bakery!).length]).toEqual([42, 32]);
-    expect(bakery!.position.z).toBeCloseTo(42.48);
-    expect(size(kiosk!)[0]).toBe(3.3);
+    expect([...new Set(letters)]).toEqual(['Backstube Morgenrot']);
+    const bakery = scene.getObjectByName('place b')!;
+    expect(meshes(bakery)).toHaveLength(32);
+    expect(scene.getObjectByName('place far')).toBeUndefined();
+    expect(bakery.position.z).toBeCloseTo(42.48);
   });
 
   it('bottles show only where a spot is filled and near', () => {

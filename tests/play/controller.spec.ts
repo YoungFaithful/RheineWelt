@@ -424,9 +424,13 @@ test('shop, talk and pause with a list open, controller only', async ({ page }) 
     const g = (window as any).__game;
     g.start(false);
     g.holdTime(true);
-    const k = g.state().game.people.find((p: { id: string }) => p.id === 'herr-kappes');
-    g.teleport(k.x, k.z - 1.6);
-    g.advance(0.3);
+    const k = g.state().game.people.find((p: { id: string }) => p.id === 'frau-aydin');
+    // the side she can be spoken to from: behind her is the wall
+    for (const [dx, dz] of [[0, 1.6], [-1.6, 0], [1.6, 0], [0, -1.6]]) {
+      g.teleport(k.x + dx!, k.z + dz!);
+      g.advance(0.3);
+      if (g.state().game.hint?.includes('sprechen')) break;
+    }
   });
   const game = async () => (await state(page)).game;
   // the d-pad moves in the list, cross buys, the last row is a chat
@@ -436,9 +440,9 @@ test('shop, talk and pause with a list open, controller only', async ({ page }) 
   };
   await tap(page, B.triangle);
   await expect(page.locator('#menu .keys')).not.toContainText('{');
-  await row('buy:diabolos');
+  await row('buy:kaffee');
   await tap(page, B.cross);
-  expect((await game()).items).toEqual({ 'diabolos-schuss': 3 });
+  expect((await game()).items).toEqual({ kaffee: 1 });
   await row('chat');
   await tap(page, B.cross);
   expect((await game()).dialogueOpen).toBe(true);

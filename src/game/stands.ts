@@ -1,8 +1,8 @@
-// What stands at a place so that it reads as one: a small kiosk, a bakery shop front on the
-// nearest wall. Placeholders built from boxes; the field `prop` of a place picks one.
+// What stands at a place so that it reads as one: a bakery shop front on the nearest wall.
+// Placeholders built from boxes; the field `prop` of a place picks one.
 import * as THREE from 'three';
 import { builder, lettering } from '../core/shapes';
-import type { BoxCollision, GroundAt, Place, PlaceProp } from '../core/types';
+import type { GroundAt, Place, PlaceProp } from '../core/types';
 import { wallAlong } from './facade';
 
 const mat = (color: number, extra: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ color, roughness: 0.75, ...extra });
@@ -10,63 +10,28 @@ const mat = (color: number, extra: THREE.MeshStandardMaterialParameters = {}): T
 /** How far behind the spawn point a wall is looked for. */
 const WALL_REACH = 4;
 
-/** Returns the solid boxes of what was built, for the player's physics. */
-export function buildStands(scene: THREE.Scene, places: Iterable<Place>, groundAt: GroundAt): BoxCollision[] {
-  const solid: BoxCollision[] = [];
+/** They stand flat against a wall, so nothing here is solid by itself. */
+export function buildStands(scene: THREE.Scene, places: Iterable<Place>, groundAt: GroundAt): void {
   for (const p of places) {
     if (!p.prop) continue;
     const back = new THREE.Vector3(Math.sin(p.heading), 0, Math.cos(p.heading)); // away from where the person looks
     const y = groundAt(p.x, p.z) ?? 0;
     const g = BUILD[p.prop]();
     g.name = `place ${p.id}`;
-    if (p.prop === 'kiosk') {
-      g.position.set(p.x + back.x * 1.45, y, p.z + back.z * 1.45);
-      g.rotation.y = p.heading;
-      g.position.y = Math.min(y, groundAt(g.position.x, g.position.z) ?? y);
-      // the hut: 2.8 wide, 2.0 deep, its middle 1 m behind its front; the counter stays open
-      solid.push({ x: g.position.x + back.x * 1.0, z: g.position.z + back.z * 1.0, y0: g.position.y - 0.3, y1: g.position.y + 2.7, hx: 1.4, hz: 1.0, rotation: p.heading });
-    } else {
-      const wall = wallAlong(scene, new THREE.Vector3(p.x, y + 1.1, p.z), back, WALL_REACH);
-      if (!wall) {
-        console.warn(`place ${p.id}: no wall within ${WALL_REACH} m behind it for a "${p.prop}"`);
-        continue;
-      }
-      g.position.set(wall.point.x + wall.normal.x * 0.02, 0, wall.point.z + wall.normal.z * 0.02);
-      g.position.y = groundAt(wall.point.x + wall.normal.x * 0.4, wall.point.z + wall.normal.z * 0.4) ?? y;
-      g.rotation.y = Math.atan2(-wall.normal.x, -wall.normal.z);
+    const wall = wallAlong(scene, new THREE.Vector3(p.x, y + 1.1, p.z), back, WALL_REACH);
+    if (!wall) {
+      console.warn(`place ${p.id}: no wall within ${WALL_REACH} m behind it for a "${p.prop}"`);
+      continue;
     }
+    g.position.set(wall.point.x + wall.normal.x * 0.02, 0, wall.point.z + wall.normal.z * 0.02);
+    g.position.y = groundAt(wall.point.x + wall.normal.x * 0.4, wall.point.z + wall.normal.z * 0.4) ?? y;
+    g.rotation.y = Math.atan2(-wall.normal.x, -wall.normal.z);
     scene.add(g);
   }
-  return solid;
 }
 
 /** Every one faces −z, its back at z = 0, its foot at y = 0. */
-const BUILD: Record<PlaceProp, () => THREE.Group> = { kiosk, bakery };
-
-function kiosk(): THREE.Group {
-  const g = new THREE.Group();
-  const { box } = builder(g);
-  const wall = mat(0x2f6b57);
-  const trim = mat(0xefe6cf);
-  const dark = mat(0x23201c);
-  // hut 2.8 wide, 2.0 deep, opening to the front
-  box(2.8, 1.35, 2.0, 0, 0.45, 1.0, wall); // foot goes a little into the ground on a slope
-  box(2.8, 0.3, 2.0, 0, 2.4, 1.0, wall);
-  box(2.8, 1.2, 0.08, 0, 1.7, 1.95, wall);
-  for (const x of [-1.36, 1.36]) box(0.08, 1.2, 2.0, x, 1.7, 1.0, wall);
-  box(2.62, 1.14, 0.05, 0, 1.7, 1.86, dark);
-  box(3.0, 0.07, 0.5, 0, 1.15, -0.08, trim); // counter
-  box(3.3, 0.12, 2.6, 0, 2.62, 0.9, trim);
-  // striped awning
-  const red = mat(0xb23a2e);
-  for (let i = 0; i < 10; i++) box(0.3, 0.03, 0.95, -1.35 + i * 0.3, 2.3, -0.42, i % 2 ? trim : red).rotation.x = -0.32;
-  // goods on shelves and papers in front
-  const colours = [0xd7a13a, 0x3f7fb5, 0xb84a3a, 0x6f9a4a, 0xe4dcc8, 0x8a5aa0];
-  for (let r = 0; r < 2; r++) for (let i = 0; i < 9; i++) box(0.2, 0.26, 0.14, -1.1 + i * 0.275, 1.42 + r * 0.42, 1.72, mat(colours[(i * 5 + r * 2) % 6]!));
-  for (let i = 0; i < 4; i++) box(0.3, 0.42, 0.03, -1.0 + i * 0.36, 0.72, -0.03, mat([0xe8e4da, 0xd9c9a0, 0xe8e4da, 0xc7d3da][i]!));
-  sign(g, 'Büdchen am Park', 2.5, 0.34, 0, 2.84, -0.32, '#2f6b57', '#fff3d2');
-  return g;
-}
+const BUILD: Record<PlaceProp, () => THREE.Group> = { bakery };
 
 function bakery(): THREE.Group {
   const g = new THREE.Group();
