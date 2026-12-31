@@ -1,0 +1,22 @@
+{
+  "id": "neckereibrunnen",
+  "title": "Der Neckereibrunnen",
+  "when": "seit 1909",
+  "x": -6144.8,
+  "z": -7788.9,
+  "to": 48,
+  "text": [
+    "Ein großer Junge lässt einem kleinen Wasser in den Mund laufen. Gregor von Bochmann der Jüngere zeigte diese Gruppe 1907 auf der Großen Kunstausstellung. Der Verschönerungsverein kaufte sie, und im Juli 1909 bekam die Stadt den fertigen Brunnen geschenkt.",
+    "Er steht vor einer Schule, und die Schulbehörde hatte moralische Bedenken: Beide Figuren waren nackt. Also bekam der große Junge einen Lendenschurz.",
+    "Im August 1942 wurde der Brunnen für die „Metallspende“ abgebaut, die Metall für den Krieg liefern sollte. Seit September 1949 steht er wieder hier. 2004 und 2005 wurde er restauriert."
+  ],
+  "sources": [
+    "Landeshauptstadt Düsseldorf, d:kult online: Neckerei-Brunnen (Objekt KA.SB78)",
+    "Wikipedia: Neckereibrunnen"
+  ],
+  "review": "draft",
+  "more": {
+    "label": "Landeshauptstadt Düsseldorf, d:kult online",
+    "url": "https://emuseum.duesseldorf.de/view/objects/asitem/items$0040:138513"
+  }
+}
