@@ -31,6 +31,7 @@ import { headingToDir } from '../../core/coords';
 import type { SolidMesh } from '../../player/physics';
 import { loadBuildings } from '../buildings';
 import { Bridges, leaveOut } from '../bridges';
+import { closeDecks } from '../deck-gaps';
 import { clearFronts, HOUSES } from '../house-models/plan';
 import { worldHas } from '../boulevard/covers';
 import { clearWalls, roofsGone } from '../boulevard/tile';
@@ -710,6 +711,7 @@ export class TileStream {
     // bus shelters have a model of their own: their building goes, also as a solid
     const rings = this.goneIn(t);
     if (f.walls && rings.length) f.walls.indices = cutOutlines(f.walls.vertices, f.walls.indices, rings);
+    closeDecks(t.id, f);
     editTile(t.id, f, t.t);
     clearWalls(t.id, f);
     editCanal(t.id, f, t.t);

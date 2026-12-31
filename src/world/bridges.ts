@@ -10,6 +10,7 @@ import { measureBounds } from '../core/bounds';
 import { LAYER_DETAIL } from './look';
 import { wallTextures } from './meshes';
 import { Passages, type Carve } from './passages';
+import { deckMeshes } from './deck-gaps';
 import { cutGeometry, type Outline } from './openings';
 import type { Streets } from './streets';
 import { LEFT_BEHIND, follow, readModel, resting } from './give-up';
@@ -267,7 +268,7 @@ export class Bridges {
     const tile = new THREE.Group();
     tile.name = `bridges ${t.id}`;
     const surfaces: { geometry: THREE.BufferGeometry; kind: string }[] = [];
-    for (const o of [...gltf.scene.children] as THREE.Mesh[]) {
+    for (const o of [...gltf.scene.children, ...deckMeshes(t.id)] as THREE.Mesh[]) {
       await breathe();
       const kind = String(o.userData.kind);
       cutGeometry(o.geometry, [...clear, ...without(kind)]);
