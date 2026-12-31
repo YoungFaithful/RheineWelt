@@ -351,7 +351,7 @@ async function boot(): Promise<void> {
     vehicles: () => traffic?.ride.vehicles() ?? [], ground: world.standAt, ahead: (v) => traffic?.ride.ahead(v) ?? [], bring: (v, stop) => traffic?.ride.bring(v, stop) ?? false,
     drive: (v) => (v instanceof Bus ? (game.street ? () => game.street!.takeBus(`traffic ${v.id}`) : null) : () => tram.take(v)),
     prepare: (at) => world.prepare([at]), ready: (x, z) => world.isLoaded(x, z), later: (hours) => game.street?.later(hours),
-    openList: game.openList, closeList: game.closeList, bound: () => game.street?.bound() ?? null,
+    openList: game.openList, closeList: game.closeList, sound: (id) => traffic?.railShot(id, 0.8), bound: () => game.street?.bound() ?? null,
   }, uiRoot, coach) : null;
   const inRails = tram && rider ? either(tram, rider) : tram;
   /** Who rides with him on a line, for the picture. */

@@ -77,5 +77,5 @@ it('spreads the folds between two bodies that stand at an angle', () => {
   const turn = at.map((m) => new THREE.Euler().setFromRotationMatrix(m, 'YXZ').y);
   for (let i = 1; i < 6; i++) expect(turn[i]).toBeGreaterThan(turn[i - 1]!);
   for (const m of at) expect(Math.abs(new THREE.Vector3().setFromMatrixPosition(m).z - l)).toBeLessThan(0.3);
-  expect(foldShape('low_mid', 'near').paint).toBeTruthy();
+  expect(foldShape('low_mid', 'near')?.paint).toBeTruthy();
 });

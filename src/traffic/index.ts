@@ -29,8 +29,10 @@ import { RailPath, type RailLine } from './rails/path';
 import { departures } from './rails/departures';
 import { RailRuns } from './rails/runs';
 import { masts } from '../world/underground/tubes';
+import { haltOf } from './rails/ride/seat';
 import type { StopAhead } from './rails/ride/stops';
 import { Train } from './rails/train';
+import { stepDoors } from './stock/tram-doors';
 import { RailSounds } from './rails/sounds';
 import { TrainSounds, type Aboard as InTrain } from './rails/sound';
 import { wx } from '../world/weather/uniforms';
@@ -529,6 +531,7 @@ export function createTraffic(o: {
       const n = Math.ceil(dt / 0.034);
       for (let i = 0; i < n; i++) sim.step(dt / n, env);
       bodies.update(sim, me, own, dt);
+      if (isOn('railBodies')) for (const t of rails?.trains ?? []) if (t.parts[0]?.id === 'u_front') stepDoors(t, dt, t.staying > 0 ? haltOf(t)?.side : undefined);
       o.cab?.after();
       if (rails && trainSounds?.works) trainSounds.update(rails.trains, { x: me.x, y: me.y, z: me.z, yaw: player.cam.yaw, aboard: o.cab?.where?.() ?? null, within: player.cam.firstPerson(), wet: wx.wxGround.value.x }, dt);
       else if (rails) railSounds?.update(rails.trains, me, dt);

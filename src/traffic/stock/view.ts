@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { isOn } from '../../core/switches';
 import { operatorName } from '../../core/names';
-import { GRIME, grimeRoom, setGrime } from '../../vehicles/grime';
+import { GRIME, grimeRoom, HIGH_SCREEN, NO_AXLE, setGrime } from '../../vehicles/grime';
 import { CarGlass, CarMetal, carPaint, forTraffic, whitePoints } from '../../vehicles/paint';
 import { RoadBeams } from '../../world/night/beams';
 import { inMirrors } from '../../world/mirror-view';
@@ -13,7 +13,8 @@ import type { Shape, Surface } from './maker';
 import { LENGTH, type Part, type PartId, type Stock } from './parts';
 import { lightRailShapes } from './lightrail';
 import { sbahnShapes } from './sbahn';
-import { foldShape, folds, loadTrams, tramFile, tramLevel, tramShape, type TramLevel, type TramSurface } from './tram-models';
+import { BUTTON, doorsOf, hasDoors, INSIDE, LEAF, type Light } from './tram-doors';
+import { armsShape, doorShape, foldShape, folds, loadTrams, tramFile, tramLevel, tramShape, type TramLevel, type TramSurface } from './tram-models';
 import { tramShapes } from './trams';
 
 export const SHAPES: Readonly<Record<PartId, (far?: boolean) => Shape>> = { ...tramShapes, ...lightRailShapes, ...sbahnShapes, ...busShapes };
@@ -81,18 +82,22 @@ export const sign = (text: string, cloth: boolean): THREE.Texture | null => (clo
 
 /** Where the fleet number of a finer tram stands: on the face, so high and so far beside the middle, metres. */
 const NUMBER_AT = { x: 0.5, y: 0.9, width: 0.42, height: 0.12, ink: new THREE.Color('#2c2f33') };
+/** On the U car: white, in the middle of the bumper. */
+const NUMBER_ON_BUMPER = { x: 0, y: 1.04, width: 0.476, height: 0.14, ink: new THREE.Color('#dcdbd6') };
+/** Painted in plain colours, with a sign of cloth; the other finer trams are silver. */
+const plain = (id: string): boolean => /^(old|u)_/.test(id);
 /** A small plate just before the painted face of this body, to be lettered; null where the face is not found. */
-export function facePlate(paint: THREE.BufferGeometry, length: number): THREE.BufferGeometry | null {
+export function facePlate(paint: THREE.BufferGeometry, length: number, place = NUMBER_AT): THREE.BufferGeometry | null {
   const body = new THREE.Mesh(paint, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
-  const ray = new THREE.Raycaster(new THREE.Vector3(NUMBER_AT.x, NUMBER_AT.y, -length), new THREE.Vector3(0, 0, 1));
+  const ray = new THREE.Raycaster(new THREE.Vector3(place.x, place.y, -length), new THREE.Vector3(0, 0, 1));
   // the nose is curved: before the foremost of the points under the plate
   const hits = [-0.5, 0, 0.5].flatMap((k) => {
-    ray.ray.origin.x = NUMBER_AT.x + k * NUMBER_AT.width;
+    ray.ray.origin.x = place.x + k * place.width;
     return ray.intersectObject(body).slice(0, 1).map((h) => h.point.z);
   });
   if (!hits.length) return null;
-  const plate = new THREE.PlaneGeometry(NUMBER_AT.width, NUMBER_AT.height).rotateY(Math.PI).translate(NUMBER_AT.x, NUMBER_AT.y, Math.min(...hits) - 0.012);
-  const { r, g, b } = NUMBER_AT.ink;
+  const plate = new THREE.PlaneGeometry(place.width, place.height).rotateY(Math.PI).translate(place.x, place.y, Math.min(...hits) - 0.012);
+  const { r, g, b } = place.ink;
   return plate.setAttribute('color', new THREE.BufferAttribute(new Float32Array(Array.from({ length: 4 }, () => [r, g, b]).flat()), 3));
 }
 
@@ -112,6 +117,11 @@ const nameOnFoil = (): THREE.Material => new THREE.MeshStandardMaterial({ map: l
 const MODELS = isOn('tramModels');
 /** Folds of bellows in view at once. */
 const MOST_FOLDS = 240;
+/** The ring round a door button; the lamp's colours are not toned down. */
+const RINGS: Readonly<Record<Light, THREE.Color>> = { locked: new THREE.Color(0.05, 0.06, 0.06), free: new THREE.Color(0.08, 0.95, 0.22), open: new THREE.Color(1.1, 1.1, 1) };
+const HIGH = [NO_AXLE, HIGH_SCREEN];
+/** Most leaves and rings in one picture. */
+const MOST_DOORS = 192;
 const UNLIT = new THREE.Color(0.22, 0.23, 0.24);
 const DULL = new THREE.Color(0.16, 0.16, 0.16);
 const TRAMS = isOn('tramLook') ? /^(bus|low_|new_|old_|u_|loco|coach|control)/ : /^bus/;
@@ -283,8 +293,8 @@ export class StockView {
     setGrime(geometry, i, this.dirty.id, this.dirty.back, this.dirty.axles);
   }
 
-  /** A body of the finer trams. `night` 0 … 1 = how far its lights are on; `i` = its place in the tram. */
-  private fine(part: Part, level: TramLevel, i: number, night: number, braking: boolean, display: string, number: string): void {
+  /** A body of the finer trams. `night` 0 … 1 = how far its lights are on; `i` = its place in the tram, `last` = it is the last one. */
+  private fine(part: Part, level: TramLevel, i: number, last: boolean, night: number, braking: boolean, display: string, number: string): void {
     const file = tramFile(part);
     const shape = tramShape(file, level);
     const add = (surface: string, g: THREE.BufferGeometry, material: () => THREE.Material, shadow: 'both' | 'receive' | 'none', colour?: THREE.Color): void => {
@@ -296,26 +306,62 @@ export class StockView {
       mesh.count++;
     };
     for (const [surface, g] of Object.entries(shape) as [TramSurface, THREE.BufferGeometry][]) {
-      if (surface === 'paint') add(surface, g, () => (part.id.startsWith('old') ? this.busPaint : this.silver), 'both');
+      if (surface === 'paint') add(surface, g, () => (plain(part.id) ? this.busPaint : this.silver), 'both');
       else if (surface === 'glass') add(surface, g, () => (level === 'far' ? this.busGlass : this.clear!), 'receive');
       else if (surface === 'lamp') add(surface, g, () => this.lamp, 'none', i ? UNLIT : BRIGHT);
-      else if (surface === 'tail') add(surface, g, () => this.tail, 'none', i ? (braking ? BRIGHT : this.tails.setScalar(0.8 + 0.4 * night)) : DULL);
+      else if (surface === 'tail') add(surface, g, () => this.tail, 'none', last ? (braking ? BRIGHT : this.tails.setScalar((part.id === 'u_rear' ? 1.5 : 0.8) + 0.4 * night)) : DULL);
       // inside: by day in the light that falls in, in the evening as bright as its own lamps make it
       else if (surface === 'room' && night > 0) add('room lit', g, () => this.lamp, 'none', this.windows.setRGB(1, 0.86, 0.66).multiplyScalar(0.35 + 1.15 * night));
       else if (surface === 'room') add(surface, g, () => this.paint, 'receive');
-      else if (surface === 'display') add(surface, g, () => this.board(display, part.id.startsWith('old')), 'none');
+      else if (surface === 'display') add(surface, g, () => this.board(display, plain(part.id)), 'none');
     }
+    if (level === 'near' && hasDoors(part) && doorShape('ring')) this.doors(part);
+    const arms = armsShape(part.id, level)?.paint;
+    if (arms) add('arms', arms, () => this.busPaint, 'both');
     // the fleet number on the face of the first body
     if (i === 0 && level !== 'far' && number && shape.paint) {
       let plate = this.plates.get(file);
-      if (plate === undefined) this.plates.set(file, (plate = facePlate(shape.paint, LENGTH[part.id])));
+      if (plate === undefined) this.plates.set(file, (plate = facePlate(shape.paint, LENGTH[part.id], part.id === 'u_front' ? NUMBER_ON_BUMPER : NUMBER_AT)));
       if (plate) add(`number ${number}`, plate, () => lettering(number, NUMBER_AT.width / NUMBER_AT.height), 'none');
     }
     if (level === 'far' && night > 0 && shape.glass) {
       const key = `${file} far`;
       let lit = this.lit.get(key);
       if (!lit) this.lit.set(key, (lit = litWindows(shape.glass, CAB[part.id] ?? 0)));
+      if (part.id.startsWith('u_') && !lit.userData.cab) {
+        // its driver sits in the dark, near by as from afar
+        lit.userData.cab = true;
+        const [p, c] = [lit.getAttribute('position'), lit.getAttribute('color')];
+        for (let k = 0; k < p.count; k++) if (p.getZ(k) < -LENGTH[part.id] / 2 + 1.62) c.setXYZ(k, 0.012, 0.014, 0.016);
+      }
       add('lit', lit, () => this.lamp, 'none', this.windows.setScalar(night));
+    }
+  }
+
+  /** The leaves of the doors of a U car as far open as they are, and the rings round its buttons; from `inside` only these. */
+  private doors(part: Part, inside = false): void {
+    const put = (key: string, g: THREE.BufferGeometry, material: () => THREE.Material, shadow: 'both' | 'receive' | 'none', colour?: THREE.Color): void => {
+      const mesh = this.mesh(key, g, material, shadow, MOST_DOORS);
+      if (mesh.count >= MOST_DOORS) return;
+      mesh.setMatrixAt(mesh.count, this.w);
+      if (colour) mesh.setColorAt(mesh.count, colour);
+      this.soil(mesh, g, MOST_DOORS);
+      mesh.count++;
+    };
+    const place = (x: number, z: number, turn: number): void => void this.w.makeRotationY(turn).setPosition(x, 0, z).premultiply(this.m);
+    for (const d of doorsOf(part)) {
+      const about = d.side > 0 ? 0 : Math.PI;
+      const swing = d.open * d.open * (3 - 2 * d.open) * LEAF.wide;
+      if (!inside) for (const [piece, way] of [['wing_a', -1], ['wing_b', 1]] as const) {
+        const { paint, glass } = doorShape(piece)!;
+        place(LEAF.out * d.side, d.at + way * LEAF.from * d.side, about + way * swing);
+        put(`u ${piece} paint`, paint!, () => this.busPaint, 'both');
+        put(`u ${piece} glass`, glass!, () => this.clear!, 'receive');
+      }
+      for (const way of [-1, 1]) {
+        place(inside ? -INSIDE * d.side : 0, d.at + way * BUTTON.beside, about);
+        put('u ring', doorShape('ring')!.lamp!, () => this.lamp, 'none', RINGS[d.light]);
+      }
     }
   }
 
@@ -341,6 +387,11 @@ export class StockView {
         const road = part.id.startsWith('bus');
         const y = part.y + (road ? this.liftAt(part.x, part.z) : 0);
         if (part.within) {
+          if (doorShape('ring') && hasDoors(part)) {
+            this.e.set(part.back ? -part.pitch : part.pitch, part.heading + (part.back ? Math.PI : 0), 0);
+            this.m.compose(this.p.set(part.x, y, part.z), this.q.setFromEuler(this.e), this.one);
+            this.doors(part, true);
+          }
           // whoever drives it sees none of its body, but what its lamps throw on the track
           if (night <= 0 || i > 0) return;
           this.e.set(part.back ? -part.pitch : part.pitch, part.heading, 0);
@@ -361,11 +412,12 @@ export class StockView {
         const level: TramLevel | null = MODELS ? (ahead ? tramLevel(part, this.eye) : tramLevel(part, this.eye) && 'far') : null;
         if (level) {
           if (night > 0 && i === 0) this.beams.add(part.back ? this.w.makeRotationY(Math.PI).premultiply(this.m) : this.m, -LENGTH[part.id] / 2, night);
-          Object.assign(this.dirty, { id: v.id, back: part.back, axles: axlesOf(part.id) });
-          this.fine(part, level, i, night, v.braking, v.display, numberOf(v, i));
+          Object.assign(this.dirty, { id: v.id, back: part.back, axles: part.id.startsWith('u_') ? HIGH : axlesOf(part.id) });
+          this.fine(part, level, i, i === v.parts.length - 1, night, v.braking, v.display, numberOf(v, i));
           const next = v.parts[i + 1];
-          if (next?.shown && tramLevel(next, this.eye)) folds(part, next, level, (m) => {
-            const mesh = this.mesh(`folds ${part.id.slice(0, 3)} ${level}`, foldShape(part.id, level).paint!, () => this.busPaint, 'both', MOST_FOLDS);
+          const fold = foldShape(part.id, level)?.paint;
+          if (fold && next?.shown && tramLevel(next, this.eye)) folds(part, next, level, (m) => {
+            const mesh = this.mesh(`folds ${part.id.slice(0, 3)} ${level}`, fold, () => this.busPaint, 'both', MOST_FOLDS);
             if (mesh.count >= MOST_FOLDS) return;
             this.soil(mesh, mesh.geometry, MOST_FOLDS);
             mesh.setMatrixAt(mesh.count++, m);

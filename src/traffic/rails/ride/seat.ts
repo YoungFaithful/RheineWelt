@@ -40,6 +40,25 @@ export interface Halt {
   side?: 'left' | 'right';
 }
 
+/** The stop a train or bus stands at, or its next one. */
+export function haltOf(t: Carrier): Halt | null {
+  if (!(t instanceof Train)) {
+    const [next, ...more] = t.service!.stops;
+    if (!next) return null;
+    const here = t.v <= STILL && t.staying > 0;
+    return { name: next.name ?? '', metres: here ? 0 : Math.max(0, next.s - t.s - t.nose), here, last: !more.length && next.name === t.service!.last, side: 'right' };
+  }
+  const marks = t.path.marks(t.kind.length);
+  const stands = t.v <= STILL && t.staying > 0;
+  // a stop is struck off its list when it leaves there, not when its front comes to the mark
+  const due = t.service?.stops[0]?.s ?? Infinity;
+  const i = marks.findIndex((m) => m.s > due - MARK);
+  if (i < 0) return null;
+  const metres = Math.max(0, marks[i]!.s - t.end);
+  const here = stands && metres <= MARK;
+  return { name: marks[i]!.name, metres: here ? 0 : metres, here, last: i === marks.length - 1, side: t.line.stops[i]!.side };
+}
+
 export class Seat {
   train: Carrier | null = null;
   /** The body he sits in. */
@@ -81,22 +100,8 @@ export class Seat {
     train.carries = true;
   }
 
-  private haltOf(t: Carrier): Halt | null {
-    if (!(t instanceof Train)) {
-      const [next, ...more] = t.service!.stops;
-      if (!next) return null;
-      const here = t.v <= STILL && t.staying > 0;
-      return { name: next.name ?? '', metres: here ? 0 : Math.max(0, next.s - t.s - t.nose), here, last: !more.length && next.name === t.service!.last, side: 'right' };
-    }
-    const marks = t.path.marks(t.kind.length);
-    const stands = t.v <= STILL && t.staying > 0;
-    // a stop is struck off its list when it leaves there, not when its front comes to the mark
-    const due = t.service?.stops[0]?.s ?? Infinity;
-    const i = marks.findIndex((m) => m.s > due - MARK);
-    if (i < 0) return null;
-    const metres = Math.max(0, marks[i]!.s - t.end);
-    const here = stands && metres <= MARK;
-    return { name: marks[i]!.name, metres: here ? 0 : metres, here, last: i === marks.length - 1, side: t.line.stops[i]!.side };
+  haltOf(t: Carrier): Halt | null {
+    return haltOf(t);
   }
 
   /** The stop it stands at, or the next one; null = none is left. */

@@ -1,6 +1,7 @@
 // The coach from inside, for whoever rides along and looks through his own eyes: walls with the very windows of the body
 // outside, seats in rows, lamps on the ceiling. The body itself is seen only from outside, so nothing of it is in the way.
 import * as THREE from 'three';
+import { BUTTON, DOORS, hasDoors } from '../../stock/tram-doors';
 import { placesIn } from '../../../game/street/passengers/crowd';
 import { rgb, Shape } from '../../../world/market/shape';
 import { PICTURE, stationMaterials } from '../../../world/stations/look';
@@ -149,6 +150,13 @@ export function roomOf(id: PartId, driven = false): Room | null {
     wall(-x, x, floor, top, 0, WALL);
     wall(-0.42, 0.42, floor, floor + 2, 0.02, DOOR);
     wall(-0.22, 0.22, floor + 1, floor + 1.8, 0.03, FRAME);
+  }
+  // the buttons on the posts beside the doors; the rings round them are lit by the train (stock/view.ts)
+  if (hasDoors({ id })) for (const side of [-1, 1]) for (const d of DOORS) for (const way of [-1, 1]) {
+    const z = d + way * BUTTON.beside;
+    if (z < z0 + 0.06 || z > z1 - 0.06) continue;
+    s.box(side * (x - 0.006), 1.56, z, 0.012, 0.1, 0.1, FRAME, LIT);
+    s.box(side * (x - 0.012), 1.56, z, 0.016, 0.042, 0.042, SEAT, LIT);
   }
   const lamps = Math.max(1, Math.floor((z1 - z0) / 2.4));
   for (let i = 0; i < lamps; i++) s.box(0, top - 0.03, z0 + ((z1 - z0) * (i + 0.5)) / lamps, 0.3, 0.05, 1.5, LAMP, 5);

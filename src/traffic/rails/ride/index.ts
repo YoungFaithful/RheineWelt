@@ -9,6 +9,7 @@ import { prompt } from '../../../core/actions';
 import type { MenuItem, MenuSpec } from '../../../game/menu';
 import type { Mover, Player } from '../../../player/player';
 import type { Coach } from './coach';
+import { doorAt } from '../../stock/tram-doors';
 import { duck, share } from '../low';
 import { Train } from '../train';
 import { Seat, type Carrier, type Halt, type SeatWorld } from './seat';
@@ -54,6 +55,8 @@ export interface RideWorld extends SeatWorld, SkipWorld {
   /** The list of the game; false = not now. */
   openList(spec: MenuSpec): boolean;
   closeList(): void;
+  /** A sound at a train that stands there. */
+  sound?(id: string): void;
   /** Why no time may be skipped now, or null. */
   bound(): string | null;
 }
@@ -111,7 +114,18 @@ export class Rider implements Mover, Aboard {
     if (!walker || mover || mode !== 'foot') return null;
     const found = this.seat.offer(walker.curr);
     if (!found) return null;
-    return { hint: `${e} – einsteigen: ${title(found.train)}`, run: () => this.ask(found.train, found.body) };
+    // a car with buttons at its doors: one is pressed first
+    const at = found.train instanceof Train ? doorAt(found.train, walker.curr) : null;
+    if (at && at.door.open < 0.6) {
+      const open = (): void => {
+        at.press();
+        // it does not leave while somebody is getting in
+        found.train.staying = Math.max(found.train.staying, CHOOSES + 2);
+        this.world.sound?.('tram_door');
+      };
+      return { hint: `${e} – Tür öffnen`, run: at.door.left > 0 ? () => {} : open };
+    }
+    return { hint: `${e} – einsteigen: ${title(found.train)}`, run: () => this.ask(found.train, at ? (found.train as Train).parts.indexOf(at.part) : found.body) };
   }
 
   /** On board: out at a stop, else on to the stop he wants, or the next one, without the way there. */
@@ -235,7 +249,10 @@ export class Rider implements Mover, Aboard {
     const { player } = this;
     this.skip?.end();
     this.skip = this.wish = null;
+    const { train } = this.seat;
     const spot = this.seat.leave();
+    // out through the door nearest to where he stands then
+    if (spot && train instanceof Train) doorAt(train, spot, 9)?.press();
     this.show(null);
     this.coach?.hide();
     this.inside = false;

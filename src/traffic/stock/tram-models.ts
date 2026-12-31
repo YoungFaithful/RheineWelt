@@ -1,8 +1,9 @@
 // The finer bodies of the trams, from `public/models/vehicles/trams.glb` (made by tools/assets/vehicles/trams/build.py):
-// near, middle and far. Until the file has arrived, and for the body somebody looks out of, the shapes in code stand.
+// near, middle and far; the car of the U lines from `lightrail.glb` beside it (lightrail.py). Until the file has arrived, and for the body somebody looks out of, the shapes in code stand.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { dataUrl } from '../../core/base';
+import { isOn } from '../../core/switches';
 import { LENGTH, type Part, type PartId } from './parts';
 
 /** What the file is made of; `room` is what one sees through the glass. */
@@ -51,15 +52,16 @@ export function takeTrams(scene: THREE.Object3D, places: Record<string, [number,
   for (const [id, list] of Object.entries(places)) seats.set(id, list.map(([x, y, z, way, who]) => ({ x, y, z, way, driver: who === 'driver' })));
 }
 
-/** Asks for the file once, while the game loads. */
-export function loadTrams(): Promise<void> {
-  return (coming ??= new GLTFLoader().loadAsync(dataUrl('/models/vehicles/trams.glb')).then(
+const fetched = (name: string): Promise<void> =>
+  new GLTFLoader().loadAsync(dataUrl(`/models/vehicles/${name}.glb`)).then(
     (file) => takeTrams(file.scene, (file.asset.extras as { seats: Parameters<typeof takeTrams>[1] }).seats),
-    (e) => console.warn('traffic: no finer trams, the simple ones stay:', e),
-  ));
+    (e) => console.warn(`traffic: no ${name} file, the simple shapes stay:`, e),
+  );
+/** Asks for the files once, while the game loads. */
+export function loadTrams(): Promise<void> {
+  return (coming ??= Promise.all([fetched('trams'), ...(isOn('railBodies') ? [fetched('lightrail')] : [])]).then(() => undefined));
 }
 
-const isTram = (id: string): boolean => /^(low|new|old)_/.test(id);
 const at = new THREE.Vector3();
 
 /** Is the eye inside this body? */
@@ -70,14 +72,20 @@ const holds = (part: Part, eye: THREE.Vector3): boolean => {
 
 /** How this body is drawn from there; null = by the shapes in code. */
 export function tramLevel(part: Part, eye: THREE.Vector3): TramLevel | null {
-  if (!isTram(part.id) || !shapes.size || holds(part, eye)) return null;
+  if (!shapes.has(`${part.id} near`) || holds(part, eye)) return null;
   const away = at.set(part.x, part.y, part.z).distanceTo(eye);
   return away < TO.near ? 'near' : away < TO.mid ? 'mid' : 'far';
 }
 /** Name of the body in the file: the rear of the later car is its front without the driver's things on it. */
 export const tramFile = (part: Part): string => (part.id === 'new_head' && part.back ? 'new_tail' : part.id);
 export const tramShape = (file: string, level: TramLevel): TramShape => shapes.get(`${file} ${level}`)!;
-export const foldShape = (id: PartId, level: TramLevel): TramShape => shapes.get(`rib_${id.slice(0, 3)} ${level}`)!;
+/** A fold of the bellows behind a body; the rear half of a U car has none, there the next car is coupled. */
+export const foldShape = (id: PartId, level: TramLevel): TramShape | undefined => shapes.get(`rib_${id.slice(0, 3)} ${level}`);
+/** The arms of the collector, where they are a piece of their own. */
+export const armsShape = (id: PartId, level: TramLevel): TramShape | undefined => (id === 'u_front' ? shapes.get(`u_arms ${level}`) : undefined);
+
+/** Leaves of the doors, and the ring round a button, where they are pieces of their own: only near by. */
+export const doorShape = (piece: 'wing_a' | 'wing_b' | 'ring'): TramShape | undefined => shapes.get(`u_${piece} near`);
 
 /** Seats behind glass one looks through; null = the panes are closed, people are pictures on them. */
 export const seatsBehind = (part: Part, eye: THREE.Vector3): readonly TramSeat[] | null => {

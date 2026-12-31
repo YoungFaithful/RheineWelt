@@ -29,6 +29,8 @@ export function grimeRoom(g: THREE.BufferGeometry, most: number): void {
   g.setAttribute('aGrime', new THREE.InstancedBufferAttribute(new Float32Array(most * 4), 4).setUsage(THREE.DynamicDrawUsage));
 }
 export const NO_AXLE = -99;
+/** In the place of the second axle: a car of the U lines, whose windscreen stands higher. */
+export const HIGH_SCREEN = -98;
 export function setGrime(g: THREE.BufferGeometry, i: number, vehicle: number, back: boolean, axles: readonly number[]): void {
   const a = g.getAttribute('aGrime') as THREE.InstancedBufferAttribute;
   a.setXYZW(i, 2 + ((vehicle * 0.618034) % 1), back ? -1 : 1, axles[0] ?? NO_AXLE, axles[1] ?? axles[0] ?? NO_AXLE);
@@ -108,6 +110,12 @@ float grimeLayer( vec3 under, bool pane, out vec3 soil, out float dull ) {
   // the wipers keep their two fans of the windscreen clean
   float screen = ahead * smoothstep( 1.1, 1.2, y ) * ( 1.0 - smoothstep( 2.4, 2.46, y ) );
   float fan = min( length( vec2( vCar.x - 0.62, y - 1.12 ) ), length( vec2( vCar.x + 0.42, y - 1.12 ) ) );
+  if ( abs( vGrime.w + 98.0 ) < 0.5 ) {
+    // the high floor of the U cars: its wipers turn in the lower corners of a pane that begins at 1.9 m
+    screen = ahead * smoothstep( 1.88, 1.9, y );
+    fan = min( length( vec2( abs( vCar.x ) - 0.86, y - 1.79 ) ), 9.0 );
+    a = min( 1.0, a * mix( 1.0, 1.9, screen ) );
+  }
   a *= mix( 1.0, 0.08 + 0.92 * smoothstep( 0.98, 1.04, fan ), screen );
   a *= pane ? 0.62 : 0.94;
   dull = mix( 0.5, 0.95, dry );
