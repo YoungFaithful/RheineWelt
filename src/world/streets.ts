@@ -53,6 +53,7 @@ import { warmUp } from './night/dark';
 import { nowhere } from './weather/warm';
 import { dressing, dressTracks, Fittings, growOn, sinkGround, TRACK_KINDS, trackGlsl, type Near } from './tracks';
 import { DELIGHT_FN, SURFACE_LOOK, detailTexture, loadStack, type GroundKit, type SurfaceClass } from './surfaces';
+import type { FirmEdge } from './railed-edge';
 
 export interface Look {
   /** Layer of the ground kit that gives the structure; null = plain colour. */
@@ -589,6 +590,8 @@ export interface StreetTileInput {
   even?: EvenKerbs;
   /** How the ground was laid even: the streets go up and down with it. */
   levels?: Levels;
+  /** Ground raised behind railings beside water: the paving goes up with it and on to the posts. */
+  firm?: FirmEdge;
   /** Drives of garages: the kerb is lowered there. */
   drives?: readonly Drive[];
   /** Where the ground beside the streets is paved. */
@@ -843,6 +846,7 @@ export class Streets {
           P.needsUpdate = true;
         }
         settle(o.geometry);
+        t.firm?.liftGeometry(o.geometry);
         if (t.openings?.length) cutGeometry(o.geometry, t.openings);
         await breathe();
         if (courses && ALONG_KERBS.test(String(o.userData.kind))) await paced(courses.laying(o.geometry), breathe);
@@ -851,6 +855,13 @@ export class Streets {
     }
     t.signal?.throwIfAborted();
     const pieces = (roads.scene.children as THREE.Mesh[]).flatMap((o) => banks({ geometry: o.geometry, kind: String(o.userData.kind) }, t.laid?.grown));
+    if (real && t.firm) {
+      t.firm.clear(pieces);
+      for (const s of t.firm.paving(pieces)) {
+        courses?.lay(s.geometry);
+        pieces.push(s);
+      }
+    }
     if (real && t.stops) {
       const stands = standsOf(kerbs, t.stops.areas, t.stops.points, t.stops.buildings);
       await breathe();
@@ -913,6 +924,7 @@ export class Streets {
       const strips = await seams(pieces, heightAt, t, t.laid, pavedDrives(t.drives ?? []));
       await breathe();
       if (t.openings?.length) for (const e of strips) cutGeometry(e.geometry, t.openings); // no strip across a stair
+      t.firm?.clearSeams(strips);
       extra = [...extra, ...strips];
     }
     // on ground that is paved already: only there its edges are clean

@@ -329,6 +329,8 @@ const DEFAULTS = {
   /** Kerbs of single granite stones along a smooth line, a gutter of setts, paving worked out slab by slab, and small plants in the
    *  joints that hold up close by (src/world/kerbstones.ts, src/world/streets.ts, src/world/dressing/weed-plants.ts). */
   realPavements: PLAYER,
+  /** Paving and ground stand firm up to a railing beside water, on a wall, instead of sagging with the 2 m grid of the survey (src/world/railed-edge.ts). Needs `realPavements` and `oneRailing`. */
+  railedEdges: false,
   /** The ground of streets laid even: small bumps of the survey go, pavements fall evenly to the kerb (src/world/levels.ts). Moves the solid ground too. */
   levelStreets: PLAYER,
   /** A paved drive from every garage and carport to the road (src/world/drives/); needs streetKit for what is kept off it. */
