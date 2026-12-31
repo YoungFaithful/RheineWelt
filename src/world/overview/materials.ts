@@ -9,6 +9,7 @@ import { CALM_BLOCKS } from '../house-families';
 import { LAMP_NOW, dark } from '../night/dark';
 import { LAND_END, drawLand } from './land';
 import { HORIZON } from '../weather/horizon';
+import { ROOF_PARS, WORLD_NORMAL, valuesOf, type RoofPhoto } from '../photo-roofs';
 import { leaf, winter } from '../season';
 import { TREES_RISE } from './rules';
 import { SURFACE_LOOK, detailTexture, makePhotoMaterial, surfaceClock } from '../surfaces';
@@ -107,8 +108,8 @@ if ( vWall.w > 0.5 ) {
 }`;
 const wallDark = { get value() { return dark.value; } };
 
-/** Houses: roof and wall colours come as sRGB with the corners. */
-export function farBlocks(): THREE.MeshStandardMaterial {
+/** Houses: roof and wall colours come as sRGB with the corners. `photo` (switch `photoRoofs`): seen from above the roofs show it. */
+export function farBlocks(photo?: RoofPhoto): THREE.MeshStandardMaterial {
   return finish(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 }), 'far-blocks', (s) => {
     s.uniforms.uDark = wallDark;
     s.uniforms.uClock = surfaceClock;
@@ -120,6 +121,15 @@ export function farBlocks(): THREE.MeshStandardMaterial {
       .replace('#include <common>', `#include <common>\nvarying vec2 vWallAt; varying vec2 vRoofAt; flat varying vec4 vWall; uniform float uDark; uniform float uClock;\nfloat windowDice( vec2 p ) { vec3 q = fract( p.xyx * vec3( 0.1031, 0.103, 0.0973 ) ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }\n${LAMP_NOW}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${WINDOWS}`);
     if (TO_HORIZON) s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n${BY_DAY}`);
+    if (photo) {
+      Object.assign(s.uniforms, valuesOf(photo));
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHigh;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHigh = position.y;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vHigh;${ROOF_PARS}`)
+        .replace('#include <emissivemap_fragment>', `if ( vWall.w < 0.5 ) {
+          vec4 fromAir = roofFromAir( vec3( 1.0 ), vec3( 1.0 ), vec3( vRoofAt.x, vHigh, vRoofAt.y ), ${WORLD_NORMAL} );
+          diffuseColor.rgb = mix( diffuseColor.rgb, fromAir.rgb, fromAir.a );
+        }\n#include <emissivemap_fragment>`);
+    }
     s.vertexShader = s.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>\n${isOn('houseFamilies') ? CALM_BLOCKS : ''}vColor.rgb = pow( vColor.rgb, vec3( 2.2 ) ) * ( normal.y > 0.5 ? 0.74 : 0.9 );`);
   });
 }
