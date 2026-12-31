@@ -17,6 +17,7 @@ import type { Wallet } from '../wallet';
 import { DEALERS, GARAGE, START, TUNER, heldBack, labelOf, ownable, ownedId, repairPrice, stockOf, wordsOf, worthOf, type Dealer } from './catalogue';
 import { DAMAGE, Health, impactLoss, powerAt, smokeAt } from './damage';
 import type { Door, Loot, Spot } from './door';
+import { isReady } from './ready';
 import { hitSomething } from '../blaulicht/rules';
 import { createCamping, type CampSave } from './camp';
 import { createCamper } from './camper';
@@ -24,7 +25,7 @@ import { createHall } from './hall';
 import { createFlucht } from './flucht';
 import { uncovered } from '../../core/explored';
 import type { Mixer } from '../../audio/mixer';
-import { createJobs, type Jobs, type JobsSave } from './jobs';
+import { createJobs, type Jobs, type JobsContext, type JobsSave } from './jobs';
 import { payBy } from './jobs/pay';
 import { createCareer, type Career, type CareerSave } from './career';
 import { createStevie } from './career/stevie';
@@ -269,7 +270,7 @@ export function createStreet(c: StreetContext): Street | null {
   let door: Door | null = null;
   let sites: Site[] | null = null;
   /** Free ground beside the road of a place; there once the places are built. */
-  let beside: ((x: number, z: number) => { x: number; z: number; heading: number; beside?: boolean } | null) | null = null;
+  let beside: JobsContext['beside'] | null = null;
   const jobs: Jobs = createJobs({ ...c, door: () => door, marked: (x, z, r) => sites?.some((s) => Math.hypot(s.x - x, s.z - z) < r) ?? false, beside: (x, z) => beside?.(x, z) ?? null });
   const stevie = career && isOn('jobLine') ? createStevie({
     ...c, door: () => door, shift: () => jobs.shift(), day: () => Math.floor((clock?.hours() ?? 0) / 24), told: () => career.phone.has('stevie'), pay: (cents, label) => earn(cents, label),
@@ -439,10 +440,12 @@ export function createStreet(c: StreetContext): Street | null {
       });
     };
     const onRoad = (x: number, z: number): { x: number; z: number; heading: number } | null => world.nearestRoad(x, z, { for: 'car', maxDistance: 90 });
-    /** A place one stops at lies BESIDE the road it belongs to: off the carriageway, on free ground, on the side of the real address. */
-    const road = (x: number, z: number): { x: number; z: number; heading: number; beside?: boolean; away?: 1 | -1 } | null => {
+    /** A place one stops at lies BESIDE the road it belongs to: off the carriageway, on free ground, on the side of the real address. `early`: the ground is still on its way there, to be asked again. */
+    const road = (x: number, z: number): { x: number; z: number; heading: number; beside?: boolean; away?: 1 | -1; early?: true } | null => {
       const r = onRoad(x, z);
       if (!r || !door) return r;
+      let early = false;
+      const fits = (px: number, pz: number, heading: number): boolean => ((early ||= !isReady(world, px, pz)) ? false : door!.fits(px, pz, heading, 'estate'));
       const [rx, rz] = [Math.cos(r.heading), -Math.sin(r.heading)]; // to the right of the road's direction
       const first = (x - r.x) * rx + (z - r.z) * rz < 0 ? -1 : 1;
       const [fx, fz] = [-Math.sin(r.heading), -Math.cos(r.heading)]; // along the road
@@ -452,7 +455,7 @@ export function createStreet(c: StreetContext): Street | null {
         for (let t = 3.5; t < d - 1; t += 1.5) {
           const [qx, qz] = [px - rx * (d - t) * side + rx * 0 , pz - rz * (d - t) * side];
           if (door!.takeable(qx, qz, 3.2).some((l) => l.from === 'parked')) return false;
-          if (t > 4.5 && !door!.fits(qx, qz, r.heading + Math.PI / 2, 'estate')) return false;
+          if (t > 4.5 && !fits(qx, qz, r.heading + Math.PI / 2)) return false;
         }
         return true;
       };
@@ -462,8 +465,9 @@ export function createStreet(c: StreetContext): Street | null {
             for (const side of [first, -first]) {
               const [px, pz] = [r.x + fx * along + rx * d * side, r.z + fz * along + rz * d * side];
               if (world.nearestRoad(px, pz, { for: 'car', maxDistance: 5 })) continue;
-              if (!door.fits(px, pz, r.heading, 'estate')) continue;
-              if (pass === 'driveway' && !open(px, pz, d, side)) continue;
+              const free = fits(px, pz, r.heading) && (pass === 'any' || open(px, pz, d, side));
+              if (early) return { ...r, early: true };
+              if (!free) continue;
               return { x: px, z: pz, heading: r.heading, beside: true, away: side as 1 | -1 };
             }
           }

@@ -15,6 +15,7 @@ import { Beacon } from '../../beacon';
 import type { ListMenu } from '../../menu';
 import type { Wallet } from '../../wallet';
 import type { Door } from '../door';
+import { isReady } from '../ready';
 import { Mark } from '../view';
 import { atStreet } from './addresses';
 import { ambulanceJobs } from './ambulance-kind';
@@ -44,7 +45,7 @@ export interface JobsContext {
   /** A mark of the street mode (race, garage, dealer …) stands within `r` metres. */
   marked(x: number, z: number, r: number): boolean;
   /** The street mode's own search for free ground beside the road of a place. */
-  beside(x: number, z: number): { x: number; z: number; heading: number; beside?: boolean } | null;
+  beside(x: number, z: number): { x: number; z: number; heading: number; beside?: boolean; /** The ground there is still on its way: ask again. */ early?: true } | null;
 }
 
 export interface JobsSave {
@@ -187,6 +188,7 @@ export function createJobs(c: JobsContext): Jobs {
         // two rings in one another, and the key would be for only one of them
         if (c.marked(x, z, APART) || sites!.some((o) => o.place !== place && o.tries === 0 && Math.hypot(o.x - x, o.z - z) < APART)) continue;
         if (door.takeable(x, z, 5).some((l) => l.from === 'parked')) continue;
+        if (![0, -ROOM].every((d) => isReady(world, x + ux * d, z + uz * d))) return { x, z, heading, early: true };
         if (![0, -ROOM].every((d) => door.fits(x + ux * d, z + uz * d, heading, 'estate'))) continue;
         if (world.roadSpots(x, z, { for: 'car', maxDistance: 16 }).some((o) => o.name !== road.name)) continue;
         return { x, z, heading, beside: true };
@@ -203,6 +205,7 @@ export function createJobs(c: JobsContext): Jobs {
       if (d > MARK_FROM) continue;
       if (s.tries > 0 && d < SETTLE_FROM && !searched && (world.isSolid?.(s.x, s.z) ?? true)) {
         const r = markAt(s.place);
+        if (r?.early) continue; // does not count as a try
         searched = true;
         s.tries = r?.beside ? 0 : s.tries - 1;
         if (r) {
