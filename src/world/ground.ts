@@ -6,18 +6,25 @@ import { isOn } from '../core/switches';
 import type { BarrierLine, GroundAt, WaterShape } from '../core/types';
 import { noteBank } from '../water/bank-line';
 import { hasLevel, noteCauses } from '../water/bank-causes';
-import { noteSheet, waterLevels, waterSheet, type WaterLevels } from '../water/flat-water';
+import { levelsInSteps, noteSheet, waterSheet, type WaterLevels } from '../water/flat-water';
 import { overWater } from '../water/over-level';
 import { boundsOfTiles, type HeightTile } from './heightgrid';
 import { geometryOf, still } from './meshes';
 import { makeLandMaterial } from './surfaces';
+import { atOnce, type Steps } from './tiles/pace';
 import type { TileSink } from './tiles/stream';
 
 const WALLS = new Set(['retaining_wall', 'wall', 'city_wall']);
 const levels = (): boolean => isOn('waterLevel') && isOn('waterBanks');
 
 /** `water`: the waters on and round the tile; the shader keeps them in their beds (switch `waterBanks`); `barriers`: walls among them end the sheet of water. */
-export function buildGroundGeometry(t: HeightTile, groundAt: GroundAt, water: readonly WaterShape[] = [], barriers: readonly BarrierLine[] = []): THREE.BufferGeometry {
+export const buildGroundGeometry = (...a: Parameters<typeof groundInSteps>): THREE.BufferGeometry => atOnce(groundInSteps(...a));
+
+/** Rows of the grid in one step. */
+const ROWS = 32;
+
+/** The same in short steps, for a tile that comes in while pictures are drawn. */
+export function* groundInSteps(t: HeightTile, groundAt: GroundAt, water: readonly WaterShape[] = [], barriers: readonly BarrierLine[] = []): Steps<THREE.BufferGeometry> {
   const s = t.samples;
   const n = s - 1;
   const step = t.size / n;
@@ -27,6 +34,7 @@ export function buildGroundGeometry(t: HeightTile, groundAt: GroundAt, water: re
   // slopes from neighbours across tile borders, so light does not show the seams
   const h = (x: number, z: number, fallback: number): number => groundAt(x, z) ?? fallback;
   for (let j = 0; j < s; j++) {
+    if (j % ROWS === ROWS - 1) yield;
     for (let i = 0; i < s; i++) {
       const k = j * s + i;
       const x = t.x0 + i * step;
@@ -45,6 +53,7 @@ export function buildGroundGeometry(t: HeightTile, groundAt: GroundAt, water: re
       nrm[k * 3 + 2] = -dz * inv;
     }
   }
+  yield;
   const idx = new Uint32Array(n * n * 6);
   let o = 0;
   for (let j = 0; j < n; j++) {
@@ -62,13 +71,15 @@ export function buildGroundGeometry(t: HeightTile, groundAt: GroundAt, water: re
       idx[o++] = d;
     }
   }
+  yield;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   // without water the attribute is left out: the shader then reads 0
   const walls = barriers.filter((b) => WALLS.has(b.kind)).map((b) => b.line);
-  const level = levels() ? waterLevels(water, t, groundAt, walls, isOn('pondBeds'), isOn('pondBeds') ? pondLevels.ponds : {}) : null;
+  const level = levels() ? yield* levelsInSteps(water, t, groundAt, walls, isOn('pondBeds'), isOn('pondBeds') ? pondLevels.ponds : {}) : null;
+  yield;
   // the bed of a pond is drawn under its level; who walks there still walks on the surveyed heights
   if (level && isOn('pondBeds')) level.over.forEach((o, k) => o < 0 && (pos[k * 3 + 1] = Math.min(pos[k * 3 + 1]!, level.level[k]! + o)));
   const over = level ? level.over : isOn('waterBanks') && !levels() ? overWater(water, t, groundAt) : null;
@@ -81,6 +92,7 @@ export function buildGroundGeometry(t: HeightTile, groundAt: GroundAt, water: re
     level.stone!.forEach((v, k) => (causes[k * 4 + 3] = Math.round(255 * v)));
     g.setAttribute('waterSheet', new THREE.BufferAttribute(causes, 4, true));
   }
+  yield;
   if (over) g.setAttribute('waterOver', new THREE.BufferAttribute(over, 1));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   g.computeBoundingSphere();

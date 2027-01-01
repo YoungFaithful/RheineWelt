@@ -7,6 +7,7 @@
 import type { GroundAt, WaterShape } from '../core/types';
 import { sampleTile } from '../world/heightgrid';
 import { boundsOf } from '../world/lines';
+import { atOnce, type Steps } from '../world/tiles/pace';
 
 const FLOWS = new Set(['river', 'canal', 'stream', 'ditch', 'drain']);
 /** Metres between two cross-sections of a stream, and between two looks along one. */
@@ -252,12 +253,15 @@ const alongTile = (ax: number, az: number, bx: number, bz: number, tile: number)
 };
 
 /** The cross-sections of all narrow streams among `shapes`, with their levels. */
-export function streamCuts(shapes: readonly WaterShape[], groundAt: GroundAt): Cut[] {
+export const streamCuts = (shapes: readonly WaterShape[], groundAt: GroundAt): Cut[] => atOnce(cutsInSteps(shapes, groundAt));
+
+function* cutsInSteps(shapes: readonly WaterShape[], groundAt: GroundAt): Steps<Cut[]> {
   const areas = shapes.filter((s) => s.rings && !s.modelled).map((s) => ({ rings: s.rings!, b: boundsOf(s.rings![0]!), flows: FLOWS.has(s.water ?? '') }));
   const wet = (x: number, z: number, flows: boolean): boolean => areas.some((a) => a.flows === flows && x >= a.b.x0 && x <= a.b.x1 && z >= a.b.z0 && z <= a.b.z1 && inside(a.rings, x, z));
   const all: Cut[] = [];
   for (const { points, width } of coursesOf(shapes)) {
     if (width > 2 * HALF) continue;
+    yield;
     const course: Cut[] = [];
     for (let k = 0; k + 3 < points.length; k += 2) {
       const [ax, az, bx, bz] = [points[k]!, points[k + 1]!, points[k + 2]!, points[k + 3]!];
@@ -295,7 +299,10 @@ export function streamCuts(shapes: readonly WaterShape[], groundAt: GroundAt): C
  * the walls there; `beds`: ponds take the surface the survey saw and get a bed under it (switch `pondBeds`);
  * `known`: levels of single ponds by their id, where the survey is no guide. null = no water here.
  */
-export function waterLevels(shapes: readonly WaterShape[], tile: Grid, groundAt: GroundAt, walls: readonly (readonly number[])[] = [], beds = false, known: Readonly<Record<string, number>> = {}): WaterLevels | null {
+export const waterLevels = (...a: Parameters<typeof levelsInSteps>): WaterLevels | null => atOnce(levelsInSteps(...a));
+
+/** The same in short steps, for a tile that comes in while pictures are drawn. */
+export function* levelsInSteps(shapes: readonly WaterShape[], tile: Grid, groundAt: GroundAt, walls: readonly (readonly number[])[] = [], beds = false, known: Readonly<Record<string, number>> = {}): Steps<WaterLevels | null> {
   const n = tile.samples;
   const step = tile.size / (n - 1);
   const margin = REACH + 2;
@@ -343,11 +350,13 @@ export function waterLevels(shapes: readonly WaterShape[], tile: Grid, groundAt:
   for (const s of usable) if (s.rings && !FLOWS.has(s.water ?? '')) ponds.set(s.id, [...(ponds.get(s.id) ?? []), s]);
   for (const [id, pieces] of ponds) {
     if (!pieces.some((s) => near(s.rings![0]!))) continue;
+    yield;
     const height = known[id] ?? levelOfPond(id, pieces, groundAt, tile.size, beds);
     if (height !== null) for (const s of pieces) if (near(s.rings![0]!)) area(s.rings!, standing, (k) => (level[k] = height));
   }
 
-  const cuts = streamCuts(usable, groundAt);
+  const cuts = yield* cutsInSteps(usable, groundAt);
+  yield;
   const nearest = new Float32Array(n * n).fill(Infinity);
   const round = (c: Cut, visit: (k: number, d2: number) => void): void => each(c.x - HALF, c.z - HALF, c.x + HALF, c.z + HALF, (k, x, z) => visit(k, (x - c.x) ** 2 + (z - c.z) ** 2));
   for (const c of cuts) round(c, (k, d2) => (nearest[k] = Math.min(nearest[k]!, d2)));
@@ -361,8 +370,12 @@ export function waterLevels(shapes: readonly WaterShape[], tile: Grid, groundAt:
       sum[k * 3 + 2]! += w * c.dz;
     });
   }
+  yield;
   if (cuts.length) {
-    for (const s of usable) if (s.rings && FLOWS.has(s.water ?? '') && near(s.rings[0]!)) area(s.rings, streams);
+    for (const s of usable) if (s.rings && FLOWS.has(s.water ?? '') && near(s.rings[0]!)) {
+      area(s.rings, streams);
+      yield;
+    }
     for (const s of usable) {
       if (!s.line || !FLOWS.has(s.kind) || !near(s.line)) continue;
       const half = (s.width ?? 2) / 2;
@@ -375,6 +388,7 @@ export function waterLevels(shapes: readonly WaterShape[], tile: Grid, groundAt:
     }
   }
 
+  yield;
   const over = new Float32Array(n * n);
   let any = false;
   for (let k = 0; k < n * n; k++) {
@@ -395,6 +409,7 @@ export function waterLevels(shapes: readonly WaterShape[], tile: Grid, groundAt:
     if (beds && standing[k]! < 0 && !(stream && streams[k]! <= standing[k]!)) over[k] = Math.min(over[k]!, -Math.min(BED.most, BED.edge - BED.slope * standing[k]!));
     any = true;
   }
+  yield;
   // walls that stand at the edge of the water
   const shift = new Map<number, number>();
   for (const l of any ? walls.filter(near) : []) {

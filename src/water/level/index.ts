@@ -35,6 +35,8 @@ export class RiverLevel {
   rise = 0;
   private byHand: number | null = null;
   private tiles = new Map<string, Shaped>();
+  /** The one that was asked for last; a loader asks a quarter of a million times in a row about the same one. */
+  private last: { ix: number; iz: number; s: Shaped | undefined } = { ix: NaN, iz: NaN, s: undefined };
   /** Told when a tile has been shaped anew (the world makes it solid and draws it), and when the level has changed. */
   onShape: ((id: string) => void) | null = null;
   readonly onChange: (() => void)[] = [];
@@ -51,12 +53,14 @@ export class RiverLevel {
     if (!this.river.has(id)) return ground;
     const s: Shaped = { ground, now: { ...ground, heights: ground.heights.slice() }, water: new Float32Array(ground.heights.length), rise: 0 };
     this.tiles.set(id, s);
+    this.last.ix = NaN;
     this.make(s);
     return s.now;
   }
 
   drop(t: { x0: number; z0: number }): void {
     this.tiles.delete(this.key(t));
+    this.last.ix = NaN;
   }
 
   shaped(id: string): { now: HeightTile; water: Float32Array } | null {
@@ -103,7 +107,15 @@ export class RiverLevel {
 
   /** Ground as surveyed where a tile of the river is read; null elsewhere. */
   groundAt(x: number, z: number): number | null {
-    const s = this.tiles.get(`${Math.floor(x / this.river.size)}_${Math.floor(z / this.river.size)}`);
+    const ix = Math.floor(x / this.river.size);
+    const iz = Math.floor(z / this.river.size);
+    const { last } = this;
+    if (last.ix !== ix || last.iz !== iz) {
+      last.s = this.tiles.get(`${ix}_${iz}`);
+      last.ix = ix;
+      last.iz = iz;
+    }
+    const { s } = last;
     return s ? sampleTile(s.ground, x, z) : null;
   }
 

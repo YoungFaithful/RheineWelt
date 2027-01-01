@@ -44,7 +44,7 @@ import { laidIn } from '../ground-picture';
 import { EvenKerbs, fixedBy } from '../kerb-line';
 import { Levels } from '../levels';
 import type { KeepFree } from '../dressing/site';
-import { buildGroundGeometry, buildWater, chunkGround, painted } from '../ground';
+import { buildWater, chunkGround, groundInSteps, painted } from '../ground';
 import { Far, near as touching, sheltersOf, surveyWorld } from '../far';
 import { HeightField } from '../heightgrid';
 import { Houses, loadHouseMaterials } from '../houses';
@@ -79,7 +79,7 @@ import { Weeds } from '../motorway/weeds';
 import { LEFT_BEHIND, resting, until } from '../give-up';
 import type { Cancel } from '../files';
 import { Uploads } from '../uploads';
-import { atOnce, breathe, breathe as pause, hurry, nextPicture, picture, setStreaming, SOON, sliceBefore, tidy, tidyLater, tidyMore, type Steps } from './pace';
+import { atOnce, breathe, breathe as pause, hurry, nextPicture, paced, picture, setStreaming, SOON, sliceBefore, tidy, tidyLater, tidyMore, type Steps } from './pace';
 import { inStrips, writeStrips } from './strips';
 import { Waiting } from './queue';
 import { wayAhead, type Way } from './way';
@@ -1524,13 +1524,14 @@ export class TileStream {
     return { material, farm };
   }
 
-  private groundMesh(t: Tile, material: THREE.Material): THREE.Mesh {
+  private *groundMesh(t: Tile, material: THREE.Material): Steps<THREE.Mesh> {
     const { host } = this;
     const round = neighbourhood(this.tiles, t, this.size);
-    const ground = new THREE.Mesh(buildGroundGeometry(this.near.now(t.id).heights, level.now ? (x, z) => level.now!.groundAt(x, z) ?? host.field.exactAt(x, z) : host.field.exactAt, round.flatMap((o) => o.data?.water ?? []), round.flatMap((o) => o.data?.barriers ?? [])), material);
+    const ground = new THREE.Mesh(yield* groundInSteps(this.near.now(t.id).heights, level.now ? (x, z) => level.now!.groundAt(x, z) ?? host.field.exactAt(x, z) : host.field.exactAt, round.flatMap((o) => o.data?.water ?? []), round.flatMap((o) => o.data?.barriers ?? [])), material);
     ground.name = 'ground';
     ground.userData.shadow = 'receive';
     ground.matrixAutoUpdate = false;
+    yield;
     cutGeometry(ground.geometry, host.openings?.of(t.x0, t.z0, this.size) ?? []);
     return ground;
   }
@@ -1543,13 +1544,14 @@ export class TileStream {
       await until(this.near.load(t.id), signal);
       const p = await asked;
       const made = await this.surfaceOf(t, p, signal);
-      const mesh = this.groundMesh(t, made.material);
+      let mesh: THREE.Mesh | null = null;
       try {
+        mesh = await paced(this.groundMesh(t, made.material), resting(breathe, signal));
         await (this.uploads ? until(this.uploads.send([mesh], true), signal) : breathe());
         signal.throwIfAborted();
       } catch (e) {
-        this.uploads?.forget(mesh);
-        mesh.geometry.dispose();
+        if (mesh) this.uploads?.forget(mesh);
+        mesh?.geometry.dispose();
         made.material.dispose();
         throw e;
       }
@@ -1663,7 +1665,7 @@ export class TileStream {
     // what gives way when the tile is raised lies in a group of its own
     const part = light ? this.partOf(root, 'light') : root;
     const round = neighbourhood(this.tiles, t, m.tileSize);
-    const ground = this.groundMesh(t, material);
+    const ground = await paced(this.groundMesh(t, material), breathe);
     this.riverGround?.begin(t.id, ground);
     host.stats.groundTriangles += (m.samples - 1) ** 2 * 2;
     await breathe();
@@ -1832,7 +1834,7 @@ export class TileStream {
       const mending = this.streetsFor(t, Promise.resolve(p), signal);
       await until(Promise.all(neighbourhood(this.tiles, t, this.size).map((o) => this.near.load(o.id).catch(() => null))), signal);
       step('files');
-      const ground = this.groundMesh(t, material);
+      const ground = await paced(this.groundMesh(t, material), resting(breathe, signal));
       this.riverGround?.begin(t.id, ground);
       await breathe();
       if (streets && this.near.now(t.id).road) await this.layStreets(t, full, ground, p, await mending, false, signal);

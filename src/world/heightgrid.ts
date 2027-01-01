@@ -51,7 +51,7 @@ export function boundsOfTiles(tiles: Iterable<HeightTile>): Bounds {
 
 /** Height look-up over a set of tiles of equal size laid out on the tile grid. */
 export class HeightField {
-  private tiles = new Map<string, HeightTile>();
+  private tiles = new Map<number, HeightTile>();
   private size = 500;
   /** Answers where no tile is held (loading by distance: roughly, for all of the city). */
   beyond: GroundAt = () => null;
@@ -91,8 +91,9 @@ export class HeightField {
     return t ? sampleTile(t, x, z) : null;
   };
 
-  private key(ix: number, iz: number): string {
-    return `${ix}_${iz}`;
+  /** A number, no text: a loader asks a quarter of a million times for one tile. */
+  private key(ix: number, iz: number): number {
+    return ix * 100003 + iz;
   }
 
   private updateBounds(): void {
