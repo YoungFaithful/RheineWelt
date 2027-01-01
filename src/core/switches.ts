@@ -333,6 +333,8 @@ const DEFAULTS = {
   levelStreets: PLAYER,
   /** A paved drive from every garage and carport to the road (src/world/drives/); needs streetKit for what is kept off it. */
   garageDrives: PLAYER,
+  /** Guard rails and walls that stand in a motorway lane are left out (src/world/barriers/open-lanes.ts); needs `barriers`. */
+  openLanes: PLAYER,
   /** Railings, fences, guard rails and gates near the eye throw shadows (src/world/barriers/layer.ts); needs `barriers`. */
   furnitureShadows: PLAYER,
   /** Fences, railings and garden gates with posts, caps and real rods, drawn only where a run closes something off
