@@ -361,6 +361,8 @@ const DEFAULTS = {
   puddlesGrow: false,
   /** Railings beside water, streets and paths and on stairs in one design and in whole runs (src/world/barriers/railings.ts); needs `barriers`. */
   oneRailing: PLAYER,
+  /** Guard rails and concrete edges of bridges no longer lie on the ground below them (src/world/barriers/on-decks.ts); needs `barriers`. */
+  deckBarriers: PLAYER,
   /** The dark under every vehicle worked out from its body and tyres instead of a painted patch (src/vehicles/shade.ts). */
   carShade: PLAYER,
   /** The ground is darker close to what stands on it: posts, trunks, walls, house bases (src/world/ground-contact.ts). */
