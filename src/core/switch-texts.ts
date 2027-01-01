@@ -198,6 +198,7 @@ export const SWITCH_TEXTS: Readonly<Record<string, SwitchText>> = {
   dayGrade: p('Wetter und Licht', 'Kräftige Farben am Tag', 'Mehr Farbe und Kontrast bei Tageslicht'),
   clearView: p('Wetter und Licht', 'Klare Sicht', 'Kein weißer Schleier gegen die Sonne'),
   groundContact: p('Wetter und Licht', 'Dunkler Boden an Dingen', 'Weiche Schatten dort, wo etwas auf dem Boden steht'),
+  darkOnce: p('Wetter und Licht', 'Kein schwarzer Fleck unter Büschen', 'Der Boden neben Büschen, Hecken und Mauern wird nur einmal abgedunkelt'),
   floodlightFromBelow: p('Wetter und Licht', 'Strahler an Türmen', 'Nachts kommt das Licht am Schlossturm und an St. Lambertus von unten'),
   smallColours: x('Wetter und Licht', 'Sparsame Farben', 'Auf „Mittel“ rechnet das Bild am Tag mit weniger Farbstufen', { warn: 'Ohne sie hat die Grafikkarte mehr zu tun.' }),
 

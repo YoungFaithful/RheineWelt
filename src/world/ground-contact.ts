@@ -5,6 +5,7 @@
 // car the dark at the foot of a tree is less high than that. The quality `low` has no such pass and no contact.
 import type { N8AOPass } from 'n8ao';
 import type * as THREE from 'three';
+import { isOn } from '../core/switches';
 
 /** Metres from the thing to where its dark ends. */
 const REACH = 0.9;
@@ -21,6 +22,12 @@ const FAR = [45, 90] as const;
  * looks, so that it would only be dark all over, with a fine weave on every flat face.
  */
 export const clearRoom = { value: 0 };
+
+/**
+ * Occlusion and contact are two measures of one dark, not two darks: the deeper of the two counts (switch `darkOnce`).
+ * Multiplied, the lawn under a bush kept a tenth of its light, a black smear. Read once, so that every pass has the same text.
+ */
+const TOGETHER = isOn('darkOnce') ? 'min(pow(texel.r, intensity), groundContact(depth))' : 'pow(texel.r, intensity) * groundContact(depth)';
 
 const glsl = (x: number): string => x.toFixed(3);
 const FUNCTION = /* glsl */ `
@@ -73,7 +80,7 @@ float groundContact(float depth) {
 const PLACES: readonly (readonly [string, string])[] = [
   ['void main() {', `${FUNCTION}\nvoid main() {`],
   ['vec3 normal = computeNormal(getWorldPos(depth, vUv), vUv);', 'vec3 normal = computeNormal(getWorldPos(depth, vUv), vUv);\ncontactNormal = normal;'],
-  ['float finalAo = pow(texel.r, intensity);', 'float finalAo = pow(texel.r, intensity) * groundContact(depth); if (clearRoom > 0.0) finalAo = mix(1.0, finalAo, smoothstep(clearRoom * 0.8, clearRoom, length(getWorldPos(depth, vUv))));'],
+  ['float finalAo = pow(texel.r, intensity);', `float finalAo = ${TOGETHER}; if (clearRoom > 0.0) finalAo = mix(1.0, finalAo, smoothstep(clearRoom * 0.8, clearRoom, length(getWorldPos(depth, vUv))));`],
 ];
 
 /** Puts the contact into the pass's last step, each time the pass writes it anew. */
