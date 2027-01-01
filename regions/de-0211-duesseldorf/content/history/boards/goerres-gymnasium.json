@@ -1,0 +1,30 @@
+{
+  "id": "goerres-gymnasium",
+  "title": "Das Görres-Gymnasium",
+  "when": "gegründet 1545, hier seit 1906",
+  "x": -6197.2,
+  "z": -7798.5,
+  "to": 3,
+  "text": [
+    "Herzog Wilhelm V. gründete diese Schule 1545 am Stiftsplatz. Sie gilt als ältestes Gymnasium der Stadt und gehört zu den ältesten im deutschen Sprachraum.",
+    "Später zog sie mehrmals um. Im Franziskanerkloster an der Citadellstraße besuchte Heinrich Heine sie von 1807 bis 1814, damals war sie ein Lyzeum. Um 1830 kam sie in den „Alten Kasten“ an der heutigen Heinrich-Heine-Allee.",
+    "Seit 1906 ist sie hier, im Neubau von Johannes Radke. Im Zweiten Weltkrieg wurde das Gebäude schwer beschädigt. Erst zwischen 2003 und 2006 bekamen Turm und Dachgiebel ihre alte Form zurück. Seit 1947 trägt die Schule den Namen des Publizisten Joseph Görres. Seit 1985 ist das Haus ein Baudenkmal."
+  ],
+  "sources": [
+    "Stadtarchiv Düsseldorf, Zeitleiste: 1545",
+    "Landeshauptstadt Düsseldorf: Heine-Spuren",
+    "Jan Wellem, 95. Jahrgang, Heft 3 (2020): 475 Jahre Görres-Gymnasium",
+    "Wikipedia: Görres-Gymnasium (Düsseldorf); Liste der Baudenkmäler in Stadtmitte (Düsseldorf)"
+  ],
+  "review": "draft",
+  "links": [
+    {
+      "label": "Stadtarchiv Düsseldorf",
+      "url": "https://www.duesseldorf.de/stadtarchiv/stadtgeschichte/zeitleiste/zeitleiste-03-1500-bis-1700/1545"
+    },
+    {
+      "label": "Landeshauptstadt Düsseldorf",
+      "url": "https://www.duesseldorf.de/kunst-und-kultur/heine-spuren"
+    }
+  ]
+}
