@@ -158,6 +158,11 @@ Each builder ends with a short list of rules that hold beyond its own place. The
 - Balconies and parapets by rule need a wall behind every metre of them; on a stepped front they hang in the air.
 - Look at the finished picture at full size, up to its edges. On a small overview we called a fault gone that was still there.
 
+**Plants**
+- Look at every plant model from four sides of its own frame, at every level of detail and from close by. "Open on one side" had four causes in one set of files ([bushes.md](dev/bushes.md)).
+- A piece that is set in rows still needs its ends: some row always stops at a gate.
+- A dark filling inside a plant reads as a hole as soon as it shows. Lay leaves on it.
+
 **Landmarks and statues**
 - The survey decides the plan, photos decide heights and divisions; check the photo's scale against a second known height. Take side count and door direction from the air picture and photos, never from the older model.
 - Start from the straightest side view and one known length. Look for the far side before mirroring the near one, and list what no photo shows. Never invent an inscription.

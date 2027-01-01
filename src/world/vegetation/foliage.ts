@@ -71,7 +71,7 @@ export async function loadSpecies(base: string, id: string, manifest: Vegetation
   const m = manifest.species[id]!
   const parts = await loadParts(base + m.file)
   // read when the program is built, which is later
-  for (const list of parts.values()) for (const p of list) p.material.userData.turns = DECIDUOUS.has(id)
+  for (const list of parts.values()) for (const p of list) Object.assign(p.material.userData, { turns: DECIDUOUS.has(id), low: m.variants.every((v) => !v.impostor) })
   // the nearest level of the trees gets a foot
   for (const v of m.variants) if (v.impostor) for (const p of parts.get(v.nodes[0]!) ?? []) if (!p.material.userData.foliage) p.geometry = withRoots(p.geometry)
   return { id, variants: m.variants.map((v) => ({ ...v, lods: v.nodes.map((name) => parts.get(name)!) })) }
@@ -185,6 +185,11 @@ export const thinOut = (uv: string, seed: string, keep: string) => /* glsl */ `
   }
 `
 /**
+ * Metres before the lens in which leaves thin out: in a tree's crown nearly all go, so that one sees out. A bush or hedge is looked at
+ * from outside, past its near side: thinned like a crown it stood open on whichever side one came from (switch `closedBushes`).
+ */
+const LENS = { crown: new THREE.Vector2(1, 4.4), low: new THREE.Vector2(0.3, 0.9) }
+/**
  * Leaves right in front of the lens thin out the same way, those of a crown the camera is in, and few hang in April and at
  * the end of autumn. Bare twigs are lines: spots cut out of them leave specks in the air, so they go card by card, and
  * only before the lens, as nobody's view is blocked by a bare crown.
@@ -194,7 +199,7 @@ ${thinOut(
   'uTwigs > 0.5 ? vec2(vCard + 0.5, 0.0) : vMapUv * 40.0',
   'vTree.rgb',
   `uTwigs > 0.5 ? min(2.0 * abs(vTree.w), smoothstep(1.0, 4.4, vViewPosition.z))
-    : min((vTree.w > 2.5 ? ${LEAVES_INSIDE} : min(2.0 * abs(vTree.w), 1.0)) * (uTurns > 0.5 ? leafHangs(vLeaf, uYear) : 1.0), mix(0.06, 1.0, smoothstep(1.0, 4.4, vViewPosition.z)))`,
+    : min((vTree.w > 2.5 ? ${LEAVES_INSIDE} : min(2.0 * abs(vTree.w), 1.0)) * (uTurns > 0.5 ? leafHangs(vLeaf, uYear) : 1.0), mix(0.06, 1.0, smoothstep(uLens.x, uLens.y, vViewPosition.z)))`,
 )}
 `
 /** Thin twigs are blended, not cut: they fade by getting paler, one level as much as the other gets darker. A bare crown the camera is in stays whole. */
@@ -237,7 +242,8 @@ function patch(m: THREE.MeshLambertMaterial, foliage: boolean) {
   m.onBeforeCompile = (s) => {
     const uTurns = { value: m.userData.turns ? 1 : 0 } // its leaves follow the year (season.ts)
     const uTwigs = { value: m.userData.twigs ? 1 : 0 } // the cards show bare twigs (bare.ts)
-    Object.assign(s.uniforms, vegetationUniforms, { uThin, uTurns, uTwigs }, vary && { uTone, uHedge, uMoss })
+    const uLens = { value: m.userData.low && isOn('closedBushes') ? LENS.low : LENS.crown }
+    Object.assign(s.uniforms, vegetationUniforms, { uThin, uTurns, uTwigs, uLens }, vary && { uTone, uHedge, uMoss })
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VERT_HEAD}${vary ? VARY_HEAD : ''}${foliage || !vary ? '' : '\nuniform float uMoss;'}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${withShape()}${vary ? VARY_VERTEX : ''}${foliage || !vary ? '' : NOT_THINNER}`)
     let f = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAG_HEAD}uniform vec3 uSunDir; uniform vec3 uSunColor; uniform vec3 uLeafFill; uniform float uThin;`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n diffuseColor.rgb *= ${soft ? 'vec3(dot(vTree.rgb, vec3(0.3)))' : 'vTree.rgb'};\n if (vTree.w > 1.5 && vTree.w < 2.5) diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), diffuseColor.rgb, 0.45);`)
@@ -247,7 +253,7 @@ function patch(m: THREE.MeshLambertMaterial, foliage: boolean) {
       if (!soft) f = f.replace('#include <normal_fragment_begin>', `${foliage || leafyFace ? VARY_LEAF : VARY_BARK}\n#include <normal_fragment_begin>`)
     }
     if (foliage) {
-      f = f.replace('#include <common>', `#include <common>\nuniform vec3 uYear; uniform float uTurns; uniform float uTwigs; varying float vLeaf; varying float vCard; ${LEAF_YEAR}`)
+      f = f.replace('#include <common>', `#include <common>\nuniform vec3 uYear; uniform float uTurns; uniform float uTwigs; uniform vec2 uLens; varying float vLeaf; varying float vCard; ${LEAF_YEAR}`)
         .replace('#include <color_fragment>', `#include <color_fragment>\n if (uTurns > 0.5) diffuseColor.rgb = leafYear(diffuseColor.rgb, vLeaf, vColor.g * 1.15, uYear);`)
       f = f.replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
   {

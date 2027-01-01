@@ -3,8 +3,10 @@
 // and tone come from the place. Kinds that lose their leaves show their wood in winter.
 import * as THREE from 'three';
 import { dataUrl } from '../../core/base';
+import { isOn } from '../../core/switches';
 import { barkMaterial, foliageMaterial, type Part, type Species } from '../vegetation/foliage';
 import type { TreePlacement } from '../vegetation/forest';
+import { leavesOnCore, twigsFromBothSides } from './closed';
 import { shapes } from './load';
 
 /** Height and half width of the four plants of a kind, as the script prints them. */
@@ -59,6 +61,19 @@ function even(): THREE.DataTexture {
   return t;
 }
 
+/** Nothing of a shrub is open from any side (closed.ts). */
+function close(made: Awaited<ReturnType<typeof shapes>>): void {
+  for (const [kind, k] of Object.entries(KINDS))
+    for (let n = 0; n < k.sizes.length; n++) {
+      const [boughs, name] = [made.get(`${kind}_${n}.1.leaf`)!, (level: number, part: string): string => `${kind}_${n}.${level}.${part}`];
+      for (const level of [0, 1, 2]) {
+        const wood = made.get(name(level, 'bark'))!;
+        if (!k.bare) made.set(name(level, 'leaf'), leavesOnCore(made.get(name(level, 'leaf'))!, wood, boughs));
+        made.set(name(level, 'bark'), twigsFromBothSides(wood));
+      }
+    }
+}
+
 /** The new kinds beside the old ones; an empty list if the files are missing. `like`: a shrub whose shaders they share. */
 export async function finerShrubs(like: Species, planned: Record<string, number>): Promise<Species[]> {
   const load = async (): Promise<[Awaited<ReturnType<typeof shapes>>, THREE.Texture]> =>
@@ -75,10 +90,12 @@ export async function finerShrubs(like: Species, planned: Record<string, number>
   const leaves = (turns: boolean): THREE.MeshLambertMaterial => {
     const m = foliageMaterial(plain(sheet, oldLeaf, 'shrub leaves'));
     m.userData.turns = turns;
+    m.userData.low = true;
     return m;
   };
   const [stays, falls, wood] = [leaves(false), leaves(true), barkMaterial(plain(grain(), oldBark, 'shrub wood'))];
   heights = planned;
+  if (isOn('closedBushes')) close(made);
   return Object.entries(KINDS).map(([kind, k]) => ({
     id: idOf(kind),
     variants: k.sizes.map(([height, wide], n) => {

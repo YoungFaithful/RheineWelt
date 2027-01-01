@@ -6,6 +6,7 @@ import { isOn } from '../../core/switches';
 import type { Part, Species, Variant } from '../vegetation/foliage';
 import type { TreePlacement } from '../vegetation/forest';
 import type { VariantInfo, VegetationManifest } from '../vegetation/pick-tree';
+import { hedgeWithEnds, leavesAtEnds } from './closed';
 import { shapes } from './load';
 import { finerShrubs, shrubFor } from './shrubs';
 
@@ -20,12 +21,23 @@ const TREES = [
 ];
 const HEDGES = [0, 1, 2].map((k) => info(`hedge_${k}`, 1.5, 0.35, [1084, 336, 60], HEDGE));
 
+/** Cards with leaves before each end of a hedge piece, near and middle level, and half the depth of its body there. */
+const AT_END = [22, 8] as const;
+const HALF = 0.38;
+
 let hedges = false;
 
 export async function withFinerPlants(manifest: VegetationManifest, species: readonly Species[]): Promise<{ manifest: VegetationManifest; species: Species[] }> {
   const same = { manifest, species: [...species] };
   if (!isOn('finerProps')) return same;
   const made = await shapes('plants.glb', ['position', 'normal', 'uv', 'color', '_wind'], 3).catch((e) => (console.warn('vegetation: finer plants not loaded', e), null));
+  if (made && isOn('closedBushes'))
+    for (const { id } of HEDGES)
+      for (const l of LEVELS) {
+        made.set(`${id}.${l}.face`, hedgeWithEnds(made.get(`${id}.${l}.face`)!));
+        const leaf = made.get(`${id}.${l}.leaf`);
+        if (leaf) made.set(`${id}.${l}.leaf`, leavesAtEnds(leaf, HALF, AT_END[l as 0 | 1]));
+      }
   const of = (id: string): Species | undefined => species.find((s) => s.id === id);
   const [hedge, laurel, fruit] = [of('hedge'), of('shrub_laurel'), of('fruit')];
   if (!made || !hedge || !laurel || !fruit) return same;
