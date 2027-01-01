@@ -16,6 +16,7 @@ import { parseShrubs, parseTrees } from '../layers';
 import { openPlan, planFile } from '../tiles/baked';
 import { fetchOk, surfaceFiles } from './plan';
 import { groundPlan } from '../ground-picture';
+import { metresToLaid } from '../ground-plan';
 import type { Reasons } from '../ground-reason';
 import { doorsOf } from './gardens/doors';
 import { pointToSegment } from './geometry';
@@ -77,8 +78,8 @@ async function layer(base: string, m: Manifest, t: Manifest['tiles'][number], fe
   return barriers ? { ...handOver(made, barriers), runs: barriers.runs, gates: barriers.pieces.filter((p) => p.t.startsWith('gate')).map(widthOf) } : made;
 }
 
-/** The ground classes of a tile, a number per metre. */
-async function classes(url: string, tidy: boolean, drives: Promise<readonly Slab[]>, why: Promise<Reasons> | null): Promise<Uint8Array | undefined> {
+/** The ground classes of a tile, a number per metre, and how far it is to the border of laid ground. */
+async function classes(url: string, tidy: boolean, drives: Promise<readonly Slab[]>, why: Promise<Reasons> | null): Promise<{ classes: Uint8Array; toLaid?: Float32Array } | undefined> {
   if (typeof OffscreenCanvas === 'undefined') return undefined;
   const bitmap = await createImageBitmap(await (await fetchOk(url)).blob(), { colorSpaceConversion: 'none' });
   const N = 500;
@@ -92,12 +93,12 @@ async function classes(url: string, tidy: boolean, drives: Promise<readonly Slab
   const { data } = g.getImageData(0, 0, M, M);
   const all = new Uint8Array(M * M);
   for (let i = 0; i < all.length; i++) all[i] = data[i * 4]!;
-  if (!whole) return all;
-  const { classes: made } = groundPlan(all, M, N / M, slabs, tidy, reasons);
+  if (!whole) return { classes: all };
+  const { classes: made, distance } = groundPlan(all, M, N / M, slabs, tidy, reasons);
   const at = (i: number): number => Math.floor(((i + 0.5) * M) / N);
   const coarse = new Uint8Array(N * N);
   for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) coarse[k] = made[at(j) * M + at(i)]!;
-  return coarse;
+  return distance ? { classes: coarse, toLaid: metresToLaid(distance, M, N) } : { classes: coarse };
 }
 let parts: Promise<{ parts: { id: number; name: string }[] }> | null = null;
 
@@ -149,7 +150,7 @@ async function read(base: string, m: Manifest, t: Manifest['tiles'][number], fen
     ]);
     const [doors, ground] = (await yards) ?? [];
     if (doors) map.doors = doors;
-    if (ground) map.classes = ground;
+    if (ground) Object.assign(map, ground);
     const ways = await garages;
     if (ways.length) {
       const strips = ways.flatMap(stripsOf);

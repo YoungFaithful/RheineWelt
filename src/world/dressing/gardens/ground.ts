@@ -58,7 +58,8 @@ export function paintedAt(x: number, z: number): 0 | 1 | 2 | 3 {
     const [soft, hard] = [b.data[k]!, b.data[k + 1]! & 15];
     if (hard > 5) return 3;
     if (soft >> 4 > 5) return 2;
-    if (soft & 15) return 1;
+    // a cell that is less than half painted lies beyond the garden's edge
+    if ((soft & 15) + (soft >> 4) + hard > 6) return 1;
   }
   return 0;
 }

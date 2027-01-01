@@ -7,8 +7,10 @@ import { Lines } from '../../src/world/dressing/gardens/borders';
 import { doorsOf } from '../../src/world/dressing/gardens/doors';
 import { GARDEN, gardenBodies, type GardenModel, type GardenThing } from '../../src/world/dressing/gardens/kit';
 import { BLOCK, PAINT_BYTES, PAINT_CELL } from '../../src/world/dressing/gardens/paint';
+import { laidOf } from '../../src/world/dressing/plan';
 import { Site, type SiteTile } from '../../src/world/dressing/site';
 import { SurfaceMap } from '../../src/world/dressing/surface-map';
+import { metresToLaid } from '../../src/world/ground-plan';
 import { insideRing } from '../../src/world/lines';
 
 const own = { x0: 0, z0: 0, x1: 500, z1: 500 };
@@ -56,6 +58,60 @@ describe('fences in straight runs', () => {
     const g = plan(true);
     expect(plan(true).runs).toEqual(g.runs);
     expect(g.runs.length + g.hedges.length).toBeGreaterThan(8);
+  });
+});
+
+describe('how far it is into laid ground', () => {
+  it('is read from the distance pictures in metres, also over the border of two tiles', () => {
+    // laid ground beyond a slanting line that runs on through both tiles
+    const [nx, nz] = [Math.sin(0.35), Math.cos(0.35)];
+    const into = (x: number, z: number): number => Math.max(-2, Math.min(2, (x - 500) * nx + (z - 250) * nz));
+    const n = 1024;
+    const tile = (x0: number): Float32Array => {
+      const picture = new Uint8Array(n * n);
+      for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) picture[k] = Math.round(128 + (into(x0 + ((i + 0.5) * 500) / n, ((j + 0.5) * 500) / n) * 127) / 2);
+      return metresToLaid(picture, n, 500);
+    };
+    const at = laidOf([{ id: '0_0', toLaid: tile(0) }, { id: '1_0', toLaid: tile(500) }], { x0: 0, z0: 0, x1: 500, z1: 500 })!;
+    for (const x of [300.2, 430.7, 499.9, 500.3, 620.4]) for (const off of [-0.8, -0.2, 0.1, 0.9]) {
+      const z = 250 + (off - (x - 500) * nx) / nz;
+      expect(Math.abs(at(x, z)! - off)).toBeLessThan(0.1);
+    }
+    expect(at(1200, 20)).toBeNull();
+  });
+});
+
+describe('the lawn round a block of flats', () => {
+  it('ends on the slanting outline of the paving in a straight line', () => {
+    // a wall 40 m long; the paving begins beyond a line through (110, 120) that is turned against the cells
+    const ring = [100, 100, 140, 100, 140, 112, 100, 112];
+    const [nx, nz] = [Math.sin(0.35), Math.cos(0.35)];
+    const into = (x: number, z: number): number => Math.max(-2, Math.min(2, (x - 110) * nx + (z - 120) * nz));
+    const roads = [{ class: 'residential', name: 'Weg', width: 6, line: [50, 150, 250, 150] }] as RoadLine[];
+    const tiles = [{ id: '0_0', points: [], invented: [], barriers: [], roads, buildings: [{ ring, fn: '31001_1010', h: 15 }], areas: [], water: [], trees: [], shrubs: [] } as unknown as SiteTile];
+    const site = new Site(tiles, [], new SurfaceMap({ x0: -50, z0: -50, x1: 550, z1: 550 } as never), () => 5);
+    const { paint } = designGardens({ site, tiles, own, doors: [], onePaving: true, classAt: (x, z) => (into(Math.floor(x) + 0.5, Math.floor(z) + 0.5) > 0 ? 2 : 4), intoLaid: into });
+    const share = new Map<string, number>();
+    for (let n = 0; n < paint.blocks.length / 2; n++) for (let k = 0; k < BLOCK * BLOCK; k++) {
+      const at = (n * BLOCK * BLOCK + k) * PAINT_BYTES;
+      share.set(`${paint.blocks[n * 2]! * BLOCK + (k % BLOCK)} ${paint.blocks[n * 2 + 1]! * BLOCK + Math.floor(k / BLOCK)}`, ((paint.data[at]! & 15) + (paint.data[at]! >> 4) + (paint.data[at + 1]! & 15)) / 15);
+    }
+    const of = (x: number, z: number): number => {
+      const [u, v] = [x / PAINT_CELL - 0.5, z / PAINT_CELL - 0.5];
+      const [i, j] = [Math.floor(u), Math.floor(v)];
+      const s = (a: number, b: number): number => share.get(`${i + a} ${j + b}`) ?? 0;
+      return (s(0, 0) * (1 - u + i) + s(1, 0) * (u - i)) * (1 - v + j) + (s(0, 1) * (1 - u + i) + s(1, 1) * (u - i)) * (v - j);
+    };
+    let seen = 0;
+    for (let x = 104; x < 124; x += 0.13) {
+      const z0 = 120 - ((x - 110) * nx) / nz;
+      let z = z0 - 1.5;
+      if (of(x, z) < 0.9) continue;
+      while (of(x, z) > 0.475) z += 0.01;
+      expect(Math.abs(z - z0)).toBeLessThan(0.15);
+      seen++;
+    }
+    expect(seen).toBeGreaterThan(80);
   });
 });
 

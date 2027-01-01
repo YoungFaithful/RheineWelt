@@ -70,6 +70,8 @@ export interface GardenInput {
   own: Area;
   doors?: readonly Door[];
   classAt?: (x: number, z: number) => number;
+  /** Metres into laid ground, below 0 outside it, where its outlines are straight lines; null = not known. */
+  intoLaid?: (x: number, z: number) => number | null;
   /** A home with a garage has the paving of its drive everywhere. */
   onePaving?: boolean;
   streetFronts?: boolean;
@@ -112,7 +114,7 @@ const [ASPHALT, PAVED] = [1, 2];
 
 export function designGardens(input: GardenInput): GardenPart {
   const t0 = performance.now();
-  const { site, tiles, own, classAt } = input;
+  const { site, tiles, own, classAt, intoLaid } = input;
   const p = findPlots(input);
   const mine = p.homes.filter((h) => h.x >= own.x0 && h.x < own.x1 && h.z >= own.z0 && h.z < own.z1 && h.ground >= 14);
   const tileId = tiles.find((t) => t.id === `${Math.floor(own.x0 / 500)}_${Math.floor(own.z0 / 500)}`)?.id ?? tiles[0]!.id;
@@ -468,7 +470,14 @@ export function designGardens(input: GardenInput): GardenPart {
             const [gx, gz] = [(p.x0 + i) * 2 + (q & 1), (p.z0 + j) * 2 + (q >> 1)];
             const [x, z] = [(gx + 0.5) * PAINT_CELL, (gz + 0.5) * PAINT_CELL];
             const cls = classAt?.(x, z) ?? 0;
-            if (shared && (cls === ASPHALT || (input.onePaving && cls === PAVED))) continue; // yards stay as they are
+            // yards stay as they are, and a lawn ends on their outline: by whole cells it would end in waves
+            let green = 1;
+            if (shared) {
+              const laid = cls === ASPHALT || (input.onePaving && cls === PAVED);
+              const into = input.onePaving && toWall(h.ring, x, z) > 1.1 ? (intoLaid?.(x, z) ?? null) : null;
+              if (into !== null) green = line(-into);
+              if (into === null ? laid : green < 0.04) continue;
+            }
             const [u, w] = inAxes(h, x, z);
             const e = edge(x, z, u, w, k);
             if (e.out) continue;
@@ -528,7 +537,7 @@ export function designGardens(input: GardenInput): GardenPart {
             }
             bed = Math.min(bed, 1 - pave);
             if (t === 3 && bed < 0.3) t = tone;
-            const rest = 1 - onSlab(x, z);
+            const rest = (1 - onSlab(x, z)) * green;
             if (rest) painter.put(gx, gz, (1 - pave - bed) * rest, bed * rest, pave * rest, kind, t, turn);
             if (bed > 0.7 && !isFront && t !== 3 && e.bed > 0.4 && Math.abs(e.d - e.bed / 2) < 0.4 && e.by) alongBorder(x, z, e.d - e.bed / 2, e.by);
           }

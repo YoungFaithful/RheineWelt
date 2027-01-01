@@ -34,6 +34,8 @@ export interface SiteTile {
   doors?: Door[];
   /** Ground classes of `surface.png`, a square picture; for the gardens. */
   classes?: Uint8Array;
+  /** With `classes`, where their outlines are straight lines: metres into laid ground at the middle of each, below 0 outside, at most REACH (src/world/ground-plan.ts). */
+  toLaid?: Float32Array;
 }
 
 /** Ground that must stay clear: where people stand, and the way from there to the road. */

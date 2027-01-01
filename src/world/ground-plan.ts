@@ -270,6 +270,25 @@ export function planGround(raw: Uint8Array, n: number, metres: number, slabs: re
   return { classes: classes.map((c, k) => (c === HOUSE || c === 8 ? c : reasoned.street[k] || c)), drawn: classes, angle, distance };
 }
 
+/** The distance channel (`n` pixels a side) read at the middles of `to` squares a side, in metres; mixed between the pixels, so that a straight border stays straight. */
+export function metresToLaid(distance: Uint8Array, n: number, to: number): Float32Array {
+  const out = new Float32Array(to * to);
+  const at = (i: number): [number, number] => {
+    const p = Math.min(n - 1.001, Math.max(0, ((i + 0.5) * n) / to - 0.5));
+    return [Math.floor(p), p % 1];
+  };
+  for (let j = 0; j < to; j++) {
+    const [y, v] = at(j);
+    for (let i = 0; i < to; i++) {
+      const [x, u] = at(i);
+      const k = y * n + x;
+      const byte = (distance[k]! * (1 - u) + distance[k + 1]! * u) * (1 - v) + (distance[k + n]! * (1 - u) + distance[k + n + 1]! * u) * v;
+      out[j * to + i] = ((byte - 128) * REACH) / 127;
+    }
+  }
+  return out;
+}
+
 /** Metres an outline in a park may leave its true line. */
 const CURVED = 0.2;
 

@@ -114,7 +114,7 @@ export function planDressing(input: PlanInput, on: DressingParts = dressingParts
   const bicycles = on.parked ? placeBicycles(site, plan, input.kit) : [];
   const objects = [...plan.placed, ...bicycles];
   const quarter = quarterOf(site, input.tiles);
-  const gardens = on.gardens && input.own ? designGardens({ site, tiles: input.tiles, own: input.own, doors: input.tiles.flatMap((t) => t.doors ?? []), classAt: classesOf(input.tiles, input.own), onePaving: on.onePaving, streetFronts: on.streetFronts, shopRows: on.shopRows, houseModels: on.houseModels, slabs: input.slabs, groups: on.groups, straight: on.straightFences }) : null;
+  const gardens = on.gardens && input.own ? designGardens({ site, tiles: input.tiles, own: input.own, doors: input.tiles.flatMap((t) => t.doors ?? []), classAt: classesOf(input.tiles, input.own), intoLaid: laidOf(input.tiles, input.own), onePaving: on.onePaving, streetFronts: on.streetFronts, shopRows: on.shopRows, houseModels: on.houseModels, slabs: input.slabs, groups: on.groups, straight: on.straightFences }) : null;
   const carports = on.carports ? chooseCarports(input.tiles, new Set(shelters.values()), input.own ?? null) : [];
   const own = input.own ?? input.area ?? null;
   const pits = on.pits ? placePits(site, input.tiles, (input.own && classesOf(input.tiles, input.own)) ?? undefined, gardens?.paint ?? null) : null;
@@ -155,6 +155,23 @@ function classesOf(tiles: readonly SiteTile[], own: Area): ((x: number, z: numbe
     const [i, j] = [Math.floor(x / size), Math.floor(z / size)];
     if (i !== i0 || j !== j0) [i0, j0, last] = [i, j, known.get(`${i}_${j}`)];
     return last ? last[Math.floor(((z - j * size) / size) * n) * n + Math.floor(((x - i * size) / size) * n)]! : 0;
+  };
+}
+
+/** Metres into laid ground at a point, below 0 outside it, mixed between the middles of the metres; null where no tile tells. */
+export function laidOf(tiles: readonly Pick<SiteTile, 'id' | 'toLaid'>[], own: Area): ((x: number, z: number) => number | null) | undefined {
+  const size = own.x1 - own.x0;
+  const known = new Map(tiles.flatMap((t) => (t.toLaid ? [[t.id, t.toLaid] as const] : [])));
+  if (!known.size) return undefined;
+  const n = Math.sqrt(known.values().next().value!.length);
+  const step = size / n;
+  const at = (i: number, j: number): number | undefined => known.get(`${Math.floor(i / n)}_${Math.floor(j / n)}`)?.[(((j % n) + n) % n) * n + (((i % n) + n) % n)];
+  return (x, z) => {
+    const [u, v] = [x / step - 0.5, z / step - 0.5];
+    const [i, j] = [Math.floor(u), Math.floor(v)];
+    const [a, b, c, d] = [at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)];
+    if (a === undefined || b === undefined || c === undefined || d === undefined) return null;
+    return (a + (b - a) * (u - i)) * (1 - v + j) + (c + (d - c) * (u - i)) * (v - j);
   };
 }
 

@@ -60,7 +60,8 @@ export function paintReader(paint: Paint | null): (x: number, z: number) => 0 | 
     if (from === undefined) return 0;
     const k = from + ((gz - j * BLOCK) * BLOCK + gx - i * BLOCK) * PAINT_BYTES;
     if ((paint.data[k + 1]! & 15) > 5) return 2;
-    return paint.data[k] ? 1 : 0;
+    // a cell that is less than half painted lies beyond the garden's edge (gardens/ground.ts)
+    return (paint.data[k]! & 15) + (paint.data[k]! >> 4) + (paint.data[k + 1]! & 15) > 6 ? 1 : 0;
   };
 }
 
