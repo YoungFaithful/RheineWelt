@@ -18,7 +18,7 @@ too unless the address turns one off (`?off=weather`).
 
 | Part | File | Notes |
 |---|---|---|
-| Prices, dealers, garage, start money | `catalogue.ts` | Dealers are places from the open map data, named after their street. A dealer outside the loaded world does not appear. A car without a price is priced by its engine. `NEEDS` ties a car to a level of the career or to the won finale (the three racing cars); until then its row is grey and says why. |
+| Prices, dealers, garage, start money | `catalogue.ts` | The player's garage is a real one (a building of the world with function 31001_2460); its mark and the vehicles one fetches stand on the drive before its door, which is kept free. Dealers are places from the open map data, named after their street. A dealer outside the loaded world does not appear. A car without a price is priced by its engine. `NEEDS` ties a car to a level of the career or to the won finale (the three racing cars); until then its row is grey and says why. |
 | Wear | `damage.ts` | Health per vehicle id from sudden losses of speed. Below 50 % white smoke, below 22 % black smoke and less pull (`Car.power`), at 0 the engine is dead. |
 | Race line | `races/line.ts` | The way along the roads as points every 3 m with the bend's radius; measures the player's progress. |
 | Rivals | `races/rival.ts` | Kinematic: as fast as bend, brakes, engine and the road's grip allow; move aside, never ram. Shown with the player's car models, solid through `player.body.moveBox`. |

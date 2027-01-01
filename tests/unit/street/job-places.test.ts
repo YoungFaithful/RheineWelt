@@ -66,6 +66,17 @@ describe.skipIf(!there)('on the roads of the town (needs public/world-full: pnpm
     expect(faults(list)).toEqual([]);
   });
 
+  it("the player's garage is a real one, and its vehicles come out on the drive between its door and the street", () => {
+    const real = tiles.flatMap((t) => t.buildings).find((b) => insideRing(GARAGE.x, GARAGE.z, b.ring));
+    expect(real?.fn).toBe('31001_2460');
+    const { x, z, heading } = GARAGE.drive;
+    // a car's length before and behind, nothing stands there, and it looks away from the garage
+    for (let s = -2.6; s <= 2.6; s += 0.4) for (const t of [-1, 0, 1]) expect(inHouse(x - Math.sin(heading) * s + Math.cos(heading) * t, z - Math.cos(heading) * s - Math.sin(heading) * t)).toBe(false);
+    expect(-Math.sin(heading) * (x - GARAGE.x) - Math.cos(heading) * (z - GARAGE.z)).toBeGreaterThan(3);
+    const road = net.nearestRoad(x, z, { for: 'car', maxDistance: 20 })!;
+    expect(road.distance).toBeGreaterThan(road.width / 2 + 2.6);
+  });
+
   it('what is left out as cut off really is', () => {
     const cut = [...KITCHENS, ...RANKS].filter((p) => p.cut);
     expect(cut.length).toBeGreaterThan(0);

@@ -39,6 +39,7 @@ import { EVENT_PARTS } from './game/events';
 import { firePlace } from './game/events/fire/place';
 import { createClosures } from './game/events/closures';
 import { CLOSED_EXITS, ClosedExits } from './world/closed-exits';
+import { GARAGE } from './game/street/catalogue';
 import { FIRST } from './game/street/clock';
 import { live as instruments } from './vehicles/instruments/live';
 import type { Day, EventPart } from './game/calendar';
@@ -1047,6 +1048,7 @@ async function boot(): Promise<void> {
 
   // nothing is placed where the player, people and vehicles start (src/world/dressing/)
   world.keepFree = [...content.places.values()].map((p) => ({ ax: p.x, az: p.z, bx: p.x, bz: p.z, r: 3.5 }));
+  world.keepFree.push({ ax: GARAGE.x, az: GARAGE.drive.z, bx: GARAGE.drive.x + 6, bz: GARAGE.drive.z, r: 2 }); // nobody parks before the player's garage
   // before the first car nobody parks: a new driver pulls out without bumping into anything
   const first = content.places.get(content.config.vehicles[0]?.place ?? '');
   if (first) world.keepFree.push({ ax: first.x, az: first.z, bx: first.x - Math.sin(first.heading) * 11, bz: first.z - Math.cos(first.heading) * 11, r: 2 });

@@ -53,7 +53,7 @@ import { describeRide } from '../blaulicht/describe';
 import { canRepaint, exhaustOf } from '../../vehicles/bodies';
 import { rearOf } from '../../vehicles/new-cars';
 import { NITRO, PAINTS, PAINT_PRICE, PARTS, PART_ORDER, RIMS, RIMS_PRICE, STOCK, bottle, brakeFactor, engineFactor, figures, gripFactor, flamesOf, nitroStep, paintHex, readTunes, rimsHex, stagePrice, tunable, type Tune } from './tuning';
-import { Chevrons, COLOURS, garageShed, Mark, NitroFlame, RivalCars, SmokeTrail, warmMarks } from './view';
+import { Chevrons, COLOURS, Mark, NitroFlame, RivalCars, SmokeTrail, warmMarks } from './view';
 
 export interface StreetContext {
   scene: THREE.Scene;
@@ -431,22 +431,21 @@ export function createStreet(c: StreetContext): Street | null {
       list.push(site);
       return site;
     };
-    /** A place beside its road. Until the road and the ground beside it are there (settling.ts) it stands on the road, without a road where the list has it. */
-    const settle = (s: Omit<Site, 'mark' | 'x' | 'z' | 'heading'>, x: number, z: number, colour: number, then?: (r: { x: number; z: number; heading: number; away?: 1 | -1 }) => void): void => {
+    /** A place beside its road, or its `own` one. Until the road and the ground beside it are there (settling.ts) it stands on the road, without a road where the list has it. */
+    const settle = (s: Omit<Site, 'mark' | 'x' | 'z' | 'heading'>, x: number, z: number, colour: number, own?: { x: number; z: number; heading: number }): void => {
       const r = onRoad(x, z);
       const site = add({ ...s, x: r?.x ?? x, z: r?.z ?? z, heading: r?.heading ?? 0 }, colour);
       settling.add(s.id, () => onRoad(x, z), () => {
-        const r = road(x, z);
+        const r = own ? { ...own, beside: true } : road(x, z);
         if (!r?.beside) return false;
         Object.assign(site, { x: r.x, z: r.z, heading: r.heading, beside: true, rough: false });
         site.mark.root.position.set(r.x, y(r.x, r.z), r.z);
-        then?.(r);
         return true;
       });
     };
     const onRoad = (x: number, z: number): { x: number; z: number; heading: number } | null => world.nearestRoad(x, z, { for: 'car', maxDistance: 90 });
     /** A place one stops at lies BESIDE the road it belongs to: off the carriageway, on free ground, on the side of the real address. */
-    const road = (x: number, z: number): { x: number; z: number; heading: number; beside?: boolean; away?: 1 | -1 } | null => {
+    const road = (x: number, z: number): { x: number; z: number; heading: number; beside?: boolean } | null => {
       const r = onRoad(x, z);
       if (!r || !door) return r;
       const [rx, rz] = [Math.cos(r.heading), -Math.sin(r.heading)]; // to the right of the road's direction
@@ -470,7 +469,7 @@ export function createStreet(c: StreetContext): Street | null {
               if (world.nearestRoad(px, pz, { for: 'car', maxDistance: 5 })) continue;
               if (!door.fits(px, pz, r.heading, 'estate')) continue;
               if (pass === 'driveway' && !open(px, pz, d, side)) continue;
-              return { x: px, z: pz, heading: r.heading, beside: true, away: side as 1 | -1 };
+              return { x: px, z: pz, heading: r.heading, beside: true };
             }
           }
         }
@@ -478,9 +477,7 @@ export function createStreet(c: StreetContext): Street | null {
       return r;
     };
     beside = road;
-    settle({ id: GARAGE.id, kind: 'garage', name: GARAGE.name }, GARAGE.x, GARAGE.z, COLOURS.garage, (g) => {
-      if (g.away) c.scene.add(garageShed(g.x, y(g.x, g.z), g.z, g.heading, g.away));
-    });
+    settle({ id: GARAGE.id, kind: 'garage', name: GARAGE.name }, GARAGE.x, GARAGE.z, COLOURS.garage, GARAGE.drive);
     for (const d of DEALERS) if (inside(d.x, d.z)) settle({ id: d.id, kind: 'dealer', name: d.name, dealer: d }, d.x, d.z, COLOURS.dealer);
     const spot = TUNER.spots.find(([x, z]) => inside(x, z));
     if (spot) settle({ id: TUNER.id, kind: 'tuner', name: TUNER.name }, spot[0], spot[1], COLOURS.tuner);

@@ -391,53 +391,6 @@ export class Chevrons {
   }
 }
 
-/**
- * The player's garage, seen from the road: a roof on posts with a back wall and a lit board. Open on three
- * sides and without walls one could hit: the fetched car stands under it and drives off any way.
- * `heading`: the road's; `away`: +1 = the back wall on the right of that heading, -1 = on the left.
- */
-export function garageShed(x: number, y: number, z: number, heading: number, away: 1 | -1, word = 'GARAGE'): THREE.Group {
-  const g = new THREE.Group();
-  const [long, deep, high] = [7.6, 4.8, 2.7];
-  const wall = new THREE.MeshLambertMaterial({ color: 0x8d8a82 });
-  const dark = new THREE.MeshLambertMaterial({ color: 0x3a3d42 });
-  const box = (w: number, h: number, d: number, m: THREE.Material, px: number, py: number, pz: number): void => {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
-    b.position.set(px, py, pz);
-    g.add(b);
-  };
-  // local: x = away from the road, z = along it
-  box(deep + 0.5, 0.18, long + 0.4, dark, 0, high, 0); // the roof
-  box(0.16, high, long, wall, deep / 2, high / 2, 0); // the back wall
-  for (const sz of [-1, 1]) {
-    box(0.14, high, 0.14, dark, -deep / 2, high / 2, (sz * long) / 2); // posts at the front
-    box(deep, 0.5, 0.12, wall, 0, high - 0.25, (sz * long) / 2); // a beam on each side
-  }
-  box(deep, 0.04, long, new THREE.MeshLambertMaterial({ color: 0x55585c }), 0, 0.02, 0); // the slab
-  // the board over the front, lit
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 96;
-  const c = canvas.getContext('2d')!;
-  c.fillStyle = '#12301f';
-  c.fillRect(0, 0, 512, 96);
-  c.fillStyle = '#7dffb0';
-  c.font = 'bold 68px sans-serif';
-  c.textAlign = 'center';
-  c.textBaseline = 'middle';
-  c.fillText(word, 256, 52);
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  const board = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.86), new THREE.MeshBasicMaterial({ map, fog: false }));
-  board.position.set(-deep / 2 - 0.3, high + 0.55, 0);
-  board.rotation.y = -Math.PI / 2; // looks towards the road
-  g.add(board);
-  g.position.set(x, y, z);
-  // the road's direction is (-sin h, -cos h); its right is (cos h, -sin h): local x goes there for away = +1
-  g.rotation.y = away === 1 ? heading : heading + Math.PI;
-  return g;
-}
-
 /** The nitro at the exhaust: a short cold flame that streams back from the car and flickers. Two crossed sheets of light, nothing left behind on the road. */
 export class NitroFlame {
   private root = new THREE.Group();

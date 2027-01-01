@@ -136,8 +136,8 @@ export const DEALERS: readonly Dealer[] = [
 /** The tuning workshop. The first spot inside the loaded world is used. */
 export const TUNER = { id: 'dennis-kfz', name: 'Dennis KfZ', note: '„Eintragen lassen kannst du später.“', spots: [[-1418.8, -1603.3], [709.9, -1050.8]] } as const;
 
-/** Where bought vehicles wait. */
-export const GARAGE = { id: 'garage', name: 'Deine Garage', x: 581, z: -324 } as const;
+/** Where bought vehicles wait: a real garage at the Silcherstraße, x and z its middle. `drive`: on the drive before its door, where a vehicle comes out, looking to the street. */
+export const GARAGE = { id: 'garage', name: 'Deine Garage', x: 581, z: -324, drive: { x: 588.6, z: -324.1, heading: -Math.PI / 2 } } as const;
 
 /** What a new game starts with. */
 export const START = { money: 500, vehicle: 'estate', vehicleId: 'auto-1' } as const;
