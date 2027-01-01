@@ -6,8 +6,9 @@ import { Physics, initPhysics } from '../../src/player/physics';
 import { sampleTile, type HeightTile } from '../../src/world/heightgrid';
 import { cutGeometry, inside, openTerrain, type Outline } from '../../src/world/openings';
 import { buildGroundGeometry } from '../../src/world/ground';
+import { wayFloor } from '../../src/world/stations/benrath/way';
 import { buildWay } from '../../src/world/stations/build-ways';
-import { WAYS } from '../../src/world/stations/ways';
+import { facesOf, solidWay, TODAY, WAYS } from '../../src/world/stations/ways';
 import { rng } from './helpers';
 import { walkWays, WORLD } from './walk-ways';
 
@@ -70,4 +71,19 @@ describe('the ways into the stations', () => {
   it.runIf(existsSync(`${WORLD}/manifest.json`))('lead a walker from the street to the platform', () => {
     expect(walkWays()).toEqual([]);
   }, 300_000);
+});
+
+describe('the faces of a way', () => {
+  it('are worked out once and stay as they were, whoever used them', () => {
+    for (const way of new Set([...WAYS, ...TODAY])) {
+      const faces = facesOf(way);
+      for (let twice = 0; twice < 2; twice++) {
+        buildWay(way);
+        solidWay(way);
+        wayFloor(way);
+      }
+      expect(facesOf(way), way.name).toBe(faces);
+      expect(faces, way.name).toEqual(facesOf(structuredClone(way)));
+    }
+  });
 });

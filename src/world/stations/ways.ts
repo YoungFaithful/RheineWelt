@@ -100,7 +100,16 @@ const RISE = 0.3;
 
 export const upright = ([ax, az, bx, bz, low, ya, yb]: readonly number[]): Point[] => [[ax!, low!, az!], [bx!, low!, bz!], [bx!, yb!, bz!], [ax!, ya!, az!]];
 
+const known = new WeakMap<Way, Faces>();
+
+/** The faces of a way, worked out once: a long way takes tens of milliseconds, and several ask for it while it is dug. Nobody may change them. */
 export function facesOf(way: Way): Faces {
+  let faces = known.get(way);
+  if (!faces) known.set(way, (faces = workOut(way)));
+  return faces;
+}
+
+function workOut(way: Way): Faces {
   const rooms = way.parts.map((part): Room => {
     let o = pairs(part.ring);
     let [f, t, u, gate] = [part.f, part.t, part.u, part.gate ?? []];
