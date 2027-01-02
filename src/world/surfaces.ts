@@ -323,6 +323,8 @@ const cleanSeams = (level: boolean, tidy: boolean, calm = isOn('realPavements'))
               vec3 c2; vec3 r2k; float s2;
               kitTap( float( k ), vGroundXZ, gx, gz, c, photoLow, ripple, c2, r2k, s2 );
               ${tidy ? 'if ( k == 2 || k == 11 ) laidStones( vGroundXZ, way, px, fine.a, clamp( share[ 11 ] * 2.0, 0.0, 1.0 ), c2, r2k );' : ''}
+              ${tidy && isOn('redClinker') ? `// paving that is red from the air has red stones: ordinary paving has r / g up to 1.2 there, clinker from 1.3 on, in the shade too
+              if ( k == 2 ) c2 *= mix( vec3( 1.0 ), vec3( 1.35, 0.86, 0.74 ), smoothstep( 1.2, 1.36, photoLow.r / max( photoLow.g, 0.004 ) ) );` : ''}
               kc += c2 * w; kr += r2k * w; ks += s2 * w; sum += w;
             }
             kc /= sum; kr /= sum; ks /= sum;

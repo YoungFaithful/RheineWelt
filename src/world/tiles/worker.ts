@@ -13,8 +13,17 @@ import { layGround } from './ground-paint';
 import type { StreetFiles } from '../mend';
 import { CLASS_N, readClasses, readColours, type ReadPicture } from '../vegetation/ground-info';
 import { pave } from '../canal-street/ground';
+import { layPatches, patchesIn } from '../laid-patches';
 import { paveShops } from '../shop-rows/ground';
 import { inSquare } from '../shop-rows/plan';
+import { lawnOverTunnels } from '../tunnel-lawn';
+import { WATER, wetUnder } from '../water-under-bridges';
+import { deckOnFill, hasFill } from '../deck-on-fill';
+import { paint, placedIn } from '../brook-crossings/placed';
+import { deckOver, grassBanks, grassEnds, openCrossings, pavementEnds, streetEnds } from '../brook-crossings/plan';
+import { type HeightTile, parseBuildingCollision, sampleTile } from '../heightgrid';
+import { borders } from '../laid-ground';
+import type { Triangles } from './solids';
 import { openPlan } from './baked';
 import { makePlan, mendedStreets, type Plan, type PlanRequest } from './plan';
 
@@ -118,6 +127,57 @@ async function shopsPaved(p: Plan, { url, reasons }: PictureRequest, signal: Abo
   return p;
 }
 
+/** Grass on the banks beside the walls of small bridges that are opened (switch `brookCrossings`). The solids are read only where there is one. */
+async function banksGreen(g: Plan['ground'], d: TileData, t: HeightTile, url: string, streets: string | null | undefined, signal: AbortSignal): Promise<void> {
+  const open = (walls: Triangles | null): ReturnType<typeof openCrossings> & { heights: Float32Array } => {
+    const heights = t.heights.slice();
+    const paved = (x: number, z: number): boolean => [1, 2].includes(g.classes[Math.floor(((z - t.z0) / TILE) * CLASS_N) * CLASS_N + Math.floor(((x - t.x0) / TILE) * CLASS_N)]!);
+    return { heights, ...openCrossings(t, heights, d.roads ?? [], d.water ?? [], d.barriers ?? [], paved, deckOver(walls, (x, z) => sampleTile(t, x, z))) };
+  };
+  if (!open(null).crossings.length) return;
+  const { crossings, heights } = open(parseBuildingCollision(await (await read(`${url}/buildings_col.bin`, signal)).arrayBuffer()));
+  const layers = [g.classes, ...(g.drawn ? [g.drawn] : [])];
+  const green = grassBanks(layers, crossings, t, heights);
+  // the paving ends before the bridge (index.ts cuts it): the ground that shows there is lawn.
+  if (streets && streetEnds(crossings, d.roads ?? []).length) {
+    const solid = parseBuildingCollision(await (await read(streets.replace(/roads\.glb$/, 'collision.bin'), signal)).arrayBuffer());
+    green.push(...grassEnds(layers, pavementEnds(crossings, d.roads ?? [], solid), crossings, t));
+  }
+  borders(g, green, TILE / CLASS_N);
+}
+
+/** Water under the bridges of a tile, and the paths on those that are filled up. Its heights are read only where a bridge and water are. */
+async function bridgesWet(p: Plan, q: PictureRequest, signal: AbortSignal): Promise<Plan> {
+  const { url, wet, fill, reasons } = q;
+  const corner = wet ?? fill;
+  if (!corner || !p.ground.classes.includes(WATER)) return p;
+  const d = (await (await read(`${url}/data.json`, signal)).json()) as TileData;
+  const ways = [...(d.roads ?? []), ...(d.rails ?? [])].filter((r) => r.bridge);
+  const placed = fill?.open ? placedIn(`${fill.x0 / TILE}_${fill.z0 / TILE}`) : [];
+  if (!ways.length && !placed.length) return p;
+  const at = new Float32Array(await (await read(`${url}/height.bin`, signal)).arrayBuffer());
+  if (wet) wetUnder(p.ground, ways, { at, samples: wet.samples }, wet.x0, wet.z0, TILE / CLASS_N);
+  if (fill) {
+    const where = [{ at, samples: fill.samples }, fill.x0, fill.z0, TILE / CLASS_N] as const;
+    // the picture is read again only where there is such a bridge
+    if (hasFill(p.ground.classes, ways, ...where)) deckOnFill(p.ground, ways, d.barriers ?? [], ...where, await classesOf(q, signal));
+    if (fill.open) await banksGreen(p.ground, d, { x0: fill.x0, z0: fill.z0, size: TILE, samples: fill.samples, heights: at }, url, reasons?.streets, signal);
+  }
+  // last, so that nothing lays water over the ways again
+  if (fill && placed.length) borders(p.ground, paint([p.ground.classes, ...(p.ground.drawn ? [p.ground.drawn] : [])], placed, { x0: fill.x0, z0: fill.z0, size: TILE, samples: fill.samples, heights: at }), TILE / CLASS_N);
+  return p;
+}
+
+/** Grass over the road tunnels of a tile, and the paving drawn by hand. */
+async function groundMended(p: Plan, { url, lawn, patch }: PictureRequest, signal: AbortSignal): Promise<Plan> {
+  if (lawn) {
+    const d = (await (await read(`${url}/data.json`, signal)).json()) as TileData;
+    lawnOverTunnels(p.ground, d.roads ?? [], d.areas ?? [], lawn.x0, lawn.z0, TILE / CLASS_N);
+  }
+  if (patch) layPatches(p.ground, patchesIn(patch.x0, patch.z0, TILE), patch.x0, patch.z0, TILE / CLASS_N);
+  return p;
+}
+
 /** The plan of the join tool where there is one that fits, else made here. */
 function planOf(q: PictureRequest, signal: AbortSignal): Promise<Plan> {
   let entry = plans.get(q.url);
@@ -135,7 +195,17 @@ function planOf(q: PictureRequest, signal: AbortSignal): Promise<Plan> {
           })
       : here();
     const { pave: at } = q;
-    const laid = at ? plan.then((p) => (pave(p.ground, at.x0, at.z0, TILE / CLASS_N), p)) : plan;
+    const dry = at ? plan.then((p) => (pave(p.ground, at.x0, at.z0, TILE / CLASS_N), p)) : plan;
+    const whole = dry.then((p) => groundMended(p, q, stop.signal).catch((e: unknown) => {
+      stop.signal.throwIfAborted();
+      console.warn(`world: ground of ${q.url} not mended: ${e instanceof Error ? e.message : String(e)}`);
+      return p;
+    }));
+    const laid = whole.then((p) => bridgesWet(p, q, stop.signal).catch((e: unknown) => {
+      stop.signal.throwIfAborted();
+      console.warn(`world: no water under the bridges of ${q.url}: ${e instanceof Error ? e.message : String(e)}`);
+      return p;
+    }));
     const made = (entry = { plan: laid, users: 0, stop });
     plans.set(q.url, made);
     laid.then(() => (made.users = Infinity), () => plans.get(q.url) === made && plans.delete(q.url)); // may be tried again

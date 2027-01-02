@@ -19,6 +19,13 @@ const YOUNG = { height: 9, trunk: 0.18 };
 const young = (h: number, measured = 0.25, wide = 1): { young?: number } => (h <= YOUNG.height && (measured - 0.25) * wide <= YOUNG.trunk ? { young: h } : {});
 
 const FOREST_FLOOR = 6;
+/** A bush brings a low bed of earth about its foot. On a slope that would stand out of the ground as a dark disc: it goes down to the lowest ground round it. */
+function footOf(groundAt: GroundAt, x: number, z: number): number {
+  const y = groundAt(x, z) ?? 0;
+  const low = Math.min(...([[0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]] as const).map(([a, b]) => groundAt(x + a, z + b) ?? y));
+  return y - low > 0.1 ? Math.max(low, y - 0.5) : y;
+}
+
 const DRIVEN = /^(residential|tertiary|secondary|primary|unclassified|living_street)/;
 /** Hedges mapped as an area carry no height. */
 const AREA_HEDGE_HEIGHT = 1.2;
@@ -140,7 +147,7 @@ export function plantWorld(tiles: readonly PlantTile[], manifest: VegetationMani
         species: id,
         variant: 0,
         x,
-        y: groundAt(x, z) ?? 0,
+        y: footOf(groundAt, x, z),
         z,
         rotation: q * 6.283,
         scale,

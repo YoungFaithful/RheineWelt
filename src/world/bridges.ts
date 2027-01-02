@@ -11,6 +11,7 @@ import { LAYER_DETAIL } from './look';
 import { wallTextures } from './meshes';
 import { Passages, type Carve } from './passages';
 import { cutGeometry, type Outline } from './openings';
+import { liftPart } from './deck-level';
 import type { BoxCollision } from '../core/types';
 import type { Streets } from './streets';
 import { kitOn, layKit } from './bridge-kit';
@@ -308,6 +309,7 @@ export class Bridges {
     follow(signal, stop);
     this.models.delete(t.id); // the geometry goes into the scene: it is read once
     const gltf = await file;
+    gltf.scene.updateMatrixWorld(true);
     measureBounds(gltf.scene);
     const tile = new THREE.Group();
     tile.name = `bridges ${t.id}`;
@@ -317,6 +319,7 @@ export class Bridges {
       await breathe();
       const kind = String(o.userData.kind);
       cutGeometry(o.geometry, [...clear, ...without(kind)]);
+      liftPart(t.id, o.geometry, o.matrixWorld, kind);
       const m = this.looks.get(kind);
       if (!m) {
         if (keep) {

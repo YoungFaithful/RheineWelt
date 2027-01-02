@@ -1,4 +1,4 @@
-// Corrections laid over a published landmark model when it is loaded: other colours for single materials, parts cut out, and
+// Corrections laid over a published landmark model when it is loaded: other colours for single materials, parts cut out, a round tower's width, and
 // small extra models beside it or in the place of what was cut, or a newer model instead of it. The world folder stays as it is. What to correct is content of the region: content/landmarks/finish.json.
 // Every landmark's corrections have a switch of their own (`palaceLook`, `castleTower`; the town hall has two, `janWellem` and `townHall`); `palaceTones` adds the block `tones`. No material and no shader of its own: only what the corners carry and the triangles change.
 import * as THREE from 'three';
@@ -27,9 +27,18 @@ export interface Cut {
   min: Three;
   max: Three;
 }
+/** A round tower made wider or slimmer about the upright axis through the origin of its files. Heights are metres above `foot`. */
+export interface Girth {
+  foot: number;
+  /** The published model is this wide (`radius`) at most between these heights: one that is not has been built anew and stays as it is. */
+  was: { from: number; to: number; radius: number };
+  /** For corners nearer to the axis than `inside` (none = all): factors by height, straight between them. The first that covers a corner counts. */
+  rules: { what: string; inside?: number; rows: [height: number, factor: number][] }[];
+}
 export interface Finish {
   switch: SwitchName;
   cut?: Cut[];
+  girth?: Girth;
   /** The model brings its own railing, corners [x, z] in the world (barriers/own-railing.ts). */
   railing?: [number, number][];
   /** Files in public/models/landmarks/, in the frame of the landmark. */
@@ -98,7 +107,7 @@ export function finishInUse(name: string): Omit<Finish, 'switch'> | null {
   const join = <T>(pick: (f: Finish) => T[] | undefined): T[] => on.flatMap((f) => pick(f) ?? []);
   return {
     cut: join((f) => f.cut), extra: join((f) => f.extra), extraNear: join((f) => f.extraNear), near: join((f) => f.near), colours: join((f) => f.colours), dry: join((f) => f.dry),
-    keepSteps: on.some((f) => f.keepSteps), clock: on.find((f) => f.clock)?.clock, files: on.find((f) => f.files)?.files, solids: on.find((f) => f.solids)?.solids,
+    keepSteps: on.some((f) => f.keepSteps), clock: on.find((f) => f.clock)?.clock, girth: on.find((f) => f.girth)?.girth, files: on.find((f) => f.files)?.files, solids: on.find((f) => f.solids)?.solids,
   };
 }
 /** Turns a hand that points to twelve in its file (`file` = its matrix there) to the minute of the day. */
@@ -132,6 +141,42 @@ export function cutOut(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, cu
   const gone = (index.count - kept.length) / 3;
   if (gone) geometry.setIndex(at.count > 65535 ? new THREE.BufferAttribute(new Uint32Array(kept), 1) : new THREE.BufferAttribute(new Uint16Array(kept), 1));
   return gone;
+}
+
+/** Largest distance from the axis between the heights that `was` names; 0 = this mesh has nothing there. */
+export function girthOf(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, { foot, was }: Girth): number {
+  const at = geometry.getAttribute('position');
+  const p = new THREE.Vector3();
+  let most = 0;
+  for (let i = 0; i < at.count; i++) {
+    p.fromBufferAttribute(at, i).applyMatrix4(matrix);
+    if (p.y - foot >= was.from && p.y - foot <= was.to) most = Math.max(most, Math.hypot(p.x, p.z));
+  }
+  return most;
+}
+
+/** Moves every corner out from the axis, or in, by the rules; returns how many moved. */
+export function widen(geometry: THREE.BufferGeometry, matrix: THREE.Matrix4, { foot, rules }: Girth): number {
+  const at = geometry.getAttribute('position');
+  const back = matrix.clone().invert();
+  const p = new THREE.Vector3();
+  let moved = 0;
+  for (let i = 0; i < at.count; i++) {
+    p.fromBufferAttribute(at, i).applyMatrix4(matrix);
+    const h = p.y - foot;
+    const r = Math.hypot(p.x, p.z);
+    const rule = rules.find(({ inside, rows }) => r < (inside ?? Infinity) && h >= rows[0]![0] && h <= rows.at(-1)![0]);
+    if (!rule) continue;
+    const k = Math.max(1, rule.rows.findIndex(([y]) => y >= h));
+    const [a, b] = [rule.rows[k - 1]!, rule.rows[k]!];
+    const f = a[1] + ((b[1] - a[1]) * (h - a[0])) / (b[0] - a[0]);
+    if (Math.abs(f - 1) < 1e-4) continue;
+    p.set(p.x * f, p.y, p.z * f).applyMatrix4(back);
+    at.setXYZ(i, p.x, p.y, p.z);
+    moved++;
+  }
+  if (moved) at.needsUpdate = true;
+  return moved;
 }
 
 /** Turns the corners of one part of a solid shape in place; returns how many moved. */

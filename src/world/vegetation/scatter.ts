@@ -34,6 +34,9 @@ export interface Woods {
 }
 interface Sown { kind: string; x: number; z: number; m: THREE.Matrix4; t: number; /** Forest floor: its place in the row, for the season. */ rank?: number; /** Its own reach there, metres. */ reach?: number; solids?: readonly BoxCollision[] }
 
+/** Metres a plant reaches from its middle, for what it must not grow through. */
+const widthOf = (kind: string): number => (/^(fern|sapling|spruceling|log)/.test(kind) ? 1 : 0.5)
+
 export class Scatter extends THREE.Group {
   private kinds = new Map<string, { mesh: THREE.InstancedMesh; tree: THREE.InstancedBufferAttribute; n: number }>()
   private chunks = new Map<string, Sown[]>()
@@ -85,6 +88,7 @@ export class Scatter extends THREE.Group {
         // no leaf over a kerb: grass all round, as wide as the plant is
         const wide = kind.startsWith('fern') ? 0.5 : 0.2
         if ([[wide, 0], [-wide, 0], [0, wide], [0, -wide]].some(([a, b]) => this.world.groundAt(x + a!, z + b!) === 'none')) continue
+        if (this.world.walled?.(x, z, widthOf(kind))) continue
         list.push({ kind, x, z, t: 0.82 + R() * 0.3, m: new THREE.Matrix4().compose(new THREE.Vector3(x, this.world.heightAt(x, z), z), q.setFromAxisAngle(up, turn), new THREE.Vector3(s, s, s)) })
       }
     })
@@ -103,7 +107,7 @@ export class Scatter extends THREE.Group {
     const q = new THREE.Quaternion(), tilt = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3()
     const lay = (kind: string, x: number, z: number, s: number): void => {
       const [turn, rank, t] = [R() * 6.283, R(), 0.82 + R() * 0.3]
-      if (world.groundAt(x, z) !== 'forest' || trees.some((o) => Math.hypot(o.x - x, o.z - z) < (CLEAR[kind] ?? 0))) return
+      if (world.groundAt(x, z) !== 'forest' || world.walled?.(x, z, widthOf(kind)) || trees.some((o) => Math.hypot(o.x - x, o.z - z) < (CLEAR[kind] ?? 0))) return
       // long and flat things lie in the slope
       const y = world.heightAt(x, z), e = kind === 'log' ? 1.2 : 0.4
       n.set(world.heightAt(x - e, z) - world.heightAt(x + e, z), 2 * e, world.heightAt(x, z - e) - world.heightAt(x, z + e)).normalize()

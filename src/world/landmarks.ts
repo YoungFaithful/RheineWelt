@@ -12,8 +12,8 @@ import { dataUrl } from '../core/base';
 import { measureBounds } from '../core/bounds';
 import { isOn } from '../core/switches';
 import { FLOOD_PARS, floodUniforms } from './floodlights';
-import { cutOut, finishInUse, keepDry, recolour, turnHand, type Finish } from './landmark-finish';
-import { LAMPS, minuteOfDay } from './light-clock';
+import { cutOut, finishInUse, girthOf, keepDry, recolour, turnHand, widen, type Finish } from './landmark-finish';
+import { LAMPS, LAMP_GROWS, lampRule, lampsInPlace, minuteOfDay } from './light-clock';
 import { LAYER_DETAIL } from './look';
 import { farCaster, meshesOf, trianglesOf } from './meshes';
 import { calmLandmark, calmsLandmark } from './house-families';
@@ -59,14 +59,13 @@ function glassMaterial(night: { value: number }, name: string): THREE.Material {
     s.uniforms.uLampsLow = LAMPS.low;
     s.uniforms.uLampsHigh = LAMPS.high;
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uNight; attribute vec2 pane; varying vec2 vPane;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPane = pane / 4096.;\nif (abs(vPane.x - 7.25) < .05 && vPane.y > .9 && uNight < .15) transformed = vec3(0.);');
+      .replace('#include <common>', '#include <common>\nuniform float uNight; attribute vec2 pane; varying vec2 vPane;' + lampRule())
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPane = pane / 4096.;\nif (abs(vPane.x - 7.25) < .05 && vPane.y > .9 && uNight < .15) transformed = vec3(0.);' + LAMP_GROWS);
     s.fragmentShader = s.fragmentShader
       .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>${FLOOD_PARS}`)
       .replace('#include <common>', `#include <common>
 uniform float uNight; varying vec2 vPane;
-vec3 lamp;
-uniform vec3 uLampsLow, uLampsHigh;
+vec3 lamp;${lampRule()}
 float paneHash(vec3 p) { return fract(sin(dot(p, vec3(41.3, 289.1, 97.7))) * 45758.5); }
 float paneNoise(vec3 p) {
   vec3 i = floor(p), f = fract(p);
@@ -105,10 +104,9 @@ float paneNoise(vec3 p) {
           // white and warm light shows a wall in its own colour; coloured lamps paint it; a lit room shines through tinted panes in its own light
           lamp = hue * abs(vPane.y) * grain * (vPane.y >= 0. && (vPane.x < 4.5 || vPane.x > 6.5) ? lamp : vec3(max(lamp.r, max(lamp.g, lamp.b))));
           if (abs(vPane.x - 4.25) < .05) { // a lamp of the light clock (light-clock.ts)
-            vec3 up = vec3(floor(vPane.y * 8. + .5)) - vec3(5., 17., 26.), up2 = up + vec3(5., 17., 26.) - vec3(36., 44., 54.);
-            bool on = any(lessThan(abs(up - (uLampsLow - 1.) * .5), uLampsLow * .5)) || any(lessThan(abs(up2 - (uLampsHigh - 1.) * .5), uLampsHigh * .5));
-            if (on) diffuseColor.rgb = vec3(.62, .66, .68);
-            lamp = on ? vec3(4.6, 4.7, 4.5) : vColor.rgb * .15;
+            float shows = lampShows(floor(vPane.y * 8. + .5));
+            if (shows > .5) diffuseColor.rgb = vec3(.62, .66, .68);
+            lamp = shows > 1.5 ? vec3(5.2, 2.3, .25) : shows > .5 ? vec3(4.6, 4.7, 4.5) : vColor.rgb * .15;
           }
         }`,
       )
@@ -232,10 +230,16 @@ export class Landmark {
       const gltf = await readModel(this.loader, `${from}/${f}`, signal);
       gltf.scene.updateMatrixWorld(true);
       measureBounds(gltf.scene); // the files' own sizes read as zero: parts vanished when their middle left the picture
+      // a model built anew with the right width is not widened a second time
+      const girth = ours ? undefined : this.finish?.girth;
+      const wide = girth && Math.max(...meshesOf(gltf.scene).map((o) => girthOf(o.geometry, o.matrixWorld, girth)));
+      const grows = girth && Math.abs(wide! - girth.was.radius) < 0.15;
       for (const o of meshesOf(gltf.scene)) {
         await breathe();
         const name = (o.material as THREE.Material).name;
         if (!ours && this.finish?.cut) cutOut(o.geometry, o.matrixWorld, this.finish.cut);
+        if (name === 'glass' && this.entry.name === 'rheinturm' && isOn('clockLamps')) lampsInPlace(o.geometry, o.matrixWorld);
+        if (grows && widen(o.geometry, o.matrixWorld, girth)) o.geometry.computeBoundingBox();
         this.part(o, name, detail);
         const wet = name === 'water';
         if (name === 'glass') {

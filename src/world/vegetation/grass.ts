@@ -23,6 +23,8 @@ export interface GrassWorld {
   groundAt(x: number, z: number): Ground
   /** False where the ground is still being read and `groundAt` only guesses. */
   known?(x: number, z: number): boolean
+  /** Would a plant this wide (metres from its middle) grow through a wall there? */
+  walled?(x: number, z: number, wide: number): boolean
   /** Which green the lawn has there: 0 = the ground's own, 1 = a verge of the street kit, 2, 3, 4 = the greens of gardens. */
   greenAt?(x: number, z: number): number
   /** Ground colour texture in world space: uv = (x, z) * scale + offset. */

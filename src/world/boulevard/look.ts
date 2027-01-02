@@ -7,11 +7,11 @@ import type { Paint, Rgb } from '../riverside/shape';
 import { rgb } from '../riverside/shape';
 
 const N = 512;
-const LAYERS = ['plain', 'limestone', 'travertine', 'granite', 'marble', 'brick', 'stucco', 'rustic', 'wood', 'brushed', 'fur', 'snow', 'rock', 'leaf', 'drape', 'panes', 'books', 'shelves', 'scenes', 'sweets', 'parquet', 'signs'] as const;
+const LAYERS = ['plain', 'limestone', 'travertine', 'granite', 'marble', 'brick', 'stucco', 'rustic', 'wood', 'brushed', 'fur', 'snow', 'rock', 'leaf', 'drape', 'panes', 'books', 'shelves', 'scenes', 'sweets', 'parquet', 'planks', 'signs'] as const;
 export type LayerName = (typeof LAYERS)[number];
 /** Metres one repeat of a picture covers. */
 const SIZE: Record<LayerName, number> = {
-  plain: 1, limestone: 2.4, travertine: 2, granite: 1, marble: 1.6, brick: 1.5, stucco: 3, rustic: 2, wood: 1, brushed: 0.5, fur: 0.16, snow: 1.2, rock: 0.9, leaf: 0.5, drape: 1, panes: 1, books: 1, shelves: 1, scenes: 1, sweets: 0.5, parquet: 1.2, signs: 1,
+  plain: 1, limestone: 2.4, travertine: 2, granite: 1, marble: 1.6, brick: 1.5, stucco: 3, rustic: 2, wood: 1, brushed: 0.5, fur: 0.16, snow: 1.2, rock: 0.9, leaf: 0.5, drape: 1, panes: 1, books: 1, shelves: 1, scenes: 1, sweets: 0.5, parquet: 1.2, planks: 1, signs: 1,
 };
 /** A picture under a colour. */
 export const paint = (name: LayerName, colour: string | Rgb = '#ffffff', size = SIZE[name]): Paint => ({ layer: LAYERS.indexOf(name), size, colour: typeof colour === 'string' ? rgb(colour) : colour });
@@ -110,6 +110,16 @@ const FIELD: Partial<Record<LayerName, (x: number, y: number) => Pixel>> = {
     const g = noise(x, y * 0.3, 90, 4);
     const v = mix(90, 170 + own * 50 + (g - 0.5) * 40, t);
     return [v, v * 0.94, v * 0.86, 0.5];
+  },
+  // boards of a deck in the open, upright in the picture: seven to a metre, grooved, a dark gap between them
+  planks: (x, y) => {
+    const i = Math.floor(x * 7);
+    const across = x * 7 - i;
+    const gap = clamp(Math.min(across, 1 - across) / 0.05);
+    const groove = 0.5 + 0.5 * Math.cos(across * 2 * Math.PI * 6);
+    const g = noise(x, y * 0.25, 160, i) * 0.5 + cloud(x, y * 0.5, 5, i) * 0.5;
+    const v = mix(48, 190 + rnd(i, 4) * 34 + (g - 0.5) * 60 - groove * 16, gap);
+    return [v, v * 0.985, v * 0.97, gap * (0.75 - groove * 0.12)];
   },
 };
 

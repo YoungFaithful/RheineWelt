@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { setSwitch } from '../../src/core/switches';
 import { inUse, type BarrierFile, type BarrierRun } from '../../src/world/barriers/plan';
 import { ownRailings, withoutTwins } from '../../src/world/barriers/own-railing';
-import { cutOut, finishesOf, finishInUse, finishOf, keepDry, recolour, turnHand, turnSolid } from '../../src/world/landmark-finish';
+import { cutOut, finishesOf, finishInUse, finishOf, girthOf, keepDry, recolour, turnHand, turnSolid, widen } from '../../src/world/landmark-finish';
 
 /** One corner with a byte colour, as the model files store it. */
 function corner(rgb: number[], up = 0): THREE.BufferGeometry {
@@ -76,7 +76,7 @@ describe('landmark finish', () => {
     if (f.dry!.includes('render')) keepDry(wall);
     expect((wall.getAttribute('color').array as Uint8Array)[3]).toBe(255);
   });
-  it('has nothing to correct at other landmarks', () => expect(finishesOf('rheinturm')).toEqual([]));
+  it('has nothing to correct at other landmarks', () => expect(finishesOf('stadttor')).toEqual([]));
   it('belongs to a switch of its own at every landmark', () => {
     setSwitch('palaceLook', false);
     expect(finishInUse('schloss')).toBeNull();
@@ -228,4 +228,33 @@ it('cuts out one lantern of the square at each place where a new one stands, and
   for (const c of f!.cut!) expect(Math.max(c.max[0] - c.min[0], c.max[2] - c.min[2])).toBeLessThan(1.3);
   expect(f!.extra).toEqual(['marktplatz-lamps.glb']);
   expect(f!.keepSteps).toBeUndefined();
+});
+
+describe('the width of the Rheinturm', () => {
+  const girth = finishOf('rheinturm')!.girth!;
+  const ring = (r: number, h: number): THREE.BufferGeometry => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([r, girth.foot + h, 0], 3));
+  /** Radius after the correction. */
+  const wide = (r: number, h: number): number => {
+    const g = ring(r, h);
+    widen(g, new THREE.Matrix4(), girth);
+    return Math.hypot(g.getAttribute('position').getX(0), g.getAttribute('position').getZ(0));
+  };
+
+  it('gives shaft, roof and platforms their published measures', () => {
+    expect(wide(8.15, 8.7)).toBeCloseTo(8.7, 1);
+    expect(wide(4.3, 150)).toBeCloseTo(4.3, 1);
+    expect(wide(16.55, 180.1)).toBeCloseTo(17.75, 1);
+    expect(wide(14.35, 188.4)).toBeCloseTo(15.25, 1);
+    expect(wide(12.3, 195.5)).toBeCloseTo(13.25, 1);
+  });
+  it('leaves the ring building at the foot, the upper drum and the aerial as they are', () => {
+    expect([wide(18.7, 3), wide(19.1, 4.5), wide(4.4, 190), wide(0.7, 230)]).toEqual([18.7, 19.1, 4.4, 0.7].map((v) => expect.closeTo(v, 4)));
+  });
+  it('knows a model that is right already', () => {
+    expect(girthOf(ring(14.35, 188.35), new THREE.Matrix4(), girth)).toBeCloseTo(girth.was.radius, 2);
+    expect(girthOf(ring(15.25, 188.35), new THREE.Matrix4(), girth) - girth.was.radius).toBeGreaterThan(0.15);
+  });
+  it('has the heights of every rule in order', () => {
+    for (const { rows } of girth.rules) expect(rows.map(([h]) => h)).toEqual(rows.map(([h]) => h).sort((a, b) => a - b));
+  });
 });

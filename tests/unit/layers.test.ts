@@ -54,12 +54,19 @@ describe('plant layers', () => {
       }
     }
     // rows are evened after the reading, so the height that counts is the one a tree is planted at
-    const off = planted.placements.filter((p) => !p.along).map((p) => p.y - world.field.groundAt(p.x, p.z)!);
+    const sunk = (bush: boolean): number[] => planted.placements.filter((p) => !p.along && p.species.startsWith('shrub') === bush).map((p) => p.y - world.field.groundAt(p.x, p.z)!);
+    const off = sunk(false);
     expect(off.length).toBeGreaterThan(1000);
     expect(Math.max(...off)).toBeLessThan(0.05);
     // on a slope a tree stands a little deeper, so that no root hangs in the air
     expect(Math.min(...off)).toBeGreaterThan(-0.75);
     expect(off.filter((d) => d < -0.05).length).toBeLessThan(off.length * 0.05);
+    // a bush goes down to the lowest ground round its foot, for its bed of earth would stand out of the slope; on flat ground it stays
+    const bushes = sunk(true);
+    expect(bushes.length).toBeGreaterThan(1000);
+    expect(Math.max(...bushes)).toBeLessThan(0.05);
+    expect(Math.min(...bushes)).toBeGreaterThan(-0.55);
+    expect(bushes.filter((d) => d < -0.05).length).toBeLessThan(bushes.length * 0.2);
   });
 
   it('refuses a file cut short', () => {

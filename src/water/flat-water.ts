@@ -67,6 +67,8 @@ export interface Cut {
   low: number;
   bank: number;
   level: number;
+  /** The height at which the water is as wide as the map says (with `open`). */
+  fits?: number;
 }
 type Grid = { x0: number; z0: number; size: number; samples: number };
 
@@ -116,6 +118,33 @@ export function coursesOf(shapes: readonly WaterShape[]): { points: number[]; wi
   return out;
 }
 
+/** A hump in the bed this high (metres) and at most so many cross-sections long is the fill of a small bridge or a path: the water goes through below it. */
+const HUMP = 0.4;
+const HUMP_LONG = 10;
+/** Takes such humps out of the bed: water cannot climb over them, so the bed goes on between its two sides. A sill stays, it is low on one side only. */
+export function openBed(cuts: Cut[]): number {
+  const low = cuts.map((c) => c.low);
+  let n = 0;
+  cuts.forEach((c, i) => {
+    const before = Math.min(...low.slice(Math.max(0, i - HUMP_LONG), i));
+    const behind = Math.min(...low.slice(i + 1, i + 1 + HUMP_LONG));
+    const bed = Math.max(before, behind);
+    if (bed === Infinity || low[i]! - bed < HUMP) return;
+    c.low = bed;
+    n++;
+  });
+  return n;
+}
+
+/** Least water over the usual bed, and the share of the cross-sections round one that are filled to their mapped width. */
+const LEAST = 0.15;
+const FILLED = 0.7;
+/** The survey mostly saw the water, not the bed: water put `FILL` over it runs up the banks. So it sinks until it is as wide as mapped. */
+const asWide = (round: readonly Cut[], bed: readonly number[]): number => {
+  const fits = round.flatMap((c) => (c.fits === undefined ? [] : [c.fits]));
+  return fits.length ? Math.max(quantile(fits, FILLED), quantile([...bed], 0.5) + LEAST) : Infinity;
+};
+
 /** Sets the level of the cross-sections of one course, in the order of its flow. */
 export function levelCourse(cuts: Cut[]): void {
   const lows = (from: number, to: number): number[] => cuts.slice(Math.max(0, from), Math.max(0, to)).map((c) => c.low);
@@ -138,7 +167,7 @@ export function levelCourse(cuts: Cut[]): void {
     const wanted = reach.map((_, i) => {
       const round = reach.slice(Math.max(0, i - LOOK), i + LOOK + 1);
       const bed = round.map((c) => c.low);
-      return Math.min(Math.max(quantile(bed, 0.5) + FILL, quantile(bed, 0.9) + 0.06), quantile(round.map((c) => c.bank), 0.1) - FREE);
+      return Math.min(Math.max(quantile(bed, 0.5) + FILL, quantile(bed, 0.9) + 0.06), quantile(round.map((c) => c.bank), 0.1) - FREE, asWide(round, bed));
     });
     const smooth = wanted.map((_, i) => {
       let [sum, weight] = [0, 0];
@@ -254,7 +283,7 @@ const alongTile = (ax: number, az: number, bx: number, bz: number, tile: number)
 };
 
 /** The cross-sections of all narrow streams among `shapes`, with their levels. */
-export function streamCuts(shapes: readonly WaterShape[], groundAt: GroundAt): Cut[] {
+export function streamCuts(shapes: readonly WaterShape[], groundAt: GroundAt, open = false): Cut[] {
   const areas = shapes.filter((s) => s.rings && !s.modelled).map((s) => ({ rings: s.rings!, b: boundsOf(s.rings![0]!), flows: FLOWS.has(s.water ?? '') }));
   const wet = (x: number, z: number, flows: boolean): boolean => areas.some((a) => a.flows === flows && x >= a.b.x0 && x <= a.b.x1 && z >= a.b.z0 && z <= a.b.z1 && inside(a.rings, x, z));
   const all: Cut[] = [];
@@ -283,9 +312,17 @@ export function streamCuts(shapes: readonly WaterShape[], groundAt: GroundAt): C
           for (let o = 0.5; o <= 3; o += ACROSS) crest = Math.max(crest, at(d + o) ?? -Infinity);
           if (crest > -Infinity) bank = Math.min(bank, crest);
         }
-        if (!wide) course.push({ x, z, dx, dz, low, bank, level: 0 });
+        if (wide) continue;
+        const cut: Cut = { x, z, dx, dz, low, bank, level: 0 };
+        if (open) {
+          const across: number[] = [];
+          for (let o = -width / 2 - BEYOND; o <= width / 2 + BEYOND; o += ACROSS / 2) across.push(groundAt(x - dz * o, z + dx * o) ?? Infinity);
+          cut.fits = quantile(across, width / (width + 2 * BEYOND));
+        }
+        course.push(cut);
       }
     }
+    if (open) openBed(course);
     levelCourse(course);
     all.push(...course);
   }
@@ -295,10 +332,15 @@ export function streamCuts(shapes: readonly WaterShape[], groundAt: GroundAt): C
 /**
  * `shapes`: the waters of the tile and its neighbours, so that both sides of a tile's border come to the same level; `walls`: lines of
  * the walls there; `beds`: ponds take the surface the survey saw and get a bed under it (switch `pondBeds`);
- * `known`: levels of single ponds by their id, where the survey is no guide; `bars`: streams run on where the survey saw a low bar of mud
+ * `known`: levels of single ponds by their id, where the survey is no guide; `open`: streams go on below small bridges whose
+ * ground is filled up in the survey (switch `brookBridges`); `bars`: streams run on where the survey saw a low bar of mud
  * across them (switch `streamBeds`). null = no water here.
  */
-export function waterLevels(shapes: readonly WaterShape[], tile: Grid, groundAt: GroundAt, walls: readonly (readonly number[])[] = [], beds = false, known: Readonly<Record<string, number>> = {}, bars = false): WaterLevels | null {
+/** The edge of a brook is no ruled line: it comes and goes by so many metres. */
+const RAGGED = 0.3;
+const uneven = (x: number, z: number): number => RAGGED * Math.sin(x * 1.37 + z * 0.61) * Math.cos(z * 1.13 - x * 0.47);
+
+export function waterLevels(shapes: readonly WaterShape[], tile: Grid, groundAt: GroundAt, walls: readonly (readonly number[])[] = [], beds = false, known: Readonly<Record<string, number>> = {}, bars = false, open = false): WaterLevels | null {
   const n = tile.samples;
   const step = tile.size / (n - 1);
   const margin = REACH + 2;
@@ -350,7 +392,7 @@ export function waterLevels(shapes: readonly WaterShape[], tile: Grid, groundAt:
     if (height !== null) for (const s of pieces) if (near(s.rings![0]!)) area(s.rings!, standing, (k) => (level[k] = height));
   }
 
-  const cuts = streamCuts(usable, groundAt);
+  const cuts = streamCuts(usable, groundAt, open);
   const nearest = new Float32Array(n * n).fill(Infinity);
   const round = (c: Cut, visit: (k: number, d2: number) => void): void => each(c.x - HALF, c.z - HALF, c.x + HALF, c.z + HALF, (k, x, z) => visit(k, (x - c.x) ** 2 + (z - c.z) ** 2));
   for (const c of cuts) round(c, (k, d2) => (nearest[k] = Math.min(nearest[k]!, d2)));
@@ -372,7 +414,7 @@ export function waterLevels(shapes: readonly WaterShape[], tile: Grid, groundAt:
       for (let i = 0; i + 3 < s.line.length; i += 2) {
         const [ax, az, bx, bz] = [s.line[i]!, s.line[i + 1]!, s.line[i + 2]!, s.line[i + 3]!];
         each(Math.min(ax, bx) - REACH, Math.min(az, bz) - REACH, Math.max(ax, bx) + REACH, Math.max(az, bz) + REACH, (k, x, z) => {
-          streams[k] = Math.min(streams[k]!, toSegment(x, z, ax, az, bx, bz) - half);
+          streams[k] = Math.min(streams[k]!, toSegment(x, z, ax, az, bx, bz) - half + (open ? uneven(x, z) : 0));
         });
       }
     }

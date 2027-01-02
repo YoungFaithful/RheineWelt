@@ -16,12 +16,13 @@ PANEL, DARK, STEEL, WHITEP, REDP = lin("#7F807B"), lin("#1A1C1E"), lin("#A7AAAD"
 GLASS = lin("#24494F")
 DECK, DOOR = 4.15, -17.2  # gallery level; direction of the entrance (degrees, anticlockwise from east)
 CLOCK = 48.0  # the light clock looks to the old town
-SHAFT = [(8.15, 8.7), (7.55, 25), (6.75, 50), (6.0, 75), (5.35, 100), (4.8, 125), (4.35, 146), (4.3, 151), (4.65, 154.5), (5.6, 157.5), (6.9, 160), (8.75, 163.2), (10.65, 166.4)]
+SHAFT = [(8.7, 8.7), (8.2, 25), (7.4, 50), (6.63, 75), (5.85, 100), (5.07, 125), (4.42, 146), (4.3, 151), (4.85, 154.5), (6.1, 157.5), (7.5, 160), (9.6, 163.2), (11.3, 166.4)]  # 17.4 m across above the foot, 8.6 m at 150 m
 
 
 def flood(h, _a=0):
-    """Light of the lamps at the foot on the concrete: strong below, a second set lights the bowl."""
-    return .5 * np.exp(-max(h - 10, 0) / 40) + 0.13 + 0.17 * np.clip((h - 135) / 18, 0, 1)
+    """Light of the lamps at the foot on the concrete: strong below, a second set lights the bowl; little between, where the lamps of the clock are read."""
+    share = np.interp(h, (12, 30, 60, 90, 130, 146, 156), (1, .62, .34, .26, .26, .5, 1))
+    return share * (.5 * np.exp(-max(h - 10, 0) / 40) + 0.13 + 0.17 * np.clip((h - 135) / 18, 0, 1))
 
 
 def shaft(m, far):
@@ -41,7 +42,7 @@ def shaft(m, far):
         w = .035
         slope = (np.interp(h + .1, [p[1] for p in prof], [p[0] for p in prof]) - np.interp(h - .1, [p[1] for p in prof], [p[0] for p in prof])) / .2
         revolve(m, "glass", C, [(r + .012 - slope * w, h - w), (r + .012 + slope * w, h + w)], seg, shade(CONCRETE, .62), hue=WHITE, power=flood)
-    revolve(m, "glass", C, [(10.65, 166.4), (10.72, 166.55), (10.5, 166.6)], seg, shade(CONCRETE, .9), hue=WHITE, power=.6)
+    revolve(m, "glass", C, [(11.3, 166.4), (11.37, 166.55), (11.15, 166.6)], seg, shade(CONCRETE, .9), hue=WHITE, power=.6)
 
 
 def radius(h):
@@ -52,25 +53,22 @@ def radius(h):
 
 
 def clock(m, far):
-    """62 portholes in one line: units and tens of seconds, minutes, hours from the foot upward; red lamps between them."""
-    lamps = {first + i for first, n in ((5, 9), (17, 5), (26, 9), (36, 5), (44, 9), (54, 2)) for i in range(n)}  # the game lights them
+    """62 portholes in one line, 11 to 56 are the clock: units and tens of seconds, minutes, hours from the foot upward, one dark one
+    between units and tens, two and a ring of red lamps between the groups. Every lens has its number, the game lights it (light-clock.ts)."""
     for i in range(62):
         y = 13 + 2.45 * i
         r, k = radius(y)
         if far:
-            if i in lamps:
-                clock_lamp(m, spot(C, r + .12, CLOCK, y), 1.0, 0, shade(CONCRETE, .8), i, 6, k)
+            if 11 <= i <= 56:
+                clock_lamp(m, spot(C, r + .5, CLOCK, y), 1.0, 0, shade(CONCRETE, .8), i, 6, k)
             continue
         f = spot(C, r + (.14 if y > 152 else .02), CLOCK, y)
         disc(m, f, .46, .02, shade(CONCRETE, .55), WHITE, flood(y), 12, k)
-        if i in lamps:
-            clock_lamp(m, f, .36, .05, lin("#4A4F55"), i, 12, k)
-        else:
-            disc(m, f, .36, .05, lin("#4A4F55"), WHITE, .05, 12, k)
-    for y in (73.0, 116.0):  # obstruction lights all round
+        clock_lamp(m, f, .36, .05, lin("#4A4F55"), i, 12, k)
+    for y in (79.45, 118.65):  # obstruction lights all round
         r, k = radius(y)
         for a in range(0, 360, 45):
-            disc(m, spot(C, r + (.1 if far else .03), CLOCK + a, y), .75 if far else .3, 0, CONCRETE if far else lin("#8C3B30"), RED, 7.9, 6 if far else 8, k)
+            disc(m, spot(C, r + (.5 if far else .03), CLOCK + a, y), .75 if far else .3, 0, CONCRETE if far else lin("#8C3B30"), RED, 7.9, 6 if far else 8, k)
     if not far:
         for a in (DOOR, DOOR + 60, DOOR + 120, DOOR + 180, DOOR + 240, DOOR + 300):  # openings of the bowl
             for y in (157.6, 161.4):
@@ -80,19 +78,19 @@ def clock(m, far):
 
 def head(m, far):
     seg = 24 if far else 60
-    gb, gt, rb, rt = 167.7, 180.1, 12.15, 16.55  # glass skin: lower and upper edge
+    gb, gt, rb, rt = 167.7, 180.1, 12.4, 17.6  # glass skin: lower and upper edge
     R = lambda f: rb + (rt - rb) * f  # noqa: E731
     Y = lambda f: gb + (gt - gb) * f  # noqa: E731
     # dark gap under the glass with its columns, blue at night
-    revolve(m, "glass", C, [(10.3, 166.4), (9.9, 167.6)], seg // 2, DARK, hue=BLUE, power=1.6)
-    revolve(m, "glass", C, [(9.9, 167.62), (12.15, 167.6)], seg // 2, shade(SOFFIT, .5), hue=BLUE, power=1.6)
+    revolve(m, "glass", C, [(10.95, 166.4), (10.5, 167.6)], seg // 2, DARK, hue=BLUE, power=1.6)
+    revolve(m, "glass", C, [(10.5, 167.62), (12.4, 167.6)], seg // 2, shade(SOFFIT, .5), hue=BLUE, power=1.6)
     if far:
         revolve(m, "glass", C, [(rb, gb), (rt, gt)], seg, GLASS, hue=WARM, power=lambda h, a: -2.4 - 1.2 * np.sin(a * .29))
         for f in (0, .53):
             revolve(m, "trim", C, [(R(f) + .06, Y(f) - .3), (R(f) + .2, Y(f) + .3)], seg, shade(ALU, .7))
     else:
         for i in range(24):
-            f = spot(C, 10.55, i * 15 + 7.5, 0)
+            f = spot(C, 11.2, i * 15 + 7.5, 0)
             tube(m, "trim", [f(0, 166.5, 0), f(0, 167.7, .45)], .13, shade(ALU, .8), 6, caps=False)
         rng = np.random.default_rng(172)
         rows = (0, .075, .425, .56, .915, 1)  # sill, lounge, floor band, restaurant, head strip
@@ -114,9 +112,9 @@ def head(m, far):
         for t in (-.35, .35):
             tube(m, "trim", [g(t, gb - .8, rb + .15), g(t, gt + .5, rt + .75)], .09, shade(STEEL, .45), 4)
         box(m, "trim", g, -.9, .9, gt + .2, gt + 1.1, rt - .6, rt + .9, shade(STEEL, .8), "flrbtd")
-    revolve(m, "trim", C, [(rt + .02, gt), (rt + .16, gt + .1), (rt + .16, gt + .5), (rt - .1, gt + .55), (7.6, gt + .75)], seg, WHITEP, flat=not far)
+    revolve(m, "trim", C, [(rt + .02, gt), (rt + .16, gt + .1), (rt + .16, gt + .5), (rt - .1, gt + .55), (9.0, gt + .75)], seg, WHITEP, flat=not far)
     # drums and platforms
-    for y0, y1, r0, r1 in ((180.6, 186.6, 8.1, 7.6), (188.5, 193.9, 4.5, 4.2)):
+    for y0, y1, r0, r1 in ((180.6, 186.6, 9.55, 9.0), (188.5, 193.9, 4.5, 4.2)):
         revolve(m, "glass", C, [(r0, y0), (r1, y1)], 16 if far else 40, WARMGREY, hue=BLUE, power=.8)
         if not far:
             for a in range(0, 360, 45):
@@ -127,7 +125,7 @@ def head(m, far):
                 f = spot(C, 0, a, 0)
                 quad(m, "trim", f, (-.05, y0, r0 + .05), (.05, y0, r0 + .05), (.05, y1, r1 + .05), (-.05, y1, r1 + .05), shade(WARMGREY, .45))
     n = 24 if far else 72
-    for yt, r, inner, yi, glow in ((188.45, 14.35, 7.6, 186.5, 1.2), (195.6, 12.3, 4.2, 193.8, 1.2)):
+    for yt, r, inner, yi, glow in ((188.45, 15.25, 9.0, 186.5, 1.2), (195.6, 13.25, 4.2, 193.8, 1.2)):
         low = yt - .75
         ribs = (lambda i, j, h, q=shade(SOFFIT, .55): shade(SOFFIT, .8) if j % 3 == 0 else SOFFIT) if not far else SOFFIT
         prof = [(inner, yi), (r * .72, yi + .25), (r - .15, low)]
@@ -138,7 +136,7 @@ def head(m, far):
         return
     for a in range(0, 360, 5):  # joints of the soffits
         f = spot(C, 0, a, 0)
-        for yt, r, inner, yi in ((188.45, 14.35, 7.6, 186.5), (195.6, 12.3, 4.2, 193.8)):
+        for yt, r, inner, yi in ((188.45, 15.25, 9.0, 186.5), (195.6, 13.25, 4.2, 193.8)):
             p = [f(-.035, yi - .012, inner), f(-.035, yi + .238, r * .72), f(.035, yi + .238, r * .72), f(.035, yi - .012, inner)]
             q = [f(-.035, yi + .238, r * .72), f(-.035, yt - .765, r - .15), f(.035, yt - .765, r - .15), f(.035, yi + .238, r * .72)]
             for v in (p, q):
@@ -150,7 +148,7 @@ def aerials(m):
     rng = np.random.default_rng(2005)
     for i in range(20):
         up = i % 2
-        y, r = ((195.6, 11.2) if up else (188.45, 13.2))
+        y, r = ((195.6, 12.1) if up else (188.45, 14.0))
         a = i * 18 + rng.uniform(-6, 6)
         f = spot(C, r, a, y)
         h = rng.uniform(2.0, 4.2)
@@ -166,7 +164,7 @@ def aerials(m):
         elif kind in (1, 2, 4):
             box(m, "trim", f, -.17, .17, h - 1.9, h, .08, .28, WHITEP, "flrbtd")
     for a in (20.0, 200.0):  # horn aerials
-        for y, r in ((188.45, 12.0), (180.7, 14.0)):
+        for y, r in ((188.45, 12.8), (180.7, 14.9)):
             f = spot(C, r, a, y)
             p = [(-.45, .1), (.45, .1), (1.35, 2.9), (0, 3.25), (-1.35, 2.9)]
             pts = np.array(p)
@@ -179,8 +177,8 @@ def aerials(m):
 def mast(m, far):
     seg = 8 if far else 24
     white = lambda h, a=0: .5  # noqa: E731
-    revolve(m, "glass", C, [(2.15, 195.6), (1.75, 214.6)], seg, WARMGREY, hue=WHITE, power=white)
-    bands = [((1.75, 214.6), (.75, 218.2), REDP), ((.75, 218.2), (.72, 222.8), REDP), ((.72, 222.8), (.7, 231.7), WHITEP), ((.7, 231.7), (.68, 240.0), REDP)]
+    revolve(m, "glass", C, [(2.7, 195.6), (1.8, 214.6)], seg, WARMGREY, hue=WHITE, power=white)
+    bands = [((1.8, 214.6), (.75, 218.2), REDP), ((.75, 218.2), (.72, 222.8), REDP), ((.72, 222.8), (.7, 231.7), WHITEP), ((.7, 231.7), (.68, 240.0), REDP)]
     for p, q, c in bands:
         revolve(m, "glass", C, [p, q], seg if far else 16, c, hue=WHITE, power=.8)
     revolve(m, "trim", C, [(.68, 240.0), (.01, 240.15)], 8, REDP)
@@ -188,7 +186,7 @@ def mast(m, far):
         return ball(m, (C[0], C[1] + 240.2, C[2]), .9, REDP, RED, 7.9, 6, 2)
     for h in np.arange(198, 213, 1.55):  # rung holes
         for a in range(0, 360, 60):
-            r = 2.15 - .4 * (h - 195.6) / 19
+            r = 2.7 - .9 * (h - 195.6) / 19
             disc(m, spot(C, r + .02, a + 10, h), .13, 0, shade(WARMGREY, .3), WHITE, 0, 6)
     for a in (0, 120, 240):
         f = spot(C, 0, a, 0)
@@ -198,7 +196,7 @@ def mast(m, far):
         tube(m, "trim", np.column_stack([C[0] + 1.25 * np.cos(k), np.full(17, C[1] + y), C[2] + 1.25 * np.sin(k)]), .04, REDP, 4)
     ball(m, (C[0], C[1] + 240.45, C[2]), .3, REDP, RED, 7.9)
     for a in range(0, 360, 120):
-        f = spot(C, 14.0, a + 30, 188.5)
+        f = spot(C, 14.9, a + 30, 188.5)
         ball(m, f(0, .7, 0), .3, REDP, RED, 7.9, 8, 4)
 
 
@@ -212,11 +210,11 @@ def foot(cx, far):
     m = cx.m
     seg = 20 if far else 72
     # skirt round the shaft
-    revolve(m, "glass", C, [(11.5, -1.0), (11.5, DECK - .1), (8.25, 8.7), (8.1, 8.75)], seg, PANEL, hue=WHITE, power=lambda h, a: .9 if h > 4 else .15, flat=True)
+    revolve(m, "glass", C, [(11.5, -1.0), (11.5, DECK - .1), (8.8, 8.7), (8.65, 8.75)], seg, PANEL, hue=WHITE, power=lambda h, a: .9 if h > 4 else .15, flat=True)
     if not far:
         for j in range(24):
             f = spot(C, 0, j * 15 + 7.5, 0)
-            quad(m, "trim", f, (-.03, DECK, 11.5), (.03, DECK, 11.5), (.03, 8.7, 8.3), (-.03, 8.7, 8.3), shade(PANEL, .4))
+            quad(m, "trim", f, (-.03, DECK, 11.5), (.03, DECK, 11.5), (.03, 8.7, 8.85), (-.03, 8.7, 8.85), shade(PANEL, .4))
     # ring gallery: from the bridge round by north and west to the south
     a0, a1 = DOOR + 4, 258.0
     n = 16 if far else 92
