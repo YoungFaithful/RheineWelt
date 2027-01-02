@@ -48,6 +48,7 @@ Photos lie in `game-data/reference-photos/landmarks/<name>/` (reference only, ne
 | 39 | Carsch-Haus | -13_-17 | -6292, -8228 | there | near + far done; own simple carvings, no shop lettering |
 | 40 | Music pavilion at the Carsch-Haus with the low walls round it | -13_-17 | -6266, -8226 | there | near + far done; heights of the low walls estimated from photos |
 | 41 | Steel columns along the Heinrich-Heine-Allee, bed at the Grabbeplatz | -13_-17 | -6225, -8393 | there | near + far done; the state's model has them as square houses |
+| 42 | Görres-Gymnasium on Bastionstraße between Königsallee and Breite Straße, the old building of 1906 | -13_-16 | -6187, -7776 | there | near + far built, not in the world yet; tower with the zinc lantern (`REBUILT = False` leaves it out); the ground floor of the west wing to the yard assumed; the newer building on Breite Straße is a separate step |
 
 ## How one is made
 
