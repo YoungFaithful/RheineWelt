@@ -66,6 +66,28 @@ describe('cutting a mesh', () => {
     expect(area(once)).toBeCloseTo(area(singly), 1);
   });
 
+  it('overlooks no opening, wherever it lies and however large the triangles are', () => {
+    const area = (g: THREE.BufferGeometry): number => {
+      const [P, ix] = [g.getAttribute('position'), g.index!];
+      let sum = 0;
+      for (let k = 0; k < ix.count; k += 3) {
+        const [a, b, c] = [ix.getX(k), ix.getX(k + 1), ix.getX(k + 2)];
+        sum += Math.abs((P.getX(b) - P.getX(a)) * (P.getZ(c) - P.getZ(a)) - (P.getZ(b) - P.getZ(a)) * (P.getX(c) - P.getX(a))) / 2;
+      }
+      return sum;
+    };
+    const square = (x: number, z: number, side: number): Outline => [[x, z], [x + side, z], [x + side, z + side], [x, z + side]];
+    // at the corners and the edge of the ground, across the zero line, and edges on whole squares of the sheet
+    const holes = [square(-200, -200, 1), square(199, 199, 1), square(-2, -3, 5), square(-200, 100, 4), square(40, -80, 8), square(120.3, 7.7, 0.5)];
+    const taken = 1 + 1 + 25 + 16 + 64 + 0.25;
+    for (const [n, step] of [[200, 2], [20, 20], [1, 400]] as const) {
+      const g = ground(n, step, -200, -200);
+      const before = area(g);
+      cutGeometry(g, holes);
+      expect(before - area(g)).toBeCloseTo(taken, 1);
+    }
+  });
+
   it('takes attributes that lie in one list as well', () => {
     const plain = ground(6, 1.5);
     const mixed = ground(6, 1.5);

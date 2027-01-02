@@ -119,6 +119,37 @@ function outlinesAt(outlines: readonly Outline[], triangles: number): (ax: numbe
   };
 }
 
+/** So many metres, and at most so many squares, of the sheet on which every triangle looks first. */
+const SHEET = 4;
+const MOST = 1 << 16;
+
+/** Says for a triangle's box whether it can reach into any outline at all. Nearly every triangle of a tile reaches into none. */
+function sheetOf(outlines: readonly Outline[]): (x0: number, x1: number, z0: number, z1: number) => boolean {
+  const all = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
+  for (const o of outlines) {
+    const b = boxOf(o);
+    all.x0 = Math.min(all.x0, b.x0);
+    all.x1 = Math.max(all.x1, b.x1);
+    all.z0 = Math.min(all.z0, b.z0);
+    all.z1 = Math.max(all.z1, b.z1);
+  }
+  const side = Math.max(SHEET, Math.sqrt(((all.x1 - all.x0 + SHEET) * (all.z1 - all.z0 + SHEET)) / MOST));
+  const [i0, j0] = [Math.floor(all.x0 / side), Math.floor(all.z0 / side)];
+  const [wide, deep] = [Math.floor(all.x1 / side) - i0 + 1, Math.floor(all.z1 / side) - j0 + 1];
+  const taken = new Uint8Array(wide * deep);
+  for (const o of outlines) {
+    const b = boxOf(o);
+    for (let j = Math.floor(b.z0 / side) - j0; j <= Math.floor(b.z1 / side) - j0; j++) for (let i = Math.floor(b.x0 / side) - i0; i <= Math.floor(b.x1 / side) - i0; i++) taken[j * wide + i] = 1;
+  }
+  return (x0, x1, z0, z1) => {
+    if (x1 <= all.x0 || x0 >= all.x1 || z1 <= all.z0 || z0 >= all.z1) return false;
+    const [left, right] = [Math.max(0, Math.floor(x0 / side) - i0), Math.min(wide - 1, Math.floor(x1 / side) - i0)];
+    const last = Math.min(deep - 1, Math.floor(z1 / side) - j0);
+    for (let j = Math.max(0, Math.floor(z0 / side) - j0); j <= last; j++) for (let i = left; i <= right; i++) if (taken[j * wide + i]) return true;
+    return false;
+  };
+}
+
 type Attribute = THREE.BufferAttribute | THREE.InterleavedBufferAttribute;
 /** The numbers of an attribute corner by corner in a list of their own with room for `more` corners: the file may hold several lists in one. */
 function roomier(a: Attribute, more: number): THREE.BufferAttribute {
@@ -138,12 +169,26 @@ export function cutGeometry(g: THREE.BufferGeometry, outlines: readonly Outline[
   const P = g.getAttribute('position');
   const old = g.index.array;
   const at = outlinesAt(outlines, old.length / 3);
+  const reaches = sheetOf(outlines);
+  // straight from the list: getX and getZ for every corner of a tile take longer than the cutting
+  const inOne = P instanceof THREE.InterleavedBufferAttribute;
+  const [list, stride, first] = P.normalized ? [null, 0, 0] : inOne ? [P.data.array, P.data.stride, P.offset] : [P.array, P.itemSize, 0];
+  const X = (i: number): number => (list ? list[i * stride + first]! : P.getX(i));
+  const Z = (i: number): number => (list ? list[i * stride + first + 2]! : P.getZ(i));
   const from: [number, number, number, Share][] = [];
   const gone: number[] = [];
   const more: number[] = [];
   for (let k = 0; k < old.length; k += 3) {
-    const [a, b, c] = [old[k]!, old[k + 1]!, old[k + 2]!];
-    const [ax, az, bx, bz, cx, cz] = [P.getX(a), P.getZ(a), P.getX(b), P.getZ(b), P.getX(c), P.getZ(c)];
+    const a = old[k]!;
+    const b = old[k + 1]!;
+    const c = old[k + 2]!;
+    const ax = X(a);
+    const az = Z(a);
+    const bx = X(b);
+    const bz = Z(b);
+    const cx = X(c);
+    const cz = Z(c);
+    if (!reaches(Math.min(ax, bx, cx), Math.max(ax, bx, cx), Math.min(az, bz, cz), Math.max(az, bz, cz))) continue;
     const near = at(ax, az, bx, bz, cx, cz);
     const left = near.length ? leftOf([ax, az, bx, bz, cx, cz], near, top === undefined ? undefined : { y: [P.getY(a), P.getY(b), P.getY(c)], top }) : null;
     if (!left) continue;
