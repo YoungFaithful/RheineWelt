@@ -35,6 +35,7 @@ One page per part, for whoever works on it. Where a page and the code differ, th
 | [fields.md](fields.md) | change the farm fields: crops, colours, rows, wheel tracks |
 | [ladders.md](ladders.md) | add a ladder on a wall, or change how one climbs |
 | [photo-mode.md](photo-mode.md) | want a still of the game with all its detail, or a part to show more in one |
+| [roof-kit.md](roof-kit.md) | change the dormers on the roofs or draw another |
 
 Elsewhere:
 
