@@ -40,6 +40,7 @@ Photos lie in `game-data/reference-photos/landmarks/<name>/` (reference only, ne
 | 31 | Bezirksregierung, Cecilienallee 2, with the wing to the president's house | -14_-20, -13_-20 | -6472, -9643 | there | near + far done, no lettering (none on the real front), no arms in the gable, addition on 3l |
 | 32 | Ratinger Tor, the two guard houses and the curved wall | -13_-18 | -6171, -8725 | there | near + far done |
 | 33 | Kaiser-Wilhelm-Denkmal | -12_-17 | -5892, -8089 | there | near + far done |
+| 46 | Bergischer Löwe at the south end of the Königsallee | -13_-16 | -6120, -7623 | there | near + far done; the wooden lion of 1915 by Johannes Knubel in green bronze on today's block, on purpose no likeness of the statue of 1963; not in the world yet |
 | 34 | K20 on the Grabbeplatz, with the hall of 2010 and the open passage to the Paul-Klee-Platz | -13_-18 | -6285, -8575 | there | near + far done; no posters, no lettering |
 | 35 | Opera house | -13_-17 | -6155, -8463 | there | near + far done with the open arcade; the rear is simplified, the lettering is the plain word OPERNHAUS |
 | 36 | Former Reichsbank, Heinrich-Heine-Allee 8-9, and no. 7 beside it | -13_-18 | -6243, -8611 | there | near + far done; sides and rear simplified, no coats of arms |

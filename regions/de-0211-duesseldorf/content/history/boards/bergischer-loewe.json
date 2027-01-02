@@ -1,0 +1,24 @@
+{
+  "id": "bergischer-loewe",
+  "title": "Der Bergische Löwe",
+  "when": "seit 1916",
+  "x": -6118.0,
+  "z": -7620.3,
+  "to": 180,
+  "text": [
+    "Der Löwe ist das Wappentier der Grafen und Herzöge von Berg. Düsseldorf war die Hauptstadt ihres Landes, deshalb steht er auch im Stadtwappen.",
+    "Den ersten Löwen schnitzte Johannes Knubel 1915 aus Holz, Anfang 1916 wurde er hier aufgestellt. Die Leute zahlten dafür, Nägel hineinzuschlagen. Das Geld war für Kriegshilfe bestimmt. 1934 wurde er verwittert entfernt, 1937 folgte ein zweiter aus Teakholz. Laut Stadt trug ein Vorgänger Hoheitsadler und Hakenkreuz. 1942 beschädigten Bomben den zweiten Löwen schwer.",
+    "Seit dem 14. September 1963 steht hier ein Löwe aus Bronze von Philipp Harth. Der Löwe im Spiel ist Knubels erstem Löwen von 1915 nachempfunden."
+  ],
+  "sources": [
+    "Landeshauptstadt Düsseldorf, d:kult online: Bergischer Löwe (Objekt KA.SB88)",
+    "Stadtarchiv Düsseldorf: Stadtwappen",
+    "Rhein und Düssel, Nr. 1 vom 1. Januar 1916, S. 4 und 5",
+    "Wikipedia: Bergischer Löwe; Johannes Knubel"
+  ],
+  "review": "draft",
+  "more": {
+    "label": "Landeshauptstadt Düsseldorf, d:kult online",
+    "url": "https://emuseum.duesseldorf.de/view/objects/asitem/items$0040:138523"
+  }
+}
