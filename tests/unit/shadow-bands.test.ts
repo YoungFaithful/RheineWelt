@@ -46,4 +46,32 @@ describe('shadow bands', () => {
     csm.fit(BANDS.medium, camera());
     expect(width()).toBeCloseTo(medium);
   });
+
+  it('tells a shader the ends of the bands once, not at every change of the view, and one that is built later too', () => {
+    const { csm } = make();
+    const add = (): { shader: Shader; written: () => number } => {
+      const m = new THREE.MeshStandardMaterial();
+      csm.setupMaterial(m);
+      const shader: Shader = { uniforms: {} };
+      m.onBeforeCompile(shader as never, null as never);
+      let [n, value] = [0, 0];
+      Object.defineProperty(shader.uniforms.cameraNear!, 'value', { get: () => value, set: (v: number) => ((value = v), n++) });
+      return { shader, written: () => n };
+    };
+    const widen = (fov: number): void => {
+      (csm.camera as THREE.PerspectiveCamera).fov = fov;
+      csm.updateFrustums();
+    };
+    const first = add();
+    const before = csm.lights[2]!.shadow.camera.right;
+    for (const fov of [61, 62, 63]) widen(fov);
+    expect(first.written()).toBe(1);
+    expect(csm.lights[2]!.shadow.camera.right).toBeGreaterThan(before); // the bands themselves follow the view
+    const second = add();
+    widen(64);
+    expect([first.written(), second.written()]).toEqual([1, 1]);
+    (csm.camera as THREE.PerspectiveCamera).near = 0.5;
+    widen(65);
+    expect([first, second].map((s) => s.shader.uniforms.cameraNear!.value)).toEqual([0.5, 0.5]);
+  });
 });

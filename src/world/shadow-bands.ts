@@ -22,6 +22,10 @@ export const BANDS: Record<'low' | 'medium' | 'high', BandSpec> = {
 
 type Options = Omit<ConstructorParameters<typeof CSM>[0], 'cascades' | 'maxFar' | 'mode' | 'customSplitsCallback' | 'shadowMapSize'>;
 
+interface Told {
+  uniforms: { CSM_cascades: { value: THREE.Vector2[] }; cameraNear: { value: number }; shadowFar: { value: number } };
+}
+
 export class ShadowBands extends CSM {
   /** `at` is shared with the callback, which the constructor of CSM already calls. */
   private constructor(o: Options, private at: { spec: BandSpec }) {
@@ -55,5 +59,26 @@ export class ShadowBands extends CSM {
       l.shadow.normalBias = end <= 22 ? 0.03 : end <= 90 ? 0.09 : 0.35;
     });
     this.updateFrustums();
+  }
+
+  /** The numbers each shader was last told; made late, because the constructor of CSM asks before this class is ready. */
+  private told?: WeakMap<object, string>;
+
+  /**
+   * CSM writes the ends of the bands into every material whenever the view widens or narrows, which it does with the speed: hundreds
+   * of materials in nearly every picture, each time the same numbers. Here only a shader that does not have them yet is told.
+   */
+  _updateUniforms(): void {
+    const { near, far: end } = this.camera as THREE.PerspectiveCamera;
+    const far = Math.min(end, this.maxFar);
+    const now = `${this.breaks.join()}|${near}|${far}`;
+    const told = (this.told ??= new WeakMap());
+    (this.shaders as Map<unknown, unknown> as Map<THREE.Material, Told | null>).forEach((shader) => {
+      if (!shader || told.get(shader) === now) return;
+      told.set(shader, now);
+      shader.uniforms.CSM_cascades.value = this.breaks.map((to, i) => new THREE.Vector2(this.breaks[i - 1] ?? 0, to));
+      shader.uniforms.cameraNear.value = near;
+      shader.uniforms.shadowFar.value = far;
+    });
   }
 }
