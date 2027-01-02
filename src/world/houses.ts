@@ -286,17 +286,21 @@ const newFronts = (): boolean => isOn('streetFronts') || isOn('arcadeHouse') || 
 
 /** Takes out the fittings behind such a front. */
 function hideBehindStreetFronts(chunks: readonly Chunk[]): void {
-  const m = new THREE.Matrix4();
   const zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  const [streets, arcade, shops] = [isOn('streetFronts'), isOn('arcadeHouse'), isOn('shopRows')];
   for (const c of chunks) for (const o of c.near.children as THREE.InstancedMesh[]) {
     if (!o.isInstancedMesh) continue;
+    // a tile has tens of thousands of them, and hardly any is at such a front: its place is read straight from the list
+    const list = o.instanceMatrix.array;
+    let any = false;
     for (let i = 0; i < o.count; i++) {
-      o.getMatrixAt(i, m);
-      const [x, y, z] = [m.elements[12]!, m.elements[13]!, m.elements[14]!];
+      const [x, y, z] = [list[i * 16 + 12]!, list[i * 16 + 13]!, list[i * 16 + 14]!];
       // a zeroed one has no place left
-      if ((x || z) && behindStreetFront(x, z, y)) o.setMatrixAt(i, zero.setPosition(x, y, z));
+      if (!(x || z) || !((streets && behindFrontHere(x, z, y)) || (arcade && hiddenByArcade(x, z, y)) || (shops && behindShop(x, z, y)))) continue;
+      o.setMatrixAt(i, zero.setPosition(x, y, z));
+      any = true;
     }
-    o.instanceMatrix.needsUpdate = true;
+    if (any) o.instanceMatrix.needsUpdate = true;
   }
 }
 

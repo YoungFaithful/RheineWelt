@@ -61,6 +61,17 @@ export class Squares<T> {
   }
 }
 
+/** The squares a few places reach into: says quickly that a point is at none of them. `more` = metres round the points of a place. */
+export function spots(places: readonly { points: readonly { x: number; z: number }[]; more: number }[]): (x: number, z: number) => boolean {
+  const squares = new Squares<true>(16);
+  for (const { points, more } of places) {
+    const b = noBounds();
+    for (const p of points) grow(b, p.x, p.z);
+    squares.add(b.x0 - more, b.x1 + more, b.z0 - more, b.z1 + more, true);
+  }
+  return (x, z) => squares.in(squares.of(x), squares.of(z)).length > 0;
+}
+
 /** How far along a stretch, from 0 to 1, the point nearest to (x, z) lies. */
 export function placeOn(s: Segment, x: number, z: number): number {
   const dx = s.bx - s.ax;

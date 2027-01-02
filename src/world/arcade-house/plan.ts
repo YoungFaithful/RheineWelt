@@ -4,6 +4,7 @@
 import data from '@region/content/arcade-house/house.json';
 import { businessName } from '../../core/names';
 import { Frame, type XZ } from '../boulevard/plan';
+import { spots } from '../lines';
 
 interface FrontData {
   id: string;
@@ -49,9 +50,16 @@ function inWay(x: number, z: number, y: number): boolean {
 }
 const turnOf = (ring: readonly XZ[]): number => Math.sign(ring.reduce((s, [x, z], i) => s + x * ring[(i + 1) % ring.length]![1] - ring[(i + 1) % ring.length]![0] * z, 0));
 
+/** Where any of it can be: a tile asks for each of its thousands of fittings, and nearly all are elsewhere. */
+const near = spots([
+  { points: [{ x: HOUSE.tower[0], z: HOUSE.tower[1] }], more: HOUSE.entrance.r + 2 },
+  ...HOUSE.clear.map((ring) => ({ points: ring.map(([x, z]) => ({ x, z })), more: 4 * WAY_CLEAR })),
+  ...FRONTS.map(({ frame: f }) => ({ points: [f.at(0), f.at(f.long)], more: 3 })),
+]);
+
 /** Is a fitting of the baked house (window, door, sign, stain) covered by a front, in the round of the entrance or in the way through? */
 export function hiddenByArcade(x: number, z: number, y = -Infinity): boolean {
-  if (y > HOUSE.ground + 24) return false;
+  if (y > HOUSE.ground + 24 || !near(x, z)) return false;
   if (Math.hypot(x - HOUSE.tower[0], z - HOUSE.tower[1]) < HOUSE.entrance.r + 1.2) return true;
   if (y > -Infinity && inWay(x, z, y)) return true;
   return FRONTS.some(({ frame: f }) => {
