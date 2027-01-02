@@ -33,7 +33,7 @@ import { loadBuildings } from '../buildings';
 import { atSlabs, drawingWalls, slabCutter, slabs, wallBoxes, wallsHere, wallsOn, withoutSlabs } from '../free-walls';
 import { maybeWall, type WallBuilding } from '../free-walls/plan';
 import { still } from '../meshes';
-import { liftDecks, partIds, partsGone, turfOf } from '../bridge-kit';
+import { apronsIn, liftDecks, partIds, partsGone, turfOf } from '../bridge-kit';
 import { Bridges, leaveOut } from '../bridges';
 import { clearFronts, HOUSES } from '../house-models/plan';
 import { worldHas } from '../boulevard/covers';
@@ -1731,7 +1731,7 @@ export class TileStream {
     step('water and ground');
     if (bridges) {
       bridges.into = root;
-      await bridges.loadTile({ id: t.id, x0: t.x0, z0: t.z0, size: m.tileSize, photo }, streets, [...(host.openings?.clearOf(t.x0, t.z0, m.tileSize) ?? []), ...bridgesGone(t.id)], clearSlope(t.id), signal, (kind) => fabricGone(t.id, kind));
+      await bridges.loadTile({ id: t.id, x0: t.x0, z0: t.z0, size: m.tileSize, photo, groundAt: host.field.groundAt }, streets, [...(host.openings?.clearOf(t.x0, t.z0, m.tileSize) ?? []), ...bridgesGone(t.id)], clearSlope(t.id), signal, (kind) => fabricGone(t.id, kind));
       bridges.into = null;
       this.sink.addObjects(t.id, [], bridges.boxes.get(t.id) ?? []);
       await breathe();
@@ -1833,7 +1833,7 @@ export class TileStream {
     const streets = this.streets!;
     const files = this.near.now(t.id);
     const shore = shoreGeometry(painted(ground, files.heights, t.data?.water ?? []), level.now ? (x, z) => level.now!.groundAt(x, z) ?? host.field.groundAt(x, z) : host.field.groundAt, { x0: t.x0, z0: t.z0, size: m.tileSize });
-    const openings = host.openings?.of(t.x0, t.z0, m.tileSize) ?? [];
+    const openings = [...(host.openings?.of(t.x0, t.z0, m.tileSize) ?? []), ...apronsIn(t.id)];
     streets.into = into;
     const bare = bareIn(t.id, t.data?.areas ?? []);
     await streets.loadTile({ id: t.id, light, signal, x0: t.x0, z0: t.z0, size: m.tileSize, photo: t.photo!, ground, hide: showBare(mended?.hide ?? files.road!.hide, { x0: t.x0, z0: t.z0, size: m.tileSize }, bare), file: mended?.file, bare, openings, rails: t.data?.rails ?? [], groundAt: this.roughAt, roads: t.data?.roads, levels: files.levels, firm: files.firm, even: files.even, drives: p.drives, laid: p.laid && laidIn(p.laid, t.x0, t.z0, m.tileSize), stops: { roads: t.data?.roads ?? [], areas: t.data?.areas ?? [], points: t.data?.points ?? [], trees: files.trees, buildings: t.data?.buildings ?? [], pois: t.data?.pois } }, shore ? [{ geometry: shore, kind: 'path_gravel_edge' }] : [], leaveOut(bridges?.edit(t.id) ?? null, streetEdit(t.id)), host.field.groundAt);

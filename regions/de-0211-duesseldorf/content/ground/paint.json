@@ -8,6 +8,8 @@
       { "what": "forecourt: worn asphalt strewn with brown grit", "area": "r12707632", "class": "gravel", "colour": [0.29, 0.247, 0.196] }
     ],
     "0_-2": [
+      { "what": "before the south gate: setts, no grass between them", "ring": [248.4, -601.08, 249.76, -601.81, 259.03, -606.85, 259.75, -605.41, 257.03, -601.62, 254.77, -598.53, 253.06, -596.32, 251.9, -594.69, 249.33, -595.32, 248.15, -596.03], "class": "paved", "colour": [0.15, 0.147, 0.14] },
+      { "what": "before the orangery gate: setts, no grass between them", "ring": [342.76, -701.91, 343.18, -702.6, 344.61, -703.66, 344.45, -699.76, 344.19, -697.67, 343.83, -695.48, 343.01, -696.4, 342.63, -697.31], "class": "paved", "colour": [0.15, 0.147, 0.14] },
       { "what": "forecourt: worn asphalt strewn with brown grit", "area": "r12707632", "class": "gravel", "colour": [0.29, 0.247, 0.196] },
       { "what": "garden yard, east half: fine grit", "area": "r13167824", "class": "gravel", "colour": [0.31, 0.275, 0.22] },
       { "what": "garden yard, west half: fine grit", "area": "r13167823", "class": "gravel", "colour": [0.31, 0.275, 0.22] },

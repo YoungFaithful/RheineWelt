@@ -7,7 +7,9 @@ import type { BoxCollision } from '../../core/types';
 import { isOn } from '../../core/switches';
 import { geometryOf } from '../meshes';
 import { cutGeometry, type Outline } from '../openings';
-import { buildBridge, deckOf, Frame, KIT, pavedDeck, type BridgeData, type Part } from './shape';
+import { partInside } from '../clip';
+import { inTriangles } from '../mend/known-paving';
+import { buildBridge, deckOf, Frame, KIT, pavedApron, pavedDeck, type BridgeData, type Part } from './shape';
 
 const BRIDGES = list.bridges as unknown as readonly BridgeData[];
 export const kitOn = (): boolean => isOn('bridgeKit');
@@ -111,8 +113,18 @@ export function turfOf(tile: string, corner: { x0: number; z0: number; size: num
   return g;
 }
 
+/** Outline of the setts before a bridge, in triangles and world metres. */
+const apronOf = (b: BridgeData): Outline[] => {
+  const f = new Frame(b.from, b.to);
+  const A = b.apron ?? [];
+  return inTriangles(Array.from({ length: A.length / 2 }, (_, i) => { const [x, , z] = f.to([A[i * 2]!, A[i * 2 + 1]!, 0]); return [x, z]; }).flat());
+};
+
+/** Where the setts before these bridges lie: the streets' own pieces there go. */
+export const apronsIn = (tile: string): Outline[] => (kitOn() ? inTile(tile).flatMap(apronOf) : []);
+
 /** Changes the structures of a tile as they come from the file; what one bumps into beside them. */
-export function layKit(tile: string, scene: THREE.Object3D): BoxCollision[] {
+export function layKit(tile: string, scene: THREE.Object3D, groundAt?: (x: number, z: number) => number | null): BoxCollision[] {
   const boxes: BoxCollision[] = [];
   if (LIFTS.some((l) => l.tile === tile)) for (const o of scene.children as THREE.Mesh[]) {
     const P = o.geometry.getAttribute('position');
@@ -137,8 +149,20 @@ export function layKit(tile: string, scene: THREE.Object3D): BoxCollision[] {
       const row = pavedDeck(b, top);
       const [s0, s1] = deckOf(b);
       const ring: Outline = ([[s0, lo], [s1, lo], [s1, hi], [s0, hi]] as const).map(([s, t]) => { const [x, , z] = f.to([s, t, 0]); return [x, z] as const; });
-      for (const o of decks) cutGeometry(o.geometry, [ring]);
+      for (const o of old) if (String(o.userData.kind).startsWith(b.deck)) cutGeometry(o.geometry, [ring, ...apronOf(b)]);
       scene.add(meshOf(row, 'gutter_sett'));
+      const wide = groundAt ? pavedApron(b, top, (s, t) => { const [x, , z] = f.to([s, t, 0]); return groundAt(x, z) ?? top(s, t); }) : null;
+      if (wide) {
+        const whole = meshOf(wide, 'gutter_sett').geometry;
+        for (const o of apronOf(b)) {
+          const part = partInside(whole, o);
+          if (!part) continue;
+          const m = new THREE.Mesh(part);
+          m.name = 'kit';
+          m.userData.kind = 'gutter_sett';
+          scene.add(m);
+        }
+      }
     }
     for (const [kind, p] of parts.by) scene.add(meshOf(p, kind));
     boxes.push(...solid);

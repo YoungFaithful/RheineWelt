@@ -25,6 +25,8 @@ export interface BridgeData {
   water: number;
   /** Built of old natural stone in rough courses, with long slabs on top, instead of bricks. */
   stone?: boolean;
+  /** The same low shape and the setts in arcs, but its walls are of old bricks. */
+  bricks?: boolean;
   /** Whether there are pillars at the beginning and at the end; a gate may stand there instead. */
   pillars?: boolean[];
   /** How far the walls beside the way go on beyond the bridge, until the way lies on the ground. */
@@ -32,9 +34,13 @@ export interface BridgeData {
   /** Houses of the data that are parts of the bridge. */
   gone?: { house: string; why: string }[];
   /** Bank walls that join it, of the same bricks. */
-  walls?: { line: number[]; top: number; foot: number; thick: number }[];
+  walls?: { line: number[]; top: number; foot: number; thick: number; /** Height of its top at the far end, where it sinks into the bank. */ end?: number }[];
   /** Grass that lies level behind such a wall, as the survey's grid of 2 m lets the ground fall there: corners x, z in turn, and its height. */
   turf?: { ring: number[]; y: number }[];
+  /** The setts go on before the bridge and widen towards the street: s, t, … round them, along the line and to the right of it. */
+  apron?: number[];
+  /** Where the paving of the deck begins, if the setts before the bridge run in between its walls (the street's own edge may reach onto it). */
+  deckFrom?: number;
 }
 
 /** s along, t to the right, y up. */
@@ -154,7 +160,7 @@ export function buildBridge(b: BridgeData, top: (s: number, t: number) => number
   if (b.kind === 'arch') {
     brickArch(b, parts, top, foot, dirt, solid);
     for (const w of b.walls ?? []) bankWall(w, parts, boxes, dirt, b.stone);
-    if (b.stone) ofStone(parts);
+    if (b.stone) ofStone(parts, b.bricks);
   } else {
     const [f0, f1] = [b.faces[0]!, b.faces[1]!];
     const soffit = (s: number, t: number): number => top(s, t) - b.depth!;
@@ -211,7 +217,7 @@ function brickArch(b: BridgeData, parts: Parts, top: (s: number, t: number) => n
       const a = Math.asin((Math.min(f1, Math.max(f0, s)) - arch.middle) / arch.radius);
       return [arch.middle + Math.sin(a) * r, t + out * KIT.proud, arch.centre + Math.cos(a) * r];
     };
-    if (b.stone) wedges(b, arch, t, out, parts);
+    if (b.stone && !b.bricks) wedges(b, arch, t, out, parts);
     else for (let k = 0; k < 16; k++) {
       const [p, q] = [curve[k]!, curve[k + 1]!];
       const [r0, r1] = [arch.radius, arch.radius + KIT.ring];
@@ -287,11 +293,18 @@ function wedges(b: BridgeData, arch: ReturnType<typeof archOf>, t: number, out: 
   }
 }
 
-/** The same shapes in natural stone: rough courses, slabs on top. */
-function ofStone(parts: Parts): void {
+/** What the years leave on old bricks, 0 … 1. */
+const WEATHERED = 0.6;
+
+/** The same shapes in natural stone: rough courses, slabs on top. `bricks`: only the foot and the slabs are of stone. */
+function ofStone(parts: Parts, bricks = false): void {
   for (const [from, to] of [['brick', 'old_stone'], ['concrete', 'old_stone'], ['concrete_light', 'stone_slab'], ['wedge', 'stone_slab']] as const) {
     const p = parts.by.get(from);
     if (!p) continue;
+    if (bricks && from === 'brick') {
+      for (let i = 0; i < p.uv1.length; i += 2) p.uv1[i] = Math.max(WEATHERED, p.uv1[i]!);
+      continue;
+    }
     parts.by.delete(from);
     const into = parts.by.get(to);
     if (into) join(into, p);
@@ -305,8 +318,9 @@ function bankWall(w: NonNullable<BridgeData['walls']>[number], parts: Parts, box
   const made = new Parts(own);
   const half = w.thick / 2;
   // old stone has no coping: grass grows to its edge
-  made.block('brick', [0, own.length], [-half, half], () => w.foot, () => w.top - (bare ? 0 : KIT.coping), bare ? 'low' : 'low top', dirt);
-  if (!bare) made.block('concrete_light', [-0.04, own.length + 0.04], [-half - KIT.over, half + KIT.over], () => w.top - KIT.coping, () => w.top);
+  const rim = (s: number): number => w.top + ((w.end ?? w.top) - w.top) * Math.min(1, Math.max(0, s / own.length));
+  made.block('brick', [0, own.length], [-half, half], () => w.foot, (s) => rim(s) - (bare ? 0 : KIT.coping), bare ? 'low' : 'low top', dirt);
+  if (!bare) made.block('concrete_light', [-0.04, own.length + 0.04], [-half - KIT.over, half + KIT.over], (s) => rim(s) - KIT.coping, rim);
   for (const [kind, p] of made.by) {
     const into = parts.by.get(kind);
     if (!into) {
@@ -316,18 +330,65 @@ function bankWall(w: NonNullable<BridgeData['walls']>[number], parts: Parts, box
     join(into, p);
   }
   const [x, , z] = own.to([own.length / 2, 0, 0]);
-  boxes.push({ x, z, y0: w.foot, y1: w.top, hx: half, hz: own.length / 2, rotation: Math.atan2(own.d[0], own.d[1]), sort: 'wall' });
+  boxes.push({ x, z, y0: w.foot, y1: (w.top + (w.end ?? w.top)) / 2, hx: half, hz: own.length / 2, rotation: Math.atan2(own.d[0], own.d[1]), sort: 'wall' });
 }
 
 /** Setts in arcs: how wide an arc is, its radius, and the straight rows at the edge; metres. */
 export const ARC = { wide: 1.25, radius: 0.88, edge: 0.3 };
 
+/** Where the arcs of old setts lie between e0 and e1: how many side by side, and how far each has come up at t. */
+function arcsOf(e0: number, e1: number): { n: number; rise(t: number): number } {
+  const n = Math.max(1, Math.round((e1 - e0) / ARC.wide));
+  const wide = (e1 - e0) / n;
+  return {
+    n,
+    rise: (t) => {
+      const u = ((((t - e0) / wide) % 1) + 1) % 1;
+      const x = (u - 0.5) * wide;
+      return Math.sqrt(ARC.radius ** 2 - x * x);
+    },
+  };
+}
+
+/** From one edge of the paving of the deck to the other. */
+const between = (b: BridgeData): [number, number] => {
+  const brick = b.kind === 'arch' ? KIT.thick : 0;
+  return [b.edges[0]! + brick - 0.02, b.edges[1]! - brick + 0.02];
+};
+
+/** How far beyond the deck its heights go over to those of the street. */
+const EASE = 2;
+/** Setts lie this much over the ground, as the pavements do. */
+const OVER = 0.08;
+
+/** Setts over the whole box round the apron, in the arcs of the deck; index.ts keeps what lies inside its outline. `ground`: height of the bare ground at (s, t). */
+export function pavedApron(b: BridgeData, top: (s: number, t: number) => number, ground: (s: number, t: number) => number): Part | null {
+  if (!b.apron) return null;
+  const parts = new Parts(new Frame(b.from, b.to));
+  const [S, T] = [0, 1].map((k) => b.apron!.filter((_, i) => i % 2 === k)) as [number[], number[]];
+  const [t0, t1] = between(b);
+  const [from] = deckOf(b);
+  const { n, rise } = arcsOf(t0 + ARC.edge, t1 - ARC.edge);
+  const fine = (t1 - t0 - 2 * ARC.edge) / (n * 8);
+  const first = t0 + ARC.edge + Math.floor((Math.min(...T) - t0 - ARC.edge) / fine) * fine;
+  const across = Array.from({ length: Math.ceil((Math.max(...T) - first) / fine) + 1 }, (_, i) => first + i * fine);
+  const at = (s: number, t: number): P => {
+    const u = Math.min(1, Math.max(0, (from - s) / EASE));
+    const k = u * u * (3 - 2 * u);
+    const low = ground(s, t) + OVER;
+    return [s, t, Math.max(low, top(from, Math.min(t1, Math.max(t0, t))) * (1 - k) + low * k)];
+  };
+  const along = steps(Math.min(...S), Math.max(...S));
+  for (let i = 0; i + 1 < along.length; i++) for (let k = 0; k + 1 < across.length; k++)
+    parts.face('deck', [at(along[i]!, across[k]!), at(along[i + 1]!, across[k]!), at(along[i + 1]!, across[k + 1]!), at(along[i]!, across[k + 1]!)], [0, 0, 1], (p) => [p[0] - rise(p[1]), p[1]], () => 0.1);
+  return parts.by.get('deck') ?? null;
+}
+
 /** The paving of the deck in straight rows across it, from pillar to pillar, on the heights of the files. */
 export function pavedDeck(b: BridgeData, top: (s: number, t: number) => number): Part {
   const parts = new Parts(new Frame(b.from, b.to));
-  const brick = b.kind === 'arch' ? KIT.thick : 0;
   const [from, to] = deckOf(b);
-  const [t0, t1] = [b.edges[0]! + brick - 0.02, b.edges[1]! - brick + 0.02];
+  const [t0, t1] = between(b);
   const dirt = (p: P): number => 0.5 * Math.max(0, 1 - Math.min(p[1] - t0, t1 - p[1]) / 0.35);
   const at = (p: number, q: number): P => [p, q, top(p, q)];
   const lay = (across: readonly number[], uv: (p: P) => [number, number]): void => {
@@ -339,14 +400,8 @@ export function pavedDeck(b: BridgeData, top: (s: number, t: number) => number):
   else {
     // old setts: arcs side by side over the width, and two rows along each edge that hold them
     const [e0, e1] = [t0 + ARC.edge, t1 - ARC.edge];
-    const n = Math.max(1, Math.round((e1 - e0) / ARC.wide));
-    const wide = (e1 - e0) / n;
+    const { n, rise } = arcsOf(e0, e1);
     const across = Array.from({ length: n * 8 + 1 }, (_, i) => e0 + ((e1 - e0) * i) / (n * 8));
-    const rise = (q: number): number => {
-      const u = (((q - e0) / wide) % 1 + 1) % 1;
-      const x = (u - 0.5) * wide;
-      return Math.sqrt(ARC.radius ** 2 - x * x);
-    };
     lay(across, (p) => [p[0] - rise(p[1]), p[1]]);
     for (const [u, v] of [[t0, e0], [e1, t1]] as const) lay([u, v], (p) => [p[1], p[0]]);
   }
@@ -354,4 +409,4 @@ export function pavedDeck(b: BridgeData, top: (s: number, t: number) => number):
 }
 
 /** From where to where the rows are laid: as far as the walls beside the way go. */
-export const deckOf = (b: BridgeData): [number, number] => [b.sides?.[0] ?? b.parapet[0]! - KIT.pillar, b.sides?.[1] ?? b.parapet[1]!];
+export const deckOf = (b: BridgeData): [number, number] => [b.deckFrom ?? b.sides?.[0] ?? b.parapet[0]! - KIT.pillar, b.sides?.[1] ?? b.parapet[1]!];

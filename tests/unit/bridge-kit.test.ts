@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import list from '../../regions/de-0211-duesseldorf/content/bridges.json';
-import { archOf, buildBridge, Frame, KIT, LOW, pavedDeck, type BridgeData } from '../../src/world/bridge-kit/shape';
+import { archOf, buildBridge, deckOf, Frame, KIT, LOW, pavedApron, pavedDeck, type BridgeData } from '../../src/world/bridge-kit/shape';
 
 const bridges = list.bridges as unknown as BridgeData[];
 const level = (): number => 43.5;
@@ -38,7 +38,7 @@ describe('bridge kit', () => {
     it(`${b.name}: the walls close the bank from the arch to the end of the parapet`, () => {
       const f = new Frame(b.from, b.to);
       const { parts } = buildBridge(b, level);
-      const p = parts.by.get('old_stone')!;
+      const p = parts.by.get(b.bricks ? 'brick' : 'old_stone')!;
       const outer = Array.from({ length: p.position.length / 3 }, (_, i) => [...f.of(p.position[i * 3]!, p.position[i * 3 + 2]!), p.position[i * 3 + 1]!] as const).filter(([, t]) => Math.abs(t - b.edges[1]!) < 1e-6);
       for (const s of [b.parapet[0]!, b.parapet[1]!]) {
         const here = outer.filter((q) => Math.abs(q[0] - s) < 1e-3).map((q) => q[2]);
@@ -57,5 +57,41 @@ describe('bridge kit', () => {
       .filter(([[, t]]) => (t - middle) * side > 0.01 && Math.abs(t - middle) < 1.4).map(([[s, t], u]) => Math.round((s - u) * 1e4 + 0 * t)).sort((x, y) => x - y);
     expect([...new Set(shift(1))]).toEqual([...new Set(shift(-1))]);
     expect(Math.max(...shift(1)) - Math.min(...shift(1))).toBeGreaterThan(1500); // the arcs rise by more than 15 cm
+  });
+
+  for (const b of bridges.filter((q) => q.apron)) {
+    it(`${b.name}: the setts before it start at the height of the deck and end at that of the street`, () => {
+      const f = new Frame(b.from, b.to);
+      const p = pavedApron(b, level, () => 43)!;
+      const P = Array.from({ length: p.position.length / 3 }, (_, i) => [...f.of(p.position[i * 3]!, p.position[i * 3 + 2]!), p.position[i * 3 + 1]!]);
+      const from = deckOf(b)[0];
+      for (const [s, , y] of P) {
+        if (Math.abs(s! - from) < 0.01) expect(y!).toBeCloseTo(43.5, 5);
+        if (s! < from - 2.01) expect(y!).toBeCloseTo(43.08, 5);
+      }
+      expect(Math.max(...P.map((q) => q[0]!))).toBeGreaterThanOrEqual(from - 0.01);
+      // the outline covers the mouth up to the first row of the deck, or the street's edge shows between the two
+      const A = b.apron!, mouth = A.filter((_, i) => i % 2 === 1 && A[i - 1]! >= from);
+      expect(mouth.length).toBeGreaterThanOrEqual(2);
+      expect(Math.max(...mouth) - Math.min(...mouth)).toBeGreaterThan(b.edges[1]! - b.edges[0]! - 0.9);
+      expect(Math.max(...Array.from({ length: p.index.length / 3 }, (_, k) => -p.normal[p.index[k * 3]! * 3 + 1]!))).toBeLessThan(0);
+    });
+  }
+
+  it('a wall that runs out comes down to its end and stays as high as it was at its start', () => {
+    const b = bridges.find((q) => q.walls?.some((w) => w.end !== undefined))!;
+    const w = b.walls!.find((q) => q.end !== undefined)!;
+    const { parts } = buildBridge({ ...b, walls: [w] }, level);
+    const slab = parts.by.get('old_stone')!.position;
+    const near = (x: number, z: number): number => Math.max(...Array.from({ length: slab.length / 3 }, (_, i) => i * 3).filter((i) => Math.hypot(slab[i]! - x, slab[i + 2]! - z) < 0.4).map((i) => slab[i + 1]!));
+    expect(near(w.line[0]!, w.line[1]!)).toBeCloseTo(w.top, 2);
+    expect(near(w.line[2]!, w.line[3]!)).toBeCloseTo(w.end!, 1);
+  });
+
+  it('a low bridge of bricks keeps its bricks and has no wedges of stone', () => {
+    const b = bridges.find((q) => q.bricks)!;
+    const { parts } = buildBridge(b, level);
+    expect(parts.by.has('brick')).toBe(true);
+    expect(parts.by.has('stone_slab')).toBe(true);
   });
 });

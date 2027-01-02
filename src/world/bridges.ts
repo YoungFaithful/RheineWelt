@@ -11,7 +11,7 @@ import { LAYER_DETAIL } from './look';
 import { wallTextures } from './meshes';
 import { Passages, type Carve } from './passages';
 import { cutGeometry, type Outline } from './openings';
-import type { BoxCollision } from '../core/types';
+import type { BoxCollision, GroundAt } from '../core/types';
 import type { Streets } from './streets';
 import { kitOn, layKit } from './bridge-kit';
 import { LEFT_BEHIND, follow, readModel, resting } from './give-up';
@@ -300,7 +300,7 @@ export class Bridges {
    * the streets' own materials; without streets they are left out. `keep` picks the triangles of these surfaces that stay;
    * `without` = outlines on which one kind of surface is left out.
    */
-  async loadTile(t: { id: string; x0: number; z0: number; size: number; photo: THREE.Texture }, streets: Streets | null, clear: readonly Outline[] = [], keep: ((v: ArrayLike<number>, index: ArrayLike<number>) => Uint32Array) | null = null, signal?: AbortSignal, without: (kind: string) => readonly Outline[] = () => []): Promise<void> {
+  async loadTile(t: { id: string; x0: number; z0: number; size: number; photo: THREE.Texture; groundAt?: GroundAt }, streets: Streets | null, clear: readonly Outline[] = [], keep: ((v: ArrayLike<number>, index: ArrayLike<number>) => Uint32Array) | null = null, signal?: AbortSignal, without: (kind: string) => readonly Outline[] = () => []): Promise<void> {
     const breathe = resting(pause, signal);
     if (!this.entry.tiles.find((e) => e.id === t.id)?.model) return;
     this.ahead(t.id);
@@ -312,7 +312,7 @@ export class Bridges {
     const tile = new THREE.Group();
     tile.name = `bridges ${t.id}`;
     const surfaces: { geometry: THREE.BufferGeometry; kind: string }[] = [];
-    if (kitOn()) this.boxes.set(t.id, layKit(t.id, gltf.scene));
+    if (kitOn()) this.boxes.set(t.id, layKit(t.id, gltf.scene, t.groundAt));
     for (const o of [...gltf.scene.children] as THREE.Mesh[]) {
       await breathe();
       const kind = String(o.userData.kind);
