@@ -56,6 +56,18 @@ export class Squares<T> {
     for (let i = this.of(x0); i <= this.of(x1); i++) for (let j = this.of(z0); j <= this.of(z1); j++) pushTo(this.cells, i * 100003 + j, item);
   }
 
+  /** Takes out what was added with the same corners. */
+  drop(x0: number, x1: number, z0: number, z1: number, item: T): void {
+    for (let i = this.of(x0); i <= this.of(x1); i++)
+      for (let j = this.of(z0); j <= this.of(z1); j++) {
+        const list = this.cells.get(i * 100003 + j);
+        const at = list?.indexOf(item) ?? -1;
+        if (at < 0) continue;
+        list!.splice(at, 1);
+        if (!list!.length) this.cells.delete(i * 100003 + j);
+      }
+  }
+
   in(i: number, j: number): readonly T[] {
     return this.cells.get(i * 100003 + j) ?? NONE;
   }

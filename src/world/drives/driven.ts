@@ -5,7 +5,7 @@ import { stripsOf, type Drive } from './plan';
 
 type Strip = Omit<ReturnType<typeof stripsOf>[number], 'drive'>;
 const tiles = new Map<string, Strip[]>();
-let squares = new Squares<Strip>(8);
+const squares = new Squares<Strip>(8);
 
 /** Mapped driveways across a pavement (driveways.ts), said before the plants of a tile too: hedges and shrubs are partly guesses, the driveway is not. `on` = so far beyond its end nothing stands in the way, metres. */
 export function keepBands(id: string, bands: readonly Outline[], on = 0.8): void {
@@ -28,11 +28,13 @@ export function keepDriven(id: string, drives: readonly Drive[]): void {
   put(id, drives.flatMap(stripsOf));
 }
 function put(id: string, strips: Strip[]): void {
-  if (!strips.length && !tiles.has(id)) return;
-  tiles.set(id, strips);
-  squares = new Squares<Strip>(8);
-  for (const list of tiles.values()) for (const s of list) squares.add(Math.min(s.ax, s.bx) - s.r, Math.max(s.ax, s.bx) + s.r, Math.min(s.az, s.bz) - s.r, Math.max(s.az, s.bz) + s.r, s);
+  // only the squares of this tile: every tile is told here several times, and all of them together have thousands
+  for (const s of tiles.get(id) ?? []) squares.drop(...boxOf(s), s);
+  if (strips.length) tiles.set(id, strips);
+  else tiles.delete(id);
+  for (const s of strips) squares.add(...boxOf(s), s);
 }
+const boxOf = (s: Strip): [number, number, number, number] => [Math.min(s.ax, s.bx) - s.r, Math.max(s.ax, s.bx) + s.r, Math.min(s.az, s.bz) - s.r, Math.max(s.az, s.bz) + s.r];
 
 /** `tree`: a measured tree stays where only the path to a house door passes. */
 export function isDriven(x: number, z: number, tree = false): boolean {
