@@ -48,6 +48,14 @@ describe('holes between the surfaces of a street', () => {
     expect(fillHoles(garden, tile, [{ ring: [0, 5, 10, 5, 10, 12, 0, 12] }]).holes).toEqual([]);
   });
 
+  it('only what really lies there counts as covered: beside a path that ends within a cell the ground goes on', () => {
+    const { covered } = fillHoles([sheet('path_paving', 0, [10, 12.15, 0, 20])], tile);
+    expect(covered(12.1, 5)).toBe(true);
+    expect(covered(12.2, 5)).toBe(false);
+    const hole = fillHoles([sheet('road_asphalt', 2, ...around([0, 40, 0, 20], [10, 13, 8, 10]))], tile);
+    expect(hole.covered(10.01, 8.01)).toBe(true);
+  });
+
   it('scraps of paving join their neighbour with the longest border, the way to a door stays', () => {
     const [slabs, scrap, alone, door] = [sheet('pave_slabs', 0.1, ...around([0, 40, 10, 14], [20, 22, 10, 11])), sheet('pave_drive', 0.1, [20, 22, 10, 11]), sheet('pave_blocks', 0.1, [30, 31.5, 20, 21.5]), sheet('path_paving', 0, [5, 6, 14, 16])];
     const { holes, moved } = fillHoles([slabs, scrap, alone, door], tile, [{ ring: [0, 16, 12, 16, 12, 25, 0, 25] }]);

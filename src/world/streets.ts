@@ -43,6 +43,7 @@ import { driveways, layDriveways } from './driveways';
 import { promenadeIn } from './canal-street/tile';
 import { bankStands, guideStones, keepStands, paveStands, standsOf } from './stops';
 import type { Levels } from './levels';
+import { ON_GROUND, underPaths, type Laid } from './under-paths';
 import { StreetCover, coverOf } from './street-cover';
 import { FLOOR_GLSL, floorKinds } from './stations/benrath/floor-look';
 import { atOnce, breathe as pause, paced, type Steps } from './tiles/pace';
@@ -978,7 +979,7 @@ export class Streets {
     // full streets that take the place of light ones wear the same materials
     const mats: Tile['mats'] = this.tiles.find((o) => o.id === lightBook(t.id))?.mats ?? { solid: make('solid'), edge: make('edge'), mark: make('mark') };
     await breathe();
-    const under = await paced(this.splitGround(t), breathe);
+    const under = await paced(this.splitGround(t, parts.solid.flat().filter((p) => ON_GROUND.test(KINDS[p.kind]!)).map((p) => ({ position: p.geometry.getAttribute('position').array, index: p.tris.flatMap((k) => [0, 1, 2].map((q) => p.geometry.index!.getX(k + q))) }))), breathe);
     const tile: Tile = { id: book, mats, chunks: [], plug: null, plugIndex: null };
     for (let i = 0; i < PER * PER; i++) {
       t.signal?.throwIfAborted();
@@ -1051,8 +1052,8 @@ export class Streets {
     keepStands(id, []);
   }
 
-  /** Takes the marked triangles out of the ground's index and returns them per chunk. */
-  private *splitGround(t: StreetTileInput): Steps<Uint32Array[]> {
+  /** Takes the marked triangles out of the ground's index and returns them per chunk. What is left goes down under streets, and under `paths` where it stands out. */
+  private *splitGround(t: StreetTileInput, paths: readonly Laid[]): Steps<Uint32Array[]> {
     const index = t.ground.geometry.index!.array;
     const P = t.ground.geometry.getAttribute('position');
     const keep = new Uint32Array(index.length);
@@ -1073,6 +1074,9 @@ export class Streets {
     t.ground.geometry.setIndex(new THREE.BufferAttribute(keep.slice(0, n), 1));
     if (t.levels) {
       const [down, wide] = [yield* t.levels.sinking(t.hide), t.size / 2 + 1];
+      const drawn = Float32Array.from(t.levels.heights, (h, o) => h - down[o]!);
+      const more = yield* underPaths(drawn, wide, t.x0, t.z0, t.hide, paths);
+      for (let o = 0; o < down.length; o++) down[o]! += more[o]!;
       for (let v = 0; v < P.count; v++) {
         if (v % 5000 === 4999) yield;
         const [i, j] = [(P.getX(v) - t.x0) / 2, (P.getZ(v) - t.z0) / 2];

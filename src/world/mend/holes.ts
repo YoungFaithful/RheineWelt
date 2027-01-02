@@ -259,7 +259,12 @@ export function fillHoles(sheets: readonly Sheet[], tile: Tile, buildings: reado
   }
   const covered = (x: number, z: number): boolean => {
     const c = Math.floor((z - tile.z0) / CELL) * n + Math.floor((x - tile.x0) / CELL);
-    return filled[c] === 1 || (!!what[c] && what[c] !== HOUSE);
+    if (filled[c] === 1) return true;
+    // a cell counts by its middle, but a path may end before the cell does: one of the triangles round it has to hold the place itself
+    for (const q of [c, c - 1, c + 1, c - n, c + n, c - n - 1, c - n + 1, c + n - 1, c + n + 1]) {
+      if (what[q] && what[q] !== HOUSE && holds(sorted[whose[q]!]!, face[q]!, x, z)) return true;
+    }
+    return false;
   };
   return { holes, inside, covered, moved, sheets: [...made].map(([kind, m]) => ({ kind, position: Float32Array.from(m.position), normal: Float32Array.from(m.normal), uv: Float32Array.from(m.uv), uv1: Float32Array.from(m.uv1), index: Uint32Array.from(m.index) })) };
 }
@@ -269,6 +274,16 @@ const double = (s: Sheet, k: number): number => {
   const P = s.position;
   return (P[b]! - P[a]!) * (P[c + 2]! - P[a + 2]!) - (P[c]! - P[a]!) * (P[b + 2]! - P[a + 2]!);
 };
+
+/** Does a place lie in a triangle, seen from above? */
+function holds(s: Sheet, k: number, x: number, z: number): boolean {
+  const side = (i: number, j: number): number => {
+    const [a, b] = [s.index[k + i]! * 3, s.index[k + j]! * 3];
+    return (s.position[b]! - s.position[a]!) * (z - s.position[a + 2]!) - (x - s.position[a]!) * (s.position[b + 2]! - s.position[a + 2]!);
+  };
+  const [a, b, c] = [side(0, 1), side(1, 2), side(2, 0)];
+  return Math.min(a, b, c) >= -1e-6 || Math.max(a, b, c) <= 1e-6;
+}
 
 /** What a triangle says at a place, also beside it. */
 function plane(s: Sheet, k: number, x: number, z: number, value: (corner: number) => number): number {
