@@ -52,7 +52,7 @@ import { StreetWear, paintLoss, type Way } from './street-wear/rule';
 import { WEAR_ASPHALT, WEAR_PAINT, WEAR_PARS, WEAR_VERTEX, WEAR_VERTEX_PARS } from './street-wear/shader';
 import { warmUp } from './night/dark';
 import { nowhere } from './weather/warm';
-import { dressing, dressTracks, Fittings, growOn, sinkGround, TRACK_KINDS, trackGlsl, type Near } from './tracks';
+import { dressing, dressTracks, Fittings, growOn, sinkGround, TRACK_KINDS, trackGlsl, type Near, type TrackTile } from './tracks';
 import { DELIGHT_FN, SURFACE_LOOK, detailTexture, loadStack, type GroundKit, type SurfaceClass } from './surfaces';
 import { knownBanks } from './mend/known-paving';
 import type { FirmEdge } from './railed-edge';
@@ -557,6 +557,30 @@ function* merging(pieces: readonly Piece[]): Steps<THREE.BufferGeometry> {
   return out;
 }
 
+// These two hand out functions that are kept as long as the tile stands. A function made inside `loadTile` would keep everything
+// there with it: the file, all source shapes, the seams and kerbs, 50 MB a tile.
+
+/** What the tracks ask of their tile. */
+function trackTile({ rails = [], groundAt = () => null, x0, z0, size }: StreetTileInput): TrackTile {
+  const border = (v: number, from: number): boolean => Math.abs(v - from) < 0.05 || Math.abs(v - from - size) < 0.05;
+  return { rails, groundAt, isBorder: (x, z) => border(x, x0) || border(z, z0), area: { x0, z0, size } };
+}
+
+/** Makes one mesh of the tracks' fittings when somebody comes near. */
+function fitter(material: THREE.Material, rails: readonly RailLine[], leaveOut: Parameters<typeof touches>[1]): (surfaces: readonly Surface[], name: string) => THREE.Mesh | null {
+  return (surfaces, name) => {
+    const pieces = surfaces.flatMap(({ geometry, kind: k }): Piece[] => {
+      const [P, I, kind, tris] = [geometry.getAttribute('position'), geometry.index!, kindOf(k).kind, [] as number[]];
+      for (let n = 0; n < I.count; n += 3) if (!leaveOut.length || !touches([0, 1, 2].flatMap((q) => [P.getX(I.getX(n + q)), P.getZ(I.getX(n + q))]), leaveOut)) tris.push(n);
+      return tris.length ? [{ geometry, kind, tris, rust: kind === BALLAST ? rustOf(P, rails) : null }] : [];
+    });
+    if (!pieces.length) return null;
+    const mesh = partMesh('solid', -1, mergePieces(pieces), material, name);
+    mesh.layers.set(LAYER_DETAIL);
+    return mesh;
+  };
+}
+
 interface Chunk {
   box: THREE.Box3;
   group: THREE.Group;
@@ -933,8 +957,7 @@ export class Streets {
     }
     t.signal?.throwIfAborted();
     if (todo.length) {
-      const border = (v: number, from: number): boolean => Math.abs(v - from) < 0.05 || Math.abs(v - from - t.size) < 0.05;
-      const steps = dressing(todo, { rails: t.rails ?? [], groundAt: t.groundAt ?? (() => null), isBorder: (x, z) => border(x, t.x0) || border(z, t.z0), area: t });
+      const steps = dressing(todo, trackTile(t));
       let step = steps.next();
       for (; !step.done; step = steps.next()) await breathe();
       await breathe();
@@ -1004,17 +1027,7 @@ export class Streets {
       tile.chunks.push({ box, group, under: under[i]!, shown: false });
     }
     if (near.length) {
-      this.fittings.add(book, near, this.into ?? this.group, (surfaces, name) => {
-        const pieces = surfaces.flatMap(({ geometry, kind: k }): Piece[] => {
-          const [P, I, kind, tris] = [geometry.getAttribute('position'), geometry.index!, kindOf(k).kind, [] as number[]];
-          for (let n = 0; n < I.count; n += 3) if (!leaveOut.length || !touches([0, 1, 2].flatMap((q) => [P.getX(I.getX(n + q)), P.getZ(I.getX(n + q))]), leaveOut)) tris.push(n);
-          return tris.length ? [{ geometry, kind, tris, rust: kind === BALLAST ? rustOf(P, t.rails ?? []) : null }] : [];
-        });
-        if (!pieces.length) return null;
-        const mesh = partMesh('solid', -1, mergePieces(pieces), mats.solid, name);
-        mesh.layers.set(LAYER_DETAIL);
-        return mesh;
-      });
+      this.fittings.add(book, near, this.into ?? this.group, fitter(mats.solid, t.rails ?? [], leaveOut));
     }
     const all = under.reduce((s, u) => s + u.length, 0);
     if (all) {
