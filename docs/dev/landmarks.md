@@ -25,6 +25,28 @@ uv run tools/bake/landmarks/preview.py <picture folder> <views.json>    # shape,
 
 then copy `near.glb` and `far.glb` to `public/models/landmarks/schlossturm-near.glb` and `-far.glb`.
 
+## The school in Benrath: measures from two surveys
+
+`annette.py` puts the walls on the outlines of the state's building model and takes the roofs from the city's 3D model (`survey_roof`: four
+corners of the roof edge, eaves, ridge, hips). Metres, before and after:
+
+| Part | Before | City's survey | Now |
+|---|---|---|---|
+| Lift tower | top 52.6, 3.2 wide | 53.64, 4.0 wide | 53.64, east side as surveyed |
+| Hall | gable in the north, 21.3 wide | hips at both ends, 21.0 | as surveyed |
+| Stair bays of the three wings | flat roof at 49.5 | the wing's roof runs on down to 49.1, 48.6, 48.8 | runs on down |
+| Old gymnasium | roof edge 1.1 short on the long side | 28.3 × 17.7 | as surveyed |
+| Roofs of the wings | 0.4 to 0.6 short in the south and north | | as surveyed |
+| Flat pavilion | one roof, 45.3 | two heads, lower middle | 45.4 and 44.35 |
+| Hut beside the yard | 15 m² | 27 m², angled | as surveyed |
+| New sports hall | recess open to the sky | roof over the recess; 51.7 high | roof over the recess; height stays 50.44 |
+
+**Roof edge is not wall.** The city's model draws the walls under the edge of the roof. Compare roof edges with roof edges, never with walls.
+
+**Where two surveys differ in height, a third decides.** The city's pitched roofs lie 0.3 to 0.45 m under the surface model from the air, which
+is right to the centimetre on flat garages nearby. The heights here stay between the two. The new sports hall is not in the surface model yet; the
+length of its shadow in the aerial picture, against three roofs of known height, gives 50.3 to 50.5.
+
 ## What to watch
 
 - **Joints are cells of the wall, flush with the stones.** Strips laid on a round wall with another number of segments cut in and out of it and show as dashes. Real gaps, 5 cm deep, were tried too: they save a fifth of the triangles, but the game's contact shadows turn them into broken black lines. The preview without a browser does not show that; look at joints in the game. `courses()` makes stones and joints side by side, each joint 2 mm under its stones, or single dark pixels show where corners do not meet; `without()` cuts the windows out of them.

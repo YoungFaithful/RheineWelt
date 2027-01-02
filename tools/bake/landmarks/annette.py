@@ -2,7 +2,9 @@
 Plans, eaves and ridges from the state building model; window divisions read off the City of Duesseldorf's
 textured city model (pictures of every wall, 5 cm per pixel) and two openly licensed photos; yard lines from the
 aerial photo; steps, benches, racks from the map. All heights are metres above sea level (frames start at y = 0).
-What had to be guessed is listed in NOTES["facades"]."""
+What had to be guessed is listed in NOTES["facades"].
+Walls stand on the outlines of the state model; the edges of the roofs, their form and the lift tower are measured on the
+city's model (survey_roof). Where the two differ in height, the surface model from the air (nDOM 50) decided."""
 import numpy as np
 from bahnhof import GLYPHS, oriented_ccw
 from geom import Frame, Mesh, Op, band, box, fill, flat, lathe, lin, quad, railing, rect, reveal, roof, shade, skirt, tube, wall
@@ -125,6 +127,68 @@ def gable(cx, A, B, C, D, eave, ridge, ov=.5, og=.25, col=ROOF, hip=(0, 0), mat=
     return V
 
 
+class survey_roof:
+    """Pitched roof by its surveyed edges. Q: corners A B C D, ridge parallel to A-B, outside to the right; eaves and ridge = top of the
+    tiles. hip: how far the ridge ends are drawn in. `under(x, z)` = height of its underside, for the walls below it.
+    slide = (from, to, out, height): piece along C-D, measured from A, where the roof runs on down over a part that stands out."""
+
+    def __init__(self, cx, Q, eaves, ridge, hip=(0, 0), slide=None, mat="tiles", col=ROOF, edge=WHITE, thick=.16):
+        m = cx.m
+        A, B, _, D = (np.array(p, float) for p in Q)
+        self.A, self.L, self.thick, self.he, self.hr, self.hip = A, float(np.hypot(*(B - A))), thick, eaves, ridge, hip
+        self.a = (B - A) / self.L
+        self.w = np.array([self.a[1], -self.a[0]])
+        self.W = abs(float(np.dot(D - A, self.w)))
+        L, W, up, T = self.L, self.W, (0, 1, 0), []
+        r0, r1 = hip[0], L - hip[1]
+        planes = [[(0, 0, eaves), (L, 0, eaves), (r1, W / 2, ridge), (r0, W / 2, ridge)], [(0, W, eaves), (L, W, eaves), (r1, W / 2, ridge), (r0, W / 2, ridge)]]
+        planes += [[(s, 0, eaves), (s, W, eaves), (r, W / 2, ridge)] for h, s, r in ((hip[0], 0, r0), (hip[1], L, r1)) if h]
+        eaves_lines = [((0, 0, eaves), (L, 0, eaves), -self.w), ((slide[1] if slide else 0, W, eaves), (L, W, eaves), self.w)]
+        verges = [[(s, 0, eaves), (s, W / 2, ridge), (s, W, eaves)] for h, s in ((hip[0], 0), (hip[1], L)) if not h]
+        eaves_lines += [((s, 0, eaves), (s, W, eaves), self.a * k) for h, s, k in ((hip[0], 0, -1), (hip[1], L, 1)) if h]
+        if slide:
+            s0, s1, out, low = slide
+            planes.append([(s0, W, eaves), (s1, W, eaves), (s1, W + out, low), (s0, W + out, low)])
+            eaves_lines.append(((s0, W + out, low), (s1, W + out, low), self.w))
+            verges += [[(s, W, eaves), (s, W + out, low)] for s in (s0, s1)]
+        for f in planes:
+            T += faced(m, mat, [self.V(*v) for v in f], up, col)
+            if not m.far:
+                faced(m, "trim", [self.V(x, q, y - thick) for x, q, y in f], (0, -1, 0), shade(edge, .75))
+        if not m.far:
+            for a, b, o in eaves_lines:
+                faced(m, "trim", [self.V(*a), self.V(*b), self.V(b[0], b[1], b[2] - thick), self.V(a[0], a[1], a[2] - thick)], (o[0], 0, o[1]), shade(edge, .6))
+                p, q = np.array(self.V(*a)), np.array(self.V(*b))
+                n = np.array([o[0] * .07, -.04, o[1] * .07])
+                tube(m, "trim", [p + n, (p + q) / 2 + n, q + n], .075, ZINC, 6)
+            for v in verges:
+                o = self.a * (1 if v[0][0] > L / 2 or (slide and v[0][0] == slide[1]) else -1)
+                for a, b in zip(v, v[1:]):
+                    faced(m, "trim", [self.V(*a), self.V(*b), self.V(b[0], b[1], b[2] - .24), self.V(a[0], a[1], a[2] - .24)], (o[0], 0, o[1]), edge)
+            tube(m, mat, [self.V(r0, W / 2, ridge), self.V((r0 + r1) / 2, W / 2, ridge), self.V(r1, W / 2, ridge)], .11, shade(col, .85), 6)
+            for h, s, r in ((hip[0], 0, r0), (hip[1], L, r1)):
+                for q in (0, W) if h else ():
+                    tube(m, mat, [self.V(s, q, eaves), self.V((s + r) / 2, (q + W / 2) / 2, (eaves + ridge) / 2), self.V(r, W / 2, ridge)], .1, shade(col, .85), 5)
+        cx.col += [np.asarray(T)]
+
+    def V(self, s, q, y):
+        p = self.A + self.a * s + self.w * q
+        return p[0], y, p[1]
+
+    def under(self, x, z):
+        d = np.array([x, z], float) - self.A
+        s, q, k = float(d @ self.a), float(d @ self.w), self.hr - self.he
+        y = [q * 2 / self.W, (self.W - q) * 2 / self.W]
+        y += [v / h for h, v in ((self.hip[0], s), (self.hip[1], self.L - s)) if h]
+        return self.he + k * min(y) - self.thick
+
+    def wall(self, m, mat, fr, L, y0, ops, col):
+        """Wall from y0 up into the roof: its top follows the underside."""
+        top = LineString([(t, self.under(*P2(fr, t, 0)) + .05) for t in np.linspace(0, L, 201)]).simplify(.01).coords
+        ring = np.array([(0, y0), (L, y0), *reversed(top)])
+        fill(m, mat, fr, [ring] + ([] if m.far else [o.ring()[::-1] for o in ops]), 0, col)
+
+
 def flat_roof(cx, R, y, par=.25, felt=FELT, coping=COPING, w=.3):
     m, poly = cx.m, Polygon(R)
     inner = poly.buffer(-w, join_style=2)
@@ -138,14 +202,17 @@ def flat_roof(cx, R, y, par=.25, felt=FELT, coping=COPING, w=.3):
             faced(m, "trim", [(p[0], y - par, p[1]), (q[0], y - par, q[1]), (q[0], y, q[1]), (p[0], y, p[1])], (c[0], 0, c[1]), shade(coping, .8))
 
 
-def house(cx, R, eave, ridge, y0, fronts, gables, mat="brick", col=BRICK, solid=None, **kw):
+def house(cx, R, eave, ridge, y0, fronts, gables, mat="brick", col=BRICK, solid=None, roof_=None, **kw):
     """Rectangular house. R: corners, each edge with the outside to its right hand... fronts: one function per edge (or None)."""
     m = cx.m
     for i in range(4):
         fr, L = Frame.edge(R[i], R[(i + 1) % 4], 0)
         ops = fronts[i](fr, L) if fronts[i] else []
-        ring_wall(m, mat, fr, L, y0, eave, ops, col, ridge if i in gables else None)
-    if ridge is not None:
+        if roof_:
+            roof_.wall(m, mat, fr, L, y0, ops, col)
+        else:
+            ring_wall(m, mat, fr, L, y0, eave, ops, col, ridge if i in gables else None)
+    if ridge is not None and not roof_:
         q = R if 1 in gables or not gables else [*R[1:], R[0]]
         gable(cx, *q, eave, ridge, **kw)
     cx.solid(Polygon(R), y0, eave)
@@ -258,14 +325,14 @@ def main_wing(cx):
     fr, L = Frame.edge(M[2], M[3], 0)
     ops = [strip(m, fr, .95, 2.7, y, "g" * (len(y) - 1), 2, .12, light=CORRIDOR) for y in ([51.4, 53.2], [47.85, 49.6], [43.45, 44.3, 45.85])]
     ring_wall(m, "brick", fr, L, Y0, E, ops, BRICK, R)
-    T = [(600.75, -654.3), (603.9, -654.2), (604.0, -657.3), (600.85, -657.4)]
+    T, TOP = [(600.75, -654.24), (604.41, -654.13), (604.5, -656.99), (600.84, -657.1)], 53.64
     for i in range(3):
         fr, L = Frame.edge(T[i], T[(i + 1) % 4], 0)
-        panels(m, fr, 0, L, 41.8, 52.6, [L / 2], (45.9, 49.2))
+        panels(m, fr, 0, L, 41.8, TOP, [L / 2], (45.9, 49.2, 52.4))
         if i == 1:
             strip(m, fr, .9, 2.2, [42.72, 44.9], "g", 2, -.02, IRON)
-    flat_roof(cx, T, 52.6)
-    cx.solid(Polygon(T), 41, 52.6)
+    flat_roof(cx, T, TOP)
+    cx.solid(Polygon(T), 41, TOP)
 
     # ---- west front above the wings
     fr, L = Frame.edge(M[3], M[0], 0)
@@ -289,7 +356,7 @@ def main_wing(cx):
         if not (9 > abs(t - 52.4) > -1 and False):
             ops.append(strip(m, fr, t + .2, t + 4.6, [45.25, 46.05], "g", 4, .12, light=CORRIDOR if int(t) in (31, 61) else DARK))
     wall(m, "brick", fr, a, b, 41, 46.15, ops, BRICK)
-    gable(cx, M[1], M[2], M[3], M[0], E, R, ov=.55, og=.35)
+    survey_roof(cx, [(598.76, -554.77), (601.88, -657.56), (589.34, -657.94), (586.22, -555.15)], 53.38, 55.71)
     f = Frame((592.9, 0, -574.45), (1, 0, -.03))  # wide chimney across the ridge; height from its shadow, about 1.7 m
     box(m, "brick", f, -1.4, 1.4, R - .6, R + 1.55, -.5, .5, BRICK, "flrb")
     box(m, "stone", f, -1.48, 1.48, R + 1.55, R + 1.7, -.58, .58, CONC, "flrbtd")
@@ -384,7 +451,8 @@ def red_box(cx, S0, S1, N1, N0, g):
     cx.solid(Polygon([S0, S1, N1, N0]), g - 1.5, top)
 
 
-def comb(cx, name, SW, SE, bays, stair, box_, base, basement=False, joined=False, wide_piers=()):
+def comb(cx, name, SW, SE, bays, stair, box_, base, over, slide, gutter, basement=False, joined=False, wide_piers=()):
+    """over: surveyed edges of the roof; slide: where it runs on down over the stair bay; gutter: height of the strip before the extension."""
     m = cx.m
     m.group, m.eave, m.base = name, 50.1, 42.6
     E, R, D = 50.1, 52.2, 10.75
@@ -447,42 +515,46 @@ def comb(cx, name, SW, SE, bays, stair, box_, base, basement=False, joined=False
     if not joined:
         f, l = Frame.edge(SE, NE, 0)
         ring_wall(m, "brick", f, l, base - 1.5, E, [], BRICK, R)
-    gable(cx, SW, SE, NE, NW, E, R, ov=.4, og=.2 if not joined else 0)
+    top = survey_roof(cx, over, 49.83, R + .16, slide=slide)
     cx.solid(Polygon([SW, SE, NE, NW]), base - 1.5, E)
     # glazed stair bay at the north-west corner
     a, b, dz = stair
     q = [P2(fr, a, -D), P2(fr, b, -D), P2(fr, b, -D - dz), P2(fr, a, -D - dz)]
     f, l = Frame.edge(q[2], q[3], 0)
     o = strip(m, f, .45, l - .45, [43.4, 45.0, 46.2, 47.5, 48.9], "gggg", 5, .14, light=CORRIDOR if name == "wing_mid" else DARK, mull=.09)
-    ring_wall(m, "brick", f, l, base - 1.0 if not basement else 41, 49.35, [o], BRICK)
-    f, l = Frame.edge(q[1], q[2], 0)
-    rect(m, "brick", f, 0, l, 41, 49.35, 0, BRICK)
-    f, l = Frame.edge(q[3], q[0], 0)
-    ring_wall(m, "brick", f, l, 41, 49.35, [], BRICK)
-    flat_roof(cx, q, 49.5, .08)
-    cx.solid(Polygon(q), 41, 49.5)
+    fall = (top.he - slide[3]) / slide[2]  # the roof goes on over the bay, a little steeper or flatter
+    low = [top.he - top.thick + .05 - fall * (float((np.array(v) - top.A) @ top.w) - top.W) for v in (q[1], q[2])]
+    ring_wall(m, "brick", f, l, base - 1.0 if not basement else 41, low[1], [o], BRICK)
+    for a, b, h in ((q[1], q[2], low), (q[3], q[0], low[::-1])):
+        f, l = Frame.edge(a, b, 0)
+        fill(m, "brick", f, [np.array([(0, 41), (l, 41), (l, h[1]), (0, h[0])])], 0, BRICK)
+    cx.solid(Polygon(q), 41, low[1])
     red_box(cx, *box_, 42.6)
     # white gutter strip between the old roof and the extension
     S0, S1 = np.array(box_[0]), np.array(box_[1])
     A, B = np.array(P2(fr, 0, -D)), np.array(P2(fr, L, -D))
     d = (B - A) / np.hypot(*(B - A))
+    S0, S1 = S0 + d * .6, S1 - d * .6  # it stands back from the ends of the extension
     A2, B2 = A + d * np.dot(S0 - A, d), A + d * np.dot(S1 - A, d)
     G = [tuple(A2), tuple(B2), tuple(S1), tuple(S0)]
-    flat(m, "trim", Polygon(G), 49.75, lin("#D8DAD8"))
+    flat(m, "trim", Polygon(G), gutter, lin("#D8DAD8"))
     for p, r in ((G[1], G[2]), (G[3], G[0])):
         f, l = Frame.edge(p, r, 0)
-        rect(m, "brick", f, 0, l, 41, 49.75, -.05, shade(BRICK, .85))
-    cx.solid(Polygon(G), 41, 49.75)
+        rect(m, "brick", f, 0, l, 41, gutter, 0, shade(BRICK, .85))
+    cx.solid(Polygon(G), 41, gutter)
 
 
 def wings(cx):
     nb = [(3.9, 10.5, 8), (11.2, 18.05, 8), (18.75, 25.65, 8), (26.3, 28.95, 3), (29.3, 36.0, 8)]
     comb(cx, "wing_south", (542.69, -559.84), (587.2, -558.6), [(5.7, 12.9, 8), (16.3, 23.3, 8), (26.5, 33.5, 8), (37.0, 43.6, 8)], (.5, 6.1, 2.2),
-         [(550.91, -572.25), (579.99, -571.34), (580.25, -580.01), (551.17, -580.94)], 42.6, joined=True, wide_piers=((2.7, 5.25), (13.35, 15.9), (23.65, 26.1), (33.9, 36.4)))
+         [(550.91, -572.25), (579.99, -571.34), (580.25, -580.01), (551.17, -580.94)], 42.6,
+         [(542.4, -558.98), (587.3, -557.62), (587.69, -570.35), (542.79, -571.71)], (0, 6.49, 2.17, 49.0), 50.05, joined=True, wide_piers=((2.7, 5.25), (13.35, 15.9), (23.65, 26.1), (33.9, 36.4)))
     comb(cx, "wing_mid", (544.04, -600.98), (580.83, -599.8), nb, (.35, 6.05, 2.1),
-         [(552.16, -613.3), (581.25, -612.37), (581.54, -621.05), (552.43, -621.97)], 42.6)
+         [(552.16, -613.3), (581.25, -612.37), (581.54, -621.05), (552.43, -621.97)], 42.6,
+         [(543.64, -599.96), (580.92, -598.82), (581.3, -611.39), (544.02, -612.53)], (0, 6.44, 2.18, 48.82), 49.87)
     comb(cx, "wing_north", (545.38, -644.82), (582.2, -643.67), nb, (.35, 6.05, 2.1),
-         [(553.49, -657.12), (582.6, -656.21), (582.87, -664.91), (553.76, -665.81)], 40.7, basement=True)
+         [(553.49, -657.12), (582.6, -656.21), (582.87, -664.91), (553.76, -665.81)], 40.7,
+         [(544.97, -643.76), (582.35, -642.63), (582.73, -655.31), (545.35, -656.44)], (0, 6.31, 2.45, 49.2), 50.22, basement=True)
     m = cx.m
     m.group = "links"
     for R in ([(581.09, -607.63), (588.64, -607.4), (588.73, -610.16), (581.18, -610.39)], [(582.43, -651.47), (589.87, -651.27), (589.94, -654.07), (582.51, -654.27)]):
@@ -567,23 +639,24 @@ def entrance(cx):
     ops = [strip(m, f, 1.4 + 2.53 * i - 1.13, 1.4 + 2.53 * i + 1.13, [46.45, 47.95, 48.55], "gg", 3, .12, mull=.13, frame=.09) for i in range(9)]
     ops += [strip(m, f, c - 1.2, c + 1.2, [41.7, 42.7, 43.95], "gg", 3, .2, GREYW, CORRIDOR) for c in (6, 9, 12)] + [strip(m, f, c - 1, c + 1, [42.8, 44], "g", 3, .12) for c in (16, 19)]
     ring_wall(m, "brick", f, l, 40.8, 49.2, ops, BRICK)
-    gable(cx, A, (626.3, -555.64), (626.5, -567.65), N1, 49.2, 51.6, ov=.5, og=0)
+    survey_roof(cx, [(598.0, -555.4), (627.1, -554.52), (627.51, -568.15), (598.41, -569.03)], 49.0, 51.66)  # runs into the roof of the hall
     cx.solid(Polygon([A, B, N0, N1]), 40.8, 49.2)
 
     # ---- hall: white fins, tall windows, a thin canopy band
     m.group = "hall"
     SW, SE, NE, NW = (620.45, -521.97), (640.25, -521.5), (640.99, -570.2), (621.75, -570.6)
+    top = survey_roof(cx, [(640.5, -520.93), (642.02, -570.76), (621.05, -571.39), (619.53, -521.57)], 49.0, 53.21, hip=(7.56, 7.5))
     fr, L = Frame.edge(SW, SE, 0)
     ops = []
     for i in range(5):
         c = 2.4 + 3.4 * i + .25
         ops.append(strip(m, fr, c - 1.35, c + 1.35, [43.75, 44.6], "g", 3, .12))
-    ring_wall(m, "brick", fr, L, 40.5, 49.2, ops, BRICK)
+    top.wall(m, "brick", fr, L, 40.5, ops, BRICK)
     for i in range(6):
         for dx in (-.32, .32):
             t = .75 + 3.42 * i + dx
             if 0 < t < L:
-                box(m, "trim", fr, t - .1, t + .1, 41.2, 49.1, 0, .14, WHITE, "flr")
+                box(m, "trim", fr, t - .1, t + .1, 41.2, 48.9, 0, .14, WHITE, "flr")
 
     def bays(fr, t0, n, w, h0):
         """White fins at right angles to the front; four by three panes above a thin canopy, glazed doors below."""
@@ -594,7 +667,7 @@ def entrance(cx):
             o.append(strip(m, fr, a + .28, b - .28, [h0, h0 + 1.0, 44.35], "pg" if i % 3 else "gg", 4, .1, light=CORRIDOR if i == 2 else DARK, mull=.09))
         for i in range(n + 1):
             t = t0 + i * w
-            for y0, y1, n0, n1 in ((h0 - .35, 44.75, .95, .55), (44.88, 49.05, .62, .30)):  # fins taper upwards
+            for y0, y1, n0, n1 in ((h0 - .35, 44.75, .95, .55), (44.88, 48.85, .62, .30)):  # fins taper upwards
                 q = [(0, y0), (n0, y0), (n1, y1), (0, y1)]
                 for s in (-1, 1):
                     faced(m, "trim", [fr(t + s * .11, y, v) for v, y in q], fr.t * s, WHITE)
@@ -607,8 +680,8 @@ def entrance(cx):
         return o, t0, T1
     fr, L = Frame.edge(SE, NE, 0)
     o, a, b = bays(fr, 1.3, 7, 4.385, 42.35)
-    wall(m, "trim", fr, a - .1, b + .1, 40.5, 49.2, o, WHITE)
-    rect(m, "brick", fr, 0, a - .1, 40.5, 49.2, 0, BRICK)
+    wall(m, "trim", fr, a - .1, b + .1, 40.5, 49.0, o, WHITE)
+    rect(m, "brick", fr, 0, a - .1, 40.5, 49.0, 0, BRICK)
     slots = [Op(t, w, 41.74, 41.94) for t, w in ((12.9, 1.55), (17.3, 1.0), (21.7, 1.1))]
     note_windows(cx, "hall", fr, slots, CITY + ": narrow slots in the plinth, purpose unknown")
     if not m.far:
@@ -616,24 +689,26 @@ def entrance(cx):
             box(m, "trim", fr, o_.t - o_.w / 2 - .06, o_.t + o_.w / 2 + .06, 41.69, 41.99, 1.5, 1.515, shade(CONC, .7), "f")
             box(m, "trim", fr, o_.t - o_.w / 2, o_.t + o_.w / 2, o_.y0, o_.y1, 1.5, 1.52, lin("#17181A"), "f")
     o2 = []
-    rect(m, "brick", fr, b + .1, L, 40.5, 49.2, 0, BRICK)
+    rect(m, "brick", fr, b + .1, L, 40.5, 49.0, 0, BRICK)
     for t in np.arange(b + 4.4, L, 4.35):
-        box(m, "trim", fr, t - .13, t + .13, 41.2, 49.1, 0, .14, WHITE, "flr")
+        box(m, "trim", fr, t - .13, t + .13, 41.2, 48.9, 0, .14, WHITE, "flr")
     del o2
     f1 = P2(Frame.edge(NW, SW, 0)[0], 0, 0)
     fr, L = Frame.edge(NW, SW, 0)
     s = 14.95  # the court begins here, the part before it stands inside the entrance range
     o, a, b = bays(fr, s + 1.05, 7, 4.385, 42.35)
-    wall(m, "trim", fr, a - .1, b + .1, 40.5, 49.2, o, WHITE)
-    rect(m, "brick", fr, 0, a - .1, 40.5, 49.2, 0, BRICK)
-    rect(m, "brick", fr, b + .1, L, 40.5, 49.2, 0, BRICK)
+    wall(m, "trim", fr, a - .1, b + .1, 40.5, 49.0, o, WHITE)
+    rect(m, "brick", fr, 0, a - .1, 40.5, 49.0, 0, BRICK)
+    rect(m, "brick", fr, b + .1, L, 40.5, 49.0, 0, BRICK)
     del f1
     fr, L = Frame.edge(NE, NW, 0)
     o = [strip(m, fr, a, b, [42.6, 43.5, 45.85, 46.25, 47.3, 48.85], "pgpgg", [a + (b - a) * k / 5 for k in range(1, 5)], .25, GREYW, light=DARK, mull=.07) for a, b in ((.4, 5.9), (6.35, 12.6), (13.05, 18.8))]
-    ring_wall(m, "brick", fr, L, 40.5, 49.2, o, BRICK, 52.6)
+    top.wall(m, "brick", fr, L, 40.5, o, BRICK)
     for t in (6.12, 12.82):
-        box(m, "trim", fr, t - .16, t + .16, 41.2, 49.1, 0, .3, WHITE, "flr")
-    gable(cx, SE, NE, NW, SW, 49.2, 53.05, ov=.75, og=.4, hip=(7.2, 0))
+        box(m, "trim", fr, t - .16, t + .16, 41.2, 48.9, 0, .3, WHITE, "flr")
+    for a, b in ((SE, NE), (NW, SW)):  # the walls meet the roof over the windows
+        f, l = Frame.edge(a, b, 0)
+        top.wall(m, "trim", f, l, 48.99, [], WHITE)
     cx.solid(Polygon([SW, SE, NE, NW]), 40.5, 49.2)
 
 
@@ -676,7 +751,18 @@ def east(cx):
             is_door = (i, k) in ((0, 1), (4, 1))
             o.append(strip(m, fr, c - 1.2, c + 1.2, [41.6 if is_door else 42.4, 43.3, 44.2], "gg", 3, .14, light=CORRIDOR))
         wall(m, "brick", fr, 0, L, 40.8, 44.63, o, BRICK)
-    roof(m, Polygon(R).buffer(.35, join_style=2), [(0, 44.62, "tiles", ROOF), (3.4, 45.9, "tiles", ROOF)])
+    # its ridge bends with the link; both ends run into the walls of the hall and the pavilion
+    north, ridge, south = ([(640.35, -558.53), (649.95, -558.23), (662.81, -566.28)], [(640.49, -563.17), (648.68, -562.91), (660.35, -570.22)],
+                           [(640.63, -567.81), (647.41, -567.6), (657.88, -574.15)])
+    up3 = lambda p, y: (p[0], y, p[1])  # noqa: E731
+    for side in (north, south):
+        for k in (0, 1):
+            f = [up3(side[k], 44.6), up3(side[k + 1], 44.6), up3(ridge[k + 1], 46.3), up3(ridge[k], 46.3)]
+            cx.col.append(np.asarray(faced(m, "tiles", f, (0, 1, 0), ROOF)))
+            if not m.far:
+                faced(m, "trim", [(x, y - .14, z) for x, y, z in f], (0, -1, 0), shade(WHITE, .7))
+                out = np.array(side[k]) - ridge[k]
+                faced(m, "trim", [f[0], f[1], up3(side[k + 1], 44.46), up3(side[k], 44.46)], (out[0], 0, out[1]), WHITE)
     cx.solid(Polygon(R), 40.8, 44.6)
     # ---- pavilion with class rooms
     R = [(665.66, -561.04), (692.66, -578.29), (683.21, -593.09), (656.21, -575.84)]
@@ -704,10 +790,10 @@ def east(cx):
     def ne(fr, L):
         o = [strip(m, fr, a, a + 2.85, [42.75, 43.35, 44.85, 45.3], "ggg", 4, .14) for a in (.75, 3.85, 10.05, 13.35)]
         return o + [door(m, fr, 8.4, 1.5, 41.75, 2.3, WHITE, True, CORRIDOR, 1, top=1.1)]
-    house(cx, R, 45.4, 48.75, 40.6, [row(43.35, (8.1, 20.6), 9), ne, row(43.75, (4.8, 17.6), 9), None], (1, 3), ov=.55, og=.5)
+    house(cx, R, 45.4, 48.75, 40.6, [row(43.35, (8.1, 20.6), 9), ne, row(43.75, (4.8, 17.6), 9), None], (1, 3), roof_=survey_roof(cx, [(666.02, -560.2), (693.58, -577.44), (683.33, -593.84), (655.76, -576.61)], 45.2, 48.9))
     # ---- open covered walk to the southern building
     m.group = "south_building"
-    R = [(670.45, -546.01), (673.14, -547.74), (661.58, -566.53), (658.78, -564.75)]
+    R = [(670.66, -546.76), (673.37, -548.45), (662.39, -566.01), (659.68, -564.32)]
     flat(m, "stone", Polygon(R), 44.35, FELT)
     skirt(m, "trim", Polygon(R), 44.1, 44.35, WHITE)
     flat(m, "trim", Polygon(R), 44.1, WHITE, up=False)
@@ -721,13 +807,22 @@ def east(cx):
     flat(t, "x", Polygon(R), 44.35, (1, 1, 1))
     cx.col += [x[0] for v in t.b.values() for x in v]
     # ---- flat pavilion beside it
-    R = [(662.33, -547.13), (667.09, -550.17), (660.98, -559.77), (656.21, -556.73)]
-    for i in range(4):
-        fr, L = Frame.edge(R[i], R[(i + 1) % 4], 0)
-        o = [strip(m, fr, c - 1.3, c + 1.3, [42.6, 43.3, 44.7], "gg", 3, .14) for c in ((L / 2,) if L < 8 else (2.3, 5.7, 9.1))] if i != 1 else [door(m, fr, 3, 1.1, 41.6, 2.15, lin("#7F8886"))]
-        wall(m, "brick", fr, 0, L, 40.6, 45.1, o, BRICK)
-    flat_roof(cx, R, 45.3)
-    cx.solid(Polygon(R), 40.6, 45.3)
+    R = [(662.43, -547.53), (667.33, -550.59), (661.42, -560.04), (656.52, -556.98)]
+    HI, LOW = 45.4, 44.35  # two heads and a lower middle between them
+    cut = lambda a, b, k: tuple(np.array(a) + (np.array(b) - a) * k)  # noqa: E731
+    W1, W2 = (cut(R[3], R[0], k) for k in (.396, .619))
+    E1, E2 = (cut(R[1], R[2], k) for k in (.381, .604))
+    for q, y, ws in (([R[0], R[1], E1, W2], HI, {0: "w", 1: "d", 2: "-", 3: "w"}), ([W2, E1, E2, W1], LOW, {1: "-", 3: "w"}), ([W1, E2, R[2], R[3]], HI, {0: "-", 1: "-", 2: "w", 3: "w"})):
+        for i, k in ws.items():
+            fr, L = Frame.edge(q[i], q[(i + 1) % 4], 0)
+            if k == "w":
+                h = min(1.3, L / 2 - .3)
+                o = [strip(m, fr, L / 2 - h, L / 2 + h, [42.6, 43.3, 44.7 if y == HI else 43.9], "gg", 3, .14)]
+            else:
+                o = [door(m, fr, 3, 1.1, 41.6, 2.15, lin("#7F8886"))] if k == "d" else []
+            wall(m, "brick", fr, 0, L, 40.6, y - .2, o, BRICK)
+        flat_roof(cx, q, y)
+        cx.solid(Polygon(q), 40.6, y)
     # ---- two-storey building with a glazed basement towards a sunken garden
     m.eave, m.base = 48.9, 40.3
     R = [(676.0, -522.08), (692.41, -532.48), (679.81, -552.04), (663.59, -541.66)]
@@ -755,7 +850,7 @@ def east(cx):
 
     def north(fr, L):  # large framed window over the covered walk
         return [strip(m, fr, 6.55, 11.3, [45.4, 46.2, 47.4, 48.9], "pgg", 5, .1, GREYW, CORRIDOR), door(m, fr, 9.0, 1.9, 41.6, 2.2, WHITE, True, CORRIDOR, 2)]
-    house(cx, R, 48.9, 52.85, 37.8, [south, long(True), north, long(False)], (0, 2), ov=.5, og=.3)
+    house(cx, R, 48.9, 52.85, 37.8, [south, long(True), north, long(False)], (0, 2), roof_=survey_roof(cx, [(693.29, -533.01), (680.75, -553.07), (663.11, -542.03), (675.65, -521.97)], 48.8, 53.05))
     # ---- old sports hall with its flat annexe
     m.group, m.eave, m.base = "sports_old", 49.2, 42.4
     R = [(631.58, -640.26), (655.14, -654.78), (646.77, -668.04), (623.25, -653.45)]
@@ -763,7 +858,8 @@ def east(cx):
     def hall(fr, L):
         o = [strip(m, fr, 1.4 + 4.2 * k, 1.4 + 4.2 * k + 3.6, [45.6, 46.6, 47.6, 48.6], "ggg", 4, .15) for k in range(6)]
         return o + [door(m, fr, 24.6, 1.8, 42.45, 2.2, lin("#6E7B7A"), True, CORRIDOR, 2)]
-    house(cx, R, 49.0, 51.9, 41, [hall, None, None, None], (1, 3), col=TAN, ov=.45, og=.3)
+    house(cx, R, 49.0, 51.9, 41, [hall, None, None, None], (1, 3), col=TAN,
+          roof_=survey_roof(cx, [(632.02, -638.45), (656.05, -653.47), (646.65, -668.51), (622.62, -653.48)], 48.53, 52.29))
     m.eave = 46
     A = [(623.25, -653.45), (646.77, -668.04), (641.66, -676.17), (618.24, -661.37)]
     for i in (1, 2, 3):
@@ -808,6 +904,7 @@ def sports_new(cx):
     m.group, m.eave, m.base = "sports_new", 50.4, 41.5
     R = [(777.63, -500.4), (817.35, -525.64), (793.12, -563.69), (763.01, -544.5), (763.88, -543.14), (755.14, -537.59)]
     TOP, MID, METAL = 50.44, 46.55, lin("#6E6660")
+    Q = [*R[:3], (753.47, -538.43)]  # above, the metal skin runs on over the recess of the entrance
     for i in range(6):
         fr, L = Frame.edge(R[i], R[(i + 1) % 6], 0)
         o, z0 = [], MID
@@ -824,6 +921,10 @@ def sports_new(cx):
             o = [strip(m, fr, 2.0, 8.4, [41.75, 43.0, 44.9], "gg", 6, .2, IRON, CORRIDOR)]
         poly = [o_ for o_ in o if o_.y1 > z0]
         wall(m, "render", fr, 0, L, 40.4, z0, [o_ if o_.y1 <= z0 else Op(o_.t, o_.w, o_.y0, z0) for o_ in o] if not poly else [], WHITE) if not poly else ring_wall(m, "render", fr, L, 40.4, TOP - .1, o, WHITE)
+        if i in (3, 4):
+            continue
+        if i in (2, 5):
+            fr, L = Frame.edge(*((Q[2], Q[3]) if i == 2 else (Q[3], Q[0])), 0)
         n0 = .1
         spans = [(0, L)] if not poly else [(0, 2.9), (43.9, L)]
         for a, b in spans:
@@ -837,7 +938,8 @@ def sports_new(cx):
             rect(m, "trim", fr, 2.9, 43.9, 48.45, TOP, n0, METAL)
             if not m.far:
                 box(m, "trim", fr, 2.9, 43.9, 48.4, 48.47, 0, n0 + .03, STEEL, "fd")
-    flat_roof(cx, R, TOP + .05, .35)
+    flat(m, "trim", Polygon(Q).difference(Polygon(R)), MID, WHITE, up=False)
+    flat_roof(cx, Q, TOP + .05, .35)
     c, u, v = np.array([786.2, -532.0]), np.array([.844, -.536]), np.array([.536, .844])
     if not m.far:
         for i in range(8):  # roof lights and solar panels
@@ -848,15 +950,16 @@ def sports_new(cx):
                 n = -4.5 + 3.1 * k
                 quad(m, "trim", f, (-1.9, 50.2, n + .9), (1.9, 50.2, n + .9), (1.9, 50.65, n - .9), (-1.9, 50.65, n - .9), lin("#1B2433"))
     del v
-    cx.solid(Polygon(R), 40.4, TOP)
+    cx.solid(Polygon(R), 40.4, MID)
+    cx.solid(Polygon(Q), MID, TOP)
 
 
 def huts(cx):
     m = cx.m
     m.group, m.eave, m.base = "huts", 44, 41.5
-    R = [(711.41, -574.52), (708.23, -579.6), (706.07, -578.25), (709.22, -573.22)]
-    for i in range(4):
-        fr, L = Frame.edge(R[i], R[(i + 1) % 4], 0)
+    R = [(711.49, -573.83), (708.25, -579.02), (705.63, -577.38), (706.84, -575.45), (705.05, -574.33), (707.09, -571.08)]
+    for i in range(6):
+        fr, L = Frame.edge(R[i], R[(i + 1) % 6], 0)
         wall(m, "brick", fr, 0, L, 41, 43.6, [door(m, fr, L / 2, 1.1, 42.0, 1.4, lin("#5F6A68"), False)] if i == 2 else [], BRICK)
     flat_roof(cx, R, 43.7, .06)
     cx.solid(Polygon(R), 41, 43.7)
@@ -865,13 +968,13 @@ def huts(cx):
     # yard shelter: roof on posts, back wall towards the trees
     m.group = "shelter"
     R = [(613.83, -606.56), (617.98, -606.79), (617.62, -613.3), (613.46, -613.07)]
-    V = gable(cx, *[R[i] for i in (1, 2, 3, 0)], 43.95, 44.45, ov=.25, og=.2, col=lin("#574F4B"), edge=lin("#6B4F3A"))
+    V = gable(cx, *R, 43.75, 44.43, ov=.1, og=.1, col=lin("#574F4B"), edge=lin("#6B4F3A"))
     del V
     wood = lin("#7A5B40")
     for i in range(4):
         fr, L = Frame.edge(R[i], R[(i + 1) % 4], 0)
         for t in (.12, L / 2) if L > 5 else (.12,):
-            box(m, "trim", fr, t - .07, t + .07, 41, 43.95, -.14, 0, wood, "flrb")
+            box(m, "trim", fr, t - .07, t + .07, 41, 43.78 if t < 1 else 44.4, -.14, 0, wood, "flrb")
         if i == 3:
             box(m, "trim", fr, .2, L - .2, 41.75, 43.6, -.1, -.05, wood, "flrbt")
             box(m, "trim", fr, .3, L - .3, 42.1, 42.16, -.6, -.12, shade(wood, 1.2), "flrbtd")
@@ -1255,7 +1358,7 @@ NOTES = {
         "main wing, south gable": {"storeys": 3, "axes": "6 lights in 3 fields", "status": CITY, "also": "photo of 2007 (brick, white frames)"},
         "main wing, east front": {"storeys": 3, "axes": 48, "status": CITY, "guessed": "cellar windows north of z -608; which corridor windows are lit; the outside stair in front of the mapped cellar door"},
         "main wing, west front": {"storeys": 3, "axes": 47, "status": CITY, "guessed": "ground floor north of z -625"},
-        "main wing, north gable": {"storeys": 3, "axes": 1, "status": CITY, "guessed": "door and height of the red lift tower (seen from above only)"},
+        "main wing, north gable": {"storeys": 3, "axes": 1, "status": CITY, "guessed": "door of the red lift tower (seen from above only)"},
         "wing south, south front": {"storeys": 2, "axes": "4 bays of 8 lights", "status": CITY, "note": "no cellar windows visible"},
         "wing middle, south front": {"storeys": 2, "axes": "4 bays of 8 lights, 1 of 3", "status": CITY, "guessed": "westernmost 3.5 m behind a tree; three of the five cellar windows"},
         "wing north, south front": {"storeys": "2 and basement", "axes": "4 bays of 8 lights, 1 of 3", "status": CITY, "guessed": "westernmost 3.5 m behind a tree"},
@@ -1276,7 +1379,7 @@ NOTES = {
         "caretaker's house": {"storeys": 1, "status": CITY, "guessed": "two of the three east windows, all doors' look"},
         "new sports hall": {"axes": "translucent band with 3 green strips", "status": CITY, "guessed": "entrance glazing in the recess"},
     },
-    "roofs": "The state model gives the red extensions a sloping roof; aerial photo and photo show flat roofs, so they are flat.",
+    "roofs": "The state model gives the red extensions a sloping roof; aerial photo and photo show flat roofs, so they are flat. Edges and forms of all others are measured on the city model.",
     "mapBarriersModelled": ["w1191353509", "w1191353536", "w1191353537", "w1191353538"],
     "mapStepsModelled": ["w1085311385", "w1085311396", "w1191353515", "w1301531609"],
     "placementsAbout": "Street kit models (assets/street) by reference: position = world metres on the ground, heading = compass direction of the model's front (-z). Entries with source 'map' stand on mapped points; if the game already places furniture from data.json, skip those.",
@@ -1284,8 +1387,8 @@ NOTES = {
 CREDITS = """School site, model
 Own work, generated by tools/bake/landmarks/annette.py (no third-party geometry).
 Plans and heights: Geobasis NRW, 3D building model LoD2, terrain and aerial photo, dl-de/zero-2-0
-Window layout: City of Duesseldorf, textured 3D city model, dl-de/zero-2-0
-(https://www.duesseldorf.de/vermessung/service-infos-und-fachkunden/3d-stadtmodell), looked at only
+Roof edges and window layout: City of Duesseldorf, textured 3D city model, dl-de/zero-2-0
+(https://www.duesseldorf.de/vermessung/service-infos-und-fachkunden/3d-stadtmodell), looked at and measured only
 Steps, furniture, bicycle stands, walls: (c) OpenStreetMap contributors, ODbL 1.0
 Textures: none in these files. The materials refer to the shared house textures (CC0; see the credits there).
 Looked at only, nothing copied into the files (Wikimedia Commons): noebse, 2007 (CC BY-SA 2.5); XXShrekPurpleXX (CC0)

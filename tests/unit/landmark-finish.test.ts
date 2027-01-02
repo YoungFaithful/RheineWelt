@@ -229,3 +229,18 @@ it('cuts out one lantern of the square at each place where a new one stands, and
   expect(f!.extra).toEqual(['marktplatz-lamps.glb']);
   expect(f!.keepSteps).toBeUndefined();
 });
+it('puts the surveyed school in the place of the packed one, yard included', () => {
+  setSwitch('schoolMeasures', false);
+  expect(finishInUse('annette')).toBeNull();
+  setSwitch('schoolMeasures', true);
+  const files = finishInUse('annette')!.files!;
+  setSwitch('schoolMeasures', false);
+  expect(files.near).toHaveLength(2); // the pack has the yard in a file of its own
+  for (const f of [...files.near, ...files.far]) expect(existsSync(`public/models/landmarks/${f}`), f).toBe(true);
+  // the ridge of the hall, 53.21 with its tile
+  const bytes = readFileSync(`public/models/landmarks/${files.near[0]}`), json = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString()) as { nodes: { name: string; mesh: number; translation: number[]; scale: number[] }[]; meshes: { primitives: { attributes: { POSITION: number } }[] }[]; accessors: { max: number[] }[] };
+  const hall = json.nodes.find((n) => n.name === 'hall:tiles' || n.name === 'hall_tiles');
+  expect(hall, json.nodes.map((n) => n.name).join(' ')).toBeDefined();
+  const top = json.accessors[json.meshes[hall!.mesh]!.primitives[0]!.attributes.POSITION]!.max[1]!;
+  expect(hall!.translation[1]! + (hall!.scale[1]! * top) / 32767).toBeCloseTo(53.32, 1);
+});

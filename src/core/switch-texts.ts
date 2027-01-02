@@ -50,6 +50,7 @@ export const SWITCH_TEXTS: Readonly<Record<string, SwitchText>> = {
   crownLanterns: p('Stadt', 'Laternen am Marktplatz', 'Vier schlanke Laternen mit goldener Krone am Jan Wellem'),
   townHall: p('Stadt', 'Altes Rathaus', 'Das Rathaus am Marktplatz mit Giebeln, Turm und Blumenkästen'),
   castleTower: p('Stadt', 'Schlossturm', 'Der Turm am Burgplatz, neu gebaut nach Fotos'),
+  schoolMeasures: p('Stadt', 'Gymnasium in Benrath', 'Dächer und Maße der Schule nach der Vermessung der Stadt'),
   castleSteps: p('Stadt', 'Treppe am Burgplatz', 'Breite Stufen aus grauem Stein hinunter zum Rhein', { needs: ['riverside'] }),
   calmSetts: p('Stadt', 'Pflaster am Burgplatz', 'Kleine Steine in flachen Bögen, auch an den Kais', { needs: ['riverside'] }),
   palaceLook: p('Stadt', 'Schloss Benrath', 'Feinere Farben und Kanten am Schloss'),

@@ -82,6 +82,12 @@
     "solids": { "tile": "-14_-17", "centre": [-6628.1, -8473.05], "radius": [6.3, 9.45], "except": [6.85, 6.95], "y": [34.9, 41.5], "sector": [60, 120], "turn": -20, "reach": 1.09 },
     "colours": []
   },
+  "annette": {
+    "what": "the school by the measures of the city's survey (tools/bake/landmarks/annette.py); not needed once the world is baked with it",
+    "switch": "schoolMeasures",
+    "files": { "near": ["annette-near.glb", "annette-yard-near.glb"], "far": ["annette-far.glb"] },
+    "colours": []
+  },
   "marktplatz": {
     "what": "the four lanterns round the monument as slimmer, crowned ones, at the same places (tools/bake/landmarks/marktplatz.py, lantern); not needed once the world is baked with them",
     "switch": "crownLanterns",
