@@ -18,7 +18,7 @@ import type { Prompts } from './prompts';
 import { soundCredits } from './sound-credits';
 
 // The line under the title on the start screen.
-const DEDICATION = 'Frohe Weihnachten!';
+const DEDICATION = 'Frohes neues Jahr!';
 
 export const KEYS: KeyRow[] = [
   ['W A S D', 'gehen / fahren'],
