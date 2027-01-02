@@ -182,6 +182,17 @@ Each builder ends with a short list of rules that hold beyond its own place. The
 - Let the test look at what is drawn, not at the plan's own idea of it. Ours shared the plan's guess of how deep a bridge is, found nothing wrong, and hung wires through girders.
 - Count what is there as well as what is wrong. A rule that leaves the wire out wherever it is in doubt has no faults and long gaps.
 
+**Reading parts from open data (roofs, 30 December)**
+- Before you guess from a picture, ask which open data measures the thing itself. Dormers do not show reliably in the colours of the air photo (a low dormer looks like a roof window from above), but they stand out of the roof plane in the state's laser heights. From colours we found half of the roof windows with many false ones; from heights eight of ten dormers.
+- Check what the building model really holds before you plan on it. Ours has main roof faces only: 5,348 buildings in three square kilometres and not one dormer or fitting.
+- Try a reader on three small patches first: count by eye, then run it, then lay what it found over the photo. State two numbers, how many of the real ones it finds and how many of its finds are real. They differ a lot by kind (dormers about three in four real, roof units under half: trees and parasols in yards).
+- Test on a patch the reader has not seen. A hit rate tuned on the same patch is too good.
+- Build only what the reading is sure of. A missing dormer goes unnoticed, a wrong one is a box on a roof. A part must lie inside a building outline; units only on flat roofs.
+- When the measurement covers every roof, nothing found mostly means nothing there. The rule by kind of house then chooses type and material and no longer invents positions.
+- Your own count by eye is a measurement with faults too: correct it when the reader shows you what you missed.
+- A new data source gets its line in `CREDITS.md` and a note on what it adds to the bake (here one laser file of 50 to 110 MB per square kilometre, needed once).
+- The air photo is one day. Take rules and shares from it (how full a kerb is, where taxis wait), not single objects.
+
 **Taking pictures you can trust**
 - Compare pairs only in the same light, and judge every place in summer, winter and dusk.
 - Stop the clock while loading, set the weather, wait for the squares and the leaves, put the player off the road.
