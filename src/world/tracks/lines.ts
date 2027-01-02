@@ -111,12 +111,16 @@ export function nearestTrack(rails: readonly Line[], most = 1.4): NearTrack {
   return (x, z) => {
     let best: ReturnType<NearTrack> = null;
     let d = most;
-    grid.each(x, z, ({ ax, az, bx, bz, line }) => {
-      const [dx, dz] = [bx - ax, bz - az];
+    for (const { ax, az, bx, bz, line } of grid.around(x, z)) {
+      const dx = bx - ax;
+      const dz = bz - az;
       const f = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
-      const e = Math.hypot(ax + dx * f - x, az + dz * f - z);
+      const ex = ax + dx * f - x;
+      const ez = az + dz * f - z;
+      if (Math.abs(ex) >= d || Math.abs(ez) >= d) continue;
+      const e = Math.hypot(ex, ez);
       if (e < d) [best, d] = [{ at: [ax + dx * f, az + dz * f], line }, e];
-    });
+    }
     return best;
   };
 }
