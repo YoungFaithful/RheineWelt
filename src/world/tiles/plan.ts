@@ -25,6 +25,13 @@ export interface PlanRequest {
   reasons?: { x0: number; z0: number; streets: string | null; decks: string | null; crossings?: boolean; known?: boolean; land?: boolean };
   /** The promenade of a canal street is paved in it (switch `canalStreet`): corner of the tile. */
   pave?: { x0: number; z0: number };
+  /** Water goes on under the bridges (switch `bridgeWater`): corner of the tile, points of its heights along an edge. */
+  wet?: { x0: number; z0: number; samples: number };
+  /** The path over a brook whose bridge is filled up is laid in one piece (switch `brookBridges`): as `wet`. */
+  fill?: { x0: number; z0: number; samples: number; /** Opened below as well (`brookCrossings`). */ open?: boolean };
+  /** Grass goes on over road tunnels (switch `tunnelLawn`), and paving drawn by hand is laid (`laidPatches`): corner of the tile. */
+  lawn?: { x0: number; z0: number };
+  patch?: { x0: number; z0: number };
   /** Ground of the region laid over the two pictures (ground-paint.ts); baked as a second plan of the tile. */
   paint?: { tile: string; ground: GroundPaint[] };
   /** Drives of garages are laid into the ground (switch `garageDrives`). */

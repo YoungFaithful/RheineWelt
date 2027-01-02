@@ -14,6 +14,9 @@ export interface NearPart {
   needs: readonly XZ[];
   /** Draws it and returns what of it is solid. */
   build(f: Form): BoxCollision[];
+  /** Instead of the one all wear, and instead of a shadow for everybody: panes. */
+  material?: THREE.Material;
+  shadow?: 'none';
 }
 
 export class NearParts {
@@ -35,9 +38,9 @@ export class NearParts {
         const o = [p.at[0], 36, p.at[1]] as const;
         const f = new Form(o);
         const solids = p.build(f);
-        const mesh = (p.mesh = new THREE.Mesh(f.geometry(), this.material));
+        const mesh = (p.mesh = new THREE.Mesh(f.geometry(), p.material ?? this.material));
         mesh.name = `${this.name} ${p.name}`;
-        mesh.userData.shadow = 'both';
+        mesh.userData.shadow = p.shadow ?? 'both';
         mesh.position.set(...o);
         mesh.matrixAutoUpdate = false;
         mesh.updateMatrix();

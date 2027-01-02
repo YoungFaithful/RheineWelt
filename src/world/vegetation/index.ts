@@ -1,6 +1,7 @@
 // Everything that grows: loads the models, plants them where plant.ts says and keeps them up to
 // date with the camera.
 import * as THREE from 'three';
+import { inConcrete } from '../brook-crossings';
 import { dataUrl } from '../../core/base';
 import { isOn } from '../../core/switches';
 import type { Bounds, BoxCollision, GroundAt } from '../../core/types';
@@ -105,6 +106,9 @@ export async function loadVegetation(base = VEGETATION_BASE, renderer: THREE.Web
   }
 }
 
+/** A floor this far over the terrain is a deck one can walk under. */
+const DECK = 2.2;
+
 export class Vegetation extends THREE.Group {
   readonly forest: Forest;
   readonly grass: Grass;
@@ -116,7 +120,7 @@ export class Vegetation extends THREE.Group {
   private turn = 0;
   private bare = winter.value > 0;
 
-  constructor(private models: VegetationModels, placements: TreePlacement[], ground: GroundLook, groundAt: GroundAt, private sun: { direction: THREE.Vector3; color: THREE.Color }, tileAt?: (x: number, z: number) => number, streets?: StreetCover) {
+  constructor(private models: VegetationModels, placements: TreePlacement[], ground: GroundLook, groundAt: GroundAt, private sun: { direction: THREE.Vector3; color: THREE.Color }, tileAt?: (x: number, z: number) => number, streets?: StreetCover, terrainAt?: GroundAt) {
     super();
     this.name = 'vegetation';
     vegetationUniforms.uSunDir.value.copy(sun.direction);
@@ -125,7 +129,10 @@ export class Vegetation extends THREE.Group {
     const tidy = isOn('realPavements') && isOn('cleanGround');
     const world: GrassWorld = {
       heightAt: (x, z) => {
-        const y = groundAt(x, z) ?? 0;
+        let y = groundAt(x, z) ?? 0;
+        // what grows by the map of the ground grows below a bridge, not on its deck
+        const earth = terrainAt?.(x, z) ?? null;
+        if (earth !== null && y > earth + DECK) y = Math.min(groundAt(x, z, earth) ?? earth, earth + DECK);
         const verge = streets?.at(x, z) === Cover.green ? streets.greenHeight(x, z) : null;
         return verge === null || Math.abs(verge - y) > 1 ? y : Math.max(y, verge); // not the bank of a road above or below
       },
@@ -145,6 +152,7 @@ export class Vegetation extends THREE.Group {
         return kinds[ground.surfaceAt(x + dx, z + dz)] ? own : 'none';
       },
       greenAt: (x, z) => (paintedAt(x, z) === 1 ? 2 + lawnToneAt(x, z) : streets?.at(x, z) === Cover.green ? 1 : 0),
+      walled: inConcrete,
       ...(ground.known && { known: ground.known }),
       color: ground.color,
       colorScale: ground.colorScale,

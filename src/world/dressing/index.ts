@@ -10,6 +10,7 @@ import { seedAt, warmUp } from '../night/dark';
 import { dataUrl } from '../../core/base';
 import { measureBounds } from '../../core/bounds';
 import type { GroundAt, Manifest, ObjectCollision } from '../../core/types';
+import { postPlace } from '../brook-crossings';
 import { isCleared } from '../clearings';
 import type { Still } from '../levels';
 import { LEFT_BEHIND, until } from '../give-up';
@@ -141,7 +142,7 @@ export class DressingPlanner {
       for (const q of this.asked.values()) q.reject(this.broken);
     };
     this.send({
-      base: new URL(base, location.href).href, manifest, first, fences, whole: isOn('realFences'), railings: isOn('oneRailing'), gardens: (dressingParts().gardens || dressingParts().pits) ?? false,
+      base: new URL(base, location.href).href, manifest, first, fences, whole: isOn('realFences'), railings: isOn('oneRailing'), dry: isOn('bridgeWater'), gardens: (dressingParts().gardens || dressingParts().pits) ?? false,
       level: isOn('levelStreets'), still, even: isOn('realPavements'), drives: isOn('garageDrives'), tidy: isOn('realPavements') && isOn('cleanGround'), land: isOn('streetLand'), crossings: isOn('pavedCrossings'), known: isOn('knownPaving'), alike: isOn('straightFences'), rings: ownRailings(),
     });
     this.signs = signBook(base);
@@ -389,7 +390,7 @@ export class Dressing {
   /** Waits for the plan of a tile; null (with a warning) when it could not be made: the tile then has bare streets. Null too when it is given up (`signal`). */
   async ready(id: string, signal?: AbortSignal): Promise<TilePart | null> {
     try {
-      const p = this.parts!.get(id) ?? withoutCleared(await until(this.inTime(this.planner!.get(id)), signal));
+      const p = this.parts!.get(id) ?? this.clearOfBridges(withoutCleared(await until(this.inTime(this.planner!.get(id)), signal)));
       this.parts!.set(id, p);
       this.noteSigns(p.objects);
       return p;
@@ -397,6 +398,15 @@ export class Dressing {
       if (e !== LEFT_BEHIND) console.warn(`world: tile ${id} without street kit`, e);
       return null;
     }
+  }
+
+  /** Posts that stood against the coping of a small bridge stand beside it. */
+  private clearOfBridges(p: TilePart): TilePart {
+    if (!p.objects.some((o) => postPlace(o.id))) return p;
+    return { ...p, objects: p.objects.map((o) => {
+      const [x, z] = postPlace(o.id) ?? [];
+      return x === undefined || z === undefined ? o : { ...o, x, z, y: this.standAt(x, z) ?? o.y };
+    }) };
   }
 
   /** A parked car as it was planned. */

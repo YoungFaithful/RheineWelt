@@ -511,6 +511,33 @@ const DEFAULTS = {
   houseFronts: PLAYER,
   /** Schloss Benrath: pale rose plaster, light stone steps and figures, stone edges at the pond and the lawns (src/world/landmark-finish.ts). */
   palaceLook: PLAYER,
+  /** The light clock on the Rheinturm: lamps and red rings at the portholes of the real one, amber at the full minute, to be read from the bank and
+   *  from half a kilometre (src/world/light-clock.ts, docs/dev/light-clock.md). Off: the lamps of the world as it was baked. */
+  clockLamps: PLAYER,
+  /** The Rheinturm as wide as the real one: shaft, bowl, glass, platforms and mast (src/world/landmark-finish.ts, docs/dev/light-clock.md). */
+  towerForm: PLAYER,
+  /** Water goes on under a bridge, where the picture from the air saw the deck and the ground was paving (src/world/water-under-bridges.ts), and no
+   *  fence stands in water (src/world/barriers/over-water.ts). */
+  bridgeWater: PLAYER,
+  /** A brook goes on at one level below a small bridge whose ground is filled up in the survey, without a false sill,
+   *  no brook is filled up wider than it is mapped (src/water/flat-water.ts), and the path over it is one piece (src/world/deck-on-fill.ts). */
+  brookBridges: PLAYER,
+  /** Small bridges over brooks are open below, with headwalls, instead of a dam (src/world/brook-crossings/, docs/dev/brook-crossings.md). */
+  brookCrossings: PLAYER,
+  /** Bushes on the banks of brooks under trees (src/water/brook-bushes.ts). */
+  brookBushes: PLAYER,
+  /** Footbridge decks that dip to the ground where three ways meet are level there (src/world/deck-level.ts, the region's content/bridges/levels.json). */
+  deckLevels: PLAYER,
+  /** Grass goes on over road tunnels, where the ground was asphalt (src/world/tunnel-lawn.ts). */
+  tunnelLawn: PLAYER,
+  /** Paved places drawn by hand from the air photo (src/world/laid-patches.ts, the region's content/ground/laid.json). */
+  laidPatches: PLAYER,
+  /** Paving that is red in the air photo has red stones (src/world/surfaces.ts). */
+  redClinker: PLAYER,
+  /** Bridges of the harbour built by the game instead of the bake (src/world/harbour-bridges/, docs/dev/harbour-bridges.md). */
+  harbourBridges: PLAYER,
+  /** Houses of the media harbour known by their fronts (src/world/harbour-houses/, docs/dev/harbour-houses.md). */
+  harbourHouses: PLAYER,
   /** Schloss Benrath: steps without wall dirt, grey-brown slates, clean plaster, neutral stone. Needs `palaceLook`. */
   palaceTones: PLAYER,
   /** Schloss Benrath: the outside stairs near by as single worn stones (public/models/landmarks/schloss-steps.glb). Needs `palaceLook`. */

@@ -1,0 +1,11 @@
+{
+  "about": "Railings by their OpenStreetMap id: `t` as in src/world/barriers/plan.ts, `h` metres. Plain tube railing along a brook, as the city uses them; chosen by hand, the map only says railing.",
+  "ways": {
+    "w1312854994": { "t": "rails2", "h": 1 },
+    "w1312854995": { "t": "rails2", "h": 1 }
+  },
+  "aboutPosts": "Posts by their OpenStreetMap id that the street kit would set against the coping of a bridge: where they stand instead, x and z.",
+  "posts": { "n274786452": [-6943.63, -6207.04] },
+  "aboutYards": "Small bridges on filled ground round whose ends the official air photo shows real paving (src/world/deck-on-fill.ts).",
+  "yards": ["w25904696"]
+}

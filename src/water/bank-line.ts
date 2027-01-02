@@ -77,7 +77,8 @@ export function bankPlants(w: WaterLevels, tile: Grid): BankPlant[] {
       const [lx, lz] = [s.x + (e.x - s.x) * t, s.z + (e.z - s.z) * t];
       const dice = chance(lx, lz, 3);
       const here = groups(lx, lz, 0);
-      if (here < 0.34 && dice > here) continue; // a gap, never quite bare
+      // a gap, never quite bare; beside a stream thinner only, or its edge shows as a ruled line
+      if (here < 0.34 && dice > (flows ? Math.max(0.55, here) : here)) continue;
       const reeds = slope < FLAT && groups(lx, lz, 1) > 0.68;
       const kind: BankKind = dice < 0.03 ? 'leaves' : reeds && dice < 0.75 ? 'reed' : dice > 0.8 ? 'stalks' : 'sedge';
       // most stand right at the water, some up to a metre behind; reeds stand in it, leaves lie on it
@@ -120,4 +121,12 @@ export function noteBank(w: WaterLevels, tile: Grid): () => void {
     banks.tiles.delete(key);
     banks.version++;
   };
+}
+
+/** Changes the plants of a tile whose banks were built on. */
+export function changeBank(x0: number, z0: number, keep: (p: BankPlant) => boolean, more: readonly BankPlant[]): void {
+  const own = banks.tiles.get(`${x0}_${z0}`);
+  if (!own) return;
+  own.splice(0, own.length, ...own.filter(keep), ...more);
+  banks.version++;
 }

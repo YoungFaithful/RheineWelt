@@ -146,7 +146,7 @@ export class BarrierLayer {
         const index = (key: string): number => c.batches.get(key)?.matrices.length ?? 0;
         if (shape.solid) mine.near.push({ key: p.sort, index: index(p.sort) });
         if (shape.wire) mine.near.push({ key: `${p.sort} wire`, index: index(`${p.sort} wire`) });
-        if (shape.solid) put(c, p.sort, shape.solid, shape.texture ? mats[shape.texture] : p.sort.startsWith('guard') || p.sort === 'tube' ? mats.metal : mats.plain, heavy, m, paint);
+        if (shape.solid) put(c, p.sort, shape.solid, shape.texture ? mats[shape.texture] : /^(guard|tube|rails2)/.test(p.sort) ? mats.metal : mats.plain, heavy, m, paint);
         if (shape.wire) put(c, `${p.sort} wire`, shape.wire.geometry, mats[shape.wire.picture], false, m, paint);
         for (const [y0, y1, own] of shape.far) band(c.bands, p.a, p.b, y0 * p.h, y1 * p.h, own ?? shape.farColour ?? paint, heavy || own ? SORTS[p.sort]!.half : 0);
         if (shape.farBars) bars(c.bands, p.a, p.b, shape.farBars, p.h, paint);

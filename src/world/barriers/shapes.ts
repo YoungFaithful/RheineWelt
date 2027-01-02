@@ -36,6 +36,7 @@ export const OWN: Record<string, RGB> = {
   hoop: [1, 1, 1],
   lift: [1, 1, 1],
   tube: PAINT.zinc!,
+  rails2: PAINT.zinc!,
   rail: PAINT.dark!,
   weld: PAINT.green!,
   chain: PAINT.green!,
@@ -286,6 +287,10 @@ export function panelShape(sort: string): PanelShape {
       for (const [y, d] of [[0.97, 0.05], [0.66, 0.032], [0.35, 0.032]] as const) b.bar([0, y, 0], [L, y, 0], d, d);
       for (const x of [0, L]) b.bar([x, 0, 0], [x, 0.97, 0], 0.05, 0.05);
       return { height: 1, solid: b.done(), far: [[0.63, 0.69], [0.94, 1]] };
+    case 'rails2':
+      for (const [y, d] of [[0.97, 0.05], [0.52, 0.04]] as const) b.bar([0, y, 0], [L, y, 0], d, d);
+      for (const x of [0, L]) b.bar([x, 0, 0], [x, 0.97, 0], 0.05, 0.05);
+      return { height: 1, solid: b.done(), far: [[0.49, 0.55], [0.94, 1]] };
     case 'weld':
     case 'chain':
       for (const x of [0, L]) b.bar([x, 0, -0.03], [x, 1.03, -0.03], 0.05, 0.05);

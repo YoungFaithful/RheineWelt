@@ -158,9 +158,25 @@ Each builder ends with a short list of rules that hold beyond its own place. The
 - Balconies and parapets by rule need a wall behind every metre of them; on a stepped front they hang in the air.
 - Look at the finished picture at full size, up to its edges. On a small overview we called a fault gone that was still there.
 
+**Ground over tunnels**
+- A map knows the road in a tunnel, and a ground plan made from it has asphalt over the whole tunnel. In a park that is a grey band 20 m wide nobody can explain. The ground over a tunnel takes what grows beside it, but the paths that cross it stay.
+
+**Water and bridges**
+- A picture from the air sees the deck, not what is under it. Whatever is read from it (ground classes, colours) is wrong under every bridge: look at each bridge once from the water.
+- Three ways can meet high up on a footbridge. A meeting is the end of a road only if the ground is there too.
+- The survey's heights are wrong under a deck as well: 5 to 15 cm over the water is enough for a pale shoal the shape of the bridge.
+- A deck in the picture leans and throws a shadow, so what is left of it beside the bridge is a thin strip or an island. Look for small low islands beside the deck, not only for what lies under it.
+- What grows by the map of the ground must ask for the ground, not for the highest floor: otherwise a footbridge over a lawn has a lawn on its planks.
+- The survey also has a dam under every small bridge. Whoever follows the bed takes it for a weir: take humps out that are low again on both sides.
+- Over a brook the survey saw the water, not the bed. Half a metre of water put on top made 58 km of brook more than a metre too wide. Fill a brook until it is as wide as mapped, no further.
+- Try a cure that helps one place on all like it, and look at twenty of them side by side as maps, before it becomes a rule. Paving put back round one bridge was right there and gave round blobs of asphalt in the lawns of others.
+- Before a landmark is built, turn the air photo so that it lies level and read every width off it in pixels. What a bridge is (a mast at one end or tubes from both) shows from the side only.
+- A sentence about a fault can mean the game or the real place. Look at the aerial photo and the data before you build what it seems to ask for.
+
 **Landmarks and statues**
 - The survey decides the plan, photos decide heights and divisions; check the photo's scale against a second known height. Take side count and door direction from the air picture and photos, never from the older model.
 - Start from the straightest side view and one known length. Look for the far side before mirroring the near one, and list what no photo shows. Never invent an inscription.
+- A clock or a sign made of lamps is checked against a photo whose time is known, lamp by lamp, and read off the game's picture from where people stand, not off the code.
 - Joints are part of the wall, not strips on it. Every recess needs a hole in the wall behind it. Window panes are never blue: mix pale blinds and dark rooms.
 - Vary brick tone every half metre. Armour, hair and harness are separate bodies with sharp edges, not one smooth skin.
 - A mapped fence along a monument's own railing is the same railing: draw one.
@@ -181,6 +197,13 @@ Each builder ends with a short list of rules that hold beyond its own place. The
 - Look at the class in the map before you filter by name: much of what everybody calls the tram is `light_rail`.
 - Let the test look at what is drawn, not at the plan's own idea of it. Ours shared the plan's guess of how deep a bridge is, found nothing wrong, and hung wires through girders.
 - Count what is there as well as what is wrong. A rule that leaves the wire out wherever it is in doubt has no faults and long gaps.
+
+**Small bridges over brooks**
+- A bridge is only seen as one when its water is seen going through: open the bed, leave the passage dark, keep bushes off the side view.
+- First look for what stands there already, a baked deck or a headwall among the surveyed houses. We once built a second bridge under a real one.
+- When you take something away, ask what comes to light below it. A pavement cut back left the map's asphalt as a grey tongue in the lawn; the colour of the ground has to change with the shape.
+- A model on an offline drawing shows its form, never its surface. Judge the corner in the game before you call it done.
+- Garden bushes come in many kinds, and every kind costs draw calls. A few kinds along a brook are enough.
 
 **Taking pictures you can trust**
 - Compare pairs only in the same light, and judge every place in summer, winter and dusk.

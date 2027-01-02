@@ -208,6 +208,12 @@ function make(sort: string, h: number): FenceShape | null {
       const panel = b.done();
       return { panel, post: mossy(foot(post).done(), 0.1, 0.6), shade: [panel, panel], surface: 'metal', lean: 0.006 };
     }
+    case 'rails2': {
+      for (const [y, r] of [[h - 0.03, 0.024], [h * 0.52, 0.02]] as const) round(b, [0, y, 0], [L, y, 0], r);
+      const post = round(new Build(), [0, -0.05, 0], [0, h - 0.03, 0], 0.024).add(new THREE.SphereGeometry(0.0245, 8, 6).translate(0, h - 0.03, 0), W);
+      const panel = b.done();
+      return { panel, post: mossy(foot(post).done(), 0.1, 0.6), shade: [panel, panel], surface: 'metal', lean: 0.004 };
+    }
     case 'low_rail': {
       round(b, [0, h - 0.03, 0], [L, h - 0.03, 0], 0.024);
       const post = round(new Build(), [0, -0.05, 0], [0, h - 0.03, 0], 0.024).add(new THREE.SphereGeometry(0.0245, 8, 6).translate(0, h - 0.03, 0), W);

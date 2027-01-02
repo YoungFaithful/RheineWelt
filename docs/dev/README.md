@@ -15,6 +15,9 @@ One page per part, for whoever works on it. Where a page and the code differ, th
 | [boulevard.md](boulevard.md) | work on the avenue with its moat: shop fronts, the store's windows, the Triton fountain |
 | [canal-street.md](canal-street.md) | work on a street with a canal down its middle: banks, bridges, trees and promenade |
 | [arcade-house.md](arcade-house.md) | work on the shopping arcade with the glass tower |
+| [harbour-bridges.md](harbour-bridges.md) | work on the bridges of the harbour that are built by hand |
+| [brook-crossings.md](brook-crossings.md) | work on small bridges over brooks: the opening below them, the stone walls, the deck |
+| [harbour-houses.md](harbour-houses.md) | work on the houses of the media harbour that are built by hand |
 | [street-fronts.md](street-fronts.md) | design the house fronts of one street, house by house |
 | [shop-rows.md](shop-rows.md) | give a street its small shops: boards, curtains, lanterns, things on the pavement |
 | [history.md](history.md) | add or change a history board, its card, or the titles for reading |
@@ -32,6 +35,7 @@ One page per part, for whoever works on it. Where a page and the code differ, th
 | [performance-findings.md](performance-findings.md) | want to know where start and driving lose their time, issue by issue |
 | [shown-only.md](shown-only.md) | hide and show things, read where a hidden one stands, or draw it for another picture than the main one |
 | [closed-exits.md](closed-exits.md) | change the motorways, the roads beside them or the edge of the world, or the works closures at exits that lead nowhere |
+| [light-clock.md](light-clock.md) | change the light clock or the width of the Rheinturm |
 | [fields.md](fields.md) | change the farm fields: crops, colours, rows, wheel tracks |
 | [ladders.md](ladders.md) | add a ladder on a wall, or change how one climbs |
 | [photo-mode.md](photo-mode.md) | want a still of the game with all its detail, or a part to show more in one |

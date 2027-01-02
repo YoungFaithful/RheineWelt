@@ -94,5 +94,23 @@
     "extra": ["marktplatz-lamps.glb"],
     "extraNear": ["marktplatz-lamps-near.glb"],
     "colours": []
+  },
+  "rheinturm": {
+    "what": "width of the tower after published measures (shaft 17.4 m across above the foot, 8.6 m at 150 m; roof 35.5 m, platforms 30.5 and 26.5 m) and, for bowl, drum and mast, a photograph of 2011 and the aerial picture",
+    "switch": "towerForm",
+    "girth": {
+      "foot": 34.7,
+      "was": { "from": 187.6, "to": 188.5, "radius": 14.35 },
+      "rules": [
+        { "what": "skirt at the foot and shaft", "inside": 11.6, "rows": [[4.5, 1], [8.7, 1.067], [25, 1.085], [50, 1.096], [75, 1.105], [100, 1.094], [125, 1.055], [146, 1.016], [151, 1.0], [154.5, 1.04], [157.5, 1.09], [160, 1.09], [163.2, 1.095], [166.45, 1.062], [167.2, 1.03]] },
+        { "what": "bowl and glass", "rows": [[150, 1], [154.5, 1.04], [157.5, 1.09], [163.2, 1.095], [166.3, 1.066], [166.7, 1.062], [167.55, 1.02], [180.1, 1.072], [180.55, 1.072]] },
+        { "what": "drum under the lower platform", "inside": 9.5, "rows": [[180.5, 1.18], [186.6, 1.18]] },
+        { "what": "upper drum", "inside": 5, "rows": [[186.7, 1], [194.1, 1]] },
+        { "what": "mast", "inside": 4.5, "rows": [[194.2, 1.26], [195.6, 1.26], [214.6, 1.03], [218.2, 1]] },
+        { "what": "lower platform and what stands on it", "rows": [[180.56, 1.063], [193.7, 1.063]] },
+        { "what": "upper platform and what stands on it", "rows": [[193.71, 1.077], [205, 1.077]] }
+      ]
+    },
+    "colours": []
   }
 }
