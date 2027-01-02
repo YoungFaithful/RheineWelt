@@ -201,6 +201,8 @@ const DEFAULTS = {
   canalStreet: PLAYER, // not approved yet
   /** A shopping arcade with a glass tower and a way through (src/world/arcade-house/). */
   arcadeHouse: PLAYER, // not approved yet
+  /** Stones with pictures set into a pavement, as before the Görres-Gymnasium (src/world/pavement-stones/). */
+  pavementStones: PLAYER,
   /** Shop fronts by rule along a street: ground floors, lettering, lanterns, boards (src/world/shop-rows/). */
   shopRows: PLAYER,
   /** Single houses with a model of their own in place of the baked one, with their front garden (src/world/house-models/). */

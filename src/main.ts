@@ -97,6 +97,7 @@ import { Campers, clearPitches } from './world/campers';
 import { keepFree as pitchGround } from './world/campers/rules';
 import { Boulevard, keepFree as boulevardGround } from './world/boulevard';
 import { ArcadeHouse } from './world/arcade-house';
+import { PavementStones } from './world/pavement-stones';
 import { HOUSE as ARCADE } from './world/arcade-house/plan';
 import { CanalStreet } from './world/canal-street';
 import { clear as canalClear, STREET as CANAL } from './world/canal-street/plan';
@@ -273,6 +274,7 @@ async function boot(): Promise<void> {
   }) : null;
   const canalStreet = isOn('canalStreet') ? new CanalStreet(scene, world, player.physics) : null;
   const arcadeHouse = isOn('arcadeHouse') ? new ArcadeHouse(scene, world, player.physics) : null;
+  const pavementStones = isOn('pavementStones') ? new PavementStones(scene, world, Math.min(8, renderer.capabilities.getMaxAnisotropy())) : null;
   const houseModels = isOn('houseModels') ? new HouseModels(scene, world, player.physics, Math.min(8, renderer.capabilities.getMaxAnisotropy())) : null;
   const streetFronts = isOn('streetFronts') ? new StreetFronts(scene, world, player.physics) : null;
   const shopRows = isOn('shopRows') ? new ShopRows(scene, world, player.physics) : null;
@@ -513,6 +515,7 @@ async function boot(): Promise<void> {
     streetFronts?.update(camera.position);
     canalStreet?.update(camera.position);
     arcadeHouse?.update(camera.position);
+    pavementStones?.update(camera.position);
     shopRows?.update(camera.position);
     houseModels?.update(camera.position);
     stations?.update(camera.position);
@@ -676,6 +679,7 @@ async function boot(): Promise<void> {
       perf.watch('street fronts', streetFronts, 'update');
       perf.watch('canalStreet', canalStreet, 'update');
       perf.watch('arcadeHouse', arcadeHouse, 'update');
+      perf.watch('pavementStones', pavementStones, 'update');
       perf.watch('shop rows', shopRows, 'update');
       perf.watch('house models', houseModels, 'update');
       perf.watch('pubs', pubs, 'update', 'draw');
@@ -838,6 +842,8 @@ async function boot(): Promise<void> {
     canalStreet,
     /** The shopping arcade (switch `arcadeHouse`): `state()`; or null. */
     arcadeHouse,
+    /** Stones with pictures in the pavement (switch `pavementStones`): `state()`; or null. */
+    pavementStones,
     /** Shops by rule along a street (switch `shopRows`): `state()`; or null. */
     shopRows,
     /** Single houses with a model of their own (switch `houseModels`): `state()`; or null. */

@@ -1,0 +1,32 @@
+{
+ "note": "Stones of the school leavers in the pavement before the Görres-Gymnasium, along its wall on the Königsallee from the south corner northwards; order and spacing after the real row, some 30 cm further from the wall, so that the shop front of the boulevard leaves them free. `top`: compass bearing of their heads (the wall). Lengths in metres.",
+ "picture": "goerres.webp",
+ "grid": [6, 4],
+ "size": 0.42,
+ "top": 272.7,
+ "stones": [
+  { "id": "goerres-1956", "cell": 0, "x": -6154.307, "z": -7759.89 },
+  { "id": "goerres-1956-2006", "cell": 1, "x": -6154.568, "z": -7760.503 },
+  { "id": "goerres-1984", "cell": 2, "x": -6154.251, "z": -7761.089 },
+  { "id": "goerres-1990", "cell": 3, "x": -6154.512, "z": -7761.702 },
+  { "id": "goerres-1991", "cell": 4, "x": -6154.194, "z": -7762.288 },
+  { "id": "goerres-1992", "cell": 5, "x": -6154.456, "z": -7762.901 },
+  { "id": "goerres-1993", "cell": 6, "x": -6154.138, "z": -7763.486 },
+  { "id": "goerres-1995", "cell": 7, "x": -6154.4, "z": -7764.099 },
+  { "id": "goerres-1996", "cell": 8, "x": -6154.082, "z": -7764.685 },
+  { "id": "goerres-1997", "cell": 9, "x": -6154.343, "z": -7765.298 },
+  { "id": "goerres-1998", "cell": 10, "x": -6154.026, "z": -7765.884 },
+  { "id": "goerres-2000", "cell": 11, "x": -6154.287, "z": -7766.497 },
+  { "id": "goerres-2002", "cell": 12, "x": -6153.969, "z": -7767.082 },
+  { "id": "goerres-2005", "cell": 13, "x": -6153.941, "z": -7767.682 },
+  { "id": "goerres-2006", "cell": 14, "x": -6153.913, "z": -7768.281 },
+  { "id": "goerres-2008", "cell": 15, "x": -6153.885, "z": -7768.88 },
+  { "id": "goerres-2009", "cell": 16, "x": -6153.857, "z": -7769.48 },
+  { "id": "goerres-2011", "cell": 17, "x": -6153.829, "z": -7770.079 },
+  { "id": "goerres-2012", "cell": 18, "x": -6153.801, "z": -7770.678 },
+  { "id": "goerres-2022", "cell": 19, "x": -6153.772, "z": -7771.278 },
+  { "id": "goerres-2023", "cell": 20, "x": -6153.744, "z": -7771.877 },
+  { "id": "goerres-2024", "cell": 21, "x": -6153.716, "z": -7772.477 },
+  { "id": "goerres-2025", "cell": 22, "x": -6153.688, "z": -7773.076 }
+ ]
+}
