@@ -7,7 +7,7 @@ import data from '@region/content/traffic/rails/ways-in.json';
 import { isOn } from '../../core/switches';
 import { ACCESS } from './access';
 import type { BoxCollision } from '../../core/types';
-import { Openings, inside, type Outline } from '../openings';
+import { boxOf, Openings, inside, type Outline } from '../openings';
 import type { Solid } from './plan';
 
 /** A room: convex outline (x, z in turn), floor and top at every corner. */
@@ -254,10 +254,14 @@ export const bare = (way: Way): { x: number; z: number; r: number }[] => way.ope
   return { x, z, r: Math.max(...p.map((q) => Math.hypot(q[0] - x, q[1] - z))) + 0.2 };
 });
 
-const HALLS = WAYS.flatMap((w) => w.parts.filter((p) => !p.u).map((part) => ({ o: pairs(part.ring), top: part.roof ? Math.max(...part.t) : Infinity })));
+const HALLS = WAYS.flatMap((w) => w.parts.filter((p) => !p.u).map((part) => {
+  const o = pairs(part.ring);
+  return { o, box: boxOf(o), top: part.roof ? Math.max(...part.t) : Infinity };
+}));
 /** How low a wall may reach here without hanging into a way: the ceiling of a tunnel; Infinity = a cut, no wall at all. */
 export function wallFoot(x: number, z: number): number {
   let y = -Infinity;
-  for (const h of HALLS) if (Math.abs(h.o[0]![0] - x) < 60 && Math.abs(h.o[0]![1] - z) < 60 && h.top > y && inside(h.o, x, z)) y = h.top;
+  // a platform asks every 15 cm: the box first, it is next to nothing
+  for (const { o, box: b, top } of HALLS) if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && top > y && inside(o, x, z)) y = top;
   return y;
 }

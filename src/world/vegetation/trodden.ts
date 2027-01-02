@@ -7,7 +7,7 @@ export interface Trodden {
 const places = new Map<string, readonly Trodden[]>();
 /** Which circles touch a square of so many metres: hundreds lie on a camp site, and every blade of grass asks. */
 const SQUARE = 8;
-let squares = new Map<string, Trodden[]>();
+const squares = new Map<string, Trodden[]>();
 const told = new Set<(changed: readonly Trodden[]) => void>();
 
 export function setTrodden(id: string, circles: readonly Trodden[]): void {
@@ -15,8 +15,18 @@ export function setTrodden(id: string, circles: readonly Trodden[]): void {
   if (!before.length && !circles.length) return;
   if (circles.length) places.set(id, circles);
   else places.delete(id);
-  squares = new Map();
-  for (const c of [...places.values()].flat()) for (const key of squaresOf([c], SQUARE)) squares.set(key, [...(squares.get(key) ?? []), c]);
+  // only the squares of this place: the whole city has thousands
+  const gone = new Set(before);
+  for (const key of new Set(squaresOf(before, SQUARE))) {
+    const rest = (squares.get(key) ?? []).filter((c) => !gone.has(c));
+    if (rest.length) squares.set(key, rest);
+    else squares.delete(key);
+  }
+  for (const c of circles) for (const key of squaresOf([c], SQUARE)) {
+    const list = squares.get(key);
+    if (list) list.push(c);
+    else squares.set(key, [c]);
+  }
   for (const f of told) f([...before, ...circles]);
 }
 export const isTrodden = (x: number, z: number): boolean => {

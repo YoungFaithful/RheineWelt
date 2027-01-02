@@ -134,10 +134,19 @@ export class Shape {
   geometry(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(this.n, (v) => Math.round(v * 127)), 3, true));
-    g.setAttribute('uv', new THREE.BufferAttribute(Uint16Array.from(this.uv, (v) => Math.round(Math.min(1, Math.max(0, v)) * 65535)), 2, true));
-    g.setAttribute('color', new THREE.BufferAttribute(Uint16Array.from(this.c, (v) => Math.round(Math.min(1, v) * 65535)), 3, true));
-    g.setAttribute('aGlow', new THREE.BufferAttribute(Uint16Array.from(this.g, (v) => Math.round((Math.min(GLOW_MOST, v) / GLOW_MOST) * 65535)), 1, true));
+    // plain loops: `from` with a function takes several times as long, and a large shape is made while the game runs
+    const normal = new Int8Array(this.n.length);
+    for (let i = 0; i < normal.length; i++) normal[i] = Math.round(this.n[i]! * 127);
+    const uv = new Uint16Array(this.uv.length);
+    for (let i = 0; i < uv.length; i++) uv[i] = Math.round(Math.min(1, Math.max(0, this.uv[i]!)) * 65535);
+    const colour = new Uint16Array(this.c.length);
+    for (let i = 0; i < colour.length; i++) colour[i] = Math.round(Math.min(1, this.c[i]!) * 65535);
+    const glow = new Uint16Array(this.g.length);
+    for (let i = 0; i < glow.length; i++) glow[i] = Math.round((Math.min(GLOW_MOST, this.g[i]!) / GLOW_MOST) * 65535);
+    g.setAttribute('normal', new THREE.BufferAttribute(normal, 3, true));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2, true));
+    g.setAttribute('color', new THREE.BufferAttribute(colour, 3, true));
+    g.setAttribute('aGlow', new THREE.BufferAttribute(glow, 1, true));
     g.computeBoundingSphere();
     return g;
   }

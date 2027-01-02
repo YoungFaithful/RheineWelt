@@ -7,7 +7,7 @@ import { sampleTile, type HeightTile } from '../../src/world/heightgrid';
 import { cutGeometry, inside, openTerrain, type Outline } from '../../src/world/openings';
 import { buildGroundGeometry } from '../../src/world/ground';
 import { buildWay } from '../../src/world/stations/build-ways';
-import { WAYS } from '../../src/world/stations/ways';
+import { wallFoot, WAYS } from '../../src/world/stations/ways';
 import { rng } from './helpers';
 import { walkWays, WORLD } from './walk-ways';
 
@@ -70,4 +70,15 @@ describe('the ways into the stations', () => {
   it.runIf(existsSync(`${WORLD}/manifest.json`))('lead a walker from the street to the platform', () => {
     expect(walkWays()).toEqual([]);
   }, 300_000);
+});
+
+describe('the foot of a wall', () => {
+  it('is the highest ceiling below it, nowhere else one', () => {
+    const r = rng(9);
+    const rooms = WAYS.flatMap((w) => w.parts.filter((p) => !p.u).map((p) => ({ o: Array.from({ length: p.ring.length / 2 }, (_, i): [number, number] => [p.ring[i * 2]!, p.ring[i * 2 + 1]!]), top: p.roof ? Math.max(...p.t) : Infinity })));
+    for (const w of WAYS) for (let k = 0; k < 400; k++) {
+      const [x, z] = [w.x + (r() - 0.5) * 120, w.z + (r() - 0.5) * 120];
+      expect(wallFoot(x, z), `${w.name} ${x} ${z}`).toBe(Math.max(-Infinity, ...rooms.filter(({ o }) => inside(o, x, z)).map(({ top }) => top)));
+    }
+  });
 });
