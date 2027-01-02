@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { LEAST, lineAt, placeOf, SLAB } from '../../../../src/world/brook-crossings/plan';
+import { concreteOf, lawnAt, LEAST, lineAt, placeOf, SLAB } from '../../../../src/world/brook-crossings/plan';
 import { opened, paint, place, placedIn } from '../../../../src/world/brook-crossings/placed';
 import { sampleTile } from '../../../../src/world/heightgrid';
 import { SURFACE_CLASSES } from '../../../../src/world/surfaces';
@@ -28,7 +28,14 @@ describe.skipIf(!existsSync(WORLD))('the small bridges placed by hand', () => {
       expect(room).toBeGreaterThan(0.35);
       expect(Math.min(...w.top) - w.bed).toBeGreaterThanOrEqual(LEAST);
       expect(at(middle, w.o + Math.sign(w.o) * 0.3, now)).toBeLessThan(p.bed + 0.3);
-      for (const s of [w.from, w.to]) expect(Math.abs(lineAt(w, s) - at(s, w.o))).toBeLessThan(0.5);
+      const [from, to] = concreteOf(c, w);
+      for (const s of [from, to]) expect(Math.abs(lineAt(w, s) - at(s, w.o))).toBeLessThan(0.5);
+      if (!c.grass) return;
+      // in the grass: no concrete beyond the head wall, and the lawn lies on the ground that was there, closed down to what was dug
+      expect(to - from).toBeLessThan(p.span + 1);
+      for (let s = w.from; s <= w.to; s += 0.1) expect(Math.abs(lawnAt(w, s, at(s, w.o)) - at(s, w.o)), `${s}`).toBeLessThan(0.15);
+      for (const s of [w.from, w.to]) expect(at(s, w.o) - at(s, w.o, now)).toBeLessThan(0.05);
+      for (const b of boxes) expect(Math.hypot(b.x - p.at[0], b.z - p.at[1])).toBeLessThan(p.width / 2 + 2.5);
     });
     // no hole in the way: wherever it was dug between the walls, the part lies over it
     for (let o = -p.width / 2; o <= p.width / 2; o += 0.25) for (let s = -6; s <= c.long + 6; s += 0.25) {

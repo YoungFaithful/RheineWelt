@@ -54,6 +54,21 @@ export interface Crossing {
   blind?: 0 | 1;
   /** No railing on its slabs. */
   bare?: boolean;
+  /** No way lies on it: no slab either. A head wall as wide as the opening stands in the lawn, which runs over it. */
+  grass?: boolean;
+}
+/** Where the concrete of a side begins and ends, metres along: the slab, or in the grass the head wall alone. */
+export const concreteOf = (c: Crossing, w: Side): [number, number] => (c.grass ? [w.wings[0].s, w.wings[1].s] : [w.from, w.to]);
+/** So far beside a head wall in the grass the lawn needs to get from its top to the ground that was there. */
+export const hemOf = (w: Side, d: number): number => (d < 0 ? Math.max(w.from, w.wings[0].s - OUT.fill) : Math.min(w.to, w.wings[1].s + OUT.fill));
+/** Height of the lawn along a side in the grass: level on the head wall, beside it down to the ground that was there. */
+export function lawnAt(w: Side, s: number, before: number): number {
+  const d = s < w.wings[0].s ? -1 : s > w.wings[1].s ? 1 : 0;
+  const line = lineAt(w, s);
+  if (!d) return line;
+  const from = w.wings[d < 0 ? 0 : 1].s;
+  const f = Math.min(1, (s - from) / (hemOf(w, d) - from));
+  return line + (before - line) * f;
 }
 /** The sides one sees a wall on. */
 export const open = (c: Crossing): Side[] => c.sides.filter((_, i) => i !== c.blind);
@@ -142,10 +157,10 @@ export function sideOf({ o, from, to, open, bed, deck, bank }: { o: number; from
 
 type HeightAt = (x: number, z: number) => number | null;
 /** The ground behind the wing walls of a side, filled up to the coping and running out into the bank. `before`, `now`: the ground without and with the opening. */
-export function fillCorners(w: Side, at: (s: number, o: number) => XZ, before: HeightAt, now: HeightAt, vertices: number[], indices: number[]): void {
+export function fillCorners(w: Side, at: (s: number, o: number) => XZ, before: HeightAt, now: HeightAt, vertices: number[], indices: number[], grass = false): void {
   for (const v of w.wings) {
     const d = Math.sign(v.end[0] - v.s);
-    const far = d < 0 ? Math.max(w.from, v.s - OUT.fill) : Math.min(w.to, v.s + OUT.fill);
+    const far = hemOf(w, d);
     const way = Math.sign(w.o);
     const [T, V] = [8, 4];
     const first = vertices.length / 3;
@@ -155,10 +170,10 @@ export function fillCorners(w: Side, at: (s: number, o: number) => XZ, before: H
       const o = (w.o + way * 0.03) * (1 - g) + (w.o + way * 0.03 + (v.end[1] - w.o) * f) * g;
       const [x, z] = at(s, o);
       const low = (now(x, z) ?? 0) - 0.08;
-      const start = lineAt(w, v.s) - 0.06;
-      const made = (start + (Math.min(start, before(x, z) ?? NaN) - start) * f) * (1 - g) + (start + (v.y - 0.06 - start) * f) * g;
+      const start = lineAt(w, v.s) - (grass ? 0 : 0.06);
+      const made = (grass ? lawnAt(w, s, before(...at(s, w.o)) ?? NaN) : start + (Math.min(start, before(x, z) ?? NaN) - start) * f) * (1 - g) + (start + (v.y - 0.06 - start) * f) * g;
       // along the slab it stays up, its rim runs into the bank
-      const ease = Math.max(0, (f - 0.6) / 0.4) ** 2;
+      const ease = Math.max(0, (f - 0.6) / 0.4) ** 2 * (grass ? g : 1);
       vertices.push(x, made + (low - made) * ease, z);
     }
     for (let p = 0; p < T; p++) for (let q = 0; q < V; q++) {
@@ -308,7 +323,10 @@ export function openCrossings(t: HeightTile, heights: Float32Array, ways: readon
 /** Metres from a point to the nearest wall of a crossing. */
 export function toWall(c: Crossing, x: number, z: number): number {
   const [s, o] = [(x - c.a[0]) * c.u[0] + (z - c.a[1]) * c.u[1], (x - c.a[0]) * c.n[0] + (z - c.a[1]) * c.n[1]];
-  return Math.min(...open(c).map((w) => Math.hypot(o - w.o, Math.max(0, w.from - s, s - w.to))));
+  return Math.min(...open(c).map((w) => {
+    const [from, to] = concreteOf(c, w);
+    return Math.hypot(o - w.o, Math.max(0, from - s, s - to));
+  }));
 }
 
 /** Metres from a point to the concrete one sees from the bank: the headwalls and the walls that turn out from them. */

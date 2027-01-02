@@ -5,7 +5,7 @@ import { Form } from '../boulevard/form';
 import { paint } from '../boulevard/look';
 import type { Paint, Rgb, V } from '../riverside/shape';
 import type { BoxCollision } from '../../core/types';
-import { type Crossing, lineAt, placeOf, type Side, SLAB, topAt, type XZ, open } from './plan';
+import { type Crossing, concreteOf, lineAt, placeOf, type Side, SLAB, topAt, type XZ, open } from './plan';
 
 const CONCRETE = paint('stucco', '#b5b0a4', 1.6);
 const SLABS = paint('granite', '#a8a499', 1.3);
@@ -17,6 +17,8 @@ const CAP = { wide: 0.42, high: 0.13, out: 0.08, inner: 0.34, piece: 1.6, end: 0
 /** Posts and beam round the opening stand out a little. */
 const FRAME = { wide: 0.3, out: 0.05 };
 const WING = { thick: 0.22, cap: 0.09 };
+/** The thin coping of a head wall that stands in the grass: as thick as the caps of the wing walls it meets, the lawn begins behind it. */
+const THIN = { high: 0.09, over: 0.02, out: 0.04, wide: 0.24 };
 /** The walls go down this far below the bed. */
 const FOOT = 0.6;
 /** Metres between the joints of the boards it was cast in. */
@@ -127,15 +129,16 @@ export function buildCrossing(f: Weathered, c: Crossing, water: readonly [number
     const [foot, level, roof] = [w.bed - FOOT, water[n]!, ceiling(w)];
     const high = (p: number, q: number) => (t: number): number => lineAt(w, p + (q - p) * t);
     // behind the filled corners it is only there so that nothing gapes
-    for (const [p, q] of [[w.from, w.wings[0].s], [w.wings[1].s, w.to]] as const) if (q - p > 0.05) wall([p, w.o], [q, w.o], foot, high(p, q), level, 0.45);
+    if (!c.grass) for (const [p, q] of [[w.from, w.wings[0].s], [w.wings[1].s, w.to]] as const) if (q - p > 0.05) wall([p, w.o], [q, w.o], foot, high(p, q), level, 0.45);
     // posts and beam of the frame
     const front = w.o + way * FRAME.out;
     const [l, r] = w.open;
     for (const [p, q] of [[w.wings[0].s, l], [r, w.wings[1].s]] as const) wall([p, front], [q, front], foot, high(p, q), level);
     wall([l, front], [r, front], roof, high(l, r), level);
     f.quad(point(l, roof, front), point(r, roof, front), point(r, roof, w.o - way * 0.3), point(l, roof, w.o - way * 0.3), { ...CONCRETE, colour: mix(CONCRETE.colour, [0, 0, 0], 0.75) });
-    // the slab from end to end
-    slab([w.from, w.o], [w.to, w.o], w.line[0], w.line[1], [0, way * (FRAME.out + CAP.out)], [0, way * (CAP.out + FRAME.out - CAP.wide)], CAP.high, CAP.inner);
+    // the slab from end to end; no way on it, no slab
+    if (c.grass) slab([w.wings[0].s, w.o], [w.wings[1].s, w.o], lineAt(w, w.wings[0].s) + THIN.over - THIN.high, lineAt(w, w.wings[1].s) + THIN.over - THIN.high, [0, way * (FRAME.out + THIN.out)], [0, way * (FRAME.out + THIN.out - THIN.wide)], THIN.high);
+    else slab([w.from, w.o], [w.to, w.o], w.line[0], w.line[1], [0, way * (FRAME.out + CAP.out)], [0, way * (CAP.out + FRAME.out - CAP.wide)], CAP.high, CAP.inner);
     for (const v of w.wings) {
       const d = Math.sign(v.end[0] - v.s);
       const long = Math.hypot(v.end[0] - v.s, v.end[1] - w.o);
@@ -161,7 +164,7 @@ export function buildCrossing(f: Weathered, c: Crossing, water: readonly [number
         f.ball(x, y, z, size, { ...STONE, colour: STONE.colour.map((q) => q * k) as unknown as Rgb }, 0, [1.25, 0.65, 0.9 + 0.3 * b], 7);
       }
     }
-    if (!c.bare) railing(f, point, w, way);
+    if (!c.bare && !c.grass) railing(f, point, w, way);
   });
 
   // the passage: light falls in from both ends and is soon gone; the water in it is as dark
@@ -222,10 +225,11 @@ export function boxesOf(c: Crossing): BoxCollision[] {
     const way = Math.sign(w.o);
     const [high, low] = [Math.max(...w.line), w.bed - FOOT];
     const o = w.o - way * RAIL.in;
+    const [from, to] = concreteOf(c, w);
     return [
-      box([w.from, o], [w.to, o], 0.16, Math.min(...w.line) - 0.2, high + CAP.high + (c.bare ? 0 : RAIL.high)),
+      box([from, o], [to, o], 0.16, Math.min(...w.line) - 0.2, high + (c.grass ? 0 : CAP.high + (c.bare ? 0 : RAIL.high))),
       ...w.wings.flatMap((v, i) => [
-        box([i ? w.open[1] : w.from, w.o - way * 0.1], [i ? w.to : w.open[0], w.o - way * 0.1], 0.15, low, high),
+        box([i ? w.open[1] : from, w.o - way * 0.1], [i ? to : w.open[0], w.o - way * 0.1], 0.15, low, high),
         box([v.s, w.o], [(v.s + v.end[0]) / 2, (w.o + v.end[1]) / 2], 0.12, low, (high + v.y) / 2),
         box([(v.s + v.end[0]) / 2, (w.o + v.end[1]) / 2], v.end, 0.12, low, v.y),
       ]),

@@ -18,7 +18,7 @@ export interface Placed {
   course: readonly number[];
   half: number;
   only?: 'left' | 'right';
-  bare?: boolean;
+  grass?: boolean;
 }
 export const placedIn = (tile: string): Placed[] => (list.placed as unknown as Placed[]).filter((p) => p.tile === tile);
 
@@ -65,7 +65,7 @@ export function place(p: Placed, t: HeightTile, heights: Float32Array): SmallBri
   const now = { ...t, heights };
   return smallBridge({
     id: p.id, at: p.at, along: p.along, width: p.width, span: p.span, water: p.bed + DEEP, deep: DEEP, top: before, groundAt: (x, z) => sampleTile(now, x, z),
-    beyond: reach - p.span / 2 + MORE, ...(p.only && { only: p.only }), ...(p.bare && { bare: true }),
+    beyond: reach - p.span / 2 + MORE, ...(p.only && { only: p.only }), ...(p.grass && { grass: true }),
   });
 }
 
