@@ -492,12 +492,43 @@ const shapeOf = (g: THREE.BufferGeometry): MarkShape => {
   return { count: P.count, x: (v) => P.getX(v), z: (v) => P.getZ(v), index: g.index!.array };
 };
 
+/** Where the numbers of an attribute lie, to read them without asking it for each one: `list[v * step + from] / part`. */
+function numbersOf(a: THREE.BufferAttribute | THREE.InterleavedBufferAttribute): { list: ArrayLike<number>; step: number; from: number; part: number } {
+  const [list, step, from] = 'data' in a ? [a.data.array, a.data.stride, a.offset] : [a.array, a.itemSize, 0];
+  // whole numbers that stand for a share of 1
+  return { list, step, from, part: a.normalized && !(list instanceof Float32Array) ? 2 ** (8 * list.BYTES_PER_ELEMENT - (list instanceof Int8Array || list instanceof Int16Array ? 1 : 0)) - 1 : 1 };
+}
+
+/** Box and sphere as three.js works them out, straight from the list. */
+function bound(g: THREE.BufferGeometry, pos: Float32Array, n: number): void {
+  const box = (g.boundingBox = new THREE.Box3());
+  const { min, max } = box;
+  for (let i = 0; i < n * 3; i += 3) {
+    const [x, y, z] = [pos[i]!, pos[i + 1]!, pos[i + 2]!];
+    if (x < min.x) min.x = x;
+    if (x > max.x) max.x = x;
+    if (y < min.y) min.y = y;
+    if (y > max.y) max.y = y;
+    if (z < min.z) min.z = z;
+    if (z > max.z) max.z = z;
+  }
+  const { center } = (g.boundingSphere = new THREE.Sphere());
+  box.getCenter(center);
+  let far = 0;
+  for (let i = 0; i < n * 3; i += 3) far = Math.max(far, (pos[i]! - center.x) ** 2 + (pos[i + 1]! - center.y) ** 2 + (pos[i + 2]! - center.z) ** 2);
+  g.boundingSphere.radius = Math.sqrt(far);
+}
+
 /** One geometry out of all pieces; vertices used by several triangles of a piece are kept once. */
 export const mergePieces = (pieces: readonly Piece[]): THREE.BufferGeometry => atOnce(merging(pieces));
 
 function* merging(pieces: readonly Piece[]): Steps<THREE.BufferGeometry> {
   let corners = 0;
-  for (const p of pieces) corners += p.tris.length * 3;
+  let most = 0;
+  for (const p of pieces) {
+    corners += p.tris.length * 3;
+    most = Math.max(most, p.geometry.getAttribute('position').count);
+  }
   const pos = new Float32Array(corners * 3);
   const nrm = new Int8Array(corners * 4);
   const uv = new Float32Array(corners * 2);
@@ -505,37 +536,55 @@ function* merging(pieces: readonly Piece[]): Steps<THREE.BufferGeometry> {
   const idx = new Uint32Array(corners);
   const wears = pieces.some((p) => p.worn);
   const [lane, worn, road] = wears ? [new Float32Array(corners * 2), new Uint8Array(corners * 4), new Uint8Array(corners * 4)] : [null, null, null];
+  // Where a corner of the source went: its latest place + 1. What an earlier piece left there is below `first` and counts as nothing.
+  // A corner on the seam of two streets is kept once for each: `before` leads to its other places, `street` says whose one is.
+  const at = new Uint32Array(most);
+  const [before, street] = wears ? [new Uint32Array(corners), new Array<Way | null>(corners)] : [null, null];
   let n = 0;
   let o = 0;
   for (const { geometry: g, kind, tris, rust, worn: w } of pieces) {
-    const [P, N, U, M, I] = [g.getAttribute('position'), g.getAttribute('normal'), g.getAttribute('uv'), g.getAttribute('uv1'), g.index!] as const;
-    const at = new Map<number, number>();
-    const places = new Map<Way, number>(); // a corner on the seam of two streets is kept once for each
+    const [P, N, U, M] = [numbersOf(g.getAttribute('position')), numbersOf(g.getAttribute('normal')), numbersOf(g.getAttribute('uv')), numbersOf(g.getAttribute('uv1'))] as const;
+    const I = g.index!.array;
+    const first = n;
     for (let i = 0; i < tris.length; i++) {
       if (i % 500 === 499) yield;
       const t = tris[i]!;
       const way = w?.ways?.[i] ?? null;
-      if (way && !places.has(way)) places.set(way, places.size + 1);
-      const own = way ? places.get(way)! * P.count : 0;
       for (let c = 0; c < 3; c++) {
-        const v = I.getX(t + c);
-        let k = at.get(v + own);
-        if (k === undefined) {
+        const v = I[t + c]!;
+        let k = at[v]! - 1;
+        if (street) while (k >= first && street[k] !== way) k = before![k]! - 1;
+        if (k < first) {
           k = n++;
-          at.set(v + own, k);
+          if (street) {
+            street[k] = way;
+            before![k] = at[v]!;
+          }
+          at[v] = k + 1;
+          const [p, q, u, m] = [v * P.step + P.from, v * N.step + N.from, v * U.step + U.from, v * M.step + M.from];
+          const [x, z] = [P.list[p]! / P.part, P.list[p + 2]! / P.part];
           const mark = w?.owners?.[v] ?? null;
           const on = way ?? mark?.way;
           if (w && on && lane && worn && road) {
-            const f = w.wear.at(on, P.getX(v), P.getZ(v), !!mark);
+            const f = w.wear.at(on, x, z, !!mark);
             // a line along the street lies between the tracks: evenly worn, more at a junction's mouth
-            lane.set([mark?.along ? 0 : f.lane, f.along], k * 2);
-            worn.set([mark ? (mark.along ? 0 : paintLoss(on.road.class)) : f.wear, f.age, f.mouth, 0].map((x) => Math.round(x * 255)), k * 4);
+            lane[k * 2] = mark?.along ? 0 : f.lane;
+            lane[k * 2 + 1] = f.along;
+            worn[k * 4] = Math.round((mark ? (mark.along ? 0 : paintLoss(on.road.class)) : f.wear) * 255);
+            worn[k * 4 + 1] = Math.round(f.age * 255);
+            worn[k * 4 + 2] = Math.round(f.mouth * 255);
             road.set(w.wear.bytes(on), k * 4);
           }
-          pos.set([P.getX(v), P.getY(v), P.getZ(v)], k * 3);
-          nrm.set([Math.round(N.getX(v) * 127), Math.round(N.getY(v) * 127), Math.round(N.getZ(v) * 127), 0], k * 4);
-          uv.set([U.getX(v), U.getY(v)], k * 2);
-          more.set([kind, Math.round(M.getX(v) * 255), Math.round(M.getY(v) * 255), rust ? rust[v]! : 0], k * 4);
+          pos[k * 3] = x;
+          pos[k * 3 + 1] = P.list[p + 1]! / P.part;
+          pos[k * 3 + 2] = z;
+          for (let a = 0; a < 3; a++) nrm[k * 4 + a] = Math.round(Math.max(N.list[q + a]! / N.part, -1) * 127);
+          uv[k * 2] = U.list[u]! / U.part;
+          uv[k * 2 + 1] = U.list[u + 1]! / U.part;
+          more[k * 4] = kind;
+          more[k * 4 + 1] = Math.round((M.list[m]! / M.part) * 255);
+          more[k * 4 + 2] = Math.round((M.list[m + 1]! / M.part) * 255);
+          more[k * 4 + 3] = rust ? rust[v]! : 0;
         }
         idx[o++] = k;
       }
@@ -552,8 +601,7 @@ function* merging(pieces: readonly Piece[]): Steps<THREE.BufferGeometry> {
     out.setAttribute('aRoad', new THREE.BufferAttribute(road.slice(0, n * 4), 4));
   }
   out.setIndex(new THREE.BufferAttribute(n > 65535 ? idx : new Uint16Array(idx), 1));
-  out.computeBoundingBox();
-  out.computeBoundingSphere();
+  bound(out, pos, n);
   return out;
 }
 
