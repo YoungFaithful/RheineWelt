@@ -37,6 +37,14 @@ it('the edging stone lies on slabs that rise towards the kerb, in its full width
   for (let k = 0; k < P.count; k++) if (P.getZ(k) < 11.98) expect(P.getY(k)).toBeGreaterThan(0.1 + (12 - P.getZ(k)) * 0.1);
 });
 
+it('paving on the roof of a tunnel gets no seam down to the trench beside it', async () => {
+  const roof = [{ geometry: slab(0, 10, 50, 12, 7), kind: 'path_paving' }];
+  const yards = (): number => 0;
+  expect(await seams(roof, () => 0, tile, yards)).toEqual([]);
+  // a low wall is no other level
+  expect((await seams(roof, () => 5.5, tile, yards)).map((s) => s.kind)).toEqual(['kerb', 'path_earth_edge', 'yard_paving']);
+});
+
 describe('a path that leads to a pavement', () => {
   it('goes up to it at its end and nowhere else', async () => {
     const sheet = (kind: string, x0: number, x1: number, y: number): { kind: string; geometry: THREE.BufferGeometry } => {

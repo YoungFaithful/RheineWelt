@@ -37,6 +37,8 @@ const BORDER = { wide: 0.16, up: 0.016 };
 const UP = 0.5;
 /** Width of the baked slopes behind pavements (tools/bake/roads_geom.py). */
 const SLOPE = 0.45;
+/** Ground so far above or below the edge belongs to another level: paving on the roof of a tunnel, a trench beside it. A seam down to it would hang there as a wall, metres. */
+const HANGS = 2.5;
 
 type Point = [x: number, y: number, z: number];
 interface Line {
@@ -257,13 +259,13 @@ export async function seams(surfaces: readonly Surface[], heightAt: HeightAt, ti
         if (i) along += lu;
         const beside = cover.at(p[0] + ox * 0.2, p[2] + oz * 0.2);
         const beyond = cover.at(p[0] + ox * 0.42, p[2] + oz * 0.42);
-        const wanted = beside !== Lies.own && beyond !== Lies.own && beside !== Lies.hard && (isHard || beside === Lies.nothing);
+        const ground = (d: number): number => heightAt(p[0] + ox * d, p[2] + oz * d) ?? p[1];
+        const wanted = beside !== Lies.own && beyond !== Lies.own && beside !== Lies.hard && (isHard || beside === Lies.nothing) && Math.abs(ground(UP) - p[1]) < HANGS;
         if (!wanted) {
           joined = false;
           yardWay = null;
           continue;
         }
-        const ground = (d: number): number => heightAt(p[0] + ox * d, p[2] + oz * d) ?? p[1];
         /** Height of what lies `d` metres beside the line. */
         const y = (d: number): number => {
           if (beside === Lies.nothing) return Math.max(ground(d), p[1] + (ground(SLOPE) - p[1]) * Math.min(1, d / 0.15));
