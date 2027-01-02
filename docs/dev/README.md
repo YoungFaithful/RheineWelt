@@ -28,6 +28,7 @@ One page per part, for whoever works on it. Where a page and the code differ, th
 | [statues.md](statues.md) | build a statue or monument by script from free photographs, or replace a part of a published landmark |
 | [town-hall.md](town-hall.md) | change the town hall on the Marktplatz, or rebuild another historic front from photographs |
 | [perf.md](perf.md) | want to know what a part costs per frame, or make it cheaper |
+| [performance-findings.md](performance-findings.md) | want to know where start and driving lose their time, issue by issue |
 | [small-colours.md](small-colours.md) | write a colour below zero or an alpha into the scene picture, or change its format |
 | [performance-findings.md](performance-findings.md) | want to know where start and driving lose their time, issue by issue |
 | [shown-only.md](shown-only.md) | hide and show things, read where a hidden one stands, or draw it for another picture than the main one |
