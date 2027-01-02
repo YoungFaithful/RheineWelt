@@ -12,10 +12,13 @@ import { geometryOf, still } from '../meshes';
 import { join } from '../riverside/bank';
 import type { NearFiles } from '../tiles/near';
 import type { Triangles } from '../tiles/solids';
+import type { SmallBridge } from './bridge';
+import { place, placedIn } from './placed';
 import { boxesOf, buildCrossing, edging, Weathered } from './build';
 import { apron, boxRound, clearOf, covered, type Crossing, deckOver, nearTo, openCrossings, type PavementEnd, pavementEnds, placeOf, toConcrete, toWall, wallsAcross } from './plan';
 
-interface Made { crossings: Crossing[]; deck: Triangles; ends: PavementEnd[] }
+/** `placed`: the crossings of the list that are built by the part, last in `crossings`. */
+interface Made { crossings: Crossing[]; deck: Triangles; ends: PavementEnd[]; placed: SmallBridge[] }
 const made = new Map<string, Made>();
 /** No bush within this many metres of a wall or its railing: one should see that it is a bridge. */
 const FREE = 6;
@@ -26,7 +29,8 @@ export const crossingsNow = (): Crossing[] => [...made.values()].flatMap((m) => 
 /** Returns the outlines of buildings that go: headwalls the survey has as houses. */
 export function openTile(tile: string, f: NearFiles, d: { roads?: RoadLine[]; water?: WaterShape[]; barriers?: BarrierLine[]; buildings?: { fn?: string; h?: number; ring?: number[] }[] } | null | undefined): number[][] {
   made.delete(tile);
-  if (!isOn('brookCrossings') || !d?.water?.length || !d.roads?.some((r) => r.bridge) || !f.road) return [];
+  const own = placedIn(tile);
+  if (!isOn('brookCrossings') || !d?.water?.length || !(own.length || d.roads?.some((r) => r.bridge)) || !f.road) return [];
   const { x0, z0, size } = f.heights;
   const n = f.classes ? Math.sqrt(f.classes.length) : 0;
   const paved = (x: number, z: number): boolean => {
@@ -35,22 +39,25 @@ export function openTile(tile: string, f: NearFiles, d: { roads?: RoadLine[]; wa
   };
   const dig = (): ReturnType<typeof openCrossings> & { heights: Float32Array } => {
     const heights = f.heights.heights.slice();
-    return { ...openCrossings(f.heights, heights, d.roads!, d.water!, d.barriers ?? [], paved, deckOver(f.walls, (x, z) => sampleTile(f.heights, x, z)), nearTo(f.road!.solid, 2)), heights };
+    return { ...openCrossings(f.heights, heights, d.roads ?? [], d.water!, d.barriers ?? [], paved, deckOver(f.walls, (x, z) => sampleTile(f.heights, x, z)), nearTo(f.road!.solid, 2)), heights };
   };
   let dug = dig();
-  const ends = pavementEnds(dug.crossings, d.roads, f.road.solid);
+  const ends = pavementEnds(dug.crossings, d.roads ?? [], f.road.solid);
   if (ends.length) {
     f.road.solid = cutTriangles(f.road.solid, ends.map((e) => e.ring));
     dug = dig(); // the bank may begin where the paving ends now
   }
-  const { crossings, heights } = dug;
-  if (!dug.deck) return [];
-  const deck = ends.reduce((all, e) => join(all, apron(e, (x, z) => sampleTile({ ...f.heights, heights }, x, z))), dug.deck);
+  const { heights } = dug;
+  const placed = own.map((p) => place(p, f.heights, heights));
+  const crossings = [...dug.crossings, ...placed.map((b) => b.crossing)];
+  const grounds = [...(dug.deck ? [dug.deck] : []), ...placed.map((b) => b.ground)];
+  if (!grounds.length) return [];
+  const deck = ends.reduce((all, e) => join(all, apron(e, (x, z) => sampleTile({ ...f.heights, heights }, x, z))), grounds.reduce((a, b) => join(a, b)));
   f.heights = { ...f.heights, heights };
   f.road.solid = join(f.road.solid, deck);
   f.shrubs = f.shrubs.filter((s) => s.hedge || crossings.every((c) => toWall(c, s.x, s.z) > FREE));
   if (f.fences) f.fences = { ...f.fences, runs: clearOf(f.fences.runs, crossings) };
-  made.set(tile, { crossings, deck, ends });
+  made.set(tile, { crossings, deck, ends, placed });
   // with the overhang of their caps
   return wallsAcross(d.buildings ?? [], crossings, d.water).map((r) => boxRound(r, 0.5));
 }
@@ -84,7 +91,7 @@ export function crossingMeshes(tile: string, t: { x0: number; z0: number; size: 
   const more: BankPlant[] = [];
   for (const c of m.crossings) {
     const water = c.sides.map((w) => levelNear(t, levels, placeOf(c, (w.open[0] + w.open[1]) / 2, w.o)) ?? w.bed + 0.25) as [number, number];
-    buildCrossing(f, c, water);
+    if (!m.placed.some((b) => b.crossing === c)) buildCrossing(f, c, water);
     more.push(...reeds(c, water));
   }
   for (const e of m.ends) for (const line of e.edges) edging(f, line);
@@ -92,7 +99,13 @@ export function crossingMeshes(tile: string, t: { x0: number; z0: number; size: 
   const walls = new THREE.Mesh(f.geometry(), looks(night).still);
   walls.position.set(o[0], 0, o[1]);
   walls.updateMatrix();
-  return [still(new THREE.Mesh(g, ground), 'brook crossing deck', 'both'), still(walls, 'brook crossing walls', 'both')];
+  const parts = m.placed.map((b) => {
+    const o = new THREE.Mesh(b.walls.geometry(), looks(night).still);
+    o.position.set(...b.origin);
+    o.updateMatrix();
+    return still(o, `small bridge ${b.crossing.id}`, 'both');
+  });
+  return [still(new THREE.Mesh(g, ground), 'brook crossing deck', 'both'), ...(m.placed.length < m.crossings.length ? [still(walls, 'brook crossing walls', 'both')] : []), ...parts];
 }
 
 export const forgetCrossings = (tile: string): void => void made.delete(tile);
@@ -110,7 +123,7 @@ function levelNear(t: { x0: number; z0: number; size: number }, levels: Float32A
 
 /** Reeds at the ends of the wing walls, where sand settles. */
 function reeds(c: Crossing, water: readonly [number, number]): BankPlant[] {
-  return c.sides.flatMap((w, n) => w.wings.flatMap((v, i) => Array.from({ length: 5 }, (_, k): BankPlant => {
+  return c.sides.flatMap((w, n) => (n === c.blind ? [] : w.wings).flatMap((v, i) => Array.from({ length: 5 }, (_, k): BankPlant => {
     const [d, way] = [i ? 1 : -1, Math.sign(w.o)];
     const r = (e: number): number => Math.abs(Math.sin(v.end[0] * 31.7 + k * 12.9 + e * 78.2 + n) * 43758.5) % 1;
     const [x, z] = placeOf(c, v.end[0] - d * (0.15 + 0.35 * r(1)), v.end[1] + way * (0.1 + 1.3 * r(2)));

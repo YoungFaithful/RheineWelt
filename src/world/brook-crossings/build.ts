@@ -5,7 +5,7 @@ import { Form } from '../boulevard/form';
 import { paint } from '../boulevard/look';
 import type { Paint, Rgb, V } from '../riverside/shape';
 import type { BoxCollision } from '../../core/types';
-import { type Crossing, lineAt, placeOf, type Side, SLAB, topAt, type XZ } from './plan';
+import { type Crossing, lineAt, placeOf, type Side, SLAB, topAt, type XZ, open } from './plan';
 
 const CONCRETE = paint('stucco', '#b5b0a4', 1.6);
 const SLABS = paint('granite', '#a8a499', 1.3);
@@ -122,6 +122,7 @@ export function buildCrossing(f: Weathered, c: Crossing, water: readonly [number
   const ceiling = (w: Side): number => Math.min(...[0, 0.5, 1].map((t) => topAt(w, w.open[0] + (w.open[1] - w.open[0]) * t))) - SLAB;
 
   c.sides.forEach((w, n) => {
+    if (n === c.blind) return;
     const way = Math.sign(w.o);
     const [foot, level, roof] = [w.bed - FOOT, water[n]!, ceiling(w)];
     const high = (p: number, q: number) => (t: number): number => lineAt(w, p + (q - p) * t);
@@ -160,24 +161,29 @@ export function buildCrossing(f: Weathered, c: Crossing, water: readonly [number
         f.ball(x, y, z, size, { ...STONE, colour: STONE.colour.map((q) => q * k) as unknown as Rgb }, 0, [1.25, 0.65, 0.9 + 0.3 * b], 7);
       }
     }
-    railing(f, point, w, way);
+    if (!c.bare) railing(f, point, w, way);
   });
 
   // the passage: light falls in from both ends and is soon gone; the water in it is as dark
   const [l, r] = c.sides;
   const cuts = [0, 0.07, 0.16, 0.3, 0.5, 0.7, 0.84, 0.93, 1];
-  const light = (t: number): number => 0.03 + 0.4 * Math.max(0, 1 - Math.min(t, 1 - t) / 0.28) ** 2;
+  /** Share of the passage to its nearest open end. */
+  const inward = (t: number): number => (c.blind === undefined ? Math.min(t, 1 - t) : c.blind ? t : 1 - t);
+  const light = (t: number): number => 0.03 + 0.4 * Math.max(0, 1 - inward(t) / 0.28) ** 2;
   const at = (i: 0 | 1, t: number, y: readonly [number, number], lift = 0): V => point(l.open[i] + (r.open[i] - l.open[i]) * t, y[0] + (y[1] - y[0]) * t + lift, l.o + (r.o - l.o) * t);
   const [low, up] = [[l.bed - FOOT, r.bed - FOOT], [ceiling(l), ceiling(r)]] as [[number, number], [number, number]];
   const grey = (t: number, k = 1): Rgb => CONCRETE.colour.map((v) => v * light(t) * k) as unknown as Rgb;
   const plain = [[0, 0], [1, 0], [1, 1], [0, 1]] as const;
+  // where it goes on as a pipe one looks into the dark
+  const end = c.blind ? 0.45 : 0.55;
+  if (c.blind !== undefined) f.quad(at(0, end, low), at(1, end, low), at(1, end, up), at(0, end, up), BLACK);
   cuts.slice(1).forEach((q, k) => {
     const p = cuts[k]!;
     for (const i of [0, 1] as const) f.shaded([at(i, p, low), at(i, q, low), at(i, q, up), at(i, p, up)], [grey(p, 0.5), grey(q, 0.5), grey(q), grey(p)], CONCRETE, plain);
     f.shaded([at(0, p, up), at(1, p, up), at(1, q, up), at(0, q, up)], [grey(p, 0.6), grey(p, 0.6), grey(q, 0.6), grey(q, 0.6)], CONCRETE, plain);
     {
       // at the ends as the water before it, so that it does not look like a floor
-      const dark = (t: number): Rgb => [0.1, 0.12, 0.11].map((v) => v * (0.16 + 0.84 * Math.max(0, 1 - Math.min(t, 1 - t) / 0.35) ** 1.5)) as unknown as Rgb;
+      const dark = (t: number): Rgb => [0.1, 0.12, 0.11].map((v) => v * (0.16 + 0.84 * Math.max(0, 1 - inward(t) / 0.35) ** 1.5)) as unknown as Rgb;
       f.shaded([at(0, p, water as [number, number], 0.015), at(1, p, water as [number, number], 0.015), at(1, q, water as [number, number], 0.015), at(0, q, water as [number, number], 0.015)], [dark(p), dark(p), dark(q), dark(q)], BLACK, plain);
     }
   });
@@ -212,12 +218,12 @@ export function boxesOf(c: Crossing): BoxCollision[] {
     const [[ax, az], [bx, bz]] = [placeOf(c, ...p), placeOf(c, ...q)];
     return { x: (ax + bx) / 2, z: (az + bz) / 2, y0, y1, hx: Math.hypot(bx - ax, bz - az) / 2, hz: half, rotation: Math.atan2(az - bz, bx - ax), sort: 'wall' };
   };
-  return c.sides.flatMap((w) => {
+  return open(c).flatMap((w) => {
     const way = Math.sign(w.o);
     const [high, low] = [Math.max(...w.line), w.bed - FOOT];
     const o = w.o - way * RAIL.in;
     return [
-      box([w.from, o], [w.to, o], 0.16, Math.min(...w.line) - 0.2, high + CAP.high + RAIL.high),
+      box([w.from, o], [w.to, o], 0.16, Math.min(...w.line) - 0.2, high + CAP.high + (c.bare ? 0 : RAIL.high)),
       ...w.wings.flatMap((v, i) => [
         box([i ? w.open[1] : w.from, w.o - way * 0.1], [i ? w.to : w.open[0], w.o - way * 0.1], 0.15, low, high),
         box([v.s, w.o], [(v.s + v.end[0]) / 2, (w.o + v.end[1]) / 2], 0.12, low, (high + v.y) / 2),

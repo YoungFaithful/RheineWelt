@@ -50,7 +50,13 @@ export interface Crossing {
   sides: [Side, Side];
   /** Has the map railings there? */
   railed: boolean;
+  /** A side without a wall: the water goes on in a pipe there, the ground is closed over it. */
+  blind?: 0 | 1;
+  /** No railing on its slabs. */
+  bare?: boolean;
 }
+/** The sides one sees a wall on. */
+export const open = (c: Crossing): Side[] => c.sides.filter((_, i) => i !== c.blind);
 export interface Side {
   o: number;
   /** Wall from … to, metres along the way; the opening in it. */
@@ -302,13 +308,13 @@ export function openCrossings(t: HeightTile, heights: Float32Array, ways: readon
 /** Metres from a point to the nearest wall of a crossing. */
 export function toWall(c: Crossing, x: number, z: number): number {
   const [s, o] = [(x - c.a[0]) * c.u[0] + (z - c.a[1]) * c.u[1], (x - c.a[0]) * c.n[0] + (z - c.a[1]) * c.n[1]];
-  return Math.min(...c.sides.map((w) => Math.hypot(o - w.o, Math.max(0, w.from - s, s - w.to))));
+  return Math.min(...open(c).map((w) => Math.hypot(o - w.o, Math.max(0, w.from - s, s - w.to))));
 }
 
 /** Metres from a point to the concrete one sees from the bank: the headwalls and the walls that turn out from them. */
 export function toConcrete(c: Crossing, x: number, z: number): number {
   const [s, o] = [(x - c.a[0]) * c.u[0] + (z - c.a[1]) * c.u[1], (x - c.a[0]) * c.n[0] + (z - c.a[1]) * c.n[1]];
-  const wings = c.sides.flatMap((w) => w.wings.map((v) => {
+  const wings = open(c).flatMap((w) => w.wings.map((v) => {
     const [ds, da] = [v.end[0] - v.s, v.end[1] - w.o];
     const t = Math.max(0, Math.min(1, ((s - v.s) * ds + (o - w.o) * da) / (ds * ds + da * da || 1)));
     return Math.hypot(s - v.s - t * ds, o - w.o - t * da);
@@ -322,6 +328,7 @@ export function covered(c: Crossing, x: number, z: number): boolean {
   const [l, r] = c.sides;
   if (o > l.o - 0.15 && o < r.o + 0.15) return s > Math.min(l.from, r.from) && s < Math.max(l.to, r.to);
   const w = o < 0 ? l : r;
+  if (c.sides.indexOf(w) === c.blind) return false;
   const out = Math.abs(o - w.o);
   return out < Math.sin(OUT.angle) * OUT.long && w.wings.some((v) => {
     const d = Math.sign(v.end[0] - v.s);

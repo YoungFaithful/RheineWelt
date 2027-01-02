@@ -4,7 +4,7 @@ import type { BoxCollision } from '../../core/types';
 import type { Triangles } from '../tiles/solids';
 import type { V } from '../riverside/shape';
 import { boxesOf, buildCrossing, Weathered } from './build';
-import { type Crossing, fillCorners, LEAST, lineAt, placeOf, sideOf, type XZ } from './plan';
+import { type Crossing, fillCorners, LEAST, lineAt, open, placeOf, sideOf, type XZ } from './plan';
 
 export interface SmallBridgeSpec {
   id?: string;
@@ -27,6 +27,10 @@ export interface SmallBridgeSpec {
   groundAt(x: number, z: number): number | null;
   /** So far the slab and its railing go on beyond the opening. */
   beyond?: number;
+  /** A wall on one side only, left or right of the way: a pipe under a dam comes out there. */
+  only?: 'left' | 'right';
+  /** No railing on the slab. */
+  bare?: boolean;
 }
 export interface SmallBridge {
   crossing: Crossing;
@@ -68,7 +72,7 @@ export function smallBridge(b: SmallBridgeSpec): SmallBridge {
   const from = Math.min(...openings.map((o) => o[0])) - beyond;
   const to = Math.max(...openings.map((o) => o[1])) + beyond;
   const a: XZ = [b.at[0] + u[0] * from, b.at[1] + u[1] * from];
-  const c: Crossing = { id: b.id ?? 'small-bridge', a, u, n, long: to - from, railed: false, sides: [] as unknown as Crossing['sides'] };
+  const c: Crossing = { id: b.id ?? 'small-bridge', a, u, n, long: to - from, railed: false, sides: [] as unknown as Crossing['sides'], ...(b.only && { blind: b.only === 'left' ? 1 : 0 }), ...(b.bare && { bare: true }) };
   const at = (s: number, o: number): XZ => placeOf(c, s, o);
   const top = typeof b.top === 'number' ? () => b.top as number : b.top;
   const bed = b.water - (b.deep ?? 0.25);
@@ -81,17 +85,20 @@ export function smallBridge(b: SmallBridgeSpec): SmallBridge {
   const [vertices, indices]: [number[], number[]] = [[], []];
   // the way, in strips of half a metre: level with the slab at both edges, as the way is between them
   const strips = Math.ceil(c.long / 0.5);
-  for (let i = 0; i <= strips; i++) for (const o of [-half, 0, half]) {
-    const s = (c.long * i) / strips;
+  const wide = Math.max(2, Math.ceil(b.width / 2));
+  for (let i = 0; i <= strips; i++) for (let q = 0; q <= wide; q++) {
+    const [s, o] = [(c.long * i) / strips, -half + (b.width * q) / wide];
     const [x, z] = at(s, o);
-    vertices.push(x, o ? lineAt(c.sides[o < 0 ? 0 : 1], s) : Math.max(top(x, z), (lineAt(c.sides[0], s) + lineAt(c.sides[1], s)) / 2), z);
+    const edge = q === 0 ? 0 : q === wide ? 1 : null;
+    const between = c.blind === undefined ? (lineAt(c.sides[0], s) + lineAt(c.sides[1], s)) / 2 : -Infinity;
+    vertices.push(x, edge === null ? Math.max(top(x, z), between) : edge === c.blind ? top(x, z) : lineAt(c.sides[edge], s), z);
   }
-  for (let i = 0; i < strips; i++) for (const q of [0, 1]) {
-    const k = i * 3 + q;
-    indices.push(k, k + 1, k + 3, k + 1, k + 4, k + 3);
+  for (let i = 0; i < strips; i++) for (let q = 0; q < wide; q++) {
+    const k = i * (wide + 1) + q;
+    indices.push(k, k + 1, k + wide + 1, k + 1, k + wide + 2, k + wide + 1);
   }
   const filled = (x: number, z: number): number => top(x, z);
-  for (const w of c.sides) fillCorners(w, at, filled, b.groundAt, vertices, indices);
+  for (const w of open(c)) fillCorners(w, at, filled, b.groundAt, vertices, indices);
   const origin: V = [b.at[0], 0, b.at[1]];
   const walls = new Weathered(origin);
   buildCrossing(walls, c, [b.water, b.water]);

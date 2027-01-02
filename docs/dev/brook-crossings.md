@@ -35,4 +35,7 @@ scene.add(new THREE.Mesh(b.walls.geometry(), looks(night).still)); // at b.origi
 - Instead of `span` it takes `banks`, the foot of the left and of the right bank as two lines that run on under the way. Each side then has its own opening, also where the water crosses at a slant.
 - `top` is a height or a function of the place. The slab is level unless the two ends differ by more than 0.3 m.
 - The ground must be ready: the bed goes on below the way, and `groundAt` gives the ground with the bed dug. On a dam of the survey let `openCrossings` do it.
+- `only: 'left' | 'right'` builds the wall on one side of the way alone: a pipe under a dam comes out there. `bare` leaves the railing out.
 - Openings from 0.8 to 6 m, at least 0.9 m from the bed to the way. Otherwise it throws: a wider one wants piers or an arch.
+
+Three stand in the game this way, listed under `placed` in `content/bridges/small.json` and made ready by `placed.ts` (it digs the water open along `course`): the path over the short canal beside the Innere Nördliche Düssel at (-4786, -10319), and the two outlets of the basin into the Eselsbach at (-342, -4829) and (-260, -4835). The official air photo shows the concrete walls of the outlets on the side of the brook; trees hide the canal. Width and height of the openings are a guess at all three. The paving beside a placed bridge is not cut (`pavementEnds` runs for the crossings that are found): none of the three has a pavement. Test: `placed-bridges.test.ts` of the region.
