@@ -237,7 +237,7 @@ const isLid = (p: readonly THREE.Vector3[]): boolean => {
   return Math.min(...x) < 0.02 && Math.max(...x) > 0.3 && Math.min(...y) > 0.85 && Math.max(...y) < 1.42 && Math.max(...y) - Math.min(...y) < 0.08 && Math.max(...p.map((v) => v.z)) > -0.75;
 };
 
-const nameOf = (path: string): string => /^vehicles\/(\w+)\.near\.glb/.exec(path)?.[1] ?? '';
+const nameOf = (path: string): string => /^vehicles\/(\w+)\.(?:near|fine)\.glb/.exec(path)?.[1] ?? '';
 
 /** For the loader: wheels of a vehicle's file, and what stuck out of it. */
 export function refit(path: string, file: GLTF): GLTF {

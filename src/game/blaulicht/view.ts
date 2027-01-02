@@ -283,16 +283,61 @@ export function paintedParts(model: VehicleModel): THREE.Mesh[] {
   return out;
 }
 
+/** The coat of each car, and the shapes that have the place of the picture in their points, by those of the file. */
+const coats = new WeakMap<VehicleModel, { paint: THREE.MeshStandardMaterial; roof: number }>();
+const laid = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+
+/** What turns further to the side than this belongs to the side of the car. */
+const SIDE = 0.55;
+/** Splits the triangles of a smooth shape where it turns from the top to the side. */
+function cutAtSides(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const normal = g.attributes.normal!;
+  const names = Object.keys(g.attributes);
+  type Point = number[][];
+  const at = (i: number): Point => names.map((k) => Array.from({ length: g.attributes[k]!.itemSize }, (_, q) => g.attributes[k]!.getComponent(i, q)));
+  const x = names.indexOf('normal');
+  const over = (p: Point): number => Math.abs(p[x]![0]!) - SIDE;
+  const out: Point[] = [];
+  for (let i = 0; i < normal.count; i += 3) {
+    const t = [at(i), at(i + 1), at(i + 2)];
+    const up = t.map((p) => over(p) > 0);
+    if (up[0] === up[1] && up[1] === up[2]) {
+      out.push(...t);
+      continue;
+    }
+    // the corner that is alone on its side of the line
+    const k = up[0] === up[1] ? 2 : up[0] === up[2] ? 1 : 0;
+    const [a, b, c] = [t[k]!, t[(k + 1) % 3]!, t[(k + 2) % 3]!];
+    const between = (p: Point, q: Point): Point => {
+      const f = over(p) / (over(p) - over(q));
+      return p.map((v, m) => v.map((w, n) => w + (q[m]![n]! - w) * f));
+    };
+    const [ab, ac] = [between(a, b), between(a, c)];
+    out.push(a, ab, ac, ab, b, c, ab, c, ac);
+  }
+  const made = new THREE.BufferGeometry();
+  names.forEach((k, m) => made.setAttribute(k, new THREE.Float32BufferAttribute(out.flatMap((p) => p[m]!), g.attributes[k]!.itemSize)));
+  return made;
+}
+
 /** Side, side and top of the car as one picture; every triangle takes the part it faces. Returns the height of the roof, 0 while the file is not there. */
 export function paintLivery(model: VehicleModel): number {
   if (!model.fromFile) return 0;
   const parts = paintedParts(model);
   if (!parts.length) return 0;
+  const coat = coats.get(model);
+  if (coat && parts.every((m) => laid.has(m.geometry))) {
+    for (const m of parts) [m.geometry, m.material] = [laid.get(m.geometry)!, coat.paint];
+    return coat.roof;
+  }
   model.body.updateWorldMatrix(true, true);
   const inverse = model.body.matrixWorld.clone().invert();
   const box = new THREE.Box3();
+  // on a smooth body the edge of the green runs across the triangles; those of the pack end at the seams
+  const round = !!model.body.children[0]?.userData['ownLamps'];
   const flat = parts.map((mesh) => {
-    const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+    const loose = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+    const g = round ? cutAtSides(loose) : loose;
     const m = inverse.clone().multiply(mesh.matrixWorld);
     const p = g.attributes.position!;
     const at = Array.from({ length: p.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(m));
@@ -300,12 +345,15 @@ export function paintLivery(model: VehicleModel): number {
     return { mesh, g, at };
   });
   const map = livery(box);
+  const paint = coat?.paint ?? (parts[0]!.material as THREE.MeshStandardMaterial).clone();
+  paint.color.set('#ffffff');
+  paint.map = map;
   for (const { mesh, g, at } of flat) {
     const uv = new Float32Array(at.length * 2);
     for (let i = 0; i < at.length; i += 3) {
       const [a, b, c] = [at[i]!, at[i + 1]!, at[i + 2]!];
       const n = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
-      const side = Math.abs(n.x) > 0.55;
+      const side = Math.abs(round ? (g.attributes.normal!.getX(i) + g.attributes.normal!.getX(i + 1) + g.attributes.normal!.getX(i + 2)) / 3 : n.x) > SIDE;
       for (const [k, v] of [a, b, c].entries()) {
         const len = (v.z - box.min.z) / (box.max.z - box.min.z);
         const up = (v.y - box.min.y) / (box.max.y - box.min.y);
@@ -317,12 +365,12 @@ export function paintLivery(model: VehicleModel): number {
       }
     }
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    laid.set(mesh.geometry, g);
     mesh.geometry = g;
-    const paint = (mesh.material as THREE.MeshStandardMaterial).clone();
-    paint.color.set('#ffffff');
-    paint.map = map;
     mesh.material = paint;
   }
+  coats.set(model, { paint, roof: coat?.roof ?? box.max.y });
+  model.reshaped ??= () => void paintLivery(model); // its finer shape comes without the picture
   return box.max.y;
 }
 

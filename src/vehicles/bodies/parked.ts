@@ -3,7 +3,9 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { dataUrl } from '../../core/base';
 import { bodyFile, bodyUrl, isBody } from '.';
+import { ownFile, ownLevel } from '../own-bodies';
 
 /** In the fourth number of a point's colour, as tools/assets/street/publish.mjs writes them. */
 const PART = { plain: 0, paint: 1, plate: 2, light: 3 };
@@ -57,6 +59,9 @@ export function parkedShapes(car: THREE.Object3D, spots: Spots): { opaque: THREE
       const base = m.name === 'paint' ? [1, 1, 1] : m.color.toArray();
       const shine = m.name === 'paint' ? [0.38, 0.3] : [m.roughness, m.metalness];
       turn.getNormalMatrix(mesh.matrixWorld);
+      // the picture has a plate for each car: the one of this file fills the first
+      const [from, to] = [[1, 1], [0, 0]];
+      if (part === PART.plate && t) for (let i = 0; i < t.count; i++) for (const q of [0, 1]) [from[q], to[q]] = [Math.min(from[q]!, t.getComponent(i, q)), Math.max(to[q]!, t.getComponent(i, q))];
       for (let i = 0; i < g.index!.count; i++) index[filled++] = k + g.index!.getX(i);
       for (let i = 0; i < p.count; i++, k++) {
         v.fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld).toArray(at, k * 3);
@@ -69,7 +74,7 @@ export function parkedShapes(car: THREE.Object3D, spots: Spots): { opaque: THREE
         colour[k * 4 + 3] = Math.round((m.transparent ? m.opacity / 4 : part / 4) * 255);
         for (const q of [0, 1]) {
           surf[k * 2 + q] = Math.round(shine[q]! * 255);
-          uv[k * 2 + q] = part === PART.plate && t ? spots.plate[q]! + (spots.plate[q + 2]! - spots.plate[q]!) * t.getComponent(i, q) * (q ? 8 : 2) : spots.white[q]!;
+          uv[k * 2 + q] = part === PART.plate && t ? spots.plate[q]! + (spots.plate[q + 2]! - spots.plate[q]!) * ((t.getComponent(i, q) - from[q]!) / Math.max(1e-6, to[q]! - from[q]!)) : spots.white[q]!;
         }
       }
     }
@@ -96,12 +101,14 @@ export function borrow(meshes: Map<string, THREE.BufferGeometry>, from: string, 
 export async function finerParked(meshes: Map<string, THREE.BufferGeometry>, ids: readonly string[]): Promise<void> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   await Promise.all(ids.flatMap((id) => (['near', 'far'] as const).map(async (level) => {
-    const file = bodyFile(`vehicles/${id}.near.glb`, level);
+    const finer = bodyFile(`vehicles/${id}.near.glb`, level);
+    const own = ownLevel(finer, level);
+    const url = isBody(finer) ? bodyUrl(finer) : own && dataUrl(`/models/${ownFile(own)}`);
     const [opaque, glass] = [meshes.get(`${id}.near.opaque`), meshes.get(`${id}.near.glass`)];
-    if (!isBody(file) || !opaque || !glass) return;
+    if (!url || !opaque || !glass) return;
     try {
       const spots = spotsIn(opaque, glass);
-      const shapes = parkedShapes((await loader.loadAsync(bodyUrl(file))).scene, spots);
+      const shapes = parkedShapes((await loader.loadAsync(url)).scene, spots);
       meshes.set(`${id}.${level}.opaque`, shapes.opaque);
       if (shapes.glass) meshes.set(`${id}.${level}.glass`, shapes.glass);
       else meshes.delete(`${id}.${level}.glass`);

@@ -20,7 +20,7 @@ import { letGo } from '../vehicles/let-go';
 import { dressVehicle } from '../vehicles/paint';
 import { refit, withCabin } from '../vehicles/file-cabins';
 import { bodyFile, bodyUrl, FineBodies, hasBody, isBody } from '../vehicles/bodies';
-import { ownFile } from '../vehicles/own-bodies';
+import { ownFile, ownLevel } from '../vehicles/own-bodies';
 import { isOn } from './switches';
 
 /** The meshes that bend with joints. */
@@ -126,6 +126,8 @@ export interface VehicleModel {
    * on the road is somebody else's job. Does nothing for the placeholder.
    */
   setLamp(name: string, level: number): void;
+  /** Called when the car has changed to its finer or its plainer shape: for whoever has changed the shape itself. */
+  reshaped?: () => void;
 }
 
 /** What a part wears, by name; the wheels for themselves, for they can have a colour of their own. */
@@ -258,7 +260,7 @@ export class Models {
     const placeholder = makeCarPlaceholder(color, wheelRadius);
     const lamps = new Map<string, THREE.MeshStandardMaterial[]>();
     const lampLevels = new Map<string, number>();
-    const model = {
+    const model: VehicleModel & { fromFile: boolean } = {
       root: placeholder.group,
       body: placeholder.body,
       wheels: placeholder.wheels,
@@ -283,7 +285,7 @@ export class Models {
         scene.traverse((o) => {
           const mesh = o as THREE.Mesh;
           if (!mesh.isMesh || Array.isArray(mesh.material)) return;
-          const same = worn?.get(wornKey(mesh, mesh.material));
+          const same = mesh.material.name ? worn?.get(wornKey(mesh, mesh.material)) : undefined; // the stuffs of a cabin have no name
           if (same) return void (mesh.material = same);
           const name = mesh.material.userData.night as string | undefined;
           if (!name) return;
@@ -336,7 +338,8 @@ export class Models {
           model.wheels.push(holder);
         }
         model.fromFile = true;
-        if (isBody(file)) this.refine(model, scene, gltf.scene, bodyFile(def.file, 'fine'), copyFor, (next) => wheelsOf(next).map(loose));
+        const fine = isBody(file) ? bodyFile(def.file, 'fine') : ownLevel(file, 'fine');
+        if (fine) this.refine(model, scene, withCabin(file, gltf.scene), fine, copyFor, (next) => wheelsOf(next).map(loose));
       });
     }
     return model;
@@ -351,7 +354,7 @@ export class Models {
       root: model.root,
       fine: false,
       ready: () => {
-        if (!asked) void this.file(file).then((g) => (fine = g?.scene ?? null));
+        if (!asked) void this.file(file).then((g) => (fine = g && withCabin(file, g.scene)));
         asked = true;
         return fine !== null;
       },
@@ -359,7 +362,7 @@ export class Models {
         const worn = new Map<string, THREE.Material>();
         for (const part of [shown, ...model.wheels]) part.traverse((o) => {
           const m = (o as THREE.Mesh).material as THREE.Material | undefined;
-          if (m && !Array.isArray(m) && !worn.has(wornKey(o, m))) worn.set(wornKey(o, m), m);
+          if (m?.name && !Array.isArray(m) && !worn.has(wornKey(o, m))) worn.set(wornKey(o, m), m);
         });
         const next = copyFor(on ? fine! : near, worn);
         next.getObjectByName('contact_shadow')?.removeFromParent(); // the first one stays on the ground
@@ -370,6 +373,7 @@ export class Models {
         model.wheels.forEach((holder, i) => void (holder.clear(), wheels[i] && holder.add(wheels[i])));
         shown = next;
         this.fine = on;
+        model.reshaped?.();
       },
     });
   }
@@ -378,7 +382,7 @@ export class Models {
   async vehicleLevels(id: string): Promise<{ near: THREE.Object3D; far: THREE.Object3D } | null> {
     const def = this.manifest.vehicles[id] ?? packOf(id);
     if (!def) return null;
-    const far = isBody(bodyFile(def.file, 'far')) ? def.file : def.far;
+    const far = isBody(bodyFile(def.file, 'far')) ? def.file : ownLevel(def.file, 'far') ?? def.far;
     if (!far) return null;
     const [near, plain] = await Promise.all([this.file(bodyFile(def.file, 'near')), this.file(bodyFile(far, 'far'))]);
     return near && plain ? { near: near.scene, far: plain.scene } : null;

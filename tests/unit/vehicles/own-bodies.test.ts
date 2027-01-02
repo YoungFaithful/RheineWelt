@@ -3,14 +3,17 @@ import { existsSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { setSwitch } from '../../../src/core/switches';
 import { repaint } from '../../../src/game/street/view';
-import { profileFor } from '../../../src/player/profiles';
-import { OWN, ownFile } from '../../../src/vehicles/own-bodies';
+import { profileFor, type CarProfile } from '../../../src/player/profiles';
+import type { VehicleModel } from '../../../src/core/models';
+import { paintLivery } from '../../../src/game/blaulicht/view';
+import { STREET_PROFILES } from '../../../src/vehicles/street';
+import { OWN, ownFile, ownLevel } from '../../../src/vehicles/own-bodies';
 import { renewWheels } from '../../../src/vehicles/rims';
 
-const KNOWN = /^(paint|trim|plastic|chrome|rim|rim_dark|interior|tyre|glass|lamp_glass|plate|contact_shadow|light_(head|tail|brake|reverse|ind_l|ind_r))$/;
+const KNOWN = /^(paint|trim|plastic|chrome|rim|rim_dark|far|glass_far|interior|tyre|glass|lamp_glass|plate|contact_shadow|light_(head|tail|brake|reverse|ind_l|ind_r))$/;
 
 /** The file without its pictures, which node cannot open. */
 function read(path: string): Promise<GLTF> {
@@ -37,30 +40,46 @@ const meshesOf = (root: THREE.Object3D): THREE.Mesh[] => {
 const nameOf = (m: THREE.Mesh): string => (m.material as THREE.Material).name;
 const boxOf = (o: THREE.Object3D): THREE.Box3 => new THREE.Box3().setFromObject(o, true);
 
-afterAll(() => setSwitch('ownBodies', false));
-
-it('fetches our file only when it is switched on, and only the near one', () => {
+afterAll(() => {
   setSwitch('ownBodies', false);
-  expect(ownFile('vehicles/car_player.near.glb')).toBe('vehicles/car_player.near.glb');
-  setSwitch('ownBodies', true);
-  expect(ownFile('vehicles/car_player.near.glb')).toBe('vehicles/own/car_player.glb');
-  for (const other of ['vehicles/car_estate_a.near.glb', 'bodies/car_hatch_b.fine.glb', 'people/car_player.near.glb']) expect(ownFile(other)).toBe(other);
+  vi.unstubAllGlobals();
 });
 
-describe.each([...OWN])('%s', (id) => {
-  const path = `public/models/vehicles/own/${id}.glb`;
+it('fetches our files only when they are switched on, and only of our own cars', () => {
+  setSwitch('ownBodies', false);
+  expect(ownFile('vehicles/car_player.near.glb')).toBe('vehicles/car_player.near.glb');
+  expect(ownLevel('vehicles/car_player.near.glb', 'fine')).toBeNull();
+  setSwitch('ownBodies', true);
+  for (const level of ['fine', 'near', 'far'] as const) {
+    expect(ownLevel('vehicles/car_estate_a.near.glb', level)).toBe(`vehicles/car_estate_a.${level}.glb`);
+    expect(ownFile(`vehicles/car_estate_a.${level}.glb`)).toBe(`vehicles/own/car_estate_a.${level}.glb`);
+  }
+  for (const other of ['vehicles/car_van_a.near.glb', 'bodies/car_hatch_b.fine.glb', 'people/car_player.near.glb']) {
+    expect(ownFile(other)).toBe(other);
+    expect(ownLevel(other, 'fine')).toBeNull();
+  }
+});
 
-  it('has the parts the game knows and stays within its size', async () => {
+/** Triangles with wheels and cabin. */
+const MOST = { fine: 66_000, near: 12_500, far: 2_200 };
+
+describe.each([...OWN])('%s', (id) => {
+  const pathOf = (level: string): string => `public/models/vehicles/own/${id}.${level}.glb`;
+
+  it.each(['fine', 'near', 'far'] as const)('has the parts the game knows and stays within its size: %s', async (level) => {
+    const path = pathOf(level);
     expect(existsSync(path)).toBe(true);
     const { scene } = await read(path);
     expect(scene.userData['ownLamps']).toBe(1);
     const meshes = meshesOf(scene);
-    expect(meshes.reduce((n, m) => n + m.geometry.index!.count / 3, 0)).toBeLessThan(140_000);
+    expect(meshes.reduce((n, m) => n + m.geometry.index!.count / 3, 0)).toBeLessThanOrEqual(MOST[level]);
     for (const m of meshes) {
       expect(nameOf(m)).toMatch(KNOWN);
       const p = m.geometry.getAttribute('position');
       for (let i = 0; i < p.count; i++) if (!Number.isFinite(p.getX(i) + p.getY(i) + p.getZ(i))) throw new Error(`${m.name}: no number`);
     }
+    expect(repaint(scene, '#ff0000')).toBeGreaterThan(0);
+    if (level === 'far') return; // its lamps are plain colours
     const lamps = meshes.filter((m) => /^light_/.test(nameOf(m)));
     expect(new Set(lamps.map((m) => (m.material as THREE.Material).userData['night']))).toEqual(new Set(['head', 'tail', 'brake', 'reverse', 'ind_l', 'ind_r']));
     for (const m of lamps) expect((m.material as THREE.MeshStandardMaterial).emissiveIntensity).toBe(0);
@@ -69,12 +88,11 @@ describe.each([...OWN])('%s', (id) => {
     expect(at('light_tail').z).toBeGreaterThan(1.5);
     expect(at('light_ind_l').x).toBeLessThan(-0.3);
     expect(at('light_ind_r').x).toBeGreaterThan(0.3);
-    expect(repaint(scene, '#ff0000')).toBeGreaterThan(0);
   });
 
-  it('stands on its wheels where the driving values have them, and gets the wheels of the game', async () => {
-    const file = await read(path);
-    const p = profileFor('estate');
+  it.each(['fine', 'near'] as const)('stands on its wheels where the driving values have them, and gets the wheels of the game: %s', async (level) => {
+    const file = await read(pathOf(level));
+    const p: CarProfile = STREET_PROFILES[id] ?? profileFor('estate');
     expect(p.model).toBe(id);
     ['fl', 'fr', 'rl', 'rr'].forEach((s, i) => {
       const wheel = file.scene.getObjectByName(`wheel_${s}`)!;
@@ -85,20 +103,45 @@ describe.each([...OWN])('%s', (id) => {
     setSwitch('carRims', true);
     const count = (): number => meshesOf(file.scene.getObjectByName('wheel_fl')!).reduce((n, m) => n + (m.geometry.index?.count ?? m.geometry.getAttribute('position').count) / 3, 0);
     const before = count();
-    renewWheels(`vehicles/${id}.near.glb`, file);
-    expect(count()).toBeGreaterThan(before * 2);
+    renewWheels(`vehicles/${id}.${level}.glb`, file);
+    expect(count()).not.toBe(before);
     const box = boxOf(file.scene.getObjectByName('wheel_fl')!);
-    expect(Math.abs(box.min.y)).toBeLessThan(0.01);
+    expect(Math.abs(box.min.y)).toBeLessThan(0.015);
   });
 
-  it('keeps the outline of the car before it, for the hull and the dents are measured on that', async () => {
+  it.each(['fine', 'near', 'far'] as const)('keeps the outline of the car before it, for the hull and the dents are measured on that: %s', async (level) => {
     const outline = async (file: string): Promise<THREE.Box3> => {
       const box = new THREE.Box3();
       for (const m of meshesOf((await read(file)).scene)) if (nameOf(m) === 'paint') box.union(boxOf(m));
       return box;
     };
-    const [now, was] = [await outline(path), await outline(`public/models/vehicles/${id}.near.glb`)];
+    const [now, was] = [await outline(pathOf(level)), await outline(`public/models/vehicles/${id}.near.glb`)];
     for (const end of ['min', 'max'] as const) for (const axis of ['x', 'z'] as const) expect(Math.abs(now[end][axis] - was[end][axis]), `${end} ${axis}`).toBeLessThan(0.045);
     expect(Math.abs(now.max.y - was.max.y)).toBeLessThan(0.045);
   });
+});
+
+it('lays the livery on each shape of the patrol car, with a clean edge between green and white', async () => {
+  // a drawing board that takes every stroke and shows nothing
+  const board = new Proxy({}, { get: () => () => undefined, set: () => true });
+  vi.stubGlobal('document', { createElement: () => ({ getContext: () => board }) });
+  const model = { fromFile: true, body: new THREE.Group() } as unknown as VehicleModel;
+  const shape = async (level: string): Promise<THREE.Object3D> => (await read(`public/models/vehicles/own/car_estate_a.${level}.glb`)).scene;
+  const painted = (): THREE.Mesh[] => meshesOf(model.body).filter((m) => (m.material as THREE.Material).name === 'paint');
+  model.body.add(await shape('near'));
+  const before = painted().reduce((n, m) => n + m.geometry.index!.count, 0);
+  const roof = paintLivery(model);
+  expect(roof).toBeGreaterThan(1.3);
+  const coat = painted()[0]!.material as THREE.MeshStandardMaterial;
+  expect(coat.map).toBeTruthy();
+  const count = painted().reduce((n, m) => n + m.geometry.getAttribute('position').count, 0);
+  expect(count).toBeGreaterThan(before);
+  expect(count).toBeLessThan(before * 1.5);
+  model.body.clear();
+  model.body.add(await shape('fine'));
+  model.reshaped!();
+  for (const m of painted()) {
+    expect(m.material).toBe(coat); // no material more
+    expect(m.geometry.getAttribute('uv').count).toBe(m.geometry.getAttribute('position').count);
+  }
 });

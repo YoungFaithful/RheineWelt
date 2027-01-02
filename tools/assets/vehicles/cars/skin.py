@@ -8,6 +8,25 @@ from mathutils import Vector, kdtree
 from mathutils.geometry import delaunay_2d_cdt
 
 
+class Level:
+    """How finely a shape is made. `off`: how far a drawn line may leave its curve; `step`: longest edge along it; `size`, `least`,
+    `bend`: widest and closest cells of the net, and the turn of the skin, in degrees, that splits one; `round`: share of the
+    sides of turned pieces; `deep`: seams are grooves, otherwise dark lines; none of them if `seams` is off."""
+    def __init__(self, off, step, size, least, bend, round, deep, seams=True):
+        self.off, self.step, self.size, self.least, self.bend, self.round, self.deep, self.seams = off, step, size, least, bend, round, deep, seams
+
+
+FINE = Level(.0006, .055, .14, .017, 6.8, .8, True)
+NEAR = Level(.0045, .2, .26, .06, 17, .36, False)
+FAR = Level(.035, 1.4, .8, .2, 50, .2, False, False)
+Q = FINE
+
+
+def set_level(q):
+    global Q
+    Q = q
+
+
 def lin(h):
     """'#rrggbb' as linear light."""
     c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
@@ -121,6 +140,23 @@ class Top:
 
 
 # ---------------------------------------------------------------- outlines
+def fewer(p, off, closed=True):
+    """The line without the points it can spare."""
+    p = np.array(p, float)
+    if len(p) < 4: return [tuple(q) for q in p]
+    def cut(a, b):
+        if b - a < 2: return []
+        d = p[b] - p[a]; l = np.linalg.norm(d); m = p[a + 1:b] - p[a]
+        away = np.abs(m[:, 0] * d[1] - m[:, 1] * d[0]) / l if l > 1e-9 else np.linalg.norm(m, axis=1)
+        k = int(away.argmax())
+        return [] if away[k] < off else cut(a, a + 1 + k) + [a + 1 + k] + cut(a + 1 + k, b)
+    if not closed: return [tuple(p[i]) for i in [0] + cut(0, len(p) - 1) + [len(p) - 1]]
+    k = int(np.linalg.norm(p - p[0], axis=1).argmax())
+    p = np.concatenate([p, p[:1]])
+    keep = [0] + cut(0, k) + [k] + cut(k, len(p) - 1)
+    return [tuple(p[i]) for i in keep]
+
+
 def dense(p, d=.02, closed=True):
     p = [np.array(q, float) for q in p]
     out = []
@@ -208,6 +244,7 @@ class Geo:
 
     def turned(self, surface, at, axis, outline, colour, sides=24):
         """A turned piece: [radius, along the axis] from the outside to the middle, looking along the axis."""
+        sides = max(8, round(sides * Q.round))
         k = np.array(axis, float); k /= np.linalg.norm(k)
         u = np.cross(k, (0, 1, 0) if abs(k[1]) < .9 else (1, 0, 0)); u /= np.linalg.norm(u); v = np.cross(k, u)
         a = np.linspace(0, 2 * math.pi, sides, endpoint=False)
@@ -222,6 +259,8 @@ class Geo:
         self.quads(surface, *g(p), colour, normals=g(n))
 
     def tube(self, surface, path, r, colour, sides=10, flat=1.):
+        sides = max(4, round(sides * Q.round))
+        if not Q.deep and len(path) > 6: path, r = path[::3], r[::3] if hasattr(r, "__len__") else r
         p = np.array(path, float); t = np.gradient(p, axis=0); t /= np.linalg.norm(t, axis=1, keepdims=True)
         up = np.array((0, 1., 0)) if abs(t[:, 1]).max() < .95 else np.array((1., 0, 0))
         u = np.cross(t, up); u /= np.linalg.norm(u, axis=1, keepdims=True); v = np.cross(u, t)
@@ -239,6 +278,7 @@ class Geo:
 
     def block(self, surface, at, size, colour, r=.02, power=4, rows=10, cols=20, turn=0.):
         """A box with soft edges: centre, half sizes; turned about x."""
+        rows, cols = max(4, round(rows * Q.round)), max(8, round(cols * Q.round / 4) * 4)
         a = np.linspace(-math.pi / 2, math.pi / 2, rows)[:, None]; b = np.linspace(0, 2 * math.pi, cols, endpoint=False)[None]
         s = lambda v: np.sign(v) * np.abs(v) ** (2 / power)
         p = np.stack([s(np.cos(a)) * s(np.cos(b)), s(np.sin(a)) * np.ones_like(b), s(np.cos(a)) * s(np.sin(b))], 2) * size
@@ -276,19 +316,27 @@ class Geo:
 
 
 # ---------------------------------------------------------------- the net
+SEAM = lin("#050506")  # known again by being this very one
+
+
 class Net:
     """One view of the skin with pieces drawn on it."""
-    def __init__(self, view, outline, fine=(.08, .010), bend=7., base=("paint", (1, 1, 1)), depth=0., lined=None):
+    def __init__(self, view, outline, fine=1., bend=1., base=("paint", (1, 1, 1)), depth=0., lined=None, exact=False):
         self.lined = lined  # height above which one looks at it from inside
-        self.view, self.outline, self.fine, self.bend = view, outline, fine, math.radians(bend)
+        self.view, self.outline, self.fine, self.bend = view, dense(outline if exact else fewer(outline, Q.off), Q.step), (Q.size * fine, Q.least * fine), math.radians(Q.bend * bend)
         self.items = []; self.base = (*base, depth, None, None)
 
     def add(self, poly, surface, colour, depth=0., wall="#08090a", along=None):
         """Later pieces lie over earlier ones. depth: metres into the body, square to the skin or `along` a direction."""
-        self.items.append((dense(poly, .022), (surface, lin(colour) if isinstance(colour, str) else colour, depth, wall, along)))
+        if len(poly) < 3: return self
+        self.items.append((dense(fewer(poly, Q.off), Q.step), (surface, lin(colour) if isinstance(colour, str) else colour, depth, wall, along)))
         return self
 
-    def seam(self, line, w=.0045, depth=.011, colour="#050506"): return self.add(strip(dense(line, .02, False), w), "trim", colour, depth, colour)
+    def seam(self, line, w=.0045, depth=.011, colour="#050506"):
+        if not Q.seams: return self
+        line = dense(fewer(line, Q.off, False), Q.step, False)
+        self.add(strip(line, w if Q.deep else w * 1.3), "trim", SEAM if colour == "#050506" else colour, depth if Q.deep else 0., colour)
+        return self
 
     def _points(self):
         """Close where the skin bends, wide where it is flat."""
@@ -335,9 +383,9 @@ class Net:
             w = what(k); t = f[(kind == k) & ok]
             if w[0]: g.add(w[0], sunk(t, w), n[t], w[1])
             # seen from the seat too: trim has only one side, and the game lays its cloth on what looks inwards
-            if self.lined is not None and w[0] in ("trim", "plastic") and w[2] < .02:
+            if Q.deep and self.lined is not None and w[0] in ("trim", "plastic") and w[2] < .02:
                 b = t[(p[t][:, :, 1] > self.lined).all(1)]
-                if len(b): g.add(w[0], p[b] - n[b] * .009, -n[b], "#0b0c0d")
+                if len(b): g.add(w[0], p[b] - n[b] * .009, -n[b], "#2c2c24" if w[1] is SEAM else "#0b0c0d")
         # the edge between a piece and a deeper one
         sides = {}
         for t in np.where(ok)[0]:

@@ -224,11 +224,11 @@ export function wheelsOfFile(scene: THREE.Object3D, look: number, plain: boolean
   }
 }
 
-/** For the loader: near models of cars and vans get these wheels, each file always the same ones; the player's estate the full detail. */
+/** For the loader: near models of cars and vans get these wheels, each file always the same ones; the player's estate and the fine shapes in full detail. */
 export function renewWheels(path: string, file: GLTF): GLTF {
-  const name = /^vehicles\/((?:car|van)_\w+)\.near\.glb/.exec(path)?.[1];
+  const name = /^vehicles\/((?:car|van)_\w+)\.(?:near|fine)\.glb/.exec(path)?.[1];
   if (!name || !isOn('carRims')) return file;
   const seed = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
-  wheelsOfFile(file.scene, name === 'car_player' ? 0 : seed, name !== 'car_player');
+  wheelsOfFile(file.scene, name === 'car_player' ? 0 : seed, name !== 'car_player' && !path.includes('.fine.'));
   return file;
 }

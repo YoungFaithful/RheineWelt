@@ -40,8 +40,10 @@ Vehicles without an older one of ours are in one list, `src/vehicles/new-cars.ts
 
 Switch `ownBodies` (off until the owner has seen them). `src/vehicles/own-bodies/`, files in `public/models/vehicles/own/`, made by `tools/assets/vehicles/cars/`.
 
-The estate every game starts in (`car_player`) is a design of this project, no real car. It keeps its name in the loader, so `rims.ts` turns its wheels, `file-cabins.ts` builds its cabin, and axles, seat and hull stay as they were; the file only says by `ownLamps` that its lamps are not to be cut. It has one level, like the file before it: it is only drawn for the player's car and the few others of its kind.
+The estate every game starts in (`car_player`) is a design of this project, no real car; `car_estate_a` (also the patrol car, in its livery) and `car_estate_box` are its plainer sisters of the street: black grille, strips on the doors, no fog lamps, 2 cm lower. They keep their names in the loader, so `rims.ts` turns their wheels, `file-cabins.ts` builds their cabins, and axles, seat and hull stay as they were; the file only says by `ownLamps` that its lamps are not to be cut.
+
+Three levels, as with the finer bodies above and shown by the same rules: `fine` (about 60,000 triangles) for the two nearest cars within 13 m, `near` (12,500 with wheels) beyond, for traffic and parked cars, `far` (2,200) for traffic and parked cars farther away. They come from one drawing: a `Level` in `skin.py` says how closely the net follows it, and small parts are left out. `Models` calls `reshaped` on a car after each change; the livery is laid on the new shape there.
 
 - `skin.py`: a body is one smooth formula; points and normals of its skin are found by rays, and seams, lamps, grilles and windows are outlines along which the net is cut. `estate.py`: the design.
-- Make it: `Blender -b --factory-startup -P tools/assets/vehicles/cars/estate.py -- <work folder>`, then `node tools/vendor/pack_cars.mjs <work folder> public/models/vehicles/own`. Nothing is rendered, it takes about 20 seconds.
+- Make it: `Blender -b --factory-startup -P tools/assets/vehicles/cars/estate.py -- <work folder> <car> <fine|near|far>`, nine times, then `node tools/vendor/pack_cars.mjs <work folder> public/models/vehicles/own`. Nothing is rendered, one file takes about 20 seconds.
 - Black parts near the windscreen are `plastic`, not `trim`: the cabin fitter takes `trim` away there.
