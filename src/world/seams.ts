@@ -10,7 +10,6 @@ import type { Drive } from './drives/plan';
 import type { LaidAt } from './ground-picture';
 import { pushTo } from './lines';
 import { LyingOn } from './lying-on';
-import { geometryOf } from './meshes';
 import { atOnce, breathe, paced, type Rest, type Steps } from './tiles/pace';
 
 /** What lies at a spot, as far as seams care. */
@@ -187,29 +186,68 @@ function even(line: Line): Point[] {
   return out;
 }
 
+/** Numbers one after another. A tile has hundreds of thousands, and as a plain list they were a third of what the game makes and soon throws away. */
+class Row<T extends Float32Array | Uint32Array> {
+  n = 0;
+  constructor(private of: T) {}
+
+  /** Room for `more` numbers from `n` on. */
+  room(more: number): T {
+    if (this.n + more > this.of.length) {
+      const wider = new (this.of.constructor as new (n: number) => T)(Math.max(this.n + more, this.of.length * 2));
+      wider.set(this.of);
+      this.of = wider;
+    }
+    return this.of;
+  }
+
+  done(): T {
+    return this.of.slice(0, this.n) as T;
+  }
+}
+
 /** A band beside a line, built up piece by piece: rows of points with (dirt, opacity). */
 class Band {
-  private pos: number[] = [];
-  private nrm: number[] = [];
-  private uv: number[] = [];
-  private mask: number[] = [];
-  private idx: number[] = [];
+  private pos = new Row(new Float32Array(3072));
+  private uv = new Row(new Float32Array(2048));
+  private mask = new Row(new Float32Array(2048));
+  private idx = new Row(new Uint32Array(4096));
   constructor(readonly kind: string) {}
 
   row(points: readonly Point[], uv: readonly (readonly [number, number])[], mask: readonly (readonly [number, number])[], join: boolean): void {
-    const [n, at] = [points.length, this.pos.length / 3];
-    points.forEach((p, i) => {
-      this.pos.push(...p);
-      this.nrm.push(0, 1, 0);
-      this.uv.push(...uv[i]!);
-      this.mask.push(...mask[i]!);
-    });
+    const [n, at] = [points.length, this.pos.n / 3];
+    const [P, U, M] = [this.pos.room(n * 3), this.uv.room(n * 2), this.mask.room(n * 2)];
+    for (let i = 0; i < n; i++) {
+      const [p, u, m] = [points[i]!, uv[i]!, mask[i]!];
+      for (let k = 0; k < 3; k++) P[this.pos.n++] = p[k]!;
+      for (let k = 0; k < 2; k++) {
+        U[this.uv.n++] = u[k]!;
+        M[this.mask.n++] = m[k]!;
+      }
+    }
+    if (!join) return;
     // the line runs with the surface to its left, the band goes to the right
-    if (join) for (let i = 0; i < n - 1; i++) this.idx.push(at - n + i, at + i + 1, at + i, at - n + i, at - n + i + 1, at + i + 1);
+    const I = this.idx.room((n - 1) * 6);
+    for (let i = 0; i < n - 1; i++) {
+      const [a, b] = [at - n + i, at + i]; // the corner in the row before, and in this one
+      I[this.idx.n++] = a;
+      I[this.idx.n++] = b + 1;
+      I[this.idx.n++] = b;
+      I[this.idx.n++] = a;
+      I[this.idx.n++] = a + 1;
+      I[this.idx.n++] = b + 1;
+    }
   }
 
   done(): Surface[] {
-    return this.idx.length ? [{ kind: this.kind, geometry: geometryOf({ position: [this.pos, 3], normal: [this.nrm, 3], uv: [this.uv, 2], uv1: [this.mask, 2] }, this.idx) }] : [];
+    if (!this.idx.n) return [];
+    const pos = this.pos.done();
+    const normal = new Float32Array(pos.length);
+    for (let i = 1; i < normal.length; i += 3) normal[i] = 1;
+    const index = this.idx.done();
+    const geometry = new THREE.BufferGeometry();
+    for (const [name, numbers, size] of [['position', pos, 3], ['normal', normal, 3], ['uv', this.uv.done(), 2], ['uv1', this.mask.done(), 2]] as const) geometry.setAttribute(name, new THREE.BufferAttribute(numbers, size));
+    return [{ kind: this.kind, geometry: geometry.setIndex(new THREE.BufferAttribute(pos.length / 3 > 65535 ? index : new Uint16Array(index), 1)) }];
   }
 }
 
