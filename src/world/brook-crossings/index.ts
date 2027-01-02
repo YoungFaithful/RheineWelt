@@ -13,7 +13,7 @@ import { join } from '../riverside/bank';
 import type { NearFiles } from '../tiles/near';
 import type { Triangles } from '../tiles/solids';
 import type { SmallBridge } from './bridge';
-import { place, placedIn } from './placed';
+import { opened, place, placedIn } from './placed';
 import { boxesOf, buildCrossing, edging, Weathered } from './build';
 import { apron, boxRound, clearOf, covered, type Crossing, deckOver, nearTo, openCrossings, type PavementEnd, pavementEnds, placeOf, toConcrete, toWall, wallsAcross } from './plan';
 
@@ -31,6 +31,7 @@ export function openTile(tile: string, f: NearFiles, d: { roads?: RoadLine[]; wa
   made.delete(tile);
   const own = placedIn(tile);
   if (!isOn('brookCrossings') || !d?.water?.length || !(own.length || d.roads?.some((r) => r.bridge)) || !f.road) return [];
+  if (own.some((p) => p.only)) d.water = opened(d.water, own);
   const { x0, z0, size } = f.heights;
   const n = f.classes ? Math.sqrt(f.classes.length) : 0;
   const paved = (x: number, z: number): boolean => {

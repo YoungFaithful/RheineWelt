@@ -3,7 +3,8 @@
 import list from '@region/content/bridges/small.json';
 import { type HeightTile, sampleTile } from '../heightgrid';
 import { type SmallBridge, smallBridge } from './bridge';
-import type { XZ } from './plan';
+import type { WaterShape } from '../../core/types';
+import { covered, type XZ } from './plan';
 
 export interface Placed {
   id: string;
@@ -66,4 +67,60 @@ export function place(p: Placed, t: HeightTile, heights: Float32Array): SmallBri
     id: p.id, at: p.at, along: p.along, width: p.width, span: p.span, water: p.bed + DEEP, deep: DEEP, top: before, groundAt: (x, z) => sampleTile(now, x, z),
     beyond: reach - p.span / 2 + MORE, ...(p.only && { only: p.only }), ...(p.bare && { bare: true }),
   });
+}
+
+/** The mapped pipe of an outlet becomes the open water before it, so that the level and its edge follow what was dug. */
+export const opened = (water: readonly WaterShape[], placed: readonly Placed[]): WaterShape[] => water.map((w) => {
+  const p = placed.find((o) => o.only && o.id === w.id);
+  return p ? { ...w, line: [...p.course], width: 2 * p.half } : w;
+});
+
+/** Classes of `surface.png`. */
+const [WATER, LAWN] = [8, 4];
+/** Ground this much over the bed is no water; so far round a bridge the picture is looked at. */
+const DRY = 0.45;
+const ROUND = 14;
+/**
+ * The picture of the ground has the water where the map draws it: also over the pipe and across the way. Here it goes to where it was dug,
+ * the way runs on over the bridge and the banks are lawn. `t`: the tile as it was before. Returns the pixels it changed.
+ */
+export function paint(layers: readonly Uint8Array[], placed: readonly Placed[], t: HeightTile): number[] {
+  const n = Math.sqrt(layers[0]!.length);
+  const m = t.size / n;
+  const out = new Set<number>();
+  for (const p of placed) {
+    const heights = t.heights.slice();
+    const { crossing: c } = place(p, t, heights);
+    const now = { ...t, heights };
+    const pixel = (x: number, z: number): number => Math.floor((z - t.z0) / m) * n + Math.floor((x - t.x0) / m);
+    for (const a of layers) {
+      const was = a.slice();
+      for (let j = -ROUND; j <= ROUND; j += m) for (let i = -ROUND; i <= ROUND; i += m) {
+        const [x, z] = [t.x0 + (Math.floor((p.at[0] + i - t.x0) / m) + 0.5) * m, t.z0 + (Math.floor((p.at[1] + j - t.z0) / m) + 0.5) * m];
+        if (x < t.x0 || z < t.z0 || x >= t.x0 + t.size || z >= t.z0 + t.size) continue;
+        const k = pixel(x, z);
+        const o = (x - c.a[0]) * c.n[0] + (z - c.a[1]) * c.n[1];
+        const s = (x - c.a[0]) * c.u[0] + (z - c.a[1]) * c.u[1];
+        const on = o > c.sides[0].o && o < c.sides[1].o;
+        let to = was[k]!;
+        if (was[k] === WATER) {
+          if (on && s > 0 && s < c.long) {
+            // what lies beside it along the way goes on
+            to = LAWN;
+            for (let d = m; d < c.long; d += m) {
+              const next = [-d, d].map((e) => was[pixel(x + c.u[0] * e, z + c.u[1] * e)] ?? WATER).find((e) => e !== WATER);
+              if (next === undefined) continue;
+              to = next;
+              break;
+            }
+          } else if (covered(c, x, z) || (sampleTile(now, x, z) ?? Infinity) > p.bed + DRY) to = LAWN;
+        } else if (!on && !covered(c, x, z) && toLine(p.course, x, z) < p.half) to = WATER;
+        if (to !== a[k]) {
+          a[k] = to;
+          out.add(k);
+        }
+      }
+    }
+  }
+  return [...out];
 }

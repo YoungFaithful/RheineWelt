@@ -1,8 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LEAST, lineAt, placeOf, SLAB } from '../../../../src/world/brook-crossings/plan';
-import { place, placedIn } from '../../../../src/world/brook-crossings/placed';
+import { opened, paint, place, placedIn } from '../../../../src/world/brook-crossings/placed';
 import { sampleTile } from '../../../../src/world/heightgrid';
+import { SURFACE_CLASSES } from '../../../../src/world/surfaces';
+import { waterLevels } from '../../../../src/water/flat-water';
 import list from '../../content/bridges/small.json';
 
 const WORLD = 'public/world-full/tiles';
@@ -38,5 +40,40 @@ describe.skipIf(!existsSync(WORLD))('the small bridges placed by hand', () => {
       expect(at(s, way) - at(s, way, now), `${s} ${way}`).toBeLessThan(0.02);
     }
     expect(boxes.length).toBe(c.blind === undefined ? 14 : 7);
+  });
+  for (const { id, tile } of list.placed) it(`${id} has its water where it is dug and nowhere else`, () => {
+    const p = placedIn(tile).find((o) => o.id === id)!;
+    const file = readFileSync(`${WORLD}/${tile}/height.bin`);
+    const [i, j] = tile.split('_').map(Number) as [number, number];
+    const t = { x0: i * 500, z0: j * 500, size: 500, samples: 251, heights: new Float32Array(file.buffer.slice(file.byteOffset, file.byteOffset + 252004)) };
+    const now = { ...t, heights: t.heights.slice() };
+    const { crossing: c } = place(p, t, now.heights);
+    const d = JSON.parse(readFileSync(`${WORLD}/${tile}/data.json`, 'utf8'));
+    const water = opened(d.water, [p]);
+    const w = waterLevels(water, now, (x, z) => sampleTile(now, x, z), [], true, {}, true, true)!;
+    const level = w.cuts.filter((k) => Math.hypot(k.x - p.at[0], k.z - p.at[1]) < 8).map((k) => k.level);
+    if (process.env.SHOW) console.warn(id, 'bed', p.bed, 'level', Math.min(...level).toFixed(2), Math.max(...level).toFixed(2));
+    expect(level.length).toBeGreaterThan(2);
+    for (const y of level) {
+      expect(y).toBeGreaterThan(p.bed);
+      expect(y).toBeLessThan(Math.min(...c.sides[1].line) - SLAB - 0.2);
+    }
+    // the picture: all water before, with a way of class 2 across it
+    const n = 2000;
+    const [blue, lawn] = [SURFACE_CLASSES.indexOf('water'), SURFACE_CLASSES.indexOf('lawn')];
+    const a = new Uint8Array(n * n).fill(lawn);
+    const pixel = (x: number, z: number): number => Math.floor((z - t.z0) * 4) * n + Math.floor((x - t.x0) * 4);
+    for (let s = -6; s < c.long + 6; s += 0.1) for (let o = -12; o < 12; o += 0.1) {
+      const [x, z] = placeOf(c, s, o);
+      const mid = Math.abs(s - c.long / 2) < 2;
+      a[pixel(x, z)] = mid ? blue : Math.abs(o) < 0.9 ? 2 : lawn;
+    }
+    paint([a], [p], t);
+    const seen = (s: number, o: number): number => a[pixel(...placeOf(c, s, o))]!;
+    expect(seen(c.long / 2, 0)).toBe(2);
+    expect(seen(c.long / 2, p.width / 2 - 0.6)).toBe(lawn);
+    const out = c.sides[1];
+    expect(seen((out.open[0] + out.open[1]) / 2, out.o + 1)).toBe(blue);
+    for (const v of out.wings) expect(seen(v.s + Math.sign(v.end[0] - v.s) * 0.6, out.o + 0.4)).toBe(lawn);
   });
 });

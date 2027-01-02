@@ -19,6 +19,7 @@ import { inSquare } from '../shop-rows/plan';
 import { lawnOverTunnels } from '../tunnel-lawn';
 import { WATER, wetUnder } from '../water-under-bridges';
 import { deckOnFill, hasFill } from '../deck-on-fill';
+import { paint, placedIn } from '../brook-crossings/placed';
 import { deckOver, grassBanks, grassEnds, openCrossings, pavementEnds, streetEnds } from '../brook-crossings/plan';
 import { type HeightTile, parseBuildingCollision, sampleTile } from '../heightgrid';
 import { borders } from '../laid-ground';
@@ -152,7 +153,8 @@ async function bridgesWet(p: Plan, q: PictureRequest, signal: AbortSignal): Prom
   if (!corner || !p.ground.classes.includes(WATER)) return p;
   const d = (await (await read(`${url}/data.json`, signal)).json()) as TileData;
   const ways = [...(d.roads ?? []), ...(d.rails ?? [])].filter((r) => r.bridge);
-  if (!ways.length) return p;
+  const placed = fill?.open ? placedIn(`${fill.x0 / TILE}_${fill.z0 / TILE}`) : [];
+  if (!ways.length && !placed.length) return p;
   const at = new Float32Array(await (await read(`${url}/height.bin`, signal)).arrayBuffer());
   if (wet) wetUnder(p.ground, ways, { at, samples: wet.samples }, wet.x0, wet.z0, TILE / CLASS_N);
   if (fill) {
@@ -161,6 +163,8 @@ async function bridgesWet(p: Plan, q: PictureRequest, signal: AbortSignal): Prom
     if (hasFill(p.ground.classes, ways, ...where)) deckOnFill(p.ground, ways, d.barriers ?? [], ...where, await classesOf(q, signal));
     if (fill.open) await banksGreen(p.ground, d, { x0: fill.x0, z0: fill.z0, size: TILE, samples: fill.samples, heights: at }, url, reasons?.streets, signal);
   }
+  // last, so that nothing lays water over the ways again
+  if (fill && placed.length) borders(p.ground, paint([p.ground.classes, ...(p.ground.drawn ? [p.ground.drawn] : [])], placed, { x0: fill.x0, z0: fill.z0, size: TILE, samples: fill.samples, heights: at }), TILE / CLASS_N);
   return p;
 }
 
