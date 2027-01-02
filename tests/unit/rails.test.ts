@@ -595,6 +595,29 @@ describe('timetable and loading', () => {
     expect(met).toBeGreaterThan(0);
   });
 
+  it('a train far away is not looked at again until it could be near, and comes in as if it were', () => {
+    const at = env();
+    const [kept, asked] = [0, 1].map(() => {
+      const sim = newSim();
+      return { sim, runs: new RailRuns(sim, LINES, () => true, rng(4)) };
+    }) as [{ sim: TrafficSim; runs: RailRuns }, { sim: TrafficSim; runs: RailRuns }];
+    const state = (r: RailRuns): string => r.tracks.map((k) => k.runs.map((q) => `${q.t} ${q.train?.end}`).join()).join(';');
+    let most = 0;
+    for (let i = 0; i < 6000; i++) {
+      // along one line, then with a jump along the next
+      const { path } = kept.runs.tracks[Math.floor(i / 1000) % kept.runs.tracks.length]!;
+      Object.assign(at, spot(path, 500 + (i % 1000) * 0.7));
+      for (const k of asked.runs.tracks) for (const q of k.runs) delete q.off;
+      for (const { sim, runs } of [kept, asked]) {
+        runs.update(0.05, at, false, i % 1000 === 0);
+        sim.step(0.05, at);
+      }
+      expect(state(kept.runs)).toBe(state(asked.runs));
+      most = Math.max(most, kept.runs.trains.length);
+    }
+    expect(most).toBeGreaterThan(0);
+  });
+
   it('nothing is made, drawn or solid where no tile is loaded', () => {
     const sim = newSim();
     const runs = new RailRuns(sim, LINES, () => false, rng(1));

@@ -69,6 +69,8 @@ interface Run {
   /** Seconds on the timetable; counts while it is not a vehicle. */
   t: number;
   train: Train | null;
+  /** Where it and the player were when it was last looked at out of the world, and how many metres it was too far away then. */
+  off?: { s: number; x: number; z: number; by: number };
 }
 export interface Track {
   line: RailLine;
@@ -196,6 +198,7 @@ export class RailRuns {
       let before = Infinity; // where the back end of the one ahead is
       k.runs = k.runs.filter((r) => {
         const { table, formation } = r.plan;
+        let front = 0;
         if (r.train) {
           const { end, hand, carries } = r.train;
           r.train.cut = hand || carries ? null : ((c) => (c ? c.from - BEFORE : null))(this.cuts.get(k)?.find((c) => c.from - BEFORE > end - 1));
@@ -203,11 +206,16 @@ export class RailRuns {
         if (r.train && this.leaves(r, env)) return this.hand(k, r);
         if (!r.train) {
           const was = r.t;
-          if (table.placeAt(was + dt) < before - APART) r.t = was + dt;
+          front = table.placeAt(was + dt);
+          if (front < before - APART) r.t = was + dt;
+          else front = table.placeAt(was);
           if (r.t >= table.seconds) return this.hand(k, r);
-          if (!this.enter(r, k, env, fresh)) r.t = was; // it waits out of the world
+          if (!stillFar(r, front, env) && !this.enter(r, k, front, env, fresh)) {
+            r.t = was; // it waits out of the world
+            front = table.placeAt(was);
+          }
         }
-        before = (r.train?.end ?? table.placeAt(r.t)) - formation.kind.length;
+        before = (r.train?.end ?? front) - formation.kind.length;
         return true;
       });
     }
@@ -347,12 +355,15 @@ export class RailRuns {
   }
 
   /** Becomes a vehicle if it is near; false = it would have to, but there is no room or it would be seen. */
-  private enter(r: Run, k: Track, env: Surroundings, fresh: boolean): boolean {
+  private enter(r: Run, k: Track, s: number, env: Surroundings, fresh: boolean): boolean {
     const { formation, table } = r.plan;
-    const s = table.placeAt(r.t);
     if (this.inCut(k, s, formation.kind.length)) return true;
     const p = k.path.spot(s);
-    if (Math.hypot(p.x - env.x, p.z - env.z) > ENTER + formation.kind.length) return true;
+    const by = Math.hypot(p.x - env.x, p.z - env.z) - ENTER - formation.kind.length;
+    if (by > 0) {
+      r.off = { s, x: env.x, z: env.z, by };
+      return true;
+    }
     const train = this.make(k, r.plan, s, s + 1);
     const away = train.away(env.x, env.z);
     if (away > ENTER || !this.touches(train)) return true;
@@ -371,6 +382,9 @@ export class RailRuns {
     return true;
   }
 }
+
+/** Too far away to become a vehicle, as long as it and the player together have not moved as many metres as it was too far. */
+const stillFar = ({ off }: Run, s: number, p: { x: number; z: number }): boolean => off !== undefined && Math.abs(s - off.s) + Math.hypot(p.x - off.x, p.z - off.z) < off.by;
 
 /** Metres along the way back `b` at the place beside metre `s` of `a`; null = it does not run there. */
 function beside(a: RailPath, s: number, b: RailPath): number | null {
