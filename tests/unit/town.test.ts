@@ -49,6 +49,7 @@ describe('pits of trees', () => {
     expect(pits([tree(5, 2), tree(15, -1.5), tree(25, 6)]).made.map((p) => p.kind)).toEqual(['pit', 'bed']);
     expect(pits([tree(5, 2)], { town: () => true }).made.map((p) => p.kind)).toEqual(['grate']);
     expect(pits([tree(25, 6)], { yard: () => true }).made).toHaveLength(1);
+    expect(pits([tree(5, 2), tree(15, -1.5)], { onlyBeds: true }).made.map((p) => p.kind)).toEqual(['bed']);
   });
   it('keep off the kerb and lie flat, facing up', () => {
     const { surfaces: made } = pits([tree(5, 1)]);

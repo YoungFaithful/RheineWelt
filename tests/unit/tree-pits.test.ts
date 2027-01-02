@@ -22,11 +22,11 @@ class Street extends SurfaceMap {
   }
 }
 const height = (x: number): number => 40 + 0.03 * x;
-function town(name: string, trees: [number, number][], cls = 4): { site: Site; tiles: SiteTile[]; plan: PitPlan } {
+function town(name: string, trees: [number, number][], cls = 4, ground: (x: number, z: number) => number = height): { site: Site; tiles: SiteTile[]; plan: PitPlan } {
   const road = { class: 'residential', name, width: 6, line: [-20, 0, 220, 0] } as RoadLine;
   const tiles = [{ id: 'a', points: [], invented: [], barriers: [], roads: [road], buildings: [], areas: [], water: [], trees: trees.map(([x, z]) => ({ x, z })), shrubs: [] } as unknown as SiteTile];
   const kerb = { line: [220, 3, -20, 3], up: 0.12, behind: 'pavement', depth: [4, 4], drops: [] } as never;
-  const site = new Site(tiles, [kerb], new Street(), (x) => height(x));
+  const site = new Site(tiles, [kerb], new Street(), ground);
   return { site, tiles, plan: placePits(site, tiles, () => cls) };
 }
 const row: [number, number][] = Array.from({ length: 24 }, (_, i) => [5 + i * 8, 4.4]);
@@ -59,7 +59,7 @@ describe('tree pits', () => {
   it('streets differ, and one street has one kind', () => {
     const kinds = STREETS.map((n) => new Set(town(n, row).plan.pits.map((p) => p.kind)));
     for (const k of kinds) expect(k.size).toBe(1);
-    expect(new Set(kinds.flatMap((k) => [...k])).size).toBeGreaterThanOrEqual(3);
+    expect(new Set(kinds.flatMap((k) => [...k])).size).toBeGreaterThanOrEqual(2);
   });
   it('many have two hoops, which stand clear of the trunk and give way', () => {
     const plans = STREETS.map((n) => town(n, row).plan);
@@ -72,6 +72,44 @@ describe('tree pits', () => {
     const b = hoopBodies(hoops)[0]!;
     expect(b.knock).toBe('breaks');
     expect(b.shape.kind === 'box' && b.shape.half[1] * 2).toBeCloseTo(HOOP.size[1]);
+  });
+  it('are round where trees stand free in wide paving, one shape for all that stand together', () => {
+    /** Paving from z = 3.2 to 40. */
+    class Square extends Street {
+      override at(x: number, z: number): Surface {
+        return z >= 7 && z < 40 ? Surface.pavement : super.at(x, z);
+      }
+    }
+    const plan = (trees: [number, number][]): PitPlan => {
+      const t = town('Testplatz', trees);
+      return placePits(new Site(t.tiles, [{ line: [220, 3, -20, 3], up: 0.12, behind: 'pavement', depth: [4, 4], drops: [] } as never], new Square(), height), t.tiles, () => 4);
+    };
+    const round = (p: PitPlan): boolean[] => p.pits.map((q) => q.kind === 'ring' || q.kind === 'disc');
+    const grid: [number, number][] = [0, 1, 2].flatMap((i) => [0, 1].map((j): [number, number] => [60 + i * 8, 20 + j * 8]));
+    expect(round(plan([[20, 20]]))).toEqual([true]);
+    expect(round(plan(grid))).toEqual(grid.map(() => true));
+    // the row at the kerb stays as it is, also beside a square; one that is no good turns its whole group
+    expect(round(plan([...row, [60, 30]]))).toEqual([...row.map(() => false), true]);
+    expect(round(plan([[60, 20], [60, 30], [60, 39.5]]))).toEqual([false, false, false]);
+    for (const p of plan([[20, 20], ...grid]).pits) {
+      expect([p.hx, p.x, p.z]).toEqual([p.hz, p.tree.x, p.tree.z].map((v) => expect.closeTo(v, 6)));
+    }
+    expect(plan(grid)).toEqual(plan(grid));
+    expect(plan([...grid].reverse()).pits.map((p) => p.kind).reverse()).toEqual(plan(grid).pits.map((p) => p.kind));
+  });
+  it('on uneven paving are smaller squares that lie as the street runs, above every bump', () => {
+    const rough = (x: number, z: number): number => 40 + 0.06 * Math.sin(x * 3.1) * Math.cos(z * 2.3);
+    const { plan } = town('Teststraße', row, 4, rough);
+    expect(plan.pits.filter((p) => p.kind === 'heap').length).toBe(0);
+    for (const p of plan.pits) {
+      expect(Math.abs(Math.sin(2 * p.rotation))).toBeLessThan(1e-6);
+      expect(Math.min(p.hx, p.hz)).toBeGreaterThanOrEqual(0.32);
+      for (const a of [-1, 1]) for (const b of [-1, 1]) {
+        const [x, z] = rectPoint({ ...p, r: p.rotation }, a * p.hx, b * p.hz);
+        expect(z).toBeGreaterThan(3.19);
+        expect(p.y - Math.tan(p.pitch) * b * p.hz - Math.tan(p.roll) * a * p.hx).toBeGreaterThan(rough(x, z) - 0.03);
+      }
+    }
   });
   it('leave no trunk in bare slabs: at a kerb, a step or beside another tree there is a heap of earth', () => {
     const tight: [number, number][] = [[10, 3.25], [20, 6.97], [30, 4.4], [30.4, 4.4], [40, 2.9]];

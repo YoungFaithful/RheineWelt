@@ -3,7 +3,7 @@
 // ground gives the same weeds every time. Drawn by weed-layer.ts.
 import { hash, rectPoint, type Rect } from './geometry';
 import type { Placed, StreetCatalogue } from './catalogue';
-import type { Pit } from './pits/place';
+import { isRound, type Pit } from './pits/place';
 import type { Quarter } from './quarter';
 import type { Area, Site, SiteTile } from './site';
 import { Surface } from './surface-map';
@@ -118,7 +118,7 @@ export function placeWeeds(site: Site, tiles: readonly SiteTile[], objects: read
   };
   /** Tall grass and weeds in the earth round a trunk, thickest at its foot and along the edge; round a grating only at the foot. */
   const growPit = (p: Pit): void => {
-    const grate = p.kind === 'grate';
+    const grate = p.kind === 'grate' || p.kind === 'disc';
     const heap = p.kind === 'heap';
     const [hx, hz] = grate ? [0.36, 0.36] : heap ? [p.hx, p.hz] : [p.hx - 0.09, p.hz - 0.09];
     const n = Math.min(64, Math.round(4 * hx * hz * (grate ? 30 : 24)));
@@ -127,7 +127,7 @@ export function placeWeeds(site: Site, tiles: readonly SiteTile[], objects: read
     for (let i = 0; i < n; i++) {
       const [a, b, c, d, e] = [0, 1, 2, 3, 4].map((k) => hash(p.tree.x + i * 1.37 + k * 7.1, p.tree.z - i * 0.73 + k * 3.3)) as [number, number, number, number, number];
       let [u, v] = [2 * a - 1, 2 * b - 1];
-      if (heap || p.kind === 'round') [u, v] = [u * Math.sqrt(1 - (v * v) / 2), v * Math.sqrt(1 - (u * u) / 2)];
+      if (isRound(p.kind)) [u, v] = [u * Math.sqrt(1 - (v * v) / 2), v * Math.sqrt(1 - (u * u) / 2)];
       const [x, z] = rectPoint(foot, u * hx, v * hz);
       const trunk = Math.hypot(x - p.tree.x, z - p.tree.z);
       if (!near(x, z, 0) || trunk < 0.2 || c > lush) continue;

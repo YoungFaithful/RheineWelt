@@ -30,6 +30,8 @@ export interface PitInput {
   /** Paved or tarred ground beside the streets. */
   yard?: (x: number, z: number) => boolean;
   town?: ((x: number, z: number) => boolean) | null;
+  /** Only beds on the carriageway: the pits in the paving come with the street kit (dressing/pits/). */
+  onlyBeds?: boolean;
 }
 export type PitKind = 'pit' | 'bed' | 'grate';
 interface Line {
@@ -114,7 +116,7 @@ export function* digging(q: PitInput): Steps<Pits> {
     yield;
     const [onHard, onRoad] = [hard.at(t.x, t.z), road.at(t.x, t.z)];
     const kind: PitKind | null = onRoad > -Infinity && onRoad >= onHard ? 'bed' : onHard > -Infinity || q.yard?.(t.x, t.z) ? (q.town?.(t.x, t.z) ? 'grate' : 'pit') : null;
-    if (!kind) continue;
+    if (!kind || (q.onlyBeds && kind !== 'bed')) continue;
     // two trunks at one place share a pit
     if (stands.some((s) => Math.hypot(s.x - t.x, s.z - t.z) < s.r)) continue;
     const by = nearest(kerbs, t.x, t.z, 9) ?? nearest(roads, t.x, t.z, 22) ?? { d: 99, ux: 1, uz: 0, tx: 0, tz: 1 };

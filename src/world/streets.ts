@@ -965,7 +965,7 @@ export class Streets {
       const { roads: ways, areas, buildings, trees, pois } = t.stops;
       const town = townOf({ roads: ways, areas, buildings, pois });
       await breathe();
-      extra = [...extra, ...(await paced(digging({ surfaces: pieces, trees: trees.filter((p) => !isCleared(p) && !isDriven(p.x, p.z, true)), kerbs, roads: ways, heightAt: heightAt!, yard: t.laid?.hard, town }))).surfaces];
+      extra = [...extra, ...(await paced(digging({ surfaces: pieces, trees: trees.filter((p) => !isCleared(p) && !isDriven(p.x, p.z, true)), kerbs, roads: ways, heightAt: heightAt!, yard: t.laid?.hard, town, onlyBeds: isOn('treePits') }))).surfaces];
     }
     for (const e of extra) {
       await breathe();
