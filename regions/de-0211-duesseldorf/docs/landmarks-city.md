@@ -46,6 +46,7 @@ Photos lie in `game-data/reference-photos/landmarks/<name>/` (reference only, ne
 | 37 | Kunsthalle with its steps to the Grabbeplatz | -13_-17 | -6299, -8469 | there | near + far done; the bronze net is an own drawing, no posters, no sculpture, only the word KUNSTHALLE |
 | 38 | Heinrich-Heine-Allee 12 (offices with the round corner) and 14 | -13_-17 | -6256, -8474 | there | near + far done; yard and rear simplified |
 | 39 | Carsch-Haus | -13_-17 | -6292, -8228 | there | near + far done; own simple carvings, no shop lettering |
+| 44 | Neckereibrunnen at Königsallee and Bastionstraße, with its benches and paving | -13_-16 | -6150, -7791 | there | near + far done; heights estimated from photos, figures simplified on purpose; not in the world yet |
 | 40 | Music pavilion at the Carsch-Haus with the low walls round it | -13_-17 | -6266, -8226 | there | near + far done; heights of the low walls estimated from photos |
 | 41 | Steel columns along the Heinrich-Heine-Allee, bed at the Grabbeplatz | -13_-17 | -6225, -8393 | there | near + far done; the state's model has them as square houses |
 
