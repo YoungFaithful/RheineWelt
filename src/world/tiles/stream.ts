@@ -1806,7 +1806,11 @@ export class TileStream {
     root.visible = true;
     t.light = light ? { part, pictures: p, material } : null;
     this.unlay(t);
-    if (!light) this.dressing?.reveal(t.id);
+    if (!light) {
+      this.dressing?.reveal(t.id);
+      // grass laid since the streets came did not know of the beds and paths of the gardens
+      if (this.dressing?.gardensIn(t.id)) this.vegetation?.layAgain({ x0: t.x0, z0: t.z0, x1: t.x0 + m.tileSize, z1: t.z0 + m.tileSize });
+    }
     this.roadside?.reveal(t.id);
     this.weeds?.reveal(t.id);
     this.graffiti?.reveal(t.id);
