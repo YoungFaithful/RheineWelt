@@ -387,6 +387,8 @@ const DEFAULTS = {
   /** Lawn, earth, gravel, paving and asphalt without a visible repeat: patches laid by chance, slow changes of tone and their causes
    *  (src/world/ground-variety.ts). */
   groundVariety: PLAYER,
+  /** Blades of grass never take the blue of the air photo's shadows, as the ground under them does not (src/world/vegetation/grass.ts). Needs `groundVariety`. */
+  warmGrass: PLAYER,
   /** Every pond and stream has a level: a flat sheet with small waves fills its bed up to it (src/water/flat-water.ts, src/world/ground.ts, src/world/surfaces.ts); needs `waterBanks`. */
   waterLevel: PLAYER,
   /** A stream runs on inside its mapped banks where the survey saw a low bar of mud across it, instead of breaking up into puddles (src/water/flat-water.ts); needs `waterLevel`. */

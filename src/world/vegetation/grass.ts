@@ -12,12 +12,18 @@
  */
 import * as THREE from 'three'
 import type { Bounds } from '../../core/types'
+import { isOn } from '../../core/switches'
 import { WINTER_GREEN, lawn } from '../season'
 import { SURFACE_LOOK, detailTexture } from '../surfaces'
 import { sunReachingLeaf, vegetationUniforms } from './foliage'
 import { squaresOf, type Trodden } from './trodden'
 
 export type Ground = 'none' | 'lawn' | 'meadow' | 'forest'
+
+/** Linear light: grass has at least this much red and at most this much blue for its green; the same shares as `vGreen` in ../ground-variety.ts. */
+export const GRASS_HUE = { red: 0.55, blue: 0.5 }
+/** GLSL (switch `warmGrass`): what lies in a blue shadow of the air photo is green all the same. */
+export const warmGrass = (on: boolean): string => on ? `g = vec3(max(g.r, g.g * ${GRASS_HUE.red}), g.g, min(g.b, g.g * ${GRASS_HUE.blue}));` : ''
 export interface GrassWorld {
   heightAt(x: number, z: number): number
   groundAt(x: number, z: number): Ground
@@ -110,6 +116,7 @@ function grassMaterial(w: GrassWorld) {
           float hue = sort > 1.5 ? 0.5 : mix(1.0, 1.0 / ${SURFACE_LOOK.lawn.hue.toFixed(2)}, smoothstep(26.0, 46.0, dist));
           g = max(mix(plain, g, hue), vec3(0.0));
         }
+        ${warmGrass(isOn('warmGrass') && isOn('groundVariety'))}
         return winterGreen(g, uWinter) * (1.0 + patchy);
       }`)
       .replace('#include <beginnormal_vertex>', /* glsl */ `
