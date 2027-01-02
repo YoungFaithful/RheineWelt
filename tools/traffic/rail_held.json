@@ -1,0 +1,38 @@
+[
+  {
+    "place": "Volksgarten, flying junction",
+    "lines": ["S8", "S28"],
+    "from": [-5344, -6915],
+    "to": [-5279, -7212],
+    "hold": true,
+    "why": "The ground under the bridge was never dug out: 38.6 m, while the rails on both sides lie at 35 m. At its right height the train would vanish in the bank for some 110 m.",
+    "bake": "Dig the cutting under the bridge from -5337, -7025 to -5311, -7128 down to 34.8 m, evenly between the ground on both sides, as wide as the cutting there; lay rails and ballast through at 35.0 m; the deck above stays."
+  },
+  {
+    "place": "Erkrather Strasse, mouth of the tunnel",
+    "lines": ["U75", "U77"],
+    "from": [-3720, -7470],
+    "to": [-3655, -7418],
+    "hold": true,
+    "why": "The ground of the ramp goes up and down by a metre from point to point and the end of a slab lies over it. An even climb would lie up to half a metre deeper in it.",
+    "bake": "Level the ramp between its walls to an even slope from 35.5 m at the foot to the street at the top, both rails of a track at one height, and end the slab at the mouth."
+  },
+  {
+    "place": "Danziger Strasse, both banks of the motorway",
+    "lines": ["U79 Duisburg"],
+    "from": [-7919, -13285],
+    "to": [-8001, -13511],
+    "hold": false,
+    "why": "The train takes its own bridge at 31.6 m. The cuttings to it were never dug, so towards Duisburg it runs through the bank for 38 m on each side. The old way climbs over the bank at up to 18 % and then hangs 6 m in the air over the bridge. Towards Uni Ost the old height stays in the banks.",
+    "bake": "Dig a cutting for both tracks on each side of the bridge, from the deck at 31.6 m to the ground at 31.9 m in the north and evenly up to 33.6 m at -7989, -13479 in the south, under the road bridges, with walls to the banks; close the gap between deck and bank; lay rails."
+  },
+  {
+    "place": "Erkrather Strasse, flyover",
+    "lines": ["S8", "S28", "S68"],
+    "from": [-4729, -7990],
+    "to": [-4705, -8027],
+    "hold": false,
+    "why": "Some 25 m of the bridge are missing. The train follows the line of the deck on both sides over the gap; the old height climbs back to the deck at more than the 4.5 % a train can.",
+    "bake": "Close the deck of the flyover from -4726, -7997 to -4712, -8018, evenly from 43.1 m to 44.2 m, with its rails."
+  }
+]
