@@ -59,8 +59,10 @@ function cuts(): Cut[] {
 
 /** Cut once for all helicopters, for it takes the longest by far; null stands for the paint, which each has of its own. */
 let known: readonly (readonly [THREE.Material | null, THREE.BufferGeometry])[] | null = null;
+/** Cuts it now, so that nobody waits for it while playing. */
+export const cutAhead = (): typeof known => (known ??= cutHull(cuts()));
 export function hull(s: Sketch, col: THREE.Material): void {
-  for (const [mat, g] of (known ??= cutHull(cuts()))) {
+  for (const [mat, g] of cutAhead()!) {
     if (mat === MAT.white) lineBehind(s, g);
     s.add(mat ?? col, g.clone());
   }

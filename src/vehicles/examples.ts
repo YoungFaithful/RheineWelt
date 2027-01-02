@@ -3,13 +3,16 @@
 // `tests/play/programs.spec.ts` ("every kind of vehicle"); a kind it names goes into this list.
 import type { Mesh, Object3D } from 'three';
 import type { Models } from '../core/models';
+import { isOn } from '../core/switches';
 import { kindOf } from './kinds';
+import { cutAhead } from './models/heli/hull';
 import { CarPaint } from './paint';
 
 /** A car from a file, one made in code, and what has no closed body. */
 const EXAMPLES = ['hatch', 'suv_turbo', 'bicycle'];
 
 export async function vehicleExamples(models: Models): Promise<Object3D[]> {
+  if (isOn('airModels')) cutAhead();
   const made = EXAMPLES.map((id) => kindOf(id).view(models).root);
   await models.settled(10_000); // two of them come from files
   // without its clear coat: how level "low" draws the paint (paint.ts)
