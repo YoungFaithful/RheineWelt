@@ -16,6 +16,7 @@ import type { Streets } from './streets';
 import { kitOn, layKit } from './bridge-kit';
 import { LEFT_BEHIND, follow, readModel, resting } from './give-up';
 import { breathe as pause } from './tiles/pace';
+import { standPiers } from './pier-feet';
 
 export interface BridgesEntry {
   path: string;
@@ -316,6 +317,7 @@ export class Bridges {
     for (const o of [...gltf.scene.children] as THREE.Mesh[]) {
       await breathe();
       const kind = String(o.userData.kind);
+      if (kind === 'concrete') standPiers(t.id, o.geometry);
       cutGeometry(o.geometry, [...clear, ...without(kind)]);
       const m = this.looks.get(kind);
       if (!m) {
