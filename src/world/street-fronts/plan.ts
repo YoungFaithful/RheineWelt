@@ -17,7 +17,7 @@ export interface LookData {
   frame: string;
   /** Width of a window axis. */
   axis: number;
-  /** Width of the window in its axis, 0..1; 1 = a ribbon from end to end, with a mullion at every axis. */
+  /** Width of the window in its axis, 0..1; 1 = a ribbon from end to end, with a mullion at every axis; 0 = a blind wall. */
   open: number;
   /** Height of the window's foot above the floor, and of the wall above its head. */
   sill: number;
@@ -49,9 +49,14 @@ export interface BayData {
   board?: string;
   ink?: string;
   awning?: string;
+  /** A glass canopy on steel arms over it. */
+  canopy?: boolean;
 }
 export interface GroundData {
+  /** Up to the storeys, with the row of windows over the shops. */
   high: number;
+  /** Height of a row of windows over the shops, between the same posts. */
+  upper?: number;
   wall: Surface;
   frame: string;
   bays: BayData[];
@@ -59,6 +64,11 @@ export interface GroundData {
 export type ThingKind = 'table' | 'tub' | 'planter' | 'bench' | 'rack' | 'bollard';
 /** A thing on the pavement: what, metres from a, metres before the wall. */
 export type ThingData = readonly [ThingKind, number, number];
+/** Makes the rounded bay a tower all of glass: so far above the wall's top, over a dark porch with this lettering. */
+export interface GlassTower {
+  over: number;
+  porch?: string;
+}
 export interface FrontData {
   id: string;
   /** For readers: the address. */
@@ -71,7 +81,9 @@ export interface FrontData {
   storeys: number;
   ground: GroundData;
   /** A rounded bay up the storeys, its middle so far from a, with its radius. */
-  oriel?: { at: number; r: number };
+  oriel?: { at: number; r: number; glass?: GlassTower };
+  /** A glass roof that leans out over the top of the wall, on steel arms, so high. */
+  screen?: number;
   /** Lettering high on the wall. */
   lettering?: { text: string; real?: string; y: number; size: number; ink: string; at?: number };
   /** Pointed gables over the cornice: so many, so high. */
@@ -120,7 +132,7 @@ export function covered(x: number, z: number, y = -Infinity): boolean {
   });
   // what stands higher than a front stays: a gable or a top storey of the baked house
   return bridge || FRONTS.some((f) => {
-    if (y > STREET + f.high) return false;
+    if (y > STREET + f.high + (f.screen ?? 0)) return false;
     const [dx, dz] = [x - f.a[0], z - f.a[1]];
     const out = dx * f.frame.n[0] + dz * f.frame.n[1];
     if (out < -0.75 || out > 1.2) return false;
