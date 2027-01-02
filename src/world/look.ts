@@ -799,9 +799,15 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene): L
 
   const walkShown = shownWalk();
   let skips = false;
+  /** The next time the scene is placed new meshes are looked for on the same walk: three.js does that at the start of a picture. */
+  let looking = false;
   function shownOnly(on: boolean): void {
     skips = on;
-    if (on) scene.updateMatrixWorld = () => placeShown(scene);
+    if (on) scene.updateMatrixWorld = () => {
+      if (!looking) return placeShown(scene);
+      looking = false;
+      adoptNew(scene, false, walkShown);
+    };
     else delete (scene as Partial<THREE.Scene>).updateMatrixWorld; // back to that of three.js
   }
   shownOnly(isOn('shownOnly'));
@@ -1053,7 +1059,8 @@ export function createLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene): L
       csm!.updateFrustums();
     }
     follow();
-    adoptNew(sc, false, skips ? walkShown : undefined);
+    looking = skips && sc === scene;
+    if (!looking) adoptNew(sc);
     camera.updateMatrixWorld();
     camera.layers.enable(LAYER_DETAIL);
     if (still) stillShadows();

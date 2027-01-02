@@ -5,7 +5,7 @@ Most of the scene is hidden at any moment: houses in their other level, plants a
 - the look searched the whole scene for new meshes (`adoptNew` in `src/world/look.ts`);
 - three.js worked out the matrix of every object. The scene itself has `matrixAutoUpdate` on, and that makes three.js multiply all matrices below it again, also those of things that never move.
 
-`src/world/shown-only.ts` leaves out everything below an object with `visible = false`. three.js does not draw that either, neither in the picture nor in the shadows.
+Both are one walk now, at the start of the picture when three.js places the scene. `src/world/shown-only.ts` leaves out everything below an object with `visible = false`. three.js does not draw that either, neither in the picture nor in the shadows.
 
 Measured at the avenue in Benrath on a Mac with 16 GB that had other work too (load 8 to 9, so take the times as a rough size; quality medium, pixel ratio 1.3, 1966 × 1164 points, all tiles in; six rounds, each off, on, on, off twice in one page; median and range):
 

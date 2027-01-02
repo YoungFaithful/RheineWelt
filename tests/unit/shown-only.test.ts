@@ -93,4 +93,23 @@ describe('looking for new things', () => {
       expect(at(o)).toBe(4); // placed as well
     }
   });
+
+  it('places what shows on the same walk, and looks once at each thing, also below a figure and a part that chooses late', () => {
+    const scene = new THREE.Scene();
+    const car = new THREE.Group();
+    car.position.x = 5;
+    const skin = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
+    const hat = box(1, skin);
+    const lod = new THREE.LOD();
+    const far = box(2, lod);
+    far.visible = false;
+    scene.add(car.add(skin, lod));
+    const door = box(3, car);
+    const met: THREE.Object3D[] = [];
+    const walk = shownWalk();
+    walk(scene, (o) => met.push(o));
+    expect(new Set(met)).toEqual(new Set([scene, car, skin, hat, lod, far, door]));
+    expect(met).toHaveLength(7);
+    expect([hat, far, door].map(at)).toEqual([6, 7, 8]);
+  });
 });
