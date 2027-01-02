@@ -365,10 +365,16 @@ export class Bank {
     return this.data.quayWall || !!this.data.stages;
   }
 
+  /** So high over the promenade that it is a bridge across the river: its deck and its railing stay. */
+  above(s: number, y: number): boolean {
+    return y > this.top(Math.min(this.length, Math.max(0, s))) + 5;
+  }
+
   /** Belongs to the old slope: paving laid over the road tunnel that would now stand out of the wall. */
   private readonly stale = (x: number, y: number, z: number): boolean => {
     if (this.data.keeps) return false;
     const q = this.find(x, z);
+    if (q && this.above(q.s, y)) return false;
     // the map's gangways lie half in the water: the landing stages have their own (water/ships/)
     if (q && this.stream && q.s > 0 && q.s < this.length && q.d > this.wide(q.s) + 0.5 && q.d < this.wide(q.s) + PIERS) return true;
     if (y < 31.6) return false; // the tunnel itself

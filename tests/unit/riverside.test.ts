@@ -15,7 +15,7 @@ import { buildSolids, furniture } from '../../src/world/riverside/solids';
 import { setSwitch } from '../../src/core/switches';
 import { MOVES as SHARED, RATE, straightViews, wrongMoments } from '../../src/game/events/shared/crowd/moves';
 import { known } from '../../src/world/riverside/details';
-import { Area, areas, cafes, groups, lowQuay, strolls, things, upperAt } from '../../src/world/riverside/square';
+import { Area, areas, cafes, covered, groups, lowQuay, strolls, things, upperAt } from '../../src/world/riverside/square';
 import { strolling, Track } from '../../src/world/riverside/strollers';
 import { thingSolids } from '../../src/world/riverside/details';
 import { benchSolids, buildArea } from '../../src/world/riverside/court';
@@ -139,6 +139,15 @@ for (const place of PLACES) describe(place.id, () => {
     if (b.data.keeps) return expect([...b.bare(v, index)]).toEqual(index);
     expect([...b.bare(v, index)]).toEqual([3, 4, 5, 9, 10, 11]);
     expect([...b.bare(v, index, true)]).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11]);
+  });
+
+  it('leaves the deck of a bridge that crosses it alone', () => {
+    const [s, y] = [b.length / 2, b.top(b.length / 2) + 9];
+    for (const d of [-3, 1, b.wide(s) + 2]) {
+      const deck = [[d, 0], [d + 1, 0], [d, 1]].flatMap(([e, along]) => [b.at(s + along!, e!).x, y, b.at(s + along!, e!).z]);
+      expect([...b.bare(deck, [0, 1, 2])], `${d} m from the wall`).toEqual([0, 1, 2]);
+      expect(covered(deck[0]!, y, deck[2]!), `${d} m from the wall`).toBe(false);
+    }
   });
 
   it('keeps openings, stairs and terraces apart', () => {

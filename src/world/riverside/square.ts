@@ -284,7 +284,7 @@ export const lowQuay = (x: number, z: number): boolean => banks().some((b) => b.
 export const covered = (x: number, y: number, z: number): boolean =>
   y > 33 && (areas().some((a) => a.inside(x, z)) || banks().some((b) => {
     const q = b.find(x, z);
-    return !!q && q.s > -0.1 && q.s < b.length + 0.1 && q.d < 0 && q.d > -b.data.deck - 0.1;
+    return !!q && q.s > -0.1 && q.s < b.length + 0.1 && q.d < 0 && q.d > -b.data.deck - 0.1 && !b.above(q.s, y);
   }));
 
 /** A café on the square: tables in rows along a line, drawn and used like the terraces of a stretch. */
