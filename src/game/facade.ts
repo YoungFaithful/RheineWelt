@@ -1,6 +1,7 @@
 // Finds the wall of a house for things that hang on it (shop fronts, a lit window).
 // Looks at the drawn buildings, not at the physics, which belongs to Player.
 import * as THREE from 'three';
+import { isReadable } from '../world/on-card';
 
 interface WallHit {
   point: THREE.Vector3;
@@ -14,7 +15,7 @@ export function wallAlong(scene: THREE.Scene, from: THREE.Vector3, dir: THREE.Ve
   if (!world) return null;
   const meshes: THREE.Object3D[] = [];
   world.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh && o.name !== 'ground') meshes.push(o);
+    if ((o as THREE.Mesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh && o.name !== 'ground' && isReadable((o as THREE.Mesh).geometry)) meshes.push(o);
   });
   world.updateMatrixWorld();
   const ray = new THREE.Raycaster(from, dir.clone().normalize(), 0, far);

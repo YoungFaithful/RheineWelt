@@ -57,6 +57,8 @@ const DEFAULTS = {
   groundFirst: PLAYER,
   /** What comes into the world while playing goes to the graphics card a few megabytes per picture and shows when all of it is there (src/world/uploads/). */
   uploadQueue: PLAYER,
+  /** The streets keep no copy of their shapes in memory once they are on the graphics card (src/world/on-card.ts). */
+  shapesOnCard: PLAYER,
   /** Tiles come in light at speed and far away (baked streets, simple houses) and get their details when he is slow and near (src/world/tiles/level.ts). */
   lightTiles: PLAYER,
   /** The detailed models of the landmarks come shortly before they can be seen, the nearest first, and hardly any at speed (src/world/tiles/near-marks.ts). */
